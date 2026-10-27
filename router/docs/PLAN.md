@@ -42,9 +42,29 @@ one later means adding one file — no code, no build.
 | `smart` | Opus 5.5 (`claude-opus-5-5`) | medium | GPT-6.1 Sol | medium |
 
 Copilot model names are written exactly as shown (`model: GPT-6 Luna`,
-`model: GPT-6.1 Terra`, `model: GPT-6.1 Sol`). GPT-6 Luna and GPT-6.1 Terra
-support effort low / medium / high; GPT-6.1 Sol's effort levels are to be
-confirmed in M3.
+`model: GPT-6.1 Terra`, `model: GPT-6.1 Sol`). Effort uses the same `effort:`
+frontmatter field on both hosts. GPT-6 Luna and GPT-6.1 Terra support effort
+low / medium / high; GPT-6.1 Sol's levels are to be confirmed in M3.
+
+Example tier agents:
+
+```yaml
+# agents/tier-eco.md (Claude Code)
+---
+name: tier-eco
+model: claude-haiku-5-5
+effort: medium
+---
+```
+
+```yaml
+# copilot/agents/tier-eco.agent.md (Copilot)
+---
+name: tier-eco
+model: GPT-6 Luna
+effort: medium
+---
+```
 
 ---
 
@@ -185,11 +205,11 @@ alias change can't silently move a tier) — a model upgrade is a one-line edit.
   setting. Candidates: a `router` custom agent selected as default, and/or an
   always-loaded instructions file (`.github/copilot-instructions.md`). Pick
   whichever behaves the same in VS Code and the CLI.
-- Claude-only skill fields (`context`, `agent`, `effort`) are expected to be
-  ignored by Copilot → the router names the tier agent to use instead of forking.
+- `effort:` is shared with Claude Code. Claude-only skill fields (`context`,
+  `agent`) are expected to be ignored by Copilot → the router names the tier agent to use instead of forking.
 - **Spike checklist (VS Code and CLI):** default/always-on agent, skill
-  auto-loading, that `model: GPT-6.1 Sol` etc. resolve as written, how effort
-  is set in a Copilot agent file, GPT-6.1 Sol effort levels, plugin manifest layout, `${…}` substitution.
+  auto-loading, that `model: GPT-6.1 Sol` etc. resolve as written, GPT-6.1 Sol
+  effort levels, plugin manifest layout, `${…}` substitution.
 
 ---
 
@@ -230,5 +250,4 @@ alias change can't silently move a tier) — a model upgrade is a one-line edit.
 
 ## 11. Open questions
 
-1. Copilot: the agent-file field that sets effort, and GPT-6.1 Sol's effort
-   levels — confirm in M3.
+1. GPT-6.1 Sol's supported effort levels — confirm in M3 (plan assumes `medium`).
