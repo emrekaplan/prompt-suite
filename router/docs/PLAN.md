@@ -23,8 +23,8 @@ plain Markdown files in a shared format, so new ones can be added without code.
 ### Non-goals (v1)
 - No code of any kind; no hooks that run scripts.
 - No API proxying, API keys, or prompt rewriting.
-- No changing the host's session model/effort setting — routing happens by
-  delegating to tier agents, never by editing settings.
+- No editing the user's settings files. The chosen model and effort are
+  applied per prompt by running the work in the matching tier agent.
 - No stateful features (cost tracking, budgets, stats).
 
 ---
@@ -40,7 +40,9 @@ plain Markdown files in a shared format, so new ones can be added without code.
 | Router model | Always the cheapest model at `low` effort, under every strategy |
 | Default strategy | `balanced` |
 | Shipped strategies | `balanced`, `eco`, `smart` |
-| Model tiers | `economy`, `balanced`, `capability` (names from the strategy format) |
+| Model tiers | `eco`, `balanced`, `smart` (same names as the shipped strategies) |
+| Routing vs. recommending | **Routes**: the chosen model + effort are applied to every prompt, not just suggested |
+| Output | One **routing line** at the end of every reply (§4) — **format pending owner approval** |
 | Effort | Chosen **per rule** in the strategy (`low` / `medium` / `high`); tier agents carry a default |
 | Hosts | Claude Code; Copilot in VS Code **and** Copilot CLI |
 | Model + effort fields | `model:` and `effort:` in agent frontmatter — **same field names on both hosts** |
@@ -51,19 +53,19 @@ plain Markdown files in a shared format, so new ones can be added without code.
 | Tier (strategy format) | Agent | Claude Code `model:` | Copilot `model:` | Default `effort:` |
 |---|---|---|---|---|
 | — | `router` | `claude-haiku-5-5` | `GPT-6 Luna` | `low` (fixed) |
-| `economy` | `tier-economy` | `claude-haiku-5-5` | `GPT-6 Luna` | `medium` |
+| `eco` | `tier-eco` | `claude-haiku-5-5` | `GPT-6 Luna` | `medium` |
 | `balanced` | `tier-balanced` | `claude-sonnet-5-5` | `GPT-6.1 Terra` | `medium` |
-| `capability` | `tier-capability` | `claude-opus-5-5` | `GPT-6.1 Sol` | `medium` |
+| `smart` | `tier-smart` | `claude-opus-5-5` | `GPT-6.1 Sol` | `medium` |
 
 - Shipped strategies are designed so these defaults are what normally runs: eco
-  uses economy at medium, balanced uses balanced at medium, and smart uses
-  capability at medium. Rules may still pick `low` or `high` for a given prompt.
+  uses eco at medium, balanced uses balanced at medium, and smart uses
+  smart at medium. Rules may still pick `low` or `high` for a given prompt.
 - Use the full Claude model IDs above, not aliases, so a change to an alias
   can't silently move a tier.
 - Model IDs appear only in the agent files and in the route skill's display
   table (§6.6). Strategy files never name a model; they name a tier.
-- GPT-6 Luna and GPT-6.1 Terra support effort `low` / `medium` / `high`.
-  **VERIFY:** which effort levels GPT-6.1 Sol supports.
+- GPT-6 Luna, GPT-6.1 Terra and GPT-6.1 Sol all support effort `low` /
+  `medium` / `high`.
 
 ---
 
@@ -103,7 +105,7 @@ user prompt
    ▼
 router  (main thread · cheapest model · low effort)
    │
-   ├─ trivial? ──► answer directly + recommendation block
+   ├─ trivial? ──► answer directly + routing line
    │
    ├─ 1. active strategy = session override, else ${user_config.strategy}, else "balanced"
    ├─ 2. load strategy file: .prompt-router/strategies/<id>.md (project)
@@ -116,7 +118,7 @@ delegate to tier-<tier> with the chosen effort and the user's full request
    │
    ├─ tier replies "ESCALATE: <reason>" ──► follow the strategy's escalation section (at most once)
    ▼
-return the tier's answer unchanged + recommendation block
+return the tier's answer unchanged + routing line
 ```
 
 **Trivial** means **no tools and no file reads needed**: greetings, short
@@ -125,27 +127,33 @@ router's own previous answer. Anything that reads or edits files, runs commands,
 or needs multi-step reasoning is delegated. The trivial check runs before the
 strategy file is read, so it applies under every strategy.
 
-**Recommendation block.** Always the last thing in the reply. The format comes
-from the strategy format's "Recommendation format" section:
+**Routing line.** Exactly one line, always last in the reply, stating what was
+**applied** (not merely recommended). **Pending owner approval:**
 
 ```text
-Strategy: <strategy name>
-Model recommendation: <provider model, e.g. Sonnet 5.5 / GPT-6.1 Terra>
-Effort recommendation: <low | medium | high | unsupported>
-Reason: <brief explanation tied to the matching rule>
+↳ prompt-router: <strategy> → <tier> · <model> · <effort> effort · <reason>
 ```
 
-- For a trivial answer: the router's model, effort `low`, and Reason
-  `trivial question answered directly by the router`.
-- Use `unsupported` only where the host doesn't honor effort (§7).
-- The block stays as the format defines it: a recommendation, not a claim that
-  settings were changed.
+Examples:
+
+```text
+↳ prompt-router: balanced → smart · Opus 5.5 · medium effort · multi-file refactor
+↳ prompt-router: balanced → router · Haiku 5.5 · low effort · trivial question
+↳ prompt-router: eco → eco · GPT-6 Luna · medium effort · single-file rename
+↳ prompt-router: smart → smart · Opus 5.5 · high effort · escalated: tier reported it was stuck
+↳ prompt-router: balanced → balanced · GPT-6.1 Terra · medium effort (agent default) · fallback: no rule matched
+```
+
+- `<model>` is the display name from the route skill's table (§6.6).
+- `(agent default)` marks a run where the rule's effort could not be passed
+  and the agent's default was used instead (Copilot fallback, §7).
+- `escalated:` / `fallback:` prefixes on the reason show which path was taken.
 
 **Escalation** is done by the router, not the tier: subagents can't reliably
 start other subagents. A tier agent replies with only `ESCALATE: <reason>` when
 the task is beyond it. The router then follows the strategy's
 `## Escalation and fallback` section: a higher tier, higher effort, or both. At
-most one escalation per prompt. `capability` at `high` is the ceiling.
+most one escalation per prompt. `smart` at `high` is the ceiling.
 
 **Session commands** (state lives in the conversation, no files are written):
 - `/prompt-router:strategy <id>`: use `<id>` for the rest of the session. With
@@ -155,8 +163,8 @@ most one escalation per prompt. `capability` at `high` is the ceiling.
   `/prompt-router:strategy <id>` turns routing back on.
 
 **Direct tier commands** skip classification for one task:
-`/prompt-router:economy <task>`, `/prompt-router:balanced <task>`,
-`/prompt-router:capability <task>`.
+`/prompt-router:eco <task>`, `/prompt-router:balanced <task>`,
+`/prompt-router:smart <task>`.
 
 ---
 
@@ -170,20 +178,20 @@ prompt_router/                         # plugin root for both hosts
 ├── settings.json                      # {"agent": "prompt-router:router"}
 ├── agents/                            # Claude agents
 │   ├── router.md
-│   ├── tier-economy.md
+│   ├── tier-eco.md
 │   ├── tier-balanced.md
-│   └── tier-capability.md
+│   └── tier-smart.md
 ├── com.github.copilot/
 │   └── agents/                        # Copilot agents (same bodies, Copilot models)
 │       ├── router.agent.md
-│       ├── tier-economy.agent.md
+│       ├── tier-eco.agent.md
 │       ├── tier-balanced.agent.md
-│       └── tier-capability.agent.md
+│       └── tier-smart.agent.md
 ├── skills/                            # shared by both hosts
 │   ├── route/SKILL.md                 # routing procedure (single source of truth)
-│   ├── economy/SKILL.md
+│   ├── eco/SKILL.md
 │   ├── balanced/SKILL.md
-│   ├── capability/SKILL.md
+│   ├── smart/SKILL.md
 │   ├── strategy/SKILL.md
 │   └── off/SKILL.md
 ├── strategies/                        # shared, host-neutral (STRATEGY_FORMAT.md)
@@ -216,7 +224,7 @@ prompt_router/                         # plugin root for both hosts
   "name": "prompt-router",
   "displayName": "Prompt Router",
   "version": "0.1.0",
-  "description": "Routes every prompt to an economy, balanced or capability model tier based on a pluggable Markdown strategy.",
+  "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy.",
   "author": { "name": "Emre Kaplan" },
   "repository": "https://github.com/emrekaplan/prompt_router",
   "license": "MIT",
@@ -246,7 +254,7 @@ prompt_router/                         # plugin root for both hosts
 ```markdown
 ---
 name: router
-description: Prompt Router dispatcher. Answers trivial questions itself and delegates all other work to the economy, balanced or capability tier agent chosen by the active strategy.
+description: Prompt Router dispatcher. Answers trivial questions itself and delegates all other work to the eco, balanced or smart tier agent chosen by the active strategy.
 model: claude-haiku-5-5
 effort: low
 tools: Read, Glob, Agent
@@ -271,8 +279,8 @@ router overrides it per prompt.
 
 ```markdown
 ---
-name: tier-economy
-description: Prompt Router economy tier. Handles simple, well-scoped tasks cheaply.
+name: tier-eco
+description: Prompt Router eco tier. Handles simple, well-scoped tasks cheaply.
 model: claude-haiku-5-5
 effort: medium
 ---
@@ -288,9 +296,9 @@ ESCALATE: <one-sentence reason>
 
 | File | `name` | `model` | `effort` | Escalation paragraph |
 |---|---|---|---|---|
-| `tier-economy.md` | `tier-economy` | `claude-haiku-5-5` | `medium` | yes |
+| `tier-eco.md` | `tier-eco` | `claude-haiku-5-5` | `medium` | yes |
 | `tier-balanced.md` | `tier-balanced` | `claude-sonnet-5-5` | `medium` | yes |
-| `tier-capability.md` | `tier-capability` | `claude-opus-5-5` | `medium` | yes; the router may only raise effort to `high` |
+| `tier-smart.md` | `tier-smart` | `claude-opus-5-5` | `medium` | yes; the router may only raise effort to `high` |
 
 ### 6.5 Copilot agents, `com.github.copilot/agents/*.agent.md`
 
@@ -307,7 +315,7 @@ Same bodies as §6.3 and §6.4, with:
 ```markdown
 ---
 name: route
-description: Prompt Router procedure for choosing whether to answer directly or which tier (economy, balanced, capability) and effort handle the request. Use on every user request when Prompt Router is active.
+description: Prompt Router procedure for choosing whether to answer directly or which tier (eco, balanced, smart) and effort handle the request. Use on every user request when Prompt Router is active.
 user-invocable: false
 ---
 ```
@@ -327,39 +335,39 @@ The body must spell out, as numbered steps, everything in §4:
    the chosen effort as the per-invocation effort, plus the user's full request
    and any context the tier needs.
 7. On `ESCALATE:`, apply `## Escalation and fallback` once.
-8. Return the tier's answer unchanged, then the recommendation block (§4).
+8. Return the tier's answer unchanged, then the routing line (§4).
 
-It also holds the **display table** used to fill `Model recommendation`:
+It also holds the **display table** used to fill `<model>` in the routing line:
 
 | Tier | Claude Code | Copilot |
 |---|---|---|
-| economy | Haiku 5.5 | GPT-6 Luna |
+| eco | Haiku 5.5 | GPT-6 Luna |
 | balanced | Sonnet 5.5 | GPT-6.1 Terra |
-| capability | Opus 5.5 | GPT-6.1 Sol |
+| smart | Opus 5.5 | GPT-6.1 Sol |
 
 This table must match the agent files. An M4 check enforces that.
 
 Keep the skill short. The router runs on a small model at low effort, so clear
 numbered steps beat prose.
 
-### 6.7 Direct tier skills: `skills/{economy,balanced,capability}/SKILL.md`
+### 6.7 Direct tier skills: `skills/{eco,balanced,smart}/SKILL.md`
 
 ```markdown
 ---
-name: economy
-description: Run a task directly on the Prompt Router economy tier, skipping classification.
+name: eco
+description: Run a task directly on the Prompt Router eco tier, skipping classification.
 argument-hint: <task>
 disable-model-invocation: true
 context: fork
-agent: prompt-router:tier-economy
+agent: prompt-router:tier-eco
 ---
 
 Complete this task: $ARGUMENTS
 
-(If this host cannot fork to an agent, hand the task to the `tier-economy` agent.)
+(If this host cannot fork to an agent, hand the task to the `tier-eco` agent.)
 ```
 
-The same applies to `balanced` and `capability`. These run at the tier's default
+The same applies to `balanced` and `smart`. These run at the tier's default
 effort. **VERIFY** the argument placeholder (`$ARGUMENTS`) against the Claude
 Code skills docs.
 
@@ -379,10 +387,10 @@ All strategy files follow **[`docs/STRATEGY_FORMAT.md`](STRATEGY_FORMAT.md)**:
 - no front matter;
 - the required sections, in this order: `# <Strategy name>`, `## Metadata`,
   `## Objective`, `## Decision rules`, `## Escalation and fallback`,
-  `## Recommendation format`;
+  `## Routing line`;
 - **ID** in `## Metadata` equals the file name without `.md`;
 - rules are ordered-list items, each with nested **Model tier** /
-  **Effort** / **Reason**, using only tiers `economy` | `balanced` | `capability`
+  **Effort** / **Reason**, using only tiers `eco` | `balanced` | `smart`
   and efforts `low` | `medium` | `high`.
 
 Write the three shipped files in full, following the format. Their intent:
@@ -392,9 +400,9 @@ for normal work.
 
 | # | When | Tier | Effort |
 |---|---|---|---|
-| 1 | Architecture or system design, security review, multi-file refactor, unclear bug or root-cause hunt, performance work | capability | medium |
+| 1 | Architecture or system design, security review, multi-file refactor, unclear bug or root-cause hunt, performance work | smart | medium |
 | 2 | Writing or changing code in one or two files, writing tests, reviewing a small diff | balanced | medium |
-| 3 | Explanations, renames, formatting, docs or comment edits, simple single-step edits, shell one-liners | economy | medium |
+| 3 | Explanations, renames, formatting, docs or comment edits, simple single-step edits, shell one-liners | eco | medium |
 
 Fallback: balanced at medium. Escalation: one step up a tier at the same effort.
 
@@ -403,21 +411,21 @@ Fallback: balanced at medium. Escalation: one step up a tier at the same effort.
 | # | When | Tier | Effort |
 |---|---|---|---|
 | 1 | Architecture or system design, security review, large multi-file refactor | balanced | medium |
-| 2 | Everything else that needs tools or files | economy | medium |
+| 2 | Everything else that needs tools or files | eco | medium |
 
-Fallback: economy at medium. Escalation: economy → balanced at medium, and no further.
+Fallback: eco at medium. Escalation: eco → balanced at medium, and no further.
 
 **`smart.md`**. Objective: best answer quality; cost is secondary.
 
 | # | When | Tier | Effort |
 |---|---|---|---|
 | 1 | Explanations, renames, formatting, simple single-step edits | balanced | medium |
-| 2 | Everything else | capability | medium |
+| 2 | Everything else | smart | medium |
 
-Fallback: capability at medium. Escalation: raise capability effort to high.
+Fallback: smart at medium. Escalation: raise smart effort to high.
 
-Every file ends with the `## Recommendation format` block, copied exactly
-from the format doc.
+Every file ends with the `## Routing line` section, copied exactly from the
+format doc.
 
 **Adding a strategy** (document this in the README, and link to the format
 doc): copy a shipped file, give it a unique kebab-case ID and matching file
@@ -443,16 +451,15 @@ same ID.
 - **Per-rule effort on Copilot:** if a per-invocation effort can't be passed,
   the agent's `effort:` default applies. In that case, either:
   - add effort-specific variants only where a shipped rule needs them (for
-    example `tier-capability-high.agent.md`), or
-  - run at the default, with `Effort recommendation` still showing the rule's
-    value.
+    example `tier-smart-high.agent.md`), or
+  - run at the agent default, marked `(agent default)` in the routing line.
 
   Record which approach was taken in §11.
 - **VERIFY checklist** (record the answers in §11):
   - [ ] location and required fields of the Copilot `plugin.json`
   - [ ] `com.github.copilot/agents/` is picked up in VS Code and the CLI
   - [ ] `model: GPT-6 Luna` / `GPT-6.1 Terra` / `GPT-6.1 Sol` resolve as written
-  - [ ] `effort:` is honored; which levels GPT-6.1 Sol supports
+  - [ ] `effort:` (`low` / `medium` / `high`) is honored for Luna, Terra and Sol
   - [ ] a per-invocation effort can be passed when starting an agent
   - [ ] skills in `skills/` are discovered, and `${…}` substitution works (if not,
         use relative paths such as `strategies/<id>.md` from the plugin root)
@@ -478,14 +485,14 @@ same ID.
 
 ### M0: skeleton and tier agents
 Deliver: `.claude-plugin/plugin.json`, the `agents/tier-*.md` files, the
-`skills/{economy,balanced,capability}`, `README.md` (install and usage), and the
+`skills/{eco,balanced,smart}`, `README.md` (install and usage), and the
 CI workflow.
 
 Checks:
 - [ ] `claude plugin validate --strict .` passes
-- [ ] `claude --plugin-dir . -p "/prompt-router:economy say hi"` runs; the session
+- [ ] `claude --plugin-dir . -p "/prompt-router:eco say hi"` runs; the session
       transcript shows `claude-haiku-5-5` for the forked run
-- [ ] The same check for `balanced` (`claude-sonnet-5-5`) and `capability` (`claude-opus-5-5`)
+- [ ] The same check for `balanced` (`claude-sonnet-5-5`) and `smart` (`claude-opus-5-5`)
 
 ### M1: router on every prompt
 Deliver: `settings.json`, `agents/router.md`, `skills/route`, and
@@ -496,12 +503,12 @@ Checks:
       matches the file name
 - [ ] A new session started with the plugin shows `@prompt-router:router` (or the
       equivalent) in the header
-- [ ] Every reply ends with a valid recommendation block
+- [ ] Every reply ends with exactly one routing line in the approved format
 - [ ] "What does `git stash` do?" is answered by the router itself
-- [ ] "Rename variable `x` to `count` in `foo.py`" goes to economy at medium
+- [ ] "Rename variable `x` to `count` in `foo.py`" goes to eco at medium
 - [ ] "Add input validation and tests to `parse()` in `foo.py`" goes to balanced at medium
-- [ ] "Design a caching layer across these three services" goes to capability at medium
-- [ ] Under `eco`, the balanced example above goes to economy
+- [ ] "Design a caching layer across these three services" goes to smart at medium
+- [ ] Under `eco`, the balanced example above goes to eco
 - [ ] A rule's effort reaches the tier: a test strategy whose rule says `high`
       shows a high-effort run in the transcript
 - [ ] 20 hand-picked prompts: at least 17 land on the expected tier and effort
@@ -516,7 +523,7 @@ Checks:
       selecting it, with no plugin edit
 - [ ] An unknown strategy ID falls back to `balanced` with a one-time notice
 - [ ] `/prompt-router:off` sends everything to balanced; `/prompt-router:strategy eco` re-enables routing
-- [ ] An economy task that replies `ESCALATE:` is re-run per the strategy's
+- [ ] An eco task that replies `ESCALATE:` is re-run per the strategy's
       escalation section, and only once
 
 ### M3: Copilot (VS Code and CLI)
@@ -527,7 +534,7 @@ Copilot instructions.
 Checks:
 - [ ] Every item in the §7 VERIFY checklist is answered and recorded in §11
 - [ ] The four M1 example prompts route to the same tiers in VS Code **and** the
-      CLI, on Luna / Terra / Sol, with matching recommendation blocks
+      CLI, on Luna / Terra / Sol, with matching routing lines
 
 ### M4: evals and release
 Deliver: `evals/` with about 100 labeled prompts (including about 20 trivial ones
@@ -551,7 +558,7 @@ Checks:
 | The router spends a few tokens on every prompt | Cheapest model at low effort |
 | The router's prompt replaces Claude Code's default system prompt | The router only answers trivia or dispatches; tiers do all the work with full tools |
 | The router may give a weak answer to a "simple" question | Strict trivial definition; the user can re-ask with `/prompt-router:balanced` |
-| A four-line recommendation block on every reply | Required by the shared format; keep the Reason line short |
+| A routing line on every reply | One line; reason kept to a few words |
 | Per-rule effort may not be supported on Copilot | Effort-specific agent variants, or the agent default (§7) |
 | No budgets or stats | Out of scope for v1; would need code |
 | Delegation adds one hop | Trivial prompts skip it |
@@ -565,7 +572,7 @@ Checks:
 | Subagent tool name for the router (`Agent`?) | | | |
 | Per-invocation `effort` reaches Claude tier agents | | | |
 | `$ARGUMENTS` placeholder in skills | | | |
-| GPT-6.1 Sol effort levels | | | |
+| GPT-6.1 Sol effort levels | low / medium / high | 2026-10-27 | Confirmed by project owner |
 | Copilot per-invocation effort / approach taken | | | |
 | Copilot `plugin.json` location and fields | | | |
 | Copilot always-on routing method | | | |
