@@ -42,7 +42,7 @@ plain Markdown files in a shared format, so new ones can be added without code.
 | Shipped strategies | `balanced`, `eco`, `smart` |
 | Model tiers | `eco`, `balanced`, `smart` (same names as the shipped strategies) |
 | Routing vs. recommending | **Routes**: the chosen model + effort are applied to every prompt, not just suggested |
-| Output | One **routing line** at the end of every reply (§4) — **format pending owner approval** |
+| Output | One **routing line** at the end of every reply (§4), e.g. `↳ balanced → smart · Opus 5.5 · medium · multi-file refactor` |
 | Effort | Chosen **per rule** in the strategy (`low` / `medium` / `high`); tier agents carry a default |
 | Hosts | Claude Code; Copilot in VS Code **and** Copilot CLI |
 | Model + effort fields | `model:` and `effort:` in agent frontmatter — **same field names on both hosts** |
@@ -128,20 +128,20 @@ or needs multi-step reasoning is delegated. The trivial check runs before the
 strategy file is read, so it applies under every strategy.
 
 **Routing line.** Exactly one line, always last in the reply, stating what was
-**applied** (not merely recommended). **Pending owner approval:**
+**applied** (not merely recommended). Approved format:
 
 ```text
-↳ prompt-router: <strategy> → <tier> · <model> · <effort> effort · <reason>
+↳ <strategy> → <tier> · <model> · <effort> · <reason>
 ```
 
 Examples:
 
 ```text
-↳ prompt-router: balanced → smart · Opus 5.5 · medium effort · multi-file refactor
-↳ prompt-router: balanced → router · Haiku 5.5 · low effort · trivial question
-↳ prompt-router: eco → eco · GPT-6 Luna · medium effort · single-file rename
-↳ prompt-router: smart → smart · Opus 5.5 · high effort · escalated: tier reported it was stuck
-↳ prompt-router: balanced → balanced · GPT-6.1 Terra · medium effort (agent default) · fallback: no rule matched
+↳ balanced → smart · Opus 5.5 · medium · multi-file refactor
+↳ balanced → router · Haiku 5.5 · low · trivial question
+↳ eco → eco · GPT-6 Luna · medium · single-file rename
+↳ smart → smart · Opus 5.5 · high · escalated: tier reported it was stuck
+↳ balanced → balanced · GPT-6.1 Terra · medium (agent default) · fallback: no rule matched
 ```
 
 - `<model>` is the display name from the route skill's table (§6.6).

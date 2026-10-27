@@ -58,19 +58,19 @@ safer or more accurate.
 Every routed reply ends with exactly one line stating what was applied:
 
 ```text
-↳ prompt-router: <strategy> → <tier> · <model> · <effort> effort · <reason>
+↳ <strategy> → <tier> · <model> · <effort> · <reason>
 ```
 
 Example:
 
 ```text
-↳ prompt-router: balanced → smart · Opus 5.5 · medium effort · multi-file refactor
+↳ balanced → smart · Opus 5.5 · medium · multi-file refactor
 ```
 
 - `<model>` is the provider model actually used (for example `Sonnet 5.5` or
   `GPT-6.1 Terra`).
 - If the host could not apply the rule's effort and the agent's default was
-  used instead, write `<effort> effort (agent default)`.
+  used instead, write `<effort> (agent default)`.
 - Prefix the reason with `escalated:` or `fallback:` when that path was taken.
 
 ## Adding a strategy
