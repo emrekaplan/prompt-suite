@@ -39,6 +39,12 @@ or `high`.
 
 ## Install
 
+In Claude Code 2.1.275 or later:
+
+```text
+/plugin install prompt-router --marketplace emrekaplan/prompt_router
+```
+
 From a local checkout:
 
 ```bash
@@ -158,7 +164,8 @@ default, so select the router yourself:
 ## Development
 
 ```bash
-claude plugin validate --strict .
+claude plugin validate --strict .                           # marketplace
+claude plugin validate --strict .claude-plugin/plugin.json  # plugin
 ```
 
 CI runs the same check on every push and pull request.
