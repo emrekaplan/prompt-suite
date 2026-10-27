@@ -573,7 +573,9 @@ Checks:
 |---|---|---|---|
 | Subagent tool name for the router (`Agent`?) | | | |
 | Per-invocation `effort` reaches Claude tier agents | | | |
-| `$ARGUMENTS` placeholder in skills | | | |
+| `$ARGUMENTS` placeholder in skills | Works | 2026-10-27 | Confirmed in Claude Code skills docs; used by the M0 tier skills |
+| Skill `agent: prompt-router:tier-<tier>` resolves to the plugin agent | Works | 2026-10-27 | M0 live runs on Claude Code 2.1.311: eco → `claude-haiku-5-5`, balanced → `claude-sonnet-5-5`, smart → `claude-opus-5-5` (`modelUsage` in `-p --output-format json`) |
+| Tier agent `effort: medium` applied | Not observable in `-p` JSON output | 2026-10-27 | Re-check from the session transcript in M1 |
 | GPT-6.1 Sol effort levels | low / medium / high | 2026-10-27 | Confirmed by project owner |
 | Copilot per-invocation effort / approach taken | | | |
 | Copilot `plugin.json` location and fields | | | |
