@@ -393,7 +393,9 @@ All strategy files follow **[`docs/STRATEGY_FORMAT.md`](STRATEGY_FORMAT.md)**:
   **Effort** / **Reason**, using only tiers `eco` | `balanced` | `smart`
   and efforts `low` | `medium` | `high`.
 
-Write the three shipped files in full, following the format. Their intent:
+The three shipped files are **already written** in `strategies/` (`balanced.md`,
+`eco.md`, `smart.md`). Use them as-is and don't change their rules without the
+owner's approval. Summary:
 
 **`balanced.md`** (default). Objective: good quality at moderate cost; Sonnet
 for normal work.
@@ -495,8 +497,8 @@ Checks:
 - [ ] The same check for `balanced` (`claude-sonnet-5-5`) and `smart` (`claude-opus-5-5`)
 
 ### M1: router on every prompt
-Deliver: `settings.json`, `agents/router.md`, `skills/route`, and
-`strategies/{balanced,eco,smart}.md` in the shared format.
+Deliver: `settings.json`, `agents/router.md` and `skills/route`. The
+`strategies/{balanced,eco,smart}.md` files already exist; wire them in.
 
 Checks:
 - [ ] Each strategy file has the six required sections in order, and its ID
