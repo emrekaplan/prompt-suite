@@ -45,7 +45,7 @@ plain Markdown files in a shared format, so new ones can be added without code.
 | Output | One **routing line** at the end of every reply (§4), e.g. `↳ balanced → smart · Opus 5.5 · medium · multi-file refactor` |
 | Effort | Chosen **per rule** in the strategy (`low` / `medium` / `high`); tier agents carry a default |
 | Hosts | Claude Code; Copilot in VS Code **and** Copilot CLI |
-| Model + effort fields | `model:` and `effort:` in agent frontmatter — **same field names on both hosts** |
+| Model + effort fields | Claude: `model:` + `effort:`. Copilot: `model:` + `reasoningEffort:` (CLI) and `reasoning-effort:` (VS Code); both are set. Changed in M3: the docs don't list `effort:` for Copilot |
 | Copilot model names | Written exactly as given, e.g. `model: GPT-6.1 Sol` |
 
 ### Tier table (source of truth)
@@ -87,13 +87,18 @@ Claude Code (checked against code.claude.com docs):
 | Plugin subagents ignore `permissionMode`, `hooks`, `mcpServers` | Don't set them |
 | `claude plugin validate --strict <dir>` validates the plugin | CI / checks |
 
-Copilot (from the project owner; **VERIFY** in M3 against docs.github.com):
-- Custom agents are `*.agent.md` with `model:` and `effort:` frontmatter.
-- Agent Plugins 1.0 needs a `plugin.json`; agents/hooks/commands live under
-  `com.github.copilot/`; skills and MCP servers use standard locations, so
-  `skills/` can be shared with Claude Code.
-- **VERIFY:** whether a per-invocation effort can be passed when starting an
-  agent. If not, see §7.
+Copilot (checked in M3 against the github/docs and microsoft/vscode-docs
+sources, October 2026):
+- Custom agents are `*.agent.md` with `model:` frontmatter. Effort is
+  `reasoningEffort:` in Copilot CLI and `reasoning-effort:` in VS Code.
+- An Agent Plugins 1.0 root `plugin.json` (with the canonical `$schema`) takes
+  precedence over `.claude-plugin/plugin.json`. Agents then load only from
+  `com.github.copilot/agents/`, skills from `skills/`.
+- The CLI resolves model and effort as: explicit per-call value, then the
+  user's `subagents` setting, then the agent file, then the session. A model
+  or effort that can't be honored silently falls back to the session's value.
+- There is no setting that makes a plugin agent the default.
+- `${…}` placeholders are not substituted in agent or skill bodies.
 
 ---
 
@@ -306,9 +311,11 @@ Same bodies as §6.3 and §6.4, with:
 - `model:` set to the Copilot column of the tier table, written as-is
   (`GPT-6 Luna`, `GPT-6.1 Terra`, `GPT-6.1 Sol`);
 - `effort:` set to the same defaults as on Claude;
-- Claude-only fields removed if Copilot rejects them (`skills:`, and `tools:`
-  if its tool names differ). In that case, inline the `route` skill body into
-  `router.agent.md`.
+- `tools:` uses Copilot aliases (`read`, `search`, `agent`); the router lists
+  its tiers in `agents:`.
+- Built in M3: `router.agent.md` is `agents/router.md`'s procedure with
+  Copilot names, no `${…}` placeholders, and `(agent default)` handling. Its
+  `name` is `prompt-router`, so `--agent prompt-router` selects it.
 
 ### 6.6 Routing procedure (in `agents/router.md`) and `skills/route/SKILL.md`
 
@@ -481,15 +488,14 @@ same ID.
 
   Record which approach was taken in §11.
 - **VERIFY checklist** (record the answers in §11):
-  - [ ] location and required fields of the Copilot `plugin.json`
-  - [ ] `com.github.copilot/agents/` is picked up in VS Code and the CLI
-  - [ ] `model: GPT-6 Luna` / `GPT-6.1 Terra` / `GPT-6.1 Sol` resolve as written
-  - [ ] `effort:` (`low` / `medium` / `high`) is honored for Luna, Terra and Sol
-  - [ ] a per-invocation effort can be passed when starting an agent
-  - [ ] skills in `skills/` are discovered, and `${…}` substitution works (if not,
-        use relative paths such as `strategies/<id>.md` from the plugin root)
-  - [ ] how the router starts a tier agent (subagent or handoff)
-  - [ ] Copilot ignores `.claude-plugin/` and `agents/`
+  - [x] location and required fields of the Copilot `plugin.json` (docs + CLI)
+  - [x] `com.github.copilot/agents/` is the agent folder for Agent Plugins (docs only)
+  - [ ] `model: GPT-6 Luna` / `GPT-6.1 Terra` / `GPT-6.1 Sol` resolve as written (needs a live run)
+  - [x] effort field: not `effort:`; `reasoningEffort:` / `reasoning-effort:` (docs)
+  - [~] a per-invocation effort can be passed: the CLI docs list a per-call value; the `task` tool's parameter is unconfirmed
+  - [x] skills in `skills/` are discovered (CLI `skill list`); `${…}` is not substituted, so relative paths are used
+  - [x] the router starts a tier as a subagent via the `task` tool (docs)
+  - [x] Copilot ignores `.claude-plugin/` and `agents/` when the root manifest is Agent Plugins (docs + CLI version test)
 
 ---
 
@@ -608,10 +614,6 @@ Checks:
 | Skill `agent: prompt-router:tier-<tier>` resolves to the plugin agent | Works | 2026-10-27 | M0 live runs on Claude Code 2.1.311: eco → `claude-haiku-5-5`, balanced → `claude-sonnet-5-5`, smart → `claude-opus-5-5` (`modelUsage` in `-p --output-format json`) |
 | Tier agent `effort: medium` applied | Works | 2026-10-27 | Router passes `effort: medium` from the rules; seen in the transcripts |
 | GPT-6.1 Sol effort levels | low / medium / high | 2026-10-27 | Confirmed by project owner |
-| Copilot per-invocation effort / approach taken | | | |
-| Copilot `plugin.json` location and fields | | | |
-| Copilot always-on routing method | | | |
-| Copilot ignores Claude-only dirs | | | |
 | M1 20-prompt check (balanced) | 18/20 | 2026-10-27 | Misses: shell one-liner answered by the router instead of eco; "review for bugs and fix" sent to smart instead of balanced (over-routing). Trivial-answer strategy label fixed after the run |
 | M1 eco strategy | Works | 2026-10-27 | Installed plugin with `strategy: eco`: "validation and tests" went to eco |
 | M2 project strategy | Works | 2026-10-27 | `docs-heavy.md` in `.prompt-router/strategies/`: listed as `(project)`, selected, docs task → balanced high, rename → eco |
@@ -620,3 +622,10 @@ Checks:
 | M2 escalation | Once | 2026-10-27 | Forced `ESCALATE:` → eco then balanced (`escalated:` reason), no second escalation |
 | M2 balanced rule order | Fixed | 2026-10-27 | Renames went to balanced (rule 2 matched first). Swapped rules 2/3 in `balanced.md` and the built-in copy; renames → eco 2/2, code + tests → balanced 2/2 |
 | Strategy content reuse | Allowed | 2026-10-27 | After listing, all strategy files are in context; router reuses the content of the active one instead of re-reading |
+| Copilot `plugin.json` location and fields | Root, Agent Plugins 1.0 `$schema`; closed schema (no `userConfig`) | 2026-10-27 | CLI 1.0.104 `plugin list` shows the root manifest's version, not `.claude-plugin`'s |
+| Copilot effort field | `reasoningEffort` (CLI), `reasoning-effort` (VS Code) | 2026-10-27 | **Differs from the plan's `effort:`**. Both keys are set in every `.agent.md` |
+| Copilot per-invocation effort / approach taken | Per call if the tool takes it, else agent default | 2026-10-27 | Line shows `medium (agent default)` when the rule's effort couldn't be passed. No effort-variant agents |
+| Copilot always-on routing method | User selects the router | 2026-10-27 | No default-agent setting in CLI or VS Code docs. `--agent prompt-router` / agents dropdown |
+| Copilot ignores Claude-only dirs | Yes (docs) | 2026-10-27 | Agent Plugins manifest wins over `.claude-plugin/`; agents only from `com.github.copilot/agents/` |
+| Copilot skills discovered | Yes | 2026-10-27 | CLI `skill list`: balanced, eco, off, route, smart, strategy (no prefix) |
+| Copilot live routing (M3 check 2) | Not run | 2026-10-27 | This environment's GitHub token is repo-scoped and Copilot rejects it. Needs a run by the owner |

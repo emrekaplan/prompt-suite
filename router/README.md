@@ -1,12 +1,12 @@
 # Prompt Router
 
-A markdown-only plugin for **Claude Code** (GitHub Copilot support is planned)
-that routes every prompt to an **eco**, **balanced** or **smart** model tier
+A markdown-only plugin for **Claude Code** and **GitHub Copilot** (CLI and
+VS Code) that routes every prompt to an **eco**, **balanced** or **smart** model tier
 based on a pluggable Markdown strategy.
 
-> **Status: M2.** Every prompt is routed, strategies can be switched per
-> session, and projects can add their own. Copilot support arrives in M3. See
-> [`docs/PLAN.md`](docs/PLAN.md).
+> **Status: M3.** Claude Code is tested end to end. GitHub Copilot files are
+> built from the official docs and load in Copilot CLI, but routing on Copilot
+> has not been run live yet. See [`docs/PLAN.md`](docs/PLAN.md) §11.
 
 ## How it works
 
@@ -27,12 +27,12 @@ The line reads: strategy → tier · model · effort · reason.
 
 ## Tiers
 
-| Tier | Claude Code | Default effort |
-|---|---|---|
-| router | Haiku 5.5 | low |
-| eco | Haiku 5.5 | medium |
-| balanced | Sonnet 5.5 | medium |
-| smart | Opus 5.5 | medium |
+| Tier | Claude Code | GitHub Copilot | Default effort |
+|---|---|---|---|
+| router | Haiku 5.5 | GPT-6 Luna | low |
+| eco | Haiku 5.5 | GPT-6 Luna | medium |
+| balanced | Sonnet 5.5 | GPT-6.1 Terra | medium |
+| smart | Opus 5.5 | GPT-6.1 Sol | medium |
 
 Strategy rules pick the effort for each prompt, so a tier can also run at `low`
 or `high`.
@@ -121,6 +121,39 @@ the [shared strategy format](docs/STRATEGY_FORMAT.md).
 5. Select it with `/prompt-router:strategy <id>` or the `strategy` option.
 
 No code or plugin changes are needed.
+
+## GitHub Copilot
+
+The same folder is also a Copilot plugin: the root `plugin.json` (Agent Plugins
+1.0), agents in `com.github.copilot/agents/`, and the shared `skills/` and
+`strategies/`.
+
+**Install (Copilot CLI):**
+
+```bash
+copilot plugin install emrekaplan/prompt_router
+# or, from a local checkout:
+copilot --plugin-dir /path/to/prompt_router
+```
+
+In VS Code, install it as an agent plugin from the same repository.
+
+**Turn routing on.** Copilot has no setting that makes a plugin agent the
+default, so select the router yourself:
+
+- CLI: `copilot --agent prompt-router`, or `/agent` in a session.
+- VS Code: pick **prompt-router** in the agents dropdown.
+
+**Differences from Claude Code:**
+
+- Commands have no prefix: `/strategy [id]`, `/off`, `/eco`, `/balanced`,
+  `/smart`.
+- There is no `strategy` setting. The default is `balanced`; use
+  `/strategy <id>` to switch for the session.
+- If the delegation tool can't take a per-call effort, the tier runs at its
+  default and the line shows `medium (agent default)`.
+- If a model name in an agent file isn't available on your plan, Copilot
+  silently uses the session model instead. Check `/usage` after a first run.
 
 ## Development
 

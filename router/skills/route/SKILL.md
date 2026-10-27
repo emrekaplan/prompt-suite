@@ -5,5 +5,7 @@ user-invocable: false
 ---
 
 Read `${CLAUDE_PLUGIN_ROOT}/agents/router.md` and follow its routing procedure
-(everything after the front matter) for this request. That file is the single
-source of truth for routing.
+(everything after the front matter) for this request. On GitHub Copilot, where
+that path still shows a `${` placeholder, read
+`../../com.github.copilot/agents/router.agent.md` (relative to this file)
+instead.
