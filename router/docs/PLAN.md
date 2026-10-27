@@ -1,88 +1,109 @@
 # Prompt Router — Implementation Plan
 
-A plugin for **Claude Code** and **GitHub Copilot** that routes each prompt to the
-cheapest model/effort that can handle it (**eco mode**), or to a model picked by
-another user-chosen **strategy**.
+A **markdown-only** plugin for **Claude Code** and **GitHub Copilot** that routes
+each prompt to the cheapest model/effort that can handle it (**eco**), or to
+whatever another **strategy** says. Strategies are plain `.md` files, so adding
+one later means adding one file — no code, no build.
 
 ---
 
 ## 1. Goals / non-goals
 
 **Goals**
-- Pick a model tier + effort level per prompt based on a strategy.
-- Ship as a native plugin for both hosts from one repo and one shared core.
-- Be transparent: always show which tier was picked and why.
-- Zero network calls by default (local heuristics only).
+- Pick model tier + effort per prompt, driven by the active strategy.
+- 100% markdown: skills, agents, strategy files, manifests. No Node/Python.
+- New strategy = drop a `.md` file into `strategies/` (plugin or project).
+- Transparent: every routed answer states the tier and why.
 
 **Non-goals (v1)**
-- Proxying API traffic or holding API keys.
-- Replacing the host's own model picker or billing.
-- Rewriting the user's prompt.
+- Proxying API traffic, holding API keys, rewriting prompts.
+- Stateful features (cost tracking, budget caps, stats) — these need code; see §9.
 
 ---
 
-## 2. Key constraint: how routing can actually happen
+## 2. Building blocks (Claude Code, verified in docs)
 
-Neither host lets a plugin silently swap the *main session's* model per prompt.
-
-| Host | What a plugin can do | What it can't |
-|---|---|---|
-| Claude Code | `UserPromptSubmit` hook injects `additionalContext` or blocks; subagents and commands accept a `model` field | Hook can't set model/effort or rewrite the prompt (effort is read-only input) |
-| Copilot (VS Code / CLI / app) | Custom agents (`*.agent.md`) accept a `model` field; plugins bundle agents, skills, hooks | Per-prompt model switch from a hook — **unverified** |
-
-**So the design routes by delegation:**
-1. A prompt hook classifies the prompt and tells the main agent which tier to use.
-2. The main agent hands the work to a tier agent (`router-eco`, `router-balanced`,
-   `router-power`), each pinned to a model.
-3. Users can also bypass auto-routing with explicit commands (`/prompt-router:eco …`).
-
-Trade-off: delegation adds one orchestration step on the main model. For tiny
-prompts in eco mode, the hook can instead just tell the main agent to "answer
-briefly, no tools" — cheaper than spawning a subagent.
-
----
-
-## 3. Strategies
-
-| Strategy | Behavior |
+| Need | Markdown mechanism |
 |---|---|
-| `eco` (default) | Lowest tier that clears the complexity threshold; low effort |
-| `balanced` | Mid tier by default; escalate on high complexity |
-| `quality` | Top tier, high effort for anything non-trivial |
-| `fixed:<tier>` | Always one tier (useful for A/B and debugging) |
-| `budget` | `eco` once a daily token/cost estimate passes a user cap |
-| `custom` | User rules in `router.config.yaml` (regex/keyword → tier) |
-
-Strategy is set via plugin `userConfig` (Claude: picker in `/config`), env var
-`PROMPT_ROUTER_STRATEGY`, or `/prompt-router:strategy <name>` for the session.
-Precedence: session command > env var > project config > user config > default.
+| Run work on a cheaper/stronger model | Agent `.md` with `model:` (`haiku` / `sonnet` / `opus` / full ID) |
+| Lower/raise effort | Agent or skill `effort:` (`low`…`max`) |
+| Router logic | Skill `SKILL.md`; Claude auto-loads it when the request matches its `description` |
+| Explicit override | Skills are also `/prompt-router:<name>` commands |
+| Fork work to a tier | Skill `context: fork` + `agent: <tier agent>` |
+| Pick the active strategy | `userConfig.strategy` → substituted into skill text as `${user_config.strategy}` |
+| Find strategy files | `${CLAUDE_PLUGIN_ROOT}` substituted into skill text |
+| Always-on routing (opt-in) | Settings `"agent": "prompt-router:router"` makes the main thread a router agent |
 
 ---
 
-## 4. Architecture
+## 3. How routing works
 
 ```
-prompt ──► host hook ──► core/classify ──► core/policy(strategy) ──► decision
-                                                                       │
-             host adapter renders decision ◄──────────────────────────┘
-             (context text + chosen tier agent + status message)
+user prompt
+   │
+   ▼
+route skill (auto-loaded by description, or /prompt-router:route)
+   │ 1. read active strategy: ${user_config.strategy}  (default: eco)
+   │ 2. read strategies/<strategy>.md  (project dir first, then plugin)
+   │ 3. classify the prompt using that file's rules
+   ▼
+delegate to tier agent  ──►  tier-eco (haiku, low)
+                         ──►  tier-balanced (sonnet, medium)
+                         ──►  tier-power (opus, high)
+   │
+   ▼
+answer + one-line footer: "routed: eco → tier-eco (short factual question)"
 ```
 
-**Core (host-agnostic, pure functions)**
-- `classify(prompt, ctx) → { complexity: 0..1, signals[] }`
-  - Signals: length, code blocks, "refactor/design/debug/architecture" keywords,
-    multi-step language, number of files mentioned, question vs. task.
-- `decide(classification, strategy, config) → { tier, effort, reason }`
-- `tiers.yaml`: tier → model per host (e.g. eco → `haiku` / Copilot mini model).
-  Model IDs live only here, so model upgrades are a config change.
+**Two modes**
+- **Advisory (default):** the `route` skill is model-invoked. Simple, zero setup,
+  but Claude decides when to load it, so not every prompt is routed.
+- **Always-on (opt-in):** user sets `"agent": "prompt-router:router"` (or
+  `claude --agent prompt-router:router`). The main thread *becomes* a cheap
+  dispatcher (e.g. `haiku`) that answers trivial prompts itself and delegates
+  the rest. This is the strongest eco setup.
 
-**Adapters**
-- `adapters/claude/` — hook entry, agents, skills/commands, `plugin.json`.
-- `adapters/copilot/` — Agent Plugins `plugin.json`, `*.agent.md`, hooks.
+**Escape hatches:** `/prompt-router:eco <task>`, `/prompt-router:power <task>`,
+`/prompt-router:off`.
 
-**Runtime choice:** TypeScript → single bundled JS file, no deps.
-- Hook latency matters (runs on every prompt); Node starts fast and ships with
-  Copilot CLI. Python is the alternative if the target users lack Node.
+---
+
+## 4. Strategy file format
+
+`strategies/eco.md`:
+
+```markdown
+---
+name: eco
+description: Cheapest tier that can do the job; escalate only when needed.
+default-tier: eco
+---
+
+## Rules (first match wins)
+- Architecture, security review, multi-file refactor, unclear bug → power
+- Writing or changing code in one or two files → balanced
+- Questions, explanations, renames, formatting, small edits → eco
+
+## Escalation
+If the tier agent reports it is stuck or unsure, retry once on the next tier up.
+```
+
+Shipped strategies:
+
+| Strategy | Intent |
+|---|---|
+| `eco` | Cheapest viable tier, low effort |
+| `balanced` | `balanced` by default, escalate on hard tasks |
+| `quality` | `power` for anything non-trivial |
+| `fast` | Lowest latency: eco/low effort, no escalation |
+| `fixed-<tier>` | Always one tier (debugging, A/B) |
+
+**Adding a strategy:** copy a file, edit the rules, set `strategy` to its name.
+- Plugin-wide: `strategies/<name>.md`
+- Per project: `.prompt-router/strategies/<name>.md` (overrides plugin file of same name)
+
+`userConfig.strategy` is a free-text string (no fixed `options` list) so new
+strategy names work without editing `plugin.json`.
 
 ---
 
@@ -90,94 +111,77 @@ prompt ──► host hook ──► core/classify ──► core/policy(strateg
 
 ```
 prompt_router/
-├── core/                    # classify, decide, config loader (TS)
-│   └── test/                # unit tests + golden prompts
-├── config/
-│   ├── tiers.yaml
-│   └── router.config.example.yaml
-├── claude-plugin/
-│   ├── .claude-plugin/plugin.json
-│   ├── hooks/hooks.json     # UserPromptSubmit → dist/route.js
-│   ├── agents/              # router-eco.md, router-balanced.md, router-power.md
-│   ├── skills/              # eco, balanced, power, strategy, stats
-│   └── dist/route.js
-├── copilot-plugin/
-│   ├── plugin.json
-│   ├── com.github.copilot/  # agents/*.agent.md, hooks
-│   └── skills/              # shared skill content where formats match
-├── scripts/build.mjs        # bundles core into both plugins
+├── .claude-plugin/plugin.json      # name, userConfig.strategy
+├── skills/
+│   ├── route/SKILL.md              # auto router (reads strategy, delegates)
+│   ├── eco/SKILL.md                # /prompt-router:eco <task>   (context: fork, agent: tier-eco)
+│   ├── power/SKILL.md              # /prompt-router:power <task>
+│   ├── strategy/SKILL.md           # /prompt-router:strategy [name] — list/switch for this session
+│   └── off/SKILL.md                # stop routing for this session
+├── agents/
+│   ├── router.md                   # opt-in main-thread dispatcher
+│   ├── tier-eco.md                 # model: haiku,  effort: low
+│   ├── tier-balanced.md            # model: sonnet, effort: medium
+│   └── tier-power.md               # model: opus,   effort: high
+├── strategies/                     # eco.md, balanced.md, quality.md, fast.md, fixed-*.md
+├── copilot/                        # Copilot-specific agents + manifest (see §6)
+├── evals/                          # labeled prompts → expected tier
 └── docs/PLAN.md
 ```
 
----
-
-## 6. Claude Code adapter (details)
-
-- **Hook** `UserPromptSubmit` → `dist/route.js`:
-  - Reads prompt + `effort` from stdin JSON.
-  - Emits `hookSpecificOutput.additionalContext`, e.g.
-    `"[prompt-router] strategy=eco tier=eco reason=short factual question → delegate to prompt-router:router-eco"`.
-  - Emits `systemMessage` so the user sees the decision.
-  - Must finish in < 100 ms; on any error exit 0 with no output (fail open).
-- **Agents**: `router-eco` (`model: haiku`), `router-balanced` (`model: sonnet`),
-  `router-power` (`model: opus`).
-- **Skills/commands**: `/prompt-router:eco <task>`, `:power`, `:strategy`, `:stats`, `:off`.
-- **userConfig**: `strategy` (with `options`), `daily_budget`, `show_decisions`.
-- **State**: decisions log as JSONL in `${CLAUDE_PLUGIN_DATA}`.
-- **Escape hatch**: a prompt prefix like `!power` or `!noroute` overrides per prompt.
-
-## 7. Copilot adapter (details — verify before building)
-
-- Agent Plugins 1.0 `plugin.json`; agents/hooks under `com.github.copilot/`;
-  skills + MCP in standard locations (shared with Claude where possible).
-- Tier agents as `router-eco.agent.md` etc. with `model:` frontmatter.
-- Prompt hook if the host exposes one with context injection; otherwise rely on
-  an always-on instructions file + explicit `/agent router-eco` usage.
-- **Spike first (M2 day 1):** confirm hook events, whether hooks can inject
-  context, and model names available per Copilot plan.
+Model names live only in the three `tier-*.md` agents — a model upgrade is a
+one-line edit.
 
 ---
 
-## 8. Milestones
+## 6. Copilot (verify in a spike before building)
+
+- Shared: `strategies/*.md` and `skills/*/SKILL.md` bodies (Agent Skills format
+  is read by both hosts).
+- Copilot-specific: tier agents as `*.agent.md` with Copilot model names, and
+  the Copilot Agent Plugins `plugin.json`.
+- Claude-only skill fields (`context`, `agent`, `effort`) are expected to be
+  ignored by Copilot → on Copilot the router names the tier agent to use
+  (`/agent tier-eco`) instead of forking.
+- **Spike checklist:** skill auto-loading, `model:` on `.agent.md`, effort
+  support, plugin manifest layout, whether `${…}` substitution exists.
+
+---
+
+## 7. Milestones
 
 | # | Deliverable | Exit criteria |
 |---|---|---|
-| M0 | Scaffold, build script, CI (lint, tests, `claude plugin validate --strict`) | CI green on empty plugins |
-| M1 | Core classifier + policy, golden set of ~100 labeled prompts | ≥ 85% tier agreement on golden set |
-| M2 | Claude adapter: hook, 3 agents, commands, userConfig | Installs via `--plugin-dir`; routes end-to-end |
-| M3 | Copilot spike + adapter | Same flows work in VS Code + Copilot CLI |
-| M4 | `budget` + `custom` strategies, `/stats` with estimated savings | Stats match log; budget switch tested |
-| M5 | Optional LLM classifier (cheap model) behind a flag; marketplace publish | Opt-in only; docs + changelog |
+| M0 | Manifest, 3 tier agents, `eco`/`power` skills | `claude plugin validate --strict` passes; `/prompt-router:eco` runs on haiku |
+| M1 | `route` skill + `eco`/`balanced`/`quality` strategy files | Auto-routing works on 20 hand-picked prompts |
+| M2 | Project-level strategies, `strategy`/`off` skills, `router` agent (always-on) | Custom strategy file picked up with no plugin edit |
+| M3 | Copilot spike + `copilot/` adapter | Same strategies work in VS Code + Copilot CLI |
+| M4 | Evals (~100 labeled prompts), docs, marketplace entry | ≥ 85% tier agreement; low under-routing |
 
 ---
 
-## 9. Testing
+## 8. Testing (still no app code)
 
-- **Unit**: classifier signals, policy table per strategy, config precedence.
-- **Golden set**: labeled prompts → expected tier; track agreement + "under-routing"
-  rate (hard prompt sent to eco) separately — under-routing hurts more than over.
-- **Contract**: hook stdin/stdout fixtures for each host.
-- **E2E**: Claude plugin evals / headless run with `-p`; manual Copilot checklist.
-- **Perf**: hook p95 < 100 ms.
+- `claude plugin validate --strict` in CI (GitHub Actions only runs the CLI).
+- Plugin evals in `evals/`: prompt → expected tier; track under-routing
+  (hard prompt sent to eco) separately — it hurts more than over-routing.
+- Manual checklist for Copilot surfaces.
 
 ---
 
-## 10. Risks & mitigations
+## 9. Trade-offs of markdown-only
 
-| Risk | Mitigation |
-|---|---|
-| Eco tier fails a hard task | Escalate on failure signal (agent reports "needs more capability") → next tier; under-routing metric in tests |
-| Main model ignores routing hint | Strong, short context wording; measure follow rate in evals |
-| Delegation overhead erases savings | Skip delegation for trivial prompts; measure net tokens |
-| Host APIs change (model names, hook fields) | All IDs in `tiers.yaml`; contract tests pin hook I/O |
-| Copilot hook capability differs | M3 spike before committing to design |
-| Privacy | No network, no prompt text in logs by default (log hashes + signals only) |
+| Lost vs. a code hook | Impact | Mitigation |
+|---|---|---|
+| Guaranteed routing on *every* prompt | Advisory mode can skip prompts | Opt-in `router` main agent |
+| Free classification (no LLM tokens) | The main/dispatcher model spends a few tokens classifying | Dispatcher runs on `haiku`; strategy rules kept short |
+| State (budget caps, savings stats) | No `budget` strategy, no `/stats` | Optional add-on later; core stays md-only |
+| Deterministic decisions | Classification is LLM judgment | Clear first-match rules + evals |
 
 ---
 
-## 11. Open questions
+## 10. Open questions
 
-1. Primary runtime: Node (recommended) or Python?
+1. Default mode: advisory skill only, or ship `router` as the main agent by default?
 2. Default strategy: `eco` or `balanced`?
-3. Should eco also lower effort in Claude (agent-level effort) — confirm support.
-4. Which Copilot surfaces are must-have for v1: VS Code, CLI, or both?
+3. Copilot v1 targets: VS Code, CLI, or both?
