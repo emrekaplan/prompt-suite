@@ -36,14 +36,15 @@ one later means adding one file — no code, no build.
 
 | Tier | Claude Code | Effort | Copilot | Copilot effort |
 |---|---|---|---|---|
-| `router` | Haiku 5.5 (`claude-haiku-5-5`) | low | GPT-6-Luna | low* |
-| `eco` | Haiku 5.5 (`claude-haiku-5-5`) | medium | GPT-6-Luna | medium* |
-| `balanced` | Sonnet 5.5 (`claude-sonnet-5-5`) | medium | GPT-6-Terra | medium |
-| `smart` | Opus 5.5 (`claude-opus-5-5`) | medium | GPT-6-Terra | high |
+| `router` | Haiku 5.5 (`claude-haiku-5-5`) | low | GPT-6 Luna | low |
+| `eco` | Haiku 5.5 (`claude-haiku-5-5`) | medium | GPT-6 Luna | medium |
+| `balanced` | Sonnet 5.5 (`claude-sonnet-5-5`) | medium | GPT-6.1 Terra | medium |
+| `smart` | Opus 5.5 (`claude-opus-5-5`) | medium | GPT-6.1 Terra | high |
 
-On Copilot, `balanced` and `smart` share GPT-6-Terra (effort: low / medium /
-high) and are separated by effort: `medium` vs. `high`.
-\* Luna effort support not yet confirmed; if absent, both run Luna's default.
+Copilot effort levels: GPT-6 Luna and GPT-6.1 Terra both support low / medium /
+high. On Copilot, `balanced` and `smart` share GPT-6.1 Terra and are separated by
+effort (`medium` vs. `high`). GPT-6.1 Sol is also available; its role is an open
+question (§11).
 
 ---
 
@@ -163,7 +164,7 @@ prompt_router/
 │   ├── tier-balanced.md            # model: claude-sonnet-5-5, effort: medium
 │   └── tier-smart.md               # model: claude-opus-5-5,   effort: medium
 ├── strategies/                     # balanced.md, eco.md, smart.md
-├── copilot/                        # Copilot agents (GPT-6-Luna / GPT-6-Terra) + manifest
+├── copilot/                        # Copilot agents (GPT-6 Luna / GPT-6.1 Terra) + manifest
 ├── evals/                          # labeled prompts → expected tier
 └── docs/PLAN.md
 ```
@@ -177,8 +178,8 @@ alias change can't silently move a tier) — a model upgrade is a one-line edit.
 
 - **Shared:** `strategies/*.md` and `skills/*/SKILL.md` bodies (Agent Skills
   format is read by both hosts).
-- **Copilot agents** (`*.agent.md`): `router` and `tier-eco` → `GPT-6-Luna`;
-  `tier-balanced` → `GPT-6-Terra` medium; `tier-smart` → `GPT-6-Terra` high.
+- **Copilot agents** (`*.agent.md`): `router` and `tier-eco` → `GPT-6 Luna`;
+  `tier-balanced` → `GPT-6.1 Terra` medium; `tier-smart` → `GPT-6.1 Terra` high.
 - **balanced vs. smart on Terra:** same model, separated by the router's
   difficulty call and Terra's effort setting (`medium` vs. `high`).
 - **Every-prompt routing:** no known equivalent of Claude's plugin `agent`
@@ -188,8 +189,8 @@ alias change can't silently move a tier) — a model upgrade is a one-line edit.
 - Claude-only skill fields (`context`, `agent`, `effort`) are expected to be
   ignored by Copilot → the router names the tier agent to use instead of forking.
 - **Spike checklist (VS Code and CLI):** default/always-on agent, skill
-  auto-loading, `model:` values for GPT-6-Luna / GPT-6-Terra, how Terra effort
-  is set in an agent file, Luna effort support, plugin manifest layout, `${…}` substitution.
+  auto-loading, `model:` values for GPT-6 Luna / GPT-6.1 Terra, how effort is set
+  in a Copilot agent file, plugin manifest layout, `${…}` substitution.
 
 ---
 
@@ -230,5 +231,7 @@ alias change can't silently move a tier) — a model upgrade is a one-line edit.
 
 ## 11. Open questions
 
-1. Copilot: exact `model:` strings for GPT-6-Luna / GPT-6-Terra, the agent-file
-   field for Terra effort, and whether Luna has effort levels — confirm in M3.
+1. **GPT-6.1 Sol:** which tier should use it, if any (e.g. replace Terra-high
+   for `smart`)?
+2. Copilot: the exact `model:` string format for "GPT-6 Luna" / "GPT-6.1 Terra"
+   in an agent file, and the field that sets effort — confirm in M3.
