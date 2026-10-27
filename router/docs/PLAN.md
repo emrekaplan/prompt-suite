@@ -62,8 +62,8 @@ plain Markdown files in a shared format, so new ones can be added without code.
   smart at medium. Rules may still pick `low` or `high` for a given prompt.
 - Use the full Claude model IDs above, not aliases, so a change to an alias
   can't silently move a tier.
-- Model IDs appear only in the agent files and in the route skill's display
-  table (§6.6). Strategy files never name a model; they name a tier.
+- Model IDs appear only in the agent files (including the router's display
+  table, §6.6). Strategy files never name a model; they name a tier.
 - GPT-6 Luna, GPT-6.1 Terra and GPT-6.1 Sol all support effort `low` /
   `medium` / `high`.
 
@@ -144,7 +144,7 @@ Examples:
 ↳ balanced → balanced · GPT-6.1 Terra · medium (agent default) · fallback: no rule matched
 ```
 
-- `<model>` is the display name from the route skill's table (§6.6).
+- `<model>` is the display name from the table in `agents/router.md` (§6.6).
 - `(agent default)` marks a run where the rule's effort could not be passed
   and the agent's default was used instead (Copilot fallback, §7).
 - `escalated:` / `fallback:` prefixes on the reason show which path was taken.
@@ -249,7 +249,7 @@ prompt_router/                         # plugin root for both hosts
 { "agent": "prompt-router:router" }
 ```
 
-### 6.3 `agents/router.md`
+### 6.3 `agents/router.md`: the router and the routing procedure
 
 ```markdown
 ---
@@ -257,19 +257,19 @@ name: router
 description: Prompt Router dispatcher. Answers trivial questions itself and delegates all other work to the eco, balanced or smart tier agent chosen by the active strategy.
 model: claude-haiku-5-5
 effort: low
-tools: Read, Glob, Agent
-skills: route
+tools: Read, Glob, Agent(prompt-router:tier-eco, prompt-router:tier-balanced, prompt-router:tier-smart)
 ---
 
-You are the Prompt Router. For every user message, follow the `route` skill
-exactly. You never edit files or run commands yourself: either answer a trivial
-question directly, or delegate to one tier agent and return its answer.
+<numbered routing procedure: see §6.6>
 ```
 
-- `tools`: read-only access to strategy files, plus the tool that starts
-  subagents. **VERIFY** that tool's exact name (currently `Agent`).
-- `skills: route` preloads the routing procedure. Keep all routing logic in the
-  skill, not here.
+- **The routing procedure lives in this file's body**, which becomes the main
+  thread's system prompt. M1 testing showed that `skills:` preloading does not
+  apply when an agent runs as the main thread, so the procedure can't live
+  only in a skill.
+- `Agent(...)` limits the router to the three tier agents.
+- The router must call `Agent` with `run_in_background: false`; otherwise the
+  tier runs in the background and the router answers before it finishes.
 
 ### 6.4 `agents/tier-*.md` (three files)
 
@@ -310,7 +310,7 @@ Same bodies as §6.3 and §6.4, with:
   if its tool names differ). In that case, inline the `route` skill body into
   `router.agent.md`.
 
-### 6.6 `skills/route/SKILL.md`: routing procedure (single source of truth)
+### 6.6 Routing procedure (in `agents/router.md`) and `skills/route/SKILL.md`
 
 ```markdown
 ---
@@ -320,14 +320,22 @@ user-invocable: false
 ---
 ```
 
-The body must spell out, as numbered steps, everything in §4:
+`skills/route/SKILL.md` is only a pointer for when the router is not the main
+agent: it tells Claude to read `${CLAUDE_PLUGIN_ROOT}/agents/router.md` and
+follow its procedure. The router body must spell out, as numbered steps,
+everything in §4:
 1. Check for a session override (`/prompt-router:strategy`, `/prompt-router:off`)
    earlier in this conversation.
 2. Trivial check, using the exact definition from §4.
-3. Resolve the strategy ID: override, else `${user_config.strategy}`, else `balanced`.
+3. Resolve the strategy ID: override, else the configured strategy (shown on
+   its own line as ``Configured strategy: `${user_config.strategy}` ``), else
+   `balanced` if that value is blank or still starts with `${`. The small router
+   model misread a compact one-line version of this step in testing.
 4. Load `.prompt-router/strategies/<id>.md` in the project, else
-   `${CLAUDE_PLUGIN_ROOT}/strategies/<id>.md`, else `balanced` plus a one-time
-   notice.
+   `${CLAUDE_PLUGIN_ROOT}/strategies/<id>.md`. If neither can be read (missing
+   or permission denied), use the built-in copy of the `balanced` rules in the
+   router body and give a one-time notice. The built-in copy must match
+   `strategies/balanced.md`; an M4 check enforces this.
 5. Read `## Decision rules`, take the **first** matching rule, and use its
    **Model tier**, **Effort** and **Reason**. If no rule clearly matches, apply
    `## Escalation and fallback`. Never invent a tier or effort value.
@@ -474,9 +482,12 @@ same ID.
 
 - **No code.** Only `.md`, `.json` and the CI workflow YAML.
 - Strategy files never name a model: tiers and efforts only.
-- Model IDs live only in agent files and the route skill's display table.
+- Model IDs live only in agent files (the router's display table included).
 - Do not set `permissionMode`, `hooks` or `mcpServers` on plugin agents.
-- Keep the router's and the `route` skill's text short and procedural.
+- Keep the router's text short and procedural.
+- Reading a strategy from the plugin folder is outside the project, so Claude
+  Code asks for permission the first time. Document the allow rule in the README
+  (§README "Permissions"); never try to bypass it.
 - When a **VERIFY** item fails, don't improvise silently: write down what you
   found in §11, choose the smallest working alternative, and flag it in the PR.
 - One milestone per PR, unless a milestone is trivially small.
@@ -546,7 +557,8 @@ Checks:
 - [ ] At least 85% tier agreement, and at least 80% tier-plus-effort agreement
 - [ ] Under-routing (a prompt sent lower than its label) is at most 5%. It is
       tracked separately because it hurts more than over-routing.
-- [ ] The route skill's display table matches the agent files' `model:` values
+- [ ] The router's display table matches the tier agents' `model:` values, and
+      its built-in `balanced` rules match `strategies/balanced.md`
 - [ ] The eval format follows the Claude Code plugin evals docs
       (`code.claude.com/docs/en/plugin-evals`)
 
@@ -571,11 +583,15 @@ Checks:
 
 | Item | Result | Date | Notes |
 |---|---|---|---|
-| Subagent tool name for the router (`Agent`?) | | | |
-| Per-invocation `effort` reaches Claude tier agents | | | |
+| Subagent tool name for the router (`Agent`?) | `Agent` | 2026-10-27 | Docs + M1 runs; `Agent(prompt-router:tier-…)` allowlist works for the main-thread router |
+| `skills:` preload for a main-thread agent | Not applied | 2026-10-27 | Neither `route` nor `prompt-router:route` was injected; procedure moved into `agents/router.md` |
+| `Agent` default runs in background | Yes | 2026-10-27 | Router passes `run_in_background: false` |
+| `${user_config.strategy}` / `${CLAUDE_PLUGIN_ROOT}` in agent body | Substituted | 2026-10-27 | `user_config` only for an installed plugin; `--plugin-dir` leaves the placeholder, so the router falls back to `balanced` |
+| Reading plugin strategy files | Needs permission | 2026-10-27 | Outside the project; one-time prompt interactively, denied in `-p`. README documents `Read(~/.claude/plugins/**)` |
+| Per-invocation `effort` reaches Claude tier agents | Works | 2026-10-27 | Test strategy rule `high` → subagent transcript records `effort: high` |
 | `$ARGUMENTS` placeholder in skills | Works | 2026-10-27 | Confirmed in Claude Code skills docs; used by the M0 tier skills |
 | Skill `agent: prompt-router:tier-<tier>` resolves to the plugin agent | Works | 2026-10-27 | M0 live runs on Claude Code 2.1.311: eco → `claude-haiku-5-5`, balanced → `claude-sonnet-5-5`, smart → `claude-opus-5-5` (`modelUsage` in `-p --output-format json`) |
-| Tier agent `effort: medium` applied | Not observable in `-p` JSON output | 2026-10-27 | Re-check from the session transcript in M1 |
+| Tier agent `effort: medium` applied | Works | 2026-10-27 | Router passes `effort: medium` from the rules; seen in the transcripts |
 | GPT-6.1 Sol effort levels | low / medium / high | 2026-10-27 | Confirmed by project owner |
 | Copilot per-invocation effort / approach taken | | | |
 | Copilot `plugin.json` location and fields | | | |
