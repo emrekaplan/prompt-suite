@@ -4,8 +4,9 @@ A markdown-only plugin for **Claude Code** (GitHub Copilot support is planned)
 that routes every prompt to an **eco**, **balanced** or **smart** model tier
 based on a pluggable Markdown strategy.
 
-> **Status: M1.** Every prompt is routed. Session commands and project
-> strategies arrive in M2. See [`docs/PLAN.md`](docs/PLAN.md).
+> **Status: M2.** Every prompt is routed, strategies can be switched per
+> session, and projects can add their own. Copilot support arrives in M3. See
+> [`docs/PLAN.md`](docs/PLAN.md).
 
 ## How it works
 
@@ -57,13 +58,23 @@ for all, add this to `~/.claude/settings.json`:
 { "permissions": { "allow": ["Read(~/.claude/plugins/**)"] } }
 ```
 
-If the router can't read a strategy file, it uses its built-in copy of the
-`balanced` rules and says so once.
+If the router can't read a strategy file (missing, or permission denied), it
+uses its built-in copy of the `balanced` rules and says so once:
+`Strategy <id> not found; using balanced.`
 
 ## Choosing a strategy
 
-Set the plugin's `strategy` option to `balanced` (default), `eco` or `smart`,
-using `/plugin configure` in Claude Code.
+Set the plugin's `strategy` option to `balanced` (default), `eco`, `smart` or
+any strategy you added, using `/plugin configure` in Claude Code.
+
+To switch for the current session only:
+
+```text
+/prompt-router:strategy            # list strategies, mark the active one
+/prompt-router:strategy eco        # use eco for the rest of this session
+```
+
+An unknown ID is rejected and the current strategy stays active.
 
 | Strategy | Routing |
 |---|---|
@@ -83,14 +94,33 @@ Skip routing for a single task:
 
 ## Turning it off
 
-- For one session: `claude --agent <another agent>`.
+- For the rest of this session: `/prompt-router:off`. Everything then goes to
+  the balanced tier, and the routing line reads
+  `↳ off → balanced · Sonnet 5.5 · medium · routing off`.
+  `/prompt-router:strategy <id>` turns routing back on.
+- For a whole session: `claude --agent <another agent>`.
 - Entirely: disable the plugin.
 
 ## Strategies
 
 Strategies are plain Markdown files in [`strategies/`](strategies/), written in
-the [shared strategy format](docs/STRATEGY_FORMAT.md). Adding your own strategy
-files arrives in M2.
+the [shared strategy format](docs/STRATEGY_FORMAT.md).
+
+## Adding a strategy
+
+1. Copy an existing strategy file, e.g. `strategies/balanced.md`.
+2. Pick a unique, lowercase kebab-case ID and use it as the filename and the
+   **ID** in `## Metadata` (e.g. `docs-heavy` → `docs-heavy.md`).
+3. Write its objective and decision rules. Rules are checked in order and the
+   first match wins, so put specific rules before general ones.
+4. Save it in one of two places:
+   - `.prompt-router/strategies/` in your project (only that project), or
+   - `strategies/` in the plugin (everywhere).
+
+   A project file overrides a plugin file with the same ID.
+5. Select it with `/prompt-router:strategy <id>` or the `strategy` option.
+
+No code or plugin changes are needed.
 
 ## Development
 

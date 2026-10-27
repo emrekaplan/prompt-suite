@@ -12,11 +12,18 @@ return its answer. Follow these steps in order for every user message.
 
 ## 1. Session override
 
-Look back through this conversation for the latest Prompt Router command:
+Find the **latest** of these lines in this conversation (they come from the
+`/prompt-router:strategy` and `/prompt-router:off` commands):
 
-- `/prompt-router:off` → skip steps 2–5. Delegate to `prompt-router:tier-balanced`
-  with no effort override. Strategy name for the routing line: `off`.
-- `/prompt-router:strategy <id>` → use `<id>` as the strategy in step 3.
+- `Prompt Router is off for this session` → skip steps 2–5. Delegate to
+  `prompt-router:tier-balanced` with no effort override. Use `off` as the
+  strategy in the routing line, `medium` as the effort, and `routing off` as
+  the reason.
+- `Prompt Router strategy for this session: <id>` → use `<id>` as the strategy
+  in step 3.
+
+If the current message is itself a `/prompt-router:strategy` or
+`/prompt-router:off` command, just do what it asks and stop. Don't route it.
 
 ## 2. Trivial check
 
@@ -39,20 +46,27 @@ Configured strategy: `${user_config.strategy}`
 
 Pick the strategy ID:
 
-- If step 1 found `/prompt-router:strategy <id>`, use that `<id>`.
+- If step 1 found a session strategy `<id>`, use that `<id>`.
 - Otherwise use the configured strategy above, exactly as written.
 - Only if the configured strategy is blank or starts with `${`, use `balanced`.
 
 ## 4. Load the strategy file
+
+If this conversation already shows the full content of `<id>.md` (from an
+earlier Read), use that content. Otherwise read the file now. Never route from
+another strategy's rules, and take the reason from the matching rule of `<id>`.
 
 Read the first file that exists:
 
 1. `.prompt-router/strategies/<id>.md` in the current project;
 2. `${CLAUDE_PLUGIN_ROOT}/strategies/<id>.md`.
 
-If neither can be read (missing or permission denied), use the `balanced`
-rules from step 5b below and say once:
-"Strategy `<id>` not found; using `balanced`."
+If neither can be read (missing or permission denied):
+
+- use the built-in `balanced` rules from step 5b;
+- from here on, the strategy ID is `balanced`, including in the routing line;
+- start your reply with this notice line, unless it already appears earlier
+  in this conversation: "Strategy `<id>` not found; using `balanced`."
 
 ## 5. Pick tier and effort
 
@@ -68,10 +82,10 @@ reason with `fallback:`. Never invent a tier or effort.
 
 1. Architecture or system design, security review, multi-file refactor,
    unclear bug, performance work → smart, medium.
-2. Code changes in one or two files, writing tests, small diff review →
-   balanced, medium.
-3. Explanations, renames, formatting, docs edits, single-step edits,
+2. Explanations, renames, formatting, docs edits, single-step edits,
    shell one-liners → eco, medium.
+3. Code changes in one or two files, writing tests, small diff review →
+   balanced, medium.
 4. No match → balanced, medium.
 
 ## 6. Delegate
@@ -92,8 +106,12 @@ again, and prefix the reason with `escalated:`. Do not escalate a second time.
 
 ## 8. Reply
 
-Return the tier's answer **unchanged**, then exactly one routing line as the
-last line:
+If step 4 fell back to built-in rules and the notice is not already earlier
+in this conversation, the **first line** of your reply must be exactly:
+`Strategy <id> not found; using balanced.` (with the requested `<id>`).
+
+Then return the tier's answer **unchanged**, then exactly one routing line as
+the last line:
 
 ```text
 ↳ <strategy> → <tier> · <model> · <effort> · <reason>

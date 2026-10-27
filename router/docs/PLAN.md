@@ -324,8 +324,12 @@ user-invocable: false
 agent: it tells Claude to read `${CLAUDE_PLUGIN_ROOT}/agents/router.md` and
 follow its procedure. The router body must spell out, as numbered steps,
 everything in §4:
-1. Check for a session override (`/prompt-router:strategy`, `/prompt-router:off`)
-   earlier in this conversation.
+1. Check for a session override: find the **latest** marker line in this
+   conversation, either `Prompt Router strategy for this session: <id>` or
+   `Prompt Router is off for this session` (printed by the commands in §6.8).
+   Off → delegate to balanced with no effort override; the routing line reads
+   `↳ off → balanced · <model> · medium · routing off`. If the current message
+   is itself one of those commands, do it and don't route.
 2. Trivial check, using the exact definition from §4.
 3. Resolve the strategy ID: override, else the configured strategy (shown on
    its own line as ``Configured strategy: `${user_config.strategy}` ``), else
@@ -334,7 +338,11 @@ everything in §4:
 4. Load `.prompt-router/strategies/<id>.md` in the project, else
    `${CLAUDE_PLUGIN_ROOT}/strategies/<id>.md`. If neither can be read (missing
    or permission denied), use the built-in copy of the `balanced` rules in the
-   router body and give a one-time notice. The built-in copy must match
+   router body, use `balanced` as the strategy ID (also in the routing line),
+   and make the first line of the reply `Strategy <id> not found; using
+   balanced.` unless it is already earlier in the conversation. If the file's
+   content is already in the conversation from an earlier Read, the router
+   may reuse it. The built-in copy must match
    `strategies/balanced.md`; an M4 check enforces this.
 5. Read `## Decision rules`, take the **first** matching rule, and use its
    **Model tier**, **Effort** and **Reason**. If no rule clearly matches, apply
@@ -382,12 +390,16 @@ Code skills docs.
 ### 6.8 `skills/strategy/SKILL.md` and `skills/off/SKILL.md`
 
 - Both use `disable-model-invocation: true`, so only the user can run them.
+- Session state is a **marker line** in the conversation; the router (§6.6
+  step 1) uses the latest one. No files are written.
 - `strategy`: with an argument, confirm that `<id>.md` exists (project, then
-  plugin), then declare: "Prompt Router strategy for this session: `<id>`."
-  Without an argument, list the strategies from both locations, each with the
-  **Description** from its `## Metadata`, and mark the active one.
-- `off`: declare "Prompt Router is off for this session: everything goes to the
-  balanced tier."
+  plugin); if so, end with exactly `Prompt Router strategy for this session: <id>`.
+  If not, say it wasn't found, list the IDs, and print no marker, so the
+  current strategy stays. Without an argument, list
+  `<id> — <Description> (project|plugin)` from both locations and mark the
+  active one.
+- `off`: end with exactly `Prompt Router is off for this session`.
+- Neither adds a routing line or delegates.
 
 ### 6.9 Strategy files: `strategies/<id>.md`
 
@@ -411,8 +423,11 @@ for normal work.
 | # | When | Tier | Effort |
 |---|---|---|---|
 | 1 | Architecture or system design, security review, multi-file refactor, unclear bug or root-cause hunt, performance work | smart | medium |
-| 2 | Writing or changing code in one or two files, writing tests, reviewing a small diff | balanced | medium |
-| 3 | Explanations, renames, formatting, docs or comment edits, simple single-step edits, shell one-liners | eco | medium |
+| 2 | Explanations, renames, formatting, docs or comment edits, simple single-step edits, shell one-liners | eco | medium |
+| 3 | Writing or changing code in one or two files, writing tests, reviewing a small diff | balanced | medium |
+
+Rules 2 and 3 were swapped in M2 (version 2): a rename also matches "changing
+code in one file", so with first-match the eco rule was never reached.
 
 Fallback: balanced at medium. Escalation: one step up a tier at the same effort.
 
@@ -531,12 +546,12 @@ Deliver: `skills/strategy`, `skills/off`, project-level strategy lookup, and a
 README section on adding a strategy.
 
 Checks:
-- [ ] A new `.prompt-router/strategies/docs-heavy.md` in a test project, written
+- [x] A new `.prompt-router/strategies/docs-heavy.md` in a test project, written
       in the shared format, is listed by `/prompt-router:strategy` and used after
       selecting it, with no plugin edit
-- [ ] An unknown strategy ID falls back to `balanced` with a one-time notice
-- [ ] `/prompt-router:off` sends everything to balanced; `/prompt-router:strategy eco` re-enables routing
-- [ ] An eco task that replies `ESCALATE:` is re-run per the strategy's
+- [x] An unknown strategy ID falls back to `balanced` with a one-time notice
+- [x] `/prompt-router:off` sends everything to balanced; `/prompt-router:strategy eco` re-enables routing
+- [x] An eco task that replies `ESCALATE:` is re-run per the strategy's
       escalation section, and only once
 
 ### M3: Copilot (VS Code and CLI)
@@ -599,3 +614,9 @@ Checks:
 | Copilot ignores Claude-only dirs | | | |
 | M1 20-prompt check (balanced) | 18/20 | 2026-10-27 | Misses: shell one-liner answered by the router instead of eco; "review for bugs and fix" sent to smart instead of balanced (over-routing). Trivial-answer strategy label fixed after the run |
 | M1 eco strategy | Works | 2026-10-27 | Installed plugin with `strategy: eco`: "validation and tests" went to eco |
+| M2 project strategy | Works | 2026-10-27 | `docs-heavy.md` in `.prompt-router/strategies/`: listed as `(project)`, selected, docs task → balanced high, rename → eco |
+| M2 session commands | Work | 2026-10-27 | Unknown `nope` rejected with no marker; `off` → `↳ off → balanced · … · routing off`; `strategy eco` re-enables routing; `strategy smart` → simple asks go to balanced |
+| M2 unknown configured strategy | Works | 2026-10-27 | Installed with `strategy: nope`: balanced rules, line shows `balanced`, notice first line 3/3 after making it an explicit step-8 rule (was 0/1, then 1/2) |
+| M2 escalation | Once | 2026-10-27 | Forced `ESCALATE:` → eco then balanced (`escalated:` reason), no second escalation |
+| M2 balanced rule order | Fixed | 2026-10-27 | Renames went to balanced (rule 2 matched first). Swapped rules 2/3 in `balanced.md` and the built-in copy; renames → eco 2/2, code + tests → balanced 2/2 |
+| Strategy content reuse | Allowed | 2026-10-27 | After listing, all strategy files are in context; router reuses the content of the active one instead of re-reading |

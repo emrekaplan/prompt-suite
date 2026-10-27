@@ -4,7 +4,7 @@
 
 - **ID:** balanced
 - **Description:** Good quality at moderate cost: Sonnet for normal work, Haiku for simple asks, Opus for hard tasks.
-- **Version:** 1
+- **Version:** 2
 
 ## Objective
 
@@ -18,14 +18,14 @@ reasoning. Trades some cost for reliable quality on normal work.
    - **Model tier:** smart
    - **Effort:** medium
    - **Reason:** Needs deep or cross-cutting reasoning that the mid tier may miss.
-2. **When:** Writing or changing code in one or two files, writing tests, or reviewing a small diff.
-   - **Model tier:** balanced
-   - **Effort:** medium
-   - **Reason:** Normal, well-scoped coding work.
-3. **When:** Explanations, renames, formatting, docs or comment edits, simple single-step edits, or shell one-liners.
+2. **When:** Explanations, renames, formatting, docs or comment edits, simple single-step edits, or shell one-liners.
    - **Model tier:** eco
    - **Effort:** medium
    - **Reason:** Simple, low-risk task that the cheapest tier handles well.
+3. **When:** Writing or changing code in one or two files, writing tests, or reviewing a small diff.
+   - **Model tier:** balanced
+   - **Effort:** medium
+   - **Reason:** Normal, well-scoped coding work.
 
 ## Escalation and fallback
 
