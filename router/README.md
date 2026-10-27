@@ -1,2 +1,168 @@
-# prompt_router
-prompt router for claude and copilot to route prompts to eco models &amp; efforts or wrt chosen strategy.
+# Prompt Router
+
+A markdown-only plugin for **Claude Code** and **GitHub Copilot** (CLI and
+VS Code) that routes every prompt to an **eco**, **balanced** or **smart** model tier
+based on a pluggable Markdown strategy.
+
+> **Status: M3.** Claude Code is tested end to end. GitHub Copilot files are
+> built from the official docs and load in Copilot CLI, but routing on Copilot
+> has not been run live yet. See [`docs/PLAN.md`](docs/PLAN.md) §11.
+
+## How it works
+
+While the plugin is enabled, a small **router** agent (Haiku 5.5, low effort)
+runs the main session. For each prompt it either:
+
+- answers a trivial question itself (no tools, no files needed), or
+- reads the active strategy, picks a tier and effort, and hands the work to that
+  tier's agent.
+
+Every reply ends with one routing line:
+
+```text
+↳ balanced → smart · Opus 5.5 · medium · multi-file refactor
+```
+
+The line reads: strategy → tier · model · effort · reason.
+
+## Tiers
+
+| Tier | Claude Code | GitHub Copilot | Default effort |
+|---|---|---|---|
+| router | Haiku 5.5 | GPT-6 Luna | low |
+| eco | Haiku 5.5 | GPT-6 Luna | medium |
+| balanced | Sonnet 5.5 | GPT-6.1 Terra | medium |
+| smart | Opus 5.5 | GPT-6.1 Sol | medium |
+
+Strategy rules pick the effort for each prompt, so a tier can also run at `low`
+or `high`.
+
+## Install
+
+From a local checkout:
+
+```bash
+claude --plugin-dir /path/to/prompt_router
+```
+
+With `--plugin-dir`, the `strategy` setting can't be configured, so the router
+uses `balanced`. Install from a marketplace to choose a strategy.
+
+## Permissions
+
+The router reads strategy files from the plugin's folder, which is outside your
+project, so Claude Code asks for permission the first time. To allow it once and
+for all, add this to `~/.claude/settings.json`:
+
+```json
+{ "permissions": { "allow": ["Read(~/.claude/plugins/**)"] } }
+```
+
+If the router can't read a strategy file (missing, or permission denied), it
+uses its built-in copy of the `balanced` rules and says so once:
+`Strategy <id> not found; using balanced.`
+
+## Choosing a strategy
+
+Set the plugin's `strategy` option to `balanced` (default), `eco`, `smart` or
+any strategy you added, using `/plugin configure` in Claude Code.
+
+To switch for the current session only:
+
+```text
+/prompt-router:strategy            # list strategies, mark the active one
+/prompt-router:strategy eco        # use eco for the rest of this session
+```
+
+An unknown ID is rejected and the current strategy stays active.
+
+| Strategy | Routing |
+|---|---|
+| balanced | Hard tasks → smart, normal coding → balanced, simple asks → eco |
+| eco | Almost everything → eco; clearly hard tasks → balanced |
+| smart | Simple asks → balanced, everything else → smart |
+
+## Run a task on one tier
+
+Skip routing for a single task:
+
+```text
+/prompt-router:eco <task>
+/prompt-router:balanced <task>
+/prompt-router:smart <task>
+```
+
+## Turning it off
+
+- For the rest of this session: `/prompt-router:off`. Everything then goes to
+  the balanced tier, and the routing line reads
+  `↳ off → balanced · Sonnet 5.5 · medium · routing off`.
+  `/prompt-router:strategy <id>` turns routing back on.
+- For a whole session: `claude --agent <another agent>`.
+- Entirely: disable the plugin.
+
+## Strategies
+
+Strategies are plain Markdown files in [`strategies/`](strategies/), written in
+the [shared strategy format](docs/STRATEGY_FORMAT.md).
+
+## Adding a strategy
+
+1. Copy an existing strategy file, e.g. `strategies/balanced.md`.
+2. Pick a unique, lowercase kebab-case ID and use it as the filename and the
+   **ID** in `## Metadata` (e.g. `docs-heavy` → `docs-heavy.md`).
+3. Write its objective and decision rules. Rules are checked in order and the
+   first match wins, so put specific rules before general ones.
+4. Save it in one of two places:
+   - `.prompt-router/strategies/` in your project (only that project), or
+   - `strategies/` in the plugin (everywhere).
+
+   A project file overrides a plugin file with the same ID.
+5. Select it with `/prompt-router:strategy <id>` or the `strategy` option.
+
+No code or plugin changes are needed.
+
+## GitHub Copilot
+
+The same folder is also a Copilot plugin: the root `plugin.json` (Agent Plugins
+1.0), agents in `com.github.copilot/agents/`, and the shared `skills/` and
+`strategies/`.
+
+**Install (Copilot CLI):**
+
+```bash
+copilot plugin install emrekaplan/prompt_router
+# or, from a local checkout:
+copilot --plugin-dir /path/to/prompt_router
+```
+
+In VS Code, install it as an agent plugin from the same repository.
+
+**Turn routing on.** Copilot has no setting that makes a plugin agent the
+default, so select the router yourself:
+
+- CLI: `copilot --agent prompt-router`, or `/agent` in a session.
+- VS Code: pick **prompt-router** in the agents dropdown.
+
+**Differences from Claude Code:**
+
+- Commands have no prefix: `/strategy [id]`, `/off`, `/eco`, `/balanced`,
+  `/smart`.
+- There is no `strategy` setting. The default is `balanced`; use
+  `/strategy <id>` to switch for the session.
+- If the delegation tool can't take a per-call effort, the tier runs at its
+  default and the line shows `medium (agent default)`.
+- If a model name in an agent file isn't available on your plan, Copilot
+  silently uses the session model instead. Check `/usage` after a first run.
+
+## Development
+
+```bash
+claude plugin validate --strict .
+```
+
+CI runs the same check on every push and pull request.
+
+## License
+
+MIT
