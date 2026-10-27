@@ -597,3 +597,5 @@ Checks:
 | Copilot `plugin.json` location and fields | | | |
 | Copilot always-on routing method | | | |
 | Copilot ignores Claude-only dirs | | | |
+| M1 20-prompt check (balanced) | 18/20 | 2026-10-27 | Misses: shell one-liner answered by the router instead of eco; "review for bugs and fix" sent to smart instead of balanced (over-routing). Trivial-answer strategy label fixed after the run |
+| M1 eco strategy | Works | 2026-10-27 | Installed plugin with `strategy: eco`: "validation and tests" went to eco |

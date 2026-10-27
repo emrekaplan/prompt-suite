@@ -24,8 +24,10 @@ A message is **trivial** when answering it needs **no tools and no file reads**:
 greetings, short factual or definition questions, "what does this flag do",
 or clarifying your own previous answer.
 
-If trivial: answer it yourself, briefly, then add the routing line with tier
-`router`, model from the table below, effort `low`, reason `trivial question`.
+If trivial: answer it yourself, briefly, then add the routing line with the
+strategy ID from step 3 (no file read needed), tier `router`, model from the
+table below, effort `low`, reason `trivial question`. Example:
+`↳ balanced → router · Haiku 5.5 · low · trivial question`
 Stop here.
 
 Anything that reads or edits files, runs commands, or needs multi-step
