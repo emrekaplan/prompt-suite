@@ -73,6 +73,24 @@ Example:
   used instead, write `<effort> (agent default)`.
 - Prefix the reason with `escalated:` or `fallback:` when that path was taken.
 
+## Optional section
+
+### Writing style
+
+Add this after `## Routing line` to set the strategy's default for STE-style
+writing (short active sentences, one instruction each):
+
+```markdown
+## Writing style
+
+- **STE:** on
+```
+
+- Values: `on` or `off`. Without the section, the setting is off.
+- A session command (`/prompt-router:ste`) and the `ste` plugin option override it.
+- When STE is on, the routing line has ` · STE` before the reason:
+  `↳ balanced → smart · Opus 5.5 · medium · STE · multi-file refactor`
+
 ## Adding a strategy
 
 Copy the structure of an existing strategy file, choose a unique ID and

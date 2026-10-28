@@ -22,7 +22,8 @@ plain Markdown files in a shared format, so new ones can be added without code.
 
 ### Non-goals (v1)
 - No code of any kind; no hooks that run scripts.
-- No API proxying, API keys, or prompt rewriting.
+- No API proxying or API keys. No prompt rewriting by default; v1.1 adds an
+  opt-in STE-style rewrite (ADR-002).
 - No editing the user's settings files. The chosen model and effort are
   applied per prompt by running the work in the matching tier agent.
 - No stateful features (cost tracking, budgets, stats).
@@ -634,3 +635,7 @@ Checks:
 | M4 smoke evals (12 cases × 3) | 36/36 | 2026-10-28 | Before the router fix eco was 4/9: inline edits and one-liners answered by the router. Fixed by making only questions trivial |
 | M4 full evals (100 cases × 3, balanced) | Gates pass | 2026-10-28 | tier 0.987, tier+effort 0.983, under-routing 0.007, format 1.00, escalated 0.007, router no-delegation 60/60, 0 errored runs, $11.19 on Claude Code 2.1.312 |
 | M4 display tables and built-in rules | Match | 2026-10-28 | Both routers' tables match the tier agents' `model:`; step 5b matches `strategies/balanced.md` |
+| STE evals (7 cases × 3, STE on) | 20/21 | 2026-10-28 | Miss `ste-off-eco-rename` was noise: re-run 8/8. $0.25 |
+| STE-off smoke regression (12 × 3) | 36/36 | 2026-10-28 | $1.41 |
+| Strategy-level STE and session override | Works | 2026-10-28 | `## Writing style` `on` shows ` · STE`; session `off` marker wins |
+| Full 100-case regression with STE off (1.1.0) | Not run | 2026-10-28 | Stopped by the owner before it wrote results. Last full run (1.0.0): tier 0.987, tier+effort 0.983, under-routing 0.007 |

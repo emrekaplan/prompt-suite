@@ -6,26 +6,27 @@
 | Slug | Phase | Next |
 |---|---|---|
 | `prompt-router` | Discovery confirmed by owner | — |
-| `m4-evals-release` | Phase 6 Delivery complete | Owner merges PR, then tag `v1.0.0` |
-| `ste-style` | Phase 0 complete: spec approved | Phase 1 Strategy (v1.1) |
+| `m4-evals-release` | Phase 6 Delivery complete | Owner pushes tag `v1.0.0` on d85cf34 |
+| `ste-style` | Phase 6 Delivery complete | Owner merges PR #4, then tags `v1.1.0` |
 
 ## Milestones (docs/PLAN.md §9)
 - [x] M0 skeleton + tier agents
 - [x] M1 router on every prompt (18/20)
 - [x] M2 strategies + session control
 - [~] M3 Copilot: files built; live routing not run
-- [x] M4 evals + release (gates pass; tag after merge)
-- [ ] v1.1 STE-style
+- [x] M4 evals + release (merged as d85cf34)
+- [x] v1.1 STE-style (PR #4, awaiting merge)
 
 ## Blockers
 - Copilot live routing needs a run by the owner.
 - No `ANTHROPIC_API_KEY` secret (owner decision): evals run locally.
+- Full 100-case regression for 1.1.0 not run (stopped by owner).
 
-## m4-evals-release tasks
-- [x] T1 README + .gitignore
-- [x] T2 smoke run: 36/36 after router fix (was eco 4/9)
-- [x] T3 100 cases written (20/27/28/25)
-- [x] T4 full run: tier 0.987, tier+effort 0.983, under-routing 0.007 ($11.19)
-- [x] T5 manual eval workflow
-- [x] T6 release checklist + consistency checks
-- [x] T7 CHANGELOG, 1.0.0, docs
+## ste-style tasks
+- [x] S1 skill + userConfig
+- [x] S2 STRATEGY_FORMAT
+- [x] S3 Claude Code router
+- [x] S4 Copilot router
+- [x] S5 STE evals (20/21; noise re-run 8/8)
+- [~] S6 regression: smoke 36/36; full run not done
+- [x] S7 docs, CHANGELOG, 1.1.0

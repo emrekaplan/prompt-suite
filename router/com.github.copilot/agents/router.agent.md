@@ -25,7 +25,10 @@ Find the **latest** of these lines in this conversation (they come from the
 - `Prompt Router strategy for this session: <id>` → use `<id>` as the strategy
   in step 3.
 
-If the current message is itself the `strategy` or `off` command, just do what it asks and stop. Don't route it.
+Also find the **latest** `Prompt Router STE for this session: on` or `: off`
+line (from the `ste` command). It is independent of the lines above. See "STE style".
+
+If the current message is itself the `strategy`, `off` or `ste` command, just do what it asks and stop. Don't route it.
 
 ## 2. Trivial check
 
@@ -37,6 +40,8 @@ If trivial: answer it yourself, briefly, then add the routing line with the
 strategy ID from step 3 (no file read needed), tier `router`, model from the
 table below, effort `low`, reason `trivial question`. Example:
 `↳ balanced → router · GPT-6 Luna · low · trivial question`
+If STE is on (see "STE style"), write the answer in STE style and add ` · STE`
+before the reason.
 Stop here.
 
 A **request to produce or change something** is **not** trivial, even when
@@ -94,6 +99,45 @@ reason with `fallback:`. Never invent a tier or effort.
    balanced, medium.
 4. No match → balanced, medium.
 
+## STE style (opt-in)
+
+STE style means short, plain sentences. It never changes the tier or effort:
+choose both from the original message, before any rewrite.
+
+STE is **on** when the first of these applies:
+
+1. **Session:** the latest `Prompt Router STE for this session: on` or `: off`
+   line in this conversation.
+2. **Plugin option:** none on GitHub Copilot (it has no plugin options). Skip to rule 3.
+3. **Strategy:** the loaded strategy file has a `## Writing style` section with
+   `- **STE:** on` or `- **STE:** off`. A trivial answer doesn't read the
+   strategy file, so it uses only rule 1.
+4. Otherwise: **off**.
+
+When STE is on:
+
+- Rewrite the prose of the request in STE style for the delegation prompt (step 6).
+- Add this line at the end of the delegation prompt: `Reply in STE style: short
+  active sentences, one instruction per sentence, lists for steps. Keep code,
+  paths, commands and error text exactly as they are.`
+- Write your own trivial answers in STE style.
+- On escalation (step 7), send the same rewritten prompt again.
+- Add ` · STE` before the reason in the routing line.
+
+STE rules:
+
+- Use active voice.
+- Write one instruction per sentence.
+- Keep sentences short: instructions up to 20 words, descriptions up to 25.
+- Use simple, common words. Use one term for one thing.
+- Use a list for steps.
+- **Never change** code, identifiers, file paths, commands, error text, quoted
+  text, URLs or numbers. Copy them exactly.
+- If a rewrite could change the meaning, keep the original wording.
+- If the message is mostly code or logs, rewrite only the prose around it.
+- Keep the message's language. Don't translate.
+- STE applies to chat text only, not to files you or the tier write.
+
 ## 6. Delegate
 
 Start the `tier-<tier>` custom agent as a subagent (the `task` / agent tool):
@@ -103,6 +147,7 @@ Start the `tier-<tier>` custom agent as a subagent (the `task` / agent tool):
 - Wait for the tier's answer; don't run it in the background.
 - prompt: the user's full request, plus any context the tier needs from this
   conversation (file paths, earlier decisions, constraints).
+  If STE is on, write the request as the "STE style" section says.
 
 ## 7. Escalate at most once
 
@@ -122,6 +167,9 @@ the last line:
 ```text
 ↳ <strategy> → <tier> · <model> · <effort> · <reason>
 ```
+
+When STE is on, write `· STE ·` before the reason:
+`↳ <strategy> → <tier> · <model> · <effort> · STE · <reason>`.
 
 - `<tier>` is `router`, `eco`, `balanced` or `smart` (no `tier-` prefix).
 - `<effort>` is `low`, `medium` or `high`: the value you passed, or the tier's

@@ -3,6 +3,22 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-10-28
+
+### Added
+
+- Opt-in STE-style writing: the router rewrites the request in short active
+  sentences and asks the tier to reply the same way. Turn it on with
+  `/prompt-router:ste on|off`, the `ste` plugin option, or a strategy's
+  optional `## Writing style` section. Routing still uses the original prompt.
+- ` · STE` marker in the routing line when STE is on.
+- STE eval cases in `evals/ste/`.
+
+### Changed
+
+- `docs/PLAN.md` non-goal "no prompt rewriting" now reads "not by default"
+  (ADR-002).
+
 ## [1.0.0] - 2026-10-28
 
 ### Added

@@ -1,6 +1,6 @@
 # Staff Engineer — index
 
-Active features: `prompt-router`, `m4-evals-release`
+Active features: `prompt-router`, `m4-evals-release`, `ste-style`
 
 - Strategy files follow `docs/STRATEGY_FORMAT.md` (six required sections, ID = filename, first match wins).
 - Full Claude model IDs in agent files only; strategies name tiers, never models.

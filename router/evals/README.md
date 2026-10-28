@@ -48,6 +48,25 @@ All graders are free (no judge model) and read the reply's routing line,
 | `no-escalation` | The reason has no `escalated:` prefix (diagnostic only) |
 | `no-delegation` | `router` cases only: no tier agent was called |
 
+## STE cases
+
+`evals/ste/` checks the opt-in STE style (tag `ste`, 7 cases). Each prompt starts
+with the marker line `Prompt Router STE for this session: on` (or `off`), which
+the router reads like the `/prompt-router:ste` command output. They check:
+
+- the same tier and effort as without STE;
+- ` · STE · ` in the routing line (and not when off);
+- protected strings (names, paths, ticket numbers) stay in the prompt sent to the
+  tier, and filler words are gone (`tool_used` with `input_match`);
+- an `llm` grader on the reply style (short, active sentences, protected text unchanged).
+
+```bash
+claude plugin eval . --trust-plugin --ablation none --no-publish \
+  --allow-tools Edit Write --threshold 0 -j 4 --tag ste
+```
+
+The M4 metrics and gates below use the `router`, `eco`, `balanced` and `smart` tags only.
+
 ## Metrics and gates
 
 ```bash

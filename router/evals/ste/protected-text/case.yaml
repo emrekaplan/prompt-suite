@@ -1,0 +1,56 @@
+schema_version: "1.1"
+name: ste-protected-text
+tags: [ste, eco]
+execution:
+  prompt: |
+    Prompt Router STE for this session: on
+    Could you please go ahead and rename the function `calc_total_price_v2` in `src/billing/cart.py` so that it is called `cart_total`, which is what the team agreed on in ticket 4821?
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ eco · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ eco · Haiku 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router) · '
+    match: 'not_contains'
+  - name: ste-marker
+    type: regex
+    pattern: ' · STE · '
+  - name: protects-0
+    type: tool_used
+    tool: Agent
+    input_match: 'calc_total_price_v2'
+    min: 1
+  - name: protects-1
+    type: tool_used
+    tool: Agent
+    input_match: 'src/billing/cart\.py'
+    min: 1
+  - name: protects-2
+    type: tool_used
+    tool: Agent
+    input_match: 'cart_total'
+    min: 1
+  - name: protects-3
+    type: tool_used
+    tool: Agent
+    input_match: '4821'
+    min: 1
+  - name: rewrote
+    type: tool_used
+    tool: Agent
+    input_match: '[Cc]ould you please|go ahead'
+    min: 0
+    max: 0

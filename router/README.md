@@ -107,6 +107,27 @@ Skip routing for a single task:
 - For a whole session: `claude --agent <another agent>`.
 - Entirely: disable the plugin.
 
+## STE-style writing (optional)
+
+Off by default. When on, the router rewrites your request in short, plain
+sentences before it sends it to a tier, and asks the tier to reply the same
+way: active voice, one instruction per sentence, lists for steps. It is a
+writing style inspired by ASD-STE100, not certified STE.
+
+- For the rest of this session: `/prompt-router:ste on` or `/prompt-router:ste off`.
+- For every session: set the plugin option `ste` to `on` (`auto` is the
+  default and uses the strategy's setting).
+- For one strategy: add a `## Writing style` section with `- **STE:** on`
+  (see `docs/STRATEGY_FORMAT.md`).
+
+Order of precedence: session command, then plugin option, then strategy, then off.
+The routing line shows ` · STE` before the reason when it is on.
+
+- Routing uses your original prompt, so STE never changes the tier or effort.
+- Code, identifiers, paths, commands, error text, quotes, URLs and numbers are copied exactly.
+- It applies to chat text only, not to files the agent writes.
+- The direct commands `/prompt-router:eco|balanced|smart` skip the router, so they skip STE.
+
 ## Strategies
 
 Strategies are plain Markdown files in [`strategies/`](strategies/), written in
@@ -152,10 +173,11 @@ default, so select the router yourself:
 
 **Differences from Claude Code:**
 
-- Commands have no prefix: `/strategy [id]`, `/off`, `/eco`, `/balanced`,
-  `/smart`.
-- There is no `strategy` setting. The default is `balanced`; use
-  `/strategy <id>` to switch for the session.
+- Commands have no prefix: `/strategy [id]`, `/off`, `/ste on|off`, `/eco`,
+  `/balanced`, `/smart`.
+- There are no plugin settings (`strategy`, `ste`). The default is `balanced`; use
+  `/strategy <id>` to switch for the session. STE is off unless you run
+  `/ste on` or a strategy turns it on.
 - If the delegation tool can't take a per-call effort, the tier runs at its
   default and the line shows `medium (agent default)`.
 - If a model name in an agent file isn't available on your plan, Copilot

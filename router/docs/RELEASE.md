@@ -12,7 +12,8 @@ names a command.
 - [ ] The built-in `balanced` rules (step 5b) in both routers match the
       `## Decision rules` in `strategies/balanced.md`: same order, tiers and
       efforts.
-- [ ] Both routers have the same steps 1–8; only host-specific wording differs.
+- [ ] Both routers have the same steps 1–8 and the same "STE style" section;
+      only host-specific wording differs.
 - [ ] `.claude-plugin/plugin.json` and `plugin.json` have the same `version`.
 
 Quick check of the `model:` values:

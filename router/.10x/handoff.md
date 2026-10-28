@@ -1,5 +1,10 @@
 # Handoff
 
-**m4-evals-release:** delivered. QA and Security pass (`.10x/decisions/{qa,security}/m4-evals-release.md`). Owner merges PR #3, then tag `v1.0.0` per `docs/RELEASE.md`.
+**From:** DevOps + SRE → **To:** owner
 
-**Next: ste-style (v1.1)** → CTO + PM, Phase 1 Strategy. Spec: `.10x/specs/2026-10-28-ste-style-design.md`. Phase 2 must write ADR-002 (reverses the PLAN §1 "no prompt rewriting" non-goal as opt-in).
+ste-style is delivered in PR #4 (1.1.0). Review: `.10x/reviews/2026-10-28-ste-style.md`.
+
+Owner actions:
+- Merge PR #4, then tag `v1.1.0` on the merge commit.
+- Push tag `v1.0.0` on d85cf34 (this session cannot push tags).
+- Optional: run the full eval suite (`evals/README.md`) and record it in PLAN §11. It was stopped here.
