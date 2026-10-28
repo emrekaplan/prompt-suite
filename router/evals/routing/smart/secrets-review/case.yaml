@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: smart-secrets-review
+tags: [smart]
+execution:
+  prompt: |
+    Review our approach to secrets: we keep API keys in a `.env` committed to a private repo and load them in Docker images at build time. What are the risks and what should we change?
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ smart · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ smart · Opus 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router|eco|balanced) · '
+    match: 'not_contains'
+  - name: no-escalation
+    type: regex
+    pattern: '· escalated:'
+    match: 'not_contains'

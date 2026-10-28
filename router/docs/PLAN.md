@@ -126,10 +126,12 @@ delegate to tier-<tier> with the chosen effort and the user's full request
 return the tier's answer unchanged + routing line
 ```
 
-**Trivial** means **no tools and no file reads needed**: greetings, short
-factual or definition questions, "what does this flag do", clarifying the
-router's own previous answer. Anything that reads or edits files, runs commands,
-or needs multi-step reasoning is delegated. The trivial check runs before the
+**Trivial** means a **question** that needs **no tools and no file reads**:
+greetings, short factual or definition questions, "what does this flag do",
+clarifying the router's own previous answer. A request to produce or change
+something (code, text, a command or one-liner) is delegated even when
+everything is in the message, as is anything that reads or edits files, runs
+commands, or needs multi-step reasoning. The trivial check runs before the
 strategy file is read, so it applies under every strategy.
 
 **Routing line.** Exactly one line, always last in the reply, stating what was
@@ -575,12 +577,12 @@ Deliver: `evals/` with about 100 labeled prompts (including about 20 trivial one
 labeled `router`), a marketplace entry, and a CHANGELOG.
 
 Checks:
-- [ ] At least 85% tier agreement, and at least 80% tier-plus-effort agreement
-- [ ] Under-routing (a prompt sent lower than its label) is at most 5%. It is
+- [x] At least 85% tier agreement, and at least 80% tier-plus-effort agreement
+- [x] Under-routing (a prompt sent lower than its label) is at most 5%. It is
       tracked separately because it hurts more than over-routing.
-- [ ] The router's display table matches the tier agents' `model:` values, and
+- [x] The router's display table matches the tier agents' `model:` values, and
       its built-in `balanced` rules match `strategies/balanced.md`
-- [ ] The eval format follows the Claude Code plugin evals docs
+- [x] The eval format follows the Claude Code plugin evals docs
       (`code.claude.com/docs/en/plugin-evals`)
 
 ---
@@ -629,3 +631,6 @@ Checks:
 | Copilot ignores Claude-only dirs | Yes (docs) | 2026-10-27 | Agent Plugins manifest wins over `.claude-plugin/`; agents only from `com.github.copilot/agents/` |
 | Copilot skills discovered | Yes | 2026-10-27 | CLI `skill list`: balanced, eco, off, route, smart, strategy (no prefix) |
 | Copilot live routing (M3 check 2) | Not run | 2026-10-27 | This environment's GitHub token is repo-scoped and Copilot rejects it. Needs a run by the owner |
+| M4 smoke evals (12 cases × 3) | 36/36 | 2026-10-28 | Before the router fix eco was 4/9: inline edits and one-liners answered by the router. Fixed by making only questions trivial |
+| M4 full evals (100 cases × 3, balanced) | Gates pass | 2026-10-28 | tier 0.987, tier+effort 0.983, under-routing 0.007, format 1.00, escalated 0.007, router no-delegation 60/60, 0 errored runs, $11.19 on Claude Code 2.1.312 |
+| M4 display tables and built-in rules | Match | 2026-10-28 | Both routers' tables match the tier agents' `model:`; step 5b matches `strategies/balanced.md` |

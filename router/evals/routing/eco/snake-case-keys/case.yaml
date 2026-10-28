@@ -1,0 +1,34 @@
+schema_version: "1.1"
+name: eco-snake-case-keys
+tags: [eco]
+execution:
+  prompt: |
+    Rename these dictionary keys from camelCase to snake_case:
+
+    ```python
+    config = {"maxRetries": 3, "baseUrl": "https://api.example.com", "useCache": True}
+    ```
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ eco · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ eco · Haiku 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router) · '
+    match: 'not_contains'
+  - name: no-escalation
+    type: regex
+    pattern: '· escalated:'
+    match: 'not_contains'

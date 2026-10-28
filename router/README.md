@@ -170,6 +170,11 @@ claude plugin validate --strict .claude-plugin/plugin.json  # plugin
 
 CI runs the same check on every push and pull request.
 
+Routing evals (100 labeled prompts, run with `claude plugin eval`) live in
+`evals/`; see `evals/README.md` for the command, metrics and gates. The
+`Routing evals` workflow runs them on demand. Release steps are in
+`docs/RELEASE.md`, changes in `CHANGELOG.md`.
+
 ## License
 
 MIT

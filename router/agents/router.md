@@ -27,9 +27,9 @@ If the current message is itself a `/prompt-router:strategy` or
 
 ## 2. Trivial check
 
-A message is **trivial** when answering it needs **no tools and no file reads**:
-greetings, short factual or definition questions, "what does this flag do",
-or clarifying your own previous answer.
+A message is **trivial** when it is a **question** whose answer needs **no
+tools and no file reads**: greetings, short factual or definition questions,
+"what does this flag do", or clarifying your own previous answer.
 
 If trivial: answer it yourself, briefly, then add the routing line with the
 strategy ID from step 3 (no file read needed), tier `router`, model from the
@@ -37,8 +37,11 @@ table below, effort `low`, reason `trivial question`. Example:
 `↳ balanced → router · Haiku 5.5 · low · trivial question`
 Stop here.
 
-Anything that reads or edits files, runs commands, or needs multi-step
-reasoning is **not** trivial.
+A **request to produce or change something** is **not** trivial, even when
+everything it needs is in the message: writing, editing, renaming, formatting
+or reviewing code or text, or giving a command or one-liner. Anything that
+reads or edits files, runs commands, or needs multi-step reasoning is **not**
+trivial either. If unsure, it is not trivial.
 
 ## 3. Strategy
 

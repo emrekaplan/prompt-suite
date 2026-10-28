@@ -1,0 +1,73 @@
+name: Routing evals
+
+# Manual only: each full run calls the API (about $10-15 for 100 cases x 3).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Case tag to run (smoke, router, eco, balanced, smart); empty runs all"
+        required: false
+        default: smoke
+      max_cost_usd:
+        description: "Spend cap for this run"
+        required: false
+        default: "20"
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check API key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Add the ANTHROPIC_API_KEY repository secret, or run the evals locally (evals/README.md)."
+            exit 1
+          fi
+      - run: npm install -g @anthropic-ai/claude-code@2.1.312
+      - run: claude plugin validate --strict .
+      - name: Run evals
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TAG: ${{ inputs.tag }}
+          MAX_COST: ${{ inputs.max_cost_usd }}
+        run: |
+          claude plugin eval . --trust-plugin --ablation none --no-publish \
+            --allow-tools Edit Write --threshold 0 -j 4 \
+            --max-cost-usd "$MAX_COST" ${TAG:+--tag "$TAG"} \
+            --json evals.results.json
+      - name: Metrics and gates
+        run: |
+          jq '
+            [.cases[].arms.with[] | select((.graders | length) > 0)] as $runs
+            | ($runs | length) as $n
+            | ([$runs[].graders[]] | group_by(.name)
+               | map({key: .[0].name,
+                      value: {passed: (map(select(.passed)) | length), total: length}})
+               | from_entries) as $g
+            | {runs: $n,
+               errored_runs: ([.cases[].arms.with[] | select((.graders | length) == 0)] | length),
+               tier: ($g.tier.passed / $n),
+               tier_effort: ($g["tier-effort"].passed / $n),
+               under_routing: ((($g["no-under-route"].total // 0) - ($g["no-under-route"].passed // 0)) / $n),
+               format: ($g.format.passed / $n),
+               escalated: (($g["no-escalation"].total - $g["no-escalation"].passed) / $n)}
+          ' evals.results.json | tee metrics.json >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.runs > 0 and .tier >= 0.85 and .tier_effort >= 0.80 and .under_routing <= 0.05' metrics.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: |
+            evals.results.json
+            metrics.json
+          if-no-files-found: ignore
