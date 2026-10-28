@@ -1,4 +1,5 @@
 # Prompt Router
+[![Validate plugin](https://github.com/emrekaplan/prompt_router/actions/workflows/validate.yml/badge.svg)](https://github.com/emrekaplan/prompt_router/actions/workflows/validate.yml)
 
 A markdown-only plugin for **Claude Code** and **GitHub Copilot** (CLI and
 VS Code) that routes every prompt to an **eco**, **balanced** or **smart** model tier
