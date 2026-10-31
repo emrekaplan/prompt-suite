@@ -25,7 +25,7 @@ grep -Hn "^model:" agents/*.md com.github.copilot/agents/*.md
 ## 2. Validation
 
 ```bash
-node --test tests/
+node --test tests/*.test.js
 ```
 
 ```bash
