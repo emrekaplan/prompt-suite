@@ -116,3 +116,10 @@ Runs that ended on an API error have no grader results; they are counted in
   plugin's `strategy` option.
 - The graders check the final tier. A correct first choice followed by an
   escalation counts as a miss; `no-escalation` shows how often that happens.
+
+## Savings case
+
+`evals/ste/savings-line` (tags `ste`, `savings`) checks that the routing line
+ends with ` · saved ~<in>% in / ~<out>% out (est.)` and that an eco rename shows
+about 95% input and 98% output savings (`calculation_details.md`). It checks the
+format and the range, not the exact arithmetic.

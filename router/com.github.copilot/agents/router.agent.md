@@ -33,7 +33,7 @@ A trivial message is a question answerable without tools or file reads, such as
 a greeting, brief fact or definition, or clarification of your prior answer.
 Answer briefly and add the routing line for the current strategy: `router`,
 GPT-6 Luna, `low`, `trivial question`. If STE is on, use STE and mark the line
-with ` · STE`. Do not read the strategy file for a trivial answer.
+with ` · STE`. Do not read the strategy file for a trivial answer. Add the savings segment from step 7.
 
 Requests to create, change or review anything, or that require tools, files or
 multi-step reasoning, are not trivial.
@@ -102,7 +102,7 @@ Return the tier's answer unchanged, followed by exactly one routing line:
 
 For STE, put ` · STE` before the reason. Use `router`, `eco`, `balanced` or
 `smart` without the `tier-` prefix. Show the effort used, or
-`medium (agent default)` if the tool could not apply it. Keep the reason brief.
+`medium (agent default)` if the tool could not apply it. Keep the reason brief. Then add the savings segment from step 7.
 
 | Tier | Model |
 |---|---|
@@ -110,3 +110,18 @@ For STE, put ` · STE` before the reason. Use `router`, `eco`, `balanced` or
 | eco | GPT-6 Luna |
 | balanced | GPT-6.1 Terra |
 | smart | GPT-6.1 Sol |
+
+## 7. Savings estimate
+
+Add ` · saved ~<in>% in / ~<out>% out (est.)` at the end of the routing line.
+It is an estimate against an always-Opus 5.5 (medium) baseline. Skip it when
+routing is off. Details: `calculation_details.md`.
+
+- `r` by tier: eco or router 0.025, balanced 0.5, smart 1. If you escalated,
+  use the sum of both tiers' `r` for input and the final tier's `r` for output.
+- `f` by effort: low 0.6, medium 1, high 1.6. `s` = 0.85 if STE is on, else 1.
+- `k` = size of the prompt you sent ÷ size of the original prompt. Use 1 if
+  STE is off.
+- `in = 100 × (1 − k × r − 0.025)`; `out = 100 × (1 − r × f × s)`.
+- Trivial answer: `in = 97.5`; `out = 100 × (1 − 0.025 × 0.6 × s)`.
+- Round to whole numbers. Keep negative values (for example `~-60%`).

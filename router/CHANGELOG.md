@@ -3,6 +3,17 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-10-31
+
+### Added
+
+- Estimated token savings at the end of every routing line, for example
+  `· saved ~48% in / ~50% out (est.)`. It compares the routed run with an
+  always-Opus 5.5 (medium) baseline, using Anthropic list prices, the effort
+  used and, when on, STE. Formulas, assumptions and reference values are in
+  `calculation_details.md`.
+- Eval case `evals/ste/savings-line`.
+
 ## [1.1.0] - 2026-10-28
 
 ### Added
