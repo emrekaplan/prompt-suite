@@ -5,7 +5,7 @@ A markdown-only plugin for **Claude Code** and **GitHub Copilot** (CLI and
 VS Code) that routes every prompt to an **eco**, **balanced** or **smart** model tier
 based on a pluggable Markdown strategy.
 
-> **Status: M3.** Claude Code is tested end to end. GitHub Copilot files are
+> **Status: v1.2.** Claude Code is tested end to end. GitHub Copilot files are
 > built from the official docs and load in Copilot CLI, but routing on Copilot
 > has not been run live yet. See [`docs/PLAN.md`](docs/PLAN.md) §11.
 
@@ -24,7 +24,8 @@ Every reply ends with one routing line:
 ↳ balanced → smart · Opus 5.5 · medium · multi-file refactor
 ```
 
-The line reads: strategy → tier · model · effort · reason.
+The line reads: strategy → tier · model · effort · reason. It also ends with
+an estimate of the tokens saved (see below).
 
 ## Token savings estimate
 
@@ -41,6 +42,12 @@ The routing line ends with an estimate of what routing saved:
   `smart` at `high`).
 - It is an estimate, not a measurement. The plugin can't read real token counts.
   Use `/cost` for actual usage.
+- Shown after the reason, and after ` · STE` when STE is on. Not shown when
+  routing is off.
+- STE (short prompts and replies) raises the savings a little. A higher effort
+  lowers them.
+- On GitHub Copilot the same ratios are assumed by tier, because there are no
+  official GPT-6 prices. Treat those figures as indicative.
 - Formulas, assumptions and reference values: [`calculation_details.md`](calculation_details.md).
 
 ## Tiers
@@ -211,9 +218,8 @@ claude plugin validate --strict .claude-plugin/plugin.json  # plugin
 CI runs the same check on every push and pull request.
 
 Routing evals (100 labeled prompts, run with `claude plugin eval`) live in
-`evals/`; see `evals/README.md` for the command, metrics and gates. The
-`Routing evals` workflow runs them on demand. Release steps are in
-`docs/RELEASE.md`, changes in `CHANGELOG.md`.
+`evals/`; see `evals/README.md` for the command, metrics and gates. Release
+steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`.
 
 ## License
 
