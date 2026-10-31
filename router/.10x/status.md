@@ -1,6 +1,6 @@
 # Status
 
-**Date:** 2026-10-28
+**Date:** 2026-10-31
 
 ## Features
 | Slug | Phase | Next |
@@ -8,6 +8,7 @@
 | `prompt-router` | Discovery confirmed by owner | — |
 | `m4-evals-release` | Phase 6 Delivery complete | Owner pushes tag `v1.0.0` on d85cf34 |
 | `ste-style` | Phase 6 Delivery complete | Owner merges PR #4, then tags `v1.1.0` |
+| `token-savings` | Built (v1.2.0), draft PR open | Owner reviews; run smoke evals and compare with `/cost` |
 
 ## Milestones (docs/PLAN.md §9)
 - [x] M0 skeleton + tier agents

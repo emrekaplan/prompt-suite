@@ -1,0 +1,22 @@
+schema_version: "1.1"
+name: ste-savings-line
+tags: [ste, savings, eco]
+execution:
+  prompt: |
+    Rename the variable `x` to `count` in `foo.py`.
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: savings-segment
+    type: regex
+    pattern: ' · saved ~-?[0-9]{1,3}% in / ~-?[0-9]{1,3}% out \(est\.\)\s*$'
+  - name: eco-savings-high
+    type: regex
+    pattern: 'saved ~9[0-9]% in / ~(9[0-9]|100)% out'

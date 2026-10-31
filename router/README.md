@@ -26,6 +26,23 @@ Every reply ends with one routing line:
 
 The line reads: strategy → tier · model · effort · reason.
 
+## Token savings estimate
+
+The routing line ends with an estimate of what routing saved:
+
+```text
+↳ balanced → eco · Haiku 5.5 · medium · rename · saved ~95% in / ~98% out (est.)
+```
+
+- Compared with sending the same prompt to Opus 5.5 (medium) every time.
+- Price-weighted with Anthropic list prices. It counts the cheaper model, the
+  effort used, a leaner prompt and reply (with STE), and the router's own cost.
+- A negative value means that run cost more than the baseline (for example
+  `smart` at `high`).
+- It is an estimate, not a measurement. The plugin can't read real token counts.
+  Use `/cost` for actual usage.
+- Formulas, assumptions and reference values: [`calculation_details.md`](calculation_details.md).
+
 ## Tiers
 
 | Tier | Claude Code | GitHub Copilot | Default effort |

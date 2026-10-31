@@ -72,6 +72,10 @@ Example:
 - If the host could not apply the rule's effort and the agent's default was
   used instead, write `<effort> (agent default)`.
 - Prefix the reason with `escalated:` or `fallback:` when that path was taken.
+- The router adds an estimated savings segment after the reason (not part of
+  the strategy, and not configurable):
+  `↳ balanced → eco · Haiku 5.5 · medium · rename · saved ~95% in / ~98% out (est.)`.
+  See `calculation_details.md`.
 
 ## Optional section
 
