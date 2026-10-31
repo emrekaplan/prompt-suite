@@ -1,5 +1,17 @@
 # Handoff
 
+**From:** CTO → **To:** owner
+
+token-savings is delivered in draft PR #9 (1.2.0). Decision: `.10x/decisions/cto/token-savings.md`, ADR-003.
+
+Owner actions:
+- Review PR #9; run `claude plugin eval . --tag ste` (new `savings-line` case).
+- Compare a few estimates with `/cost`; tune effort factors in `calculation_details.md` if needed.
+
+## Handoff History
+
+### Previous
+
 **From:** DevOps + SRE → **To:** owner
 
 ste-style is delivered in PR #4 (1.1.0). Review: `.10x/reviews/2026-10-28-ste-style.md`.
