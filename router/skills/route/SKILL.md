@@ -4,8 +4,7 @@ description: Prompt Router procedure for choosing whether to answer directly or 
 user-invocable: false
 ---
 
-Read `${CLAUDE_PLUGIN_ROOT}/agents/router.md` and follow its routing procedure
-(everything after the front matter) for this request. On GitHub Copilot, where
-that path still shows a `${` placeholder, read
-`../../com.github.copilot/agents/router.agent.md` (relative to this file)
-instead.
+Read `${CLAUDE_PLUGIN_ROOT}/agents/router.md`. Follow its routing procedure
+(everything after the front matter) for this request. On GitHub Copilot, that
+path shows a `${` placeholder. Read `../../com.github.copilot/agents/router.agent.md`
+(relative to this file) instead.
