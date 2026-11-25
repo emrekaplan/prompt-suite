@@ -8,9 +8,9 @@
 
 ## Objective
 
-Use the mid tier for everyday coding work. Drop to eco for simple, low-risk
-requests and move up to smart only for tasks that need deep or broad
-reasoning. Trades some cost for reliable quality on normal work.
+Use the mid tier for everyday coding work. Use eco for simple, low-risk
+requests. Use smart only for tasks that need deep or broad reasoning. This
+trades some cost for reliable quality on normal work.
 
 ## Decision rules
 
@@ -32,18 +32,16 @@ reasoning. Trades some cost for reliable quality on normal work.
 - **No clear match:** use **balanced** at **medium** and prefix the reason with `fallback:`.
 - **Tier reports `ESCALATE:`:** move one tier up at the same effort (eco → balanced, balanced → smart). Escalate at most once per prompt.
 - **Already on smart:** raise effort to **high** instead of changing tier.
-- **Ambiguous or unusually high-impact prompt:** prefer the higher of the two plausible tiers. High impact alone does not mean a particular model is safer or more accurate.
+- **Ambiguous or unusually high-impact prompt:** use the higher of the two plausible tiers. High impact alone does not make a model safer or more accurate.
 
 ## Routing line
 
-End every routed reply with exactly one line stating what was applied:
+End every routed reply with exactly one line:
 
 ```text
 ↳ <strategy> → <tier> · <model> · <effort> · <reason>
 ```
 
-- `<model>` is the provider model actually used (for example `Sonnet 5.5` or
-  `GPT-6.1 Terra`).
-- If the host could not apply the rule's effort and the agent's default was
-  used instead, write `<effort> (agent default)`.
+- `<model>`: the model used (for example `Sonnet 5.5` or `GPT-6.1 Terra`).
+- If the host could not apply the effort, write `<effort> (agent default)`.
 - Prefix the reason with `escalated:` or `fallback:` when that path was taken.
