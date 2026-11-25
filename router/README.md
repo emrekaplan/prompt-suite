@@ -134,10 +134,15 @@ Skip routing for a single task:
 
 ## STE-style writing (optional)
 
+Simplified Technical English (STE, ASD-STE100) is a controlled way of writing
+for technical text. It uses short active sentences, one instruction per
+sentence, common words and a consistent vocabulary. The result is easier to
+read, harder to misread and usually shorter, which saves tokens. This plugin
+uses an STE-inspired style, not certified STE.
+
 Off by default. When on, the router rewrites your request in short, plain
 sentences before it sends it to a tier, and asks the tier to reply the same
-way: active voice, one instruction per sentence, lists for steps. It is a
-writing style inspired by ASD-STE100, not certified STE.
+way: active voice, one instruction per sentence, lists for steps.
 
 - For the rest of this session: `/prompt-router:ste on` or `/prompt-router:ste off`.
 - For every session: set the plugin option `ste` to `on` (`auto` is the
@@ -219,7 +224,9 @@ CI runs the same check on every push and pull request.
 
 Routing evals (100 labeled prompts, run with `claude plugin eval`) live in
 `evals/`; see `evals/README.md` for the command, metrics and gates. Release
-steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`.
+steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. Pushing a `v*` tag
+runs the `Release` workflow. It publishes a GitHub Release with a zip and
+tar.gz of the runtime files only (no tests, evals or docs).
 
 ## License
 

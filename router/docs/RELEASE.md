@@ -53,3 +53,10 @@ claude plugin validate --strict .claude-plugin/plugin.json
 - [ ] Bump `version` in both manifests (semantic versioning).
 - [ ] README and `docs/PLAN.md` describe the shipped behavior.
 - [ ] Merge to `main`, then tag `v<version>` on the merge commit.
+
+Pushing the tag runs the `Release` workflow. It publishes a GitHub Release with
+a `.zip` and `.tar.gz` that hold only the runtime files: `.claude-plugin/`,
+`agents/`, `com.github.copilot/`, `skills/`, `strategies/`, `plugin.json`,
+`settings.json`, `calculation_details.md`, `README.md` and `CHANGELOG.md`.
+Tests, evals, docs and `.10x/` are left out. The workflow fails if the tag does
+not match the manifest versions.

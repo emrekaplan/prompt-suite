@@ -3,6 +3,20 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Rewrote the router agents, the `strategy`, `ste`, `route` and `off` skills
+  and the strategy files in STE style: short active sentences, one
+  instruction each. Markers, the routing line and the savings formulas are
+  unchanged.
+
+### Added
+
+- `Release` workflow: a `v*` tag publishes a GitHub Release with a zip and
+  tar.gz of the runtime files only.
+
 ## [1.2.0] - 2026-10-31
 
 ### Added
