@@ -3,16 +3,18 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.4.0] - 2026-11-26
 
 ### Changed
 
 - Renamed the `route` skill to `prompt-router`.
+- STE style is now on by default. Turn it off with `/prompt-router:ste off`,
+  the plugin option `ste` or a strategy `- **STE:** off`.
+- Release archives now contain only the install files for Claude Code or
+  GitHub Copilot, with separate assets for each host.
 
 ### Added
 
-- STE style is now on by default. Turn it off with `/prompt-router:ste off`,
-  the plugin option `ste` or a strategy `- **STE:** off`.
 - `/prompt-router:prompt-router [on|off]` turns the routing skill off or on
   for the rest of the session. The default is on.
 

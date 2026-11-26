@@ -54,9 +54,17 @@ claude plugin validate --strict .claude-plugin/plugin.json
 - [ ] README and `docs/PLAN.md` describe the shipped behavior.
 - [ ] Merge to `main`, then tag `v<version>` on the merge commit.
 
-Pushing the tag runs the `Release` workflow. It publishes a GitHub Release with
-a `.zip` and `.tar.gz` that hold only the runtime files: `.claude-plugin/`,
-`agents/`, `com.github.copilot/`, `skills/`, `strategies/`, `plugin.json`,
-`settings.json`, `calculation_details.md`, `README.md` and `CHANGELOG.md`.
-Tests, evals, docs and `.10x/` are left out. The workflow fails if the tag does
-not match the manifest versions.
+Pushing the tag runs the `Release` workflow. It publishes separate `.zip` and
+`.tar.gz` archives for Claude Code and GitHub Copilot. Each archive contains
+only that host's install files, shared `skills/` and `strategies/`, and
+`calculation_details.md` (which the router references). Claude archives include
+`.claude-plugin/plugin.json` and `agents/`; Copilot archives include
+`plugin.json` and `com.github.copilot/`. Neither includes tests, evals, docs or
+`.10x/`. The workflow fails if the tag does not match the manifest versions.
+
+Extract the matching archive and install its directory:
+
+```bash
+claude --plugin-dir /path/to/prompt-router-claude-<version>
+copilot --plugin-dir /path/to/prompt-router-copilot-<version>
+```

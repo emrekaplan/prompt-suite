@@ -76,6 +76,9 @@ From a local checkout:
 claude --plugin-dir /path/to/prompt_router
 ```
 
+For a release download, use the `prompt-router-claude-<version>.zip` asset.
+Extract it, then point `--plugin-dir` at its extracted directory.
+
 With `--plugin-dir`, the `strategy` setting can't be configured, so the router
 uses `balanced`. Install from a marketplace to choose a strategy.
 
@@ -196,6 +199,9 @@ copilot plugin install emrekaplan/prompt_router
 # or, from a local checkout:
 copilot --plugin-dir /path/to/prompt_router
 ```
+
+For a release download, use the `prompt-router-copilot-<version>.zip` asset.
+Extract it, then point `--plugin-dir` at its extracted directory.
 
 In VS Code, install it as an agent plugin from the same repository.
 
