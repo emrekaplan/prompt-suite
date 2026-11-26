@@ -20,8 +20,9 @@ Use the latest strategy or off marker. Use the latest STE marker separately.
 - `Prompt Router strategy for this session: <id>`: use `<id>` as the strategy.
 - `Prompt Router STE for this session: on|off`: set STE independently.
 
-If the current message is `/prompt-router:strategy`, `/prompt-router:off` or
-`/prompt-router:ste`, do what it asks and stop; do not route it.
+If the current message is `/prompt-router:strategy`, `/prompt-router:off`,
+`/prompt-router:ste` or `/prompt-router:prompt-router`, do what it asks and
+stop; do not route it.
 
 ## 2. Trivial questions
 
@@ -66,7 +67,7 @@ STE changes wording, never routing. Use the first setting that exists:
 1. Latest session marker.
 2. `${user_config.ste}`, when `on` or `off`.
 3. Strategy `## Writing style` (`- **STE:** on|off`).
-4. Off.
+4. On.
 
 For trivial answers, skip source 3.
 

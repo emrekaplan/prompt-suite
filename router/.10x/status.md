@@ -1,6 +1,6 @@
 # Status
 
-**Date:** 2026-10-31
+**Date:** 2026-11-26
 
 ## Features
 | Slug | Phase | Next |
@@ -9,6 +9,7 @@
 | `m4-evals-release` | Phase 6 Delivery complete | Owner pushes tag `v1.0.0` on d85cf34 |
 | `ste-style` | Phase 6 Delivery complete | Owner merges PR #4, then tags `v1.1.0` |
 | `token-savings` | Built (v1.2.0), draft PR open | Owner reviews; run smoke evals and compare with `/cost` |
+| `ste-default` | Built (PR #15, #16, #17 merged; PR #18 open) | Owner runs smoke evals, approves release run, merges PR #18 |
 
 ## Milestones (docs/PLAN.md §9)
 - [x] M0 skeleton + tier agents
@@ -31,3 +32,18 @@
 - [x] S5 STE evals (20/21; noise re-run 8/8)
 - [~] S6 regression: smoke 36/36; full run not done
 - [x] S7 docs, CHANGELOG, 1.1.0
+
+## ste-default tasks (ADR-004)
+- [x] D1 STE-style rewrite of routers, skills, strategies (PR #15)
+- [x] D2 Runtime-only `Release` workflow, README, CHANGELOG (PR #16)
+- [x] D3 Version 1.3.0 and tag `v1.3.0` (PR #17)
+- [x] D4 Rename `route` skill to `prompt-router` with `on|off` (PR #18)
+- [x] D5 STE on by default; docs, plugin option text, ADR-004 (PR #18)
+- [x] D6 Unit tests 34/34
+- [ ] D7 Smoke evals (`--tag smoke`) and STE evals (`--tag ste`): not run; no `claude` CLI or API key here
+- [ ] D8 Approve the `Release` run for `v1.3.0` (stuck at `action_required`); release not published
+- [ ] D9 Check the `Release` workflow YAML on its first real run
+- [x] D10 STE eval `default-on-eco-rename` added (no marker, expects ` · STE · `); not run
+- [ ] D11 Test `/prompt-router:prompt-router off|on` in a live session
+- [ ] D12 Merge PR #18, then release 1.4.0 (the changelog `[Unreleased]` holds the changes)
+- [ ] D13 Update `docs/PLAN.md` §1 non-goal and `calculation_details.md` examples that assume STE off

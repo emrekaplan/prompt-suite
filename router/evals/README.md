@@ -50,12 +50,13 @@ All graders are free (no judge model) and read the reply's routing line,
 
 ## STE cases
 
-`evals/ste/` checks the opt-in STE style (tag `ste`, 7 cases). Each prompt starts
-with the marker line `Prompt Router STE for this session: on` (or `off`), which
-the router reads like the `/prompt-router:ste` command output. They check:
+`evals/ste/` checks the STE style, which is on by default (tag `ste`, 9 cases).
+Most prompts start with the marker line `Prompt Router STE for this session: on`
+(or `off`), which the router reads like the `/prompt-router:ste` command output.
+`default-on-eco-rename` has no marker and checks the default. They check:
 
 - the same tier and effort as without STE;
-- ` · STE · ` in the routing line (and not when off);
+- ` · STE · ` in the routing line (and not when off), including with no marker;
 - protected strings (names, paths, ticket numbers) stay in the prompt sent to the
   tier, and filler words are gone (`tool_used` with `input_match`);
 - an `llm` grader on the reply style (short, active sentences, protected text unchanged).

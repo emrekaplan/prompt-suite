@@ -87,7 +87,7 @@ writing (short active sentences, one instruction each):
 ```markdown
 ## Writing style
 
-- **STE:** on
+- **STE:** off
 ```
 
 - Values: `on` or `off`. Without the section, the setting is off.

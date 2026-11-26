@@ -17,7 +17,7 @@
     "ste": {
       "type": "string",
       "title": "STE-style writing",
-      "description": "auto (use the strategy's setting), on, or off. When on, prompts sent to the tiers and chat replies use short active sentences, one instruction each.",
+      "description": "auto (use the strategy's setting, otherwise on), on, or off. When on, prompts sent to the tiers and chat replies use short active sentences, one instruction each.",
       "default": "auto"
     }
   }

@@ -129,10 +129,14 @@ Skip routing for a single task:
   the balanced tier, and the routing line reads
   `↳ off → balanced · Sonnet 5.5 · medium · routing off`.
   `/prompt-router:strategy <id>` turns routing back on.
+- For the rest of this session, stop the routing skill: `/prompt-router:prompt-router off`.
+  The skill then does nothing. `/prompt-router:prompt-router on` (or no
+  argument) turns it back on. This applies to the skill, not to the router
+  agent when it is the main agent.
 - For a whole session: `claude --agent <another agent>`.
 - Entirely: disable the plugin.
 
-## STE-style writing (optional)
+## STE-style writing
 
 Simplified Technical English (STE, ASD-STE100) is a controlled way of writing
 for technical text. It uses short active sentences, one instruction per
@@ -140,11 +144,11 @@ sentence, common words and a consistent vocabulary. The result is easier to
 read, harder to misread and usually shorter, which saves tokens. This plugin
 uses an STE-inspired style, not certified STE.
 
-Off by default. When on, the router rewrites your request in short, plain
+On by default. When on, the router rewrites your request in short, plain
 sentences before it sends it to a tier, and asks the tier to reply the same
 way: active voice, one instruction per sentence, lists for steps.
 
-- For the rest of this session: `/prompt-router:ste on` or `/prompt-router:ste off`.
+- For the rest of this session: `/prompt-router:ste on` or `/prompt-router:ste off` (use `off` to turn it off).
 - For every session: set the plugin option `ste` to `on` (`auto` is the
   default and uses the strategy's setting).
 - For one strategy: add a `## Writing style` section with `- **STE:** on`
@@ -206,8 +210,8 @@ default, so select the router yourself:
 - Commands have no prefix: `/strategy [id]`, `/off`, `/ste on|off`, `/eco`,
   `/balanced`, `/smart`.
 - There are no plugin settings (`strategy`, `ste`). The default is `balanced`; use
-  `/strategy <id>` to switch for the session. STE is off unless you run
-  `/ste on` or a strategy turns it on.
+  `/strategy <id>` to switch for the session. STE is on unless you run
+  `/ste off` or a strategy turns it off.
 - If the delegation tool can't take a per-call effort, the tier runs at its
   default and the line shows `medium (agent default)`.
 - If a model name in an agent file isn't available on your plan, Copilot
