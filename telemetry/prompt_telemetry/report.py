@@ -57,6 +57,12 @@ def tail(conn, n=20):
     print(f"\n{NOTE}")
 
 
+def dashboard(conn, days=7, output=None):
+    from .dashboard import write
+    sync(conn)
+    return write(conn, days, output)
+
+
 def rescan(conn):
     from . import claude
     with db.tx(conn):

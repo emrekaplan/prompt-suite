@@ -194,9 +194,9 @@ def _handle_batch(conn, lines, client, counters):
                 "cache_read_tokens": cr, "cache_write_tokens": cw, "nano_aiu": nano})
         else:
             conn.execute(
-                "INSERT INTO tool_calls (call_key, prompt_id) VALUES (?,?) "
-                "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id",
-                (f"{s['trace']}:{s['span']}", pid))
+                "INSERT INTO tool_calls (call_key, prompt_id, status) VALUES (?,?,?) "
+                "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id, status=excluded.status",
+                (f"{s['trace']}:{s['span']}", pid, "error" if s["error"] else "ok"))
     for pid in touched:
         db.recompute_prompt(conn, pid)
         _crosscheck(conn, pid)

@@ -53,7 +53,7 @@ def prompt_for_ts(conn, session_id, ts):
 
 def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
     calls: dict[str, dict] = {}
-    tools: dict[str, tuple[str, str]] = {}
+    tool_results: dict[str, tuple[str, str]] = {}
     for line in lines:
         line = line.strip()
         if not line:
@@ -63,10 +63,25 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
         except ValueError:
             db.log_error("claude transcript: bad JSON line skipped")
             continue
-        if not isinstance(e, dict) or e.get("type") != "assistant":
+        if not isinstance(e, dict):
             continue
         msg = e.get("message")
-        if not isinstance(msg, dict) or not isinstance(msg.get("usage"), dict):
+        if not isinstance(msg, dict):
+            continue
+        if e.get("type") == "user":
+            ts = db.norm_ts(e.get("timestamp"))
+            pid = (forced_prompt if forced_sub else None) or prompt_for_ts(
+                conn, forced_session or e.get("sessionId"), ts) or forced_prompt
+            if pid:
+                for block in msg.get("content") or []:
+                    if not isinstance(block, dict) or block.get("type") != "tool_result":
+                        continue
+                    tool_id = block.get("tool_use_id")
+                    if tool_id:
+                        failed = str(block.get("is_error")).lower() in ("true", "1")
+                        tool_results[str(tool_id)] = (pid, "error" if failed else "ok")
+            continue
+        if e.get("type") != "assistant" or not isinstance(msg.get("usage"), dict):
             continue
         model = msg.get("model")
         if model == "<synthetic>":
@@ -114,6 +129,13 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
                 "INSERT INTO tool_calls (call_key, prompt_id) VALUES (?,?) "
                 "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id", (t, d["prompt_id"]))
         touched.add(d["prompt_id"])
+    for tool_id, (pid, status) in tool_results.items():
+        conn.execute(
+            "INSERT INTO tool_calls (call_key, prompt_id, status) VALUES (?,?,?) "
+            "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id, status=excluded.status",
+            (tool_id, pid, status),
+        )
+        touched.add(pid)
     for pid in touched:
         db.recompute_prompt(conn, pid)
     return touched

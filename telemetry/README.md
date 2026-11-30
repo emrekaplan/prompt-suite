@@ -8,7 +8,7 @@ Python 3.11+, stdlib only. Nothing listens on a port and nothing leaves the mach
 
 - **Collection:** Claude Code hooks and Copilot OpenTelemetry file exports feed one shared schema.
 - **Per-prompt metrics:** tokens (input, output, cached), estimated USD cost, latency, model, repo, and tool-call count.
-- **Reporting:** built-in `stats` and `tail` commands summarise usage by day, repo, model, or client.
+- **Reporting:** built-in `stats` and `tail` commands summarise usage, while `dashboard` generates a self-contained local HTML report.
 - **Privacy:** no network listeners and no uploads. Prompt previews are redacted and truncated, and capture can be turned off so only a hash is stored.
 - **Lightweight:** Python 3.11+, standard library only.
 
@@ -35,6 +35,7 @@ prompt_telemetry init             # creates the DB (WAL, 0600) and prints the co
 | `prompt_telemetry import copilot [file]` | Import new OTel lines |
 | `prompt_telemetry stats [--days 7] [--by day\|repo\|model\|client]` | Totals |
 | `prompt_telemetry tail [-n 20]` | Last prompts |
+| `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard |
 | `prompt_telemetry rescan --all` | Reset offsets, re-parse, reprice |
 | `prompt_telemetry doctor` | Check hooks, OTel files, permissions, unpriced models |
 | `prompt_telemetry mcp` | Read-only MCP server over stdio (plus feedback ratings) |
@@ -46,6 +47,8 @@ prompt_telemetry init             # creates the DB (WAL, 0600) and prints the co
 - USD is API-equivalent (an estimate, not your bill). Copilot's primary cost is AI units (`github.copilot.nano_aiu`).
 - Copilot `input_tokens` is assumed to include cached tokens and is normalized to the uncached remainder; verify on a recorded fixture.
 - Besides the five planned tables there are two helpers: `tool_calls` (dedupes tool uses for idempotent re-imports) and `otel_roots` (root-span totals for the cross-check, logged to `errors.log` on mismatch).
+- `dashboard` writes a self-contained report under the local data directory by default. It has no external assets, listener, or network requests, and the file mode is `0600`.
+- Dashboard tool failure rates use recorded outcomes from Copilot OTel spans and Claude `tool_result` records; older or incomplete records can remain unknown.
 - The `claude-sonnet-4-x` seed row is stored as prefix `claude-sonnet-4`. Verify seed prices before relying on them.
 
 ## Tests
