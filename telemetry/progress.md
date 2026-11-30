@@ -6,3 +6,4 @@
 - [x] Read-only MCP server with feedback recording
 - [x] CLI setup, diagnostics, rescanning, and idempotent imports
 - [x] Test coverage for the supported ingestion and reporting flows
+- [x] AI documentation requires retaining this progress file

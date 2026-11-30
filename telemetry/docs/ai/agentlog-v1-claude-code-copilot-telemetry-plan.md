@@ -2,6 +2,12 @@
 
 Nov 27, 2026 · @Emre
 
+## Progress tracking
+
+Always retain the repository-root `progress.md` file. Update it as work advances,
+and do not delete, rename, or replace it when changing the implementation or
+documentation.
+
 ## Summary
 
 v1 writes one SQLite row per prompt for both Claude Code and GitHub Copilot. Each row holds tokens, cost, latency, model and tool count. No worker, no OTLP receiver, no MCP server and no dashboard.

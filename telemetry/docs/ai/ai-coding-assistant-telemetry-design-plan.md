@@ -2,6 +2,12 @@
 
 Nov 26, 2026 · @Emre
 
+## Progress tracking
+
+Always retain the repository-root `progress.md` file. Update it as work advances,
+and do not delete, rename, or replace it when changing the implementation or
+documentation.
+
 ## Summary
 
 Build a local-first tool, working name **agentlog**, that captures every prompt/response turn from Claude Code and GitHub Copilot into one SQLite store. It reports cost, latency, tokens, tool use and feedback, and exposes the data over MCP. The attached draft is a solid start, but its core needs four changes:
