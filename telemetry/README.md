@@ -37,6 +37,7 @@ prompt_telemetry init             # creates the DB (WAL, 0600) and prints the co
 | `prompt_telemetry tail [-n 20]` | Last prompts |
 | `prompt_telemetry rescan --all` | Reset offsets, re-parse, reprice |
 | `prompt_telemetry doctor` | Check hooks, OTel files, permissions, unpriced models |
+| `prompt_telemetry mcp` | Read-only MCP server over stdio (plus feedback ratings) |
 
 ## Notes
 

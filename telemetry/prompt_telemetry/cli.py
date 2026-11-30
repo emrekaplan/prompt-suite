@@ -47,6 +47,10 @@ def _init(args):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "mcp":
+        from .mcp_server import serve
+        serve()
+        return 0
     if argv and argv[0] == "hook":
         from .hook import run
         return run(argv[1:])

@@ -38,7 +38,9 @@ CREATE TABLE IF NOT EXISTS prompts (
   cache_write_tokens INTEGER NOT NULL DEFAULT 0,
   cost_usd       REAL,
   ai_units       REAL,
-  cost_basis     TEXT NOT NULL
+  cost_basis     TEXT NOT NULL,
+  feedback_score INTEGER,
+  feedback_note TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_prompts_session ON prompts(session_id, started_at);
 CREATE INDEX IF NOT EXISTS ix_prompts_started ON prompts(started_at);
@@ -134,6 +136,11 @@ def capture_mode() -> str:
 
 def init_db(conn):
     conn.executescript(SCHEMA)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(prompts)")}
+    if "feedback_score" not in columns:
+        conn.execute("ALTER TABLE prompts ADD COLUMN feedback_score INTEGER")
+    if "feedback_note" not in columns:
+        conn.execute("ALTER TABLE prompts ADD COLUMN feedback_note TEXT")
     conn.execute("PRAGMA journal_mode=WAL")
     load_prices(conn)
 
