@@ -4,7 +4,7 @@ Nov 27, 2026 · @Emre
 
 ## Progress tracking
 
-Always retain the repository-root `progress.md` file. Update it as work advances,
+Always retain `docs/ai/progress.md`. Update it as work advances,
 and do not delete, rename, or replace it when changing the implementation or
 documentation.
 
