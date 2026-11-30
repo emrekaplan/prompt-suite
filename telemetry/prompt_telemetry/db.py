@@ -73,7 +73,8 @@ CREATE TABLE IF NOT EXISTS file_offsets (
 );
 -- Helper tables (not in the plan's five): dedupe tool calls and keep root-span totals for the cross-check.
 CREATE TABLE IF NOT EXISTS tool_calls (
-  call_key TEXT PRIMARY KEY, prompt_id TEXT NOT NULL REFERENCES prompts(prompt_id)
+  call_key TEXT PRIMARY KEY, prompt_id TEXT NOT NULL REFERENCES prompts(prompt_id),
+  status TEXT NOT NULL DEFAULT 'unknown'
 );
 CREATE INDEX IF NOT EXISTS ix_tools_prompt ON tool_calls(prompt_id);
 CREATE TABLE IF NOT EXISTS otel_roots (
@@ -136,11 +137,14 @@ def capture_mode() -> str:
 
 def init_db(conn):
     conn.executescript(SCHEMA)
-    columns = {row[1] for row in conn.execute("PRAGMA table_info(prompts)")}
-    if "feedback_score" not in columns:
+    prompt_columns = {row[1] for row in conn.execute("PRAGMA table_info(prompts)")}
+    if "feedback_score" not in prompt_columns:
         conn.execute("ALTER TABLE prompts ADD COLUMN feedback_score INTEGER")
-    if "feedback_note" not in columns:
+    if "feedback_note" not in prompt_columns:
         conn.execute("ALTER TABLE prompts ADD COLUMN feedback_note TEXT")
+    tool_columns = {row[1] for row in conn.execute("PRAGMA table_info(tool_calls)")}
+    if "status" not in tool_columns:
+        conn.execute("ALTER TABLE tool_calls ADD COLUMN status TEXT NOT NULL DEFAULT 'unknown'")
     conn.execute("PRAGMA journal_mode=WAL")
     load_prices(conn)
 
@@ -158,6 +162,10 @@ def connect(create: bool = True) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys=ON")
     if fresh:
         init_db(conn)
+    else:
+        tool_columns = {row[1] for row in conn.execute("PRAGMA table_info(tool_calls)")}
+        if "status" not in tool_columns:
+            conn.execute("ALTER TABLE tool_calls ADD COLUMN status TEXT NOT NULL DEFAULT 'unknown'")
     secure_files()
     return conn
 

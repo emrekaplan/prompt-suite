@@ -46,12 +46,13 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 - Privacy controls for redacted previews, capture-off mode, local-only storage, and restrictive file permissions.
 - CLI commands for setup, hooks, Copilot import, stats, tail, rescan, and diagnostics.
 - Stdio MCP server with daily spend, turn summary, tool statistics, and feedback tools.
+- Self-contained local HTML dashboard with spend by day/repo/model, latency percentiles, and recorded tool failure rates; validated by the full `python -m unittest discover -s tests` suite.
 - Automated tests covering ingestion, CLI/reporting, and MCP behavior.
 
 ## Future Work
 
 - Investigate whether the VS Code Copilot CLI harness supports a file exporter.
 - Consider a Claude `StopFailure` hook and a dedicated feedback-rating CLI command.
-- Consider dashboarding, richer subagent views, or a worker/raw-events pipeline if usage needs outgrow the current local workflow.
+- Consider richer subagent views or a worker/raw-events pipeline if usage needs outgrow the current local workflow.
 - Consider stronger redaction, database encryption, or automated retention controls if the privacy requirements expand.
 - Revisit an OTLP receiver only if team aggregation becomes a requirement; the current local file-exporter design does not need one.

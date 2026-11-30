@@ -82,6 +82,43 @@ class CliReportTests(unittest.TestCase):
         _, out = run_cli(["tail"])
         self.assertIn("started_utc", out)
 
+    def test_dashboard_generates_private_self_contained_report(self):
+        run_cli(["init"])
+        self.seed_claude_prompt()
+        conn = db.connect()
+        conn.execute("UPDATE tool_calls SET status='error'")
+        conn.close()
+        output = self.tmp_path / "report.html"
+
+        rc, out = run_cli(["dashboard", "--days", "1", "--output", str(output)])
+
+        self.assertEqual(rc, 0)
+        self.assertIn(str(output), out)
+        self.assertEqual(output.stat().st_mode & 0o077, 0)
+        html = output.read_text()
+        for text in ("Prompt Telemetry Dashboard", "Spend by day", "Spend by repo",
+                     "Spend by model", "Latency p95", "Tool failure rate", "100.0%",
+                     "claude-code"):
+            self.assertIn(text, html)
+        self.assertNotIn("<script", html)
+        self.assertNotIn("http://", html)
+        self.assertNotIn("https://", html)
+
+    def test_dashboard_tracks_claude_tool_result(self):
+        run_cli(["init"])
+        transcript = self.seed_claude_prompt()
+        with open(transcript, "a") as f:
+            f.write('{"type":"user","sessionId":"s1","timestamp":"%s","message":{"content":'
+                    '[{"type":"tool_result","tool_use_id":"t1","is_error":true}]}}\n' % db.now_iso())
+        base = {"session_id": "s1", "transcript_path": str(transcript)}
+        run_hook(self.mp, ["claude"], {**base, "hook_event_name": "Stop", "prompt_id": "p1"})
+        conn = db.connect()
+        self.assertEqual(
+            conn.execute("SELECT status FROM tool_calls WHERE call_key='t1'").fetchone()[0],
+            "error",
+        )
+        conn.close()
+
     def test_import_copilot_missing_file_reports_zero(self):
         run_cli(["init"])
         _, out = run_cli(["import", "copilot", str(self.tmp_path / "none.jsonl")])

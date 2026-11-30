@@ -45,6 +45,13 @@ def _init(args):
         print(json.dumps(COPILOT_HOOKS, indent=2))
 
 
+def _positive_int(value):
+    value = int(value)
+    if value < 1:
+        raise ValueError("must be at least 1")
+    return value
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "mcp":
@@ -71,6 +78,9 @@ def main(argv=None):
     p.add_argument("--by", choices=["day", "repo", "model", "client"], default="day")
     p = sub.add_parser("tail", help="last N prompts")
     p.add_argument("-n", type=int, default=20)
+    p = sub.add_parser("dashboard", help="generate a local HTML usage dashboard")
+    p.add_argument("--days", type=_positive_int, default=7)
+    p.add_argument("-o", "--output", help="output HTML path (default: dashboard.html in the data directory)")
     p = sub.add_parser("rescan", help="reset offsets and re-parse")
     p.add_argument("--all", action="store_true", required=True)
     sub.add_parser("doctor", help="check the setup")
@@ -93,6 +103,8 @@ def main(argv=None):
             report.stats(conn, args.days, args.by)
         elif args.cmd == "tail":
             report.tail(conn, args.n)
+        elif args.cmd == "dashboard":
+            print(f"Dashboard written: {report.dashboard(conn, args.days, args.output)}")
         elif args.cmd == "rescan":
             report.rescan(conn)
             print("rescan complete")
