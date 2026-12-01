@@ -5,7 +5,7 @@ import sqlite3
 import sys
 import time
 
-from . import db
+from . import db, insights
 
 MAX_ROWS = 200
 SYNC_INTERVAL_S = 5.0
@@ -37,6 +37,29 @@ TOOLS = [
         "name": "tool_stats",
         "description": "Summarize recorded tool calls by client.",
         "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "waste_report",
+        "description": "Find prompts with avoidable cache rebuilds or write-heavy caching, with estimated cost.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "days": {"type": "integer", "minimum": 1, "maximum": 200},
+                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_ROWS},
+            },
+        },
+    },
+    {
+        "name": "anomaly_alerts",
+        "description": "Flag recent prompts whose cost or tool/model-call counts far exceed the user's own p95.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "days": {"type": "integer", "minimum": 1, "maximum": 200},
+                "baseline_days": {"type": "integer", "minimum": 1, "maximum": 365},
+                "factor": {"type": "number", "exclusiveMinimum": 1},
+            },
+        },
     },
     {
         "name": "record_feedback",
@@ -86,7 +109,7 @@ def _rows(conn, sql, params=()):
 
 def call_tool(conn, name, arguments=None):
     arguments = arguments or {}
-    if name in ("daily_spend", "turn_summary", "tool_stats"):
+    if name in ("daily_spend", "turn_summary", "tool_stats", "waste_report", "anomaly_alerts"):
         _sync(conn)
     if name == "daily_spend":
         days = _limit(arguments.get("days"), 30)
@@ -125,6 +148,20 @@ def call_tool(conn, name, arguments=None):
                FROM tool_calls t JOIN prompts p ON p.prompt_id=t.prompt_id
                GROUP BY p.client ORDER BY tool_calls DESC""",
         )
+    if name == "waste_report":
+        return insights.find_waste(conn, _limit(arguments.get("days"), 7), _limit(arguments.get("limit"), 20))
+    if name == "anomaly_alerts":
+        try:
+            factor = float(arguments.get("factor", 3.0))
+        except (TypeError, ValueError):
+            raise ValueError("factor must be a number greater than 1") from None
+        if factor <= 1:
+            raise ValueError("factor must be a number greater than 1")
+        try:
+            baseline = max(1, min(365, int(arguments.get("baseline_days", 30))))
+        except (TypeError, ValueError):
+            raise ValueError("baseline_days must be an integer") from None
+        return insights.find_anomalies(conn, _limit(arguments.get("days"), 1), baseline, factor)
     if name == "record_feedback":
         prompt_id = arguments.get("prompt_id")
         try:

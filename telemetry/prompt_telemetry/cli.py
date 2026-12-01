@@ -52,6 +52,13 @@ def _positive_int(value):
     return value
 
 
+def _factor(value):
+    value = float(value)
+    if value <= 1:
+        raise ValueError("must be greater than 1")
+    return value
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "mcp":
@@ -81,6 +88,16 @@ def main(argv=None):
     p = sub.add_parser("dashboard", help="generate a local HTML usage dashboard")
     p.add_argument("--days", type=_positive_int, default=7)
     p.add_argument("-o", "--output", help="output HTML path (default: dashboard.html in the data directory)")
+    p = sub.add_parser("waste", help="find avoidable cache rebuilds and write-heavy prompts")
+    p.add_argument("--days", type=_positive_int, default=7)
+    p.add_argument("--limit", type=_positive_int, default=20)
+    p.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    p = sub.add_parser("alerts", help="flag prompts far above your own cost / tool-call baseline")
+    p.add_argument("--days", type=_positive_int, default=1)
+    p.add_argument("--baseline-days", type=_positive_int, default=30)
+    p.add_argument("--factor", type=_factor, default=3.0, help="alert above FACTOR x baseline p95 (default 3)")
+    p.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    p.add_argument("--exit-code", action="store_true", help="exit 1 when any alert fires (for scripts)")
     p = sub.add_parser("rescan", help="reset offsets and re-parse")
     p.add_argument("--all", action="store_true", required=True)
     sub.add_parser("doctor", help="check the setup")
@@ -94,6 +111,7 @@ def main(argv=None):
         report.doctor(db.connect)
         return 0
     conn = db.connect()
+    status = 0
     try:
         if args.cmd == "import":
             from . import copilot
@@ -105,12 +123,17 @@ def main(argv=None):
             report.tail(conn, args.n)
         elif args.cmd == "dashboard":
             print(f"Dashboard written: {report.dashboard(conn, args.days, args.output)}")
+        elif args.cmd == "waste":
+            report.waste(conn, args.days, args.limit, args.json)
+        elif args.cmd == "alerts":
+            found = report.alerts(conn, args.days, args.baseline_days, args.factor, args.json)
+            status = 1 if (args.exit_code and found["alerts"]) else 0
         elif args.cmd == "rescan":
             report.rescan(conn)
             print("rescan complete")
     finally:
         conn.close()
-    return 0
+    return status
 
 
 if __name__ == "__main__":

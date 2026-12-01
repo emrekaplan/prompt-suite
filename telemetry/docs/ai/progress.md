@@ -20,6 +20,7 @@ python -m unittest discover -s tests
 
 - [ ] Verify on a real Copilot export fixture that `gen_ai.usage.input_tokens` includes cached tokens before relying on the current normalization.
 - [ ] Verify the shipped model price rows and effective dates before relying on cost estimates.
+- [ ] Tune the waste/anomaly thresholds (`insights.py` constants) on a real multi-week database; the 5-minute cache lifetime assumption ignores 1-hour cache users.
 - [ ] Verify the Claude hook config in `cli.CLAUDE_HOOKS` (`args` array, `"async": true`) against the current Claude Code hooks docs.
 
 ### Review backlog (from the 2026-12-01 code review; batches 1-3 are done)
@@ -27,7 +28,36 @@ python -m unittest discover -s tests
 Feature ideas:
 
 - Quick wins: `feedback` CLI command; `init --apply` (safe merge into `settings.json`); `export` (CSV/JSON); `prune`/retention by age; `show <prompt_id>` per-call breakdown incl. subagents; `stats --by session|tool` and `--since/--until`; `prices update` plus a user override CSV in the data home; `doctor` that validates hook JSON instead of substring matching.
-- Medium: budget thresholds with alerts; dashboard time-series, cache-hit ratio and cost per tool; Claude `StopFailure` hook; Windows support (`chmod`, `PATH`).
+- Medium: budget thresholds (anomaly alerts exist; absolute spend caps do not); dashboard time-series, cache-hit ratio and cost per tool; Claude `StopFailure` hook; Windows support (`chmod`, `PATH`).
+
+New feature ideas (brainstormed 2026-12-01; none verified against the available data yet; check that each needed signal exists in Claude transcripts / Copilot OTel exports before starting):
+
+- Cost and efficiency insights:
+  - Cost per outcome: link prompts to git commits/PRs made during the session and show spend per merged change.
+  - Model-fit advisor: find small turns run on an Opus-class model and estimate the cost on Sonnet/Haiku (depends on verified prices).
+  - What-if pricing: re-price history under another model or price table.
+- Quality and feedback:
+  - Retry detector: a near-duplicate prompt soon after a failed or low-rated turn, matched with the keyed hash (no stored text).
+  - Auto-ratings inferred from tool failures, interrupts and retries; label them "inferred" and keep manual ratings as ground truth.
+  - Rating vs cost view.
+  - Prompt A/B tagging (`--tag`) to compare cost, latency and rating across experiments.
+- Workflow integration:
+  - Statusline segment with session and day spend (must be fast and fail silently, like the hooks).
+  - Per-repo budgets via a `.prompt_telemetry.toml` with a spend cap and warning hook.
+  - Optional AI-usage summary for PR descriptions or git trailers.
+  - Weekly digest report (HTML/Markdown) written to a local folder.
+- Observability depth:
+  - Per-session timeline (prompts, model calls, tool calls) to see where latency goes.
+  - Tool leaderboard by failure rate, latency and downstream token cost.
+  - Cache health score for 5-minute vs 1-hour cache windows.
+  - Claude Code vs Copilot comparison per repo and period (note the unit difference: USD estimate vs AI units).
+- Platform and data:
+  - Versioned SQL views (`v_prompts`, `v_daily`) so external tools don't depend on table layout.
+  - Parquet/DuckDB export for heavy analysis without touching the live DB.
+  - Reader plugin interface for other assistants' local logs.
+  - Redaction test corpus/fuzzing so redaction regressions fail CI.
+- Waste detector and anomaly alerts are done (see Done). Suggested next: versioned SQL views, then a dashboard section and statusline segment that surface the new signals.
+- Trade-offs: outcome linking and auto-ratings are valuable but noisy; anything that stores more per prompt works against the privacy-first design, so prefer derived signals and hashes over text.
 
 ## Work in Progress
 
@@ -56,6 +86,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 - Stdio MCP server with daily spend, turn summary, tool statistics, and feedback tools.
 - Self-contained local HTML dashboard with spend by day/repo/model, latency percentiles, and recorded tool failure rates; validated by the full `python -m unittest discover -s tests` suite.
 - Automated tests covering ingestion, CLI/reporting, and MCP behavior.
+- Waste detector and anomaly alerts (2026-12-01): new `insights.py` with `find_waste` and `find_anomalies`; CLI `waste` and `alerts` (`--json`, `alerts --exit-code`) and MCP tools `waste_report` and `anomaly_alerts`. Waste: cache *rebuilds* (non-first main-thread call, cache write >= 20k tokens, read share < 20%) with an estimated cache-write premium from `prices.csv`, split into after-idle (> 300 s) vs while-cache-live, plus `write_heavy` prompts (3+ calls, 50k+ written, writes > reads); subagent calls excluded. Alerts: per-client p95 baseline over the prior 30 days (window excluded), factor 3, floors of USD 0.25 and 25 calls, skips metrics with < 20 baseline samples. Heuristic thresholds are module constants in `insights.py`; they are untuned against real data. 71 tests pass on Python 3.11 and 3.13; `ruff` and `mypy` clean. Files: `insights.py`, `report.py`, `cli.py`, `mcp_server.py`, `README.md`, `tests/test_insights.py`.
 - Review batch 3 (2026-12-01): removed the import-time `os.umask(0o077)` from `db.py`; the DB, `errors.log` and the new `hash_salt` file are now created `0600` via `os.open`, so permissions no longer depend on (or alter) the process umask; `stats --days` rejects values below 1; redaction covers quoted `password`/`token` values with spaces and `AIza`, `xox*`, `npm_`, Stripe and GitLab tokens; prompt hashes are HMAC-SHA256 keyed by a per-install salt (falls back to plain SHA-256 if the data dir is unwritable; hashes stored before this change are not rewritten, so they won't match new ones); Claude `SessionEnd` marks still-open prompts `session_ended`, which a late async `Stop` can still promote to `done`; the dynamic `setattr` test registration is now explicit class attributes. 53 tests pass on Python 3.11/3.12/3.13; `ruff` and `mypy` are clean. Files: `db.py`, `redact.py`, `claude.py`, `cli.py`, `README.md`, `tests/test_batch3.py`, `tests/test_prompt_telemetry.py`.
 - Review batch 2 (2026-12-01): `prompts.cost_usd` is now the sum over priced calls (NULL only when none is priced) and the new `cost_incomplete` flag marks prompts with unpriced calls (schema v3; existing prompts are recomputed on upgrade; `stats`, dashboard and MCP report the flag); `prices._cache` keeps a strong reference and checks connection identity, so a recycled `id()` can't serve stale rows; MCP `daily_spend`/`turn_summary` now use local-time days and the `stats` window, exclude pending `cph:%` rows, and import new Copilot telemetry (throttled, 1 s budget) before answering; Copilot retention truncation only touches files quiet for 60 s and re-checks size/mtime/inode immediately before truncating (a microsecond window remains, since the exporter is not coordinated); added `.github/workflows/ci.yml` (tests on 3.11/3.12/3.13, ruff, mypy), `[tool.ruff]`/`[tool.mypy]` config and a `dev` extras group. Found by ruff: `dashboard.py` used a backslash inside an f-string expression, a `SyntaxError` on Python 3.11 that made the dashboard module unimportable there (fixed; the empty-table `colspan` and "None unpriced" display were fixed with it). 45 tests pass on 3.11, 3.12 and 3.13; `ruff check` and `mypy` are clean. Files: `db.py`, `prices.py`, `mcp_server.py`, `copilot.py`, `report.py`, `dashboard.py`, `pyproject.toml`, `.github/workflows/ci.yml`, `tests/test_batch2.py`.
 - Review batch 1 (2026-12-01): `db.to_ns` parsed ISO strings via float timestamps and could lose 1 ms, which made `test_claude_flow` flaky (about 1 in 3 runs) and could misattribute tokens to the previous prompt; it now uses integer math. Also added a `rowid` tiebreaker in `claude.prompt_for_ts`/`_current_prompt`; git branch names keep slashes (`feature/x`); `PRAGMA user_version` schema versioning plus a `meta` table that stores the `prices.csv` hash, so existing DBs migrate and reload/reprice shipped prices on connect; MCP server hardened (non-object requests, notifications get no reply, `ping`, tool execution errors returned as `isError` results, unexpected exceptions no longer kill the server). 36 tests pass; 60 consecutive suite runs had 0 failures. Files: `db.py`, `claude.py`, `prices.py`, `mcp_server.py`, `tests/`.
