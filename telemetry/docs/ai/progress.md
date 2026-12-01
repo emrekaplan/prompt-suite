@@ -29,6 +29,37 @@ Feature ideas:
 - Quick wins: `feedback` CLI command; `init --apply` (safe merge into `settings.json`); `export` (CSV/JSON); `prune`/retention by age; `show <prompt_id>` per-call breakdown incl. subagents; `stats --by session|tool` and `--since/--until`; `prices update` plus a user override CSV in the data home; `doctor` that validates hook JSON instead of substring matching.
 - Medium: budget thresholds with alerts; dashboard time-series, cache-hit ratio and cost per tool; Claude `StopFailure` hook; Windows support (`chmod`, `PATH`).
 
+New feature ideas (brainstormed 2026-12-01; none verified against the available data yet; check that each needed signal exists in Claude transcripts / Copilot OTel exports before starting):
+
+- Cost and efficiency insights:
+  - Waste detector: flag prompts where cache writes far exceed cache reads, or a long context was rebuilt repeatedly.
+  - Cost per outcome: link prompts to git commits/PRs made during the session and show spend per merged change.
+  - Model-fit advisor: find small turns run on an Opus-class model and estimate the cost on Sonnet/Haiku (depends on verified prices).
+  - What-if pricing: re-price history under another model or price table.
+  - Anomaly alerts: flag prompts far above the user's own p95 cost or tool-call count (likely runaway loops).
+- Quality and feedback:
+  - Retry detector: a near-duplicate prompt soon after a failed or low-rated turn, matched with the keyed hash (no stored text).
+  - Auto-ratings inferred from tool failures, interrupts and retries; label them "inferred" and keep manual ratings as ground truth.
+  - Rating vs cost view.
+  - Prompt A/B tagging (`--tag`) to compare cost, latency and rating across experiments.
+- Workflow integration:
+  - Statusline segment with session and day spend (must be fast and fail silently, like the hooks).
+  - Per-repo budgets via a `.prompt_telemetry.toml` with a spend cap and warning hook.
+  - Optional AI-usage summary for PR descriptions or git trailers.
+  - Weekly digest report (HTML/Markdown) written to a local folder.
+- Observability depth:
+  - Per-session timeline (prompts, model calls, tool calls) to see where latency goes.
+  - Tool leaderboard by failure rate, latency and downstream token cost.
+  - Cache health score for 5-minute vs 1-hour cache windows.
+  - Claude Code vs Copilot comparison per repo and period (note the unit difference: USD estimate vs AI units).
+- Platform and data:
+  - Versioned SQL views (`v_prompts`, `v_daily`) so external tools don't depend on table layout.
+  - Parquet/DuckDB export for heavy analysis without touching the live DB.
+  - Reader plugin interface for other assistants' local logs.
+  - Redaction test corpus/fuzzing so redaction regressions fail CI.
+- Suggested first three: waste detector, anomaly alerts, versioned SQL views (reuse existing data, no new privacy surface, cheap to test).
+- Trade-offs: outcome linking and auto-ratings are valuable but noisy; anything that stores more per prompt works against the privacy-first design, so prefer derived signals and hashes over text.
+
 ## Work in Progress
 
 No active implementation work is recorded as of 2026-12-01.
