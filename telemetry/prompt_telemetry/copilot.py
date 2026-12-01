@@ -12,6 +12,7 @@ PENDING_TIMEOUT_S = 600
 JOIN_WINDOW_S = 5.0
 JOIN_SLACK_S = 1.0
 RETENTION_BYTES = 50 * 1024 * 1024
+RETENTION_QUIET_S = 60  # only truncate a file nobody has written to for this long
 
 _IN = ("gen_ai.usage.input_tokens", "gen_ai.usage.prompt_tokens")
 _OUT = ("gen_ai.usage.output_tokens", "gen_ai.usage.completion_tokens")
@@ -253,15 +254,26 @@ def import_all(conn, files=None, max_bytes=None, budget_s=None, retention=False)
     return total
 
 
-def _truncate_if_large(conn, path):
+def _truncate_if_large(conn, path, quiet_s=RETENTION_QUIET_S):
+    """Empty a fully imported, oversized export file.
+
+    Truncating a file an exporter is appending to would drop whatever it writes between our
+    check and the truncate, so only act on a quiet file and re-check right before truncating.
+    """
     st = os.stat(path)
     row = conn.execute("SELECT byte_offset FROM file_offsets WHERE path=?", (path,)).fetchone()
-    if st.st_size > RETENTION_BYTES and row and row[0] == st.st_size:
-        with open(path, "r+b") as f:
-            f.truncate(0)
-        st = os.stat(path)
-        with db.tx(conn):
-            db._set_offset(conn, path, "copilot_otel", 0, st)
+    if not (st.st_size > RETENTION_BYTES and row and row[0] == st.st_size):
+        return
+    if time.time() - st.st_mtime < quiet_s:
+        return
+    with open(path, "r+b") as f:
+        now = os.fstat(f.fileno())
+        if (now.st_size, now.st_mtime_ns, now.st_ino) != (st.st_size, st.st_mtime_ns, st.st_ino):
+            return  # written to since we looked
+        f.truncate(0)
+    st = os.stat(path)
+    with db.tx(conn):
+        db._set_offset(conn, path, "copilot_otel", 0, st)
 
 
 # ---- hook <-> trace join -----------------------------------------------

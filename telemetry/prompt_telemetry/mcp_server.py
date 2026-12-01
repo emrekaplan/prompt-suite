@@ -1,11 +1,16 @@
-"""Small, read-only MCP server for local prompt telemetry."""
+"""Small stdio MCP server for local prompt telemetry: read-only queries plus record_feedback."""
 
 import json
+import sqlite3
 import sys
+import time
 
 from . import db
 
 MAX_ROWS = 200
+SYNC_INTERVAL_S = 5.0
+SYNC_BUDGET_S = 1.0
+_last_sync = 0.0
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS = [
@@ -49,11 +54,28 @@ TOOLS = [
 ]
 
 
+class UnknownTool(ValueError):
+    """Raised for a tool name the server does not offer (a protocol-level error)."""
+
+
 def _limit(value, default=MAX_ROWS):
     try:
         return max(1, min(MAX_ROWS, int(value)))
     except (TypeError, ValueError):
         return default
+
+
+def _sync(conn):
+    """Import new Copilot telemetry before answering, at most every few seconds."""
+    global _last_sync
+    if time.monotonic() - _last_sync < SYNC_INTERVAL_S:
+        return
+    _last_sync = time.monotonic()
+    try:
+        from . import copilot
+        copilot.import_all(conn, retention=True, budget_s=SYNC_BUDGET_S)
+    except Exception as exc:  # noqa: BLE001 - stale data beats a failed query
+        db.log_error(f"mcp import: {exc!r}")
 
 
 def _rows(conn, sql, params=()):
@@ -64,18 +86,22 @@ def _rows(conn, sql, params=()):
 
 def call_tool(conn, name, arguments=None):
     arguments = arguments or {}
+    if name in ("daily_spend", "turn_summary", "tool_stats"):
+        _sync(conn)
     if name == "daily_spend":
         days = _limit(arguments.get("days"), 30)
+        # Same day boundaries and filters as `prompt_telemetry stats`.
         return _rows(
             conn,
-            """SELECT date(started_at) AS day, COUNT(*) AS prompts,
+            """SELECT date(started_at, 'localtime') AS day, COUNT(*) AS prompts,
                       COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens +
                                    cache_write_tokens), 0) AS tokens,
-                      ROUND(SUM(cost_usd), 6) AS cost_usd
+                      ROUND(SUM(cost_usd), 6) AS cost_usd,
+                      COALESCE(SUM(cost_incomplete), 0) AS prompts_with_unpriced_calls
                FROM prompts
-               WHERE started_at >= datetime('now', ?)
+               WHERE started_at >= ? AND prompt_id NOT LIKE 'cph:%'
                GROUP BY day ORDER BY day DESC""",
-            (f"-{days} days",),
+            (db.add_seconds(db.now_iso(), -days * 86400),),
         )
     if name == "turn_summary":
         limit = _limit(arguments.get("limit"))
@@ -85,10 +111,11 @@ def call_tool(conn, name, arguments=None):
             conn,
             f"""SELECT p.prompt_id, p.started_at, p.client, p.status, p.model,
                        p.input_tokens, p.output_tokens, p.cache_read_tokens,
-                       p.cache_write_tokens, p.cost_usd, p.latency_ms,
+                       p.cache_write_tokens, p.cost_usd, p.cost_incomplete, p.latency_ms,
                        {selected} p.llm_call_count, p.tool_call_count,
                        p.feedback_score, p.feedback_note
-                FROM prompts p ORDER BY p.started_at DESC LIMIT ?""",
+                FROM prompts p WHERE p.prompt_id NOT LIKE 'cph:%'
+                ORDER BY p.started_at DESC LIMIT ?""",
             (limit,),
         )
     if name == "tool_stats":
@@ -118,7 +145,7 @@ def call_tool(conn, name, arguments=None):
         if conn.isolation_level is not None:
             conn.commit()
         return {"prompt_id": prompt_id, "score": score, "note": note}
-    raise ValueError(f"unknown tool: {name}")
+    raise UnknownTool(f"unknown tool: {name}")
 
 
 def _response(request_id, result=None, error=None):
@@ -127,9 +154,19 @@ def _response(request_id, result=None, error=None):
     return response
 
 
+def _error(request_id, code, message):
+    return _response(request_id, error={"code": code, "message": message})
+
+
 def handle(request, conn):
+    if not isinstance(request, dict):
+        return _error(None, -32600, "invalid request")
     method = request.get("method")
-    request_id = request.get("id")
+    if "id" not in request:
+        return None  # notifications never get a response
+    request_id = request["id"]
+    if not isinstance(method, str):
+        return _error(request_id, -32600, "invalid request")
     if method == "initialize":
         return _response(
             request_id,
@@ -139,21 +176,37 @@ def handle(request, conn):
                 "serverInfo": {"name": "prompt_telemetry", "version": "1.0.0"},
             },
         )
-    if method == "notifications/initialized":
-        return None
+    if method == "ping":
+        return _response(request_id, {})
     if method == "tools/list":
         return _response(request_id, {"tools": TOOLS})
     if method == "tools/call":
-        params = request.get("params") or {}
+        params = request.get("params")
+        if not isinstance(params, dict):
+            return _error(request_id, -32602, "params must be an object")
+        arguments = params.get("arguments")
+        if arguments is not None and not isinstance(arguments, dict):
+            return _error(request_id, -32602, "arguments must be an object")
         try:
-            value = call_tool(conn, params.get("name"), params.get("arguments"))
+            value = call_tool(conn, params.get("name"), arguments)
             return _response(
                 request_id,
                 {"content": [{"type": "text", "text": json.dumps(value, default=str)}]},
             )
-        except (ValueError, KeyError) as exc:
-            return _response(request_id, error={"code": -32602, "message": str(exc)})
-    return _response(request_id, error={"code": -32601, "message": "method not found"})
+        except UnknownTool as exc:
+            return _error(request_id, -32602, str(exc))
+        except (ValueError, KeyError, sqlite3.Error) as exc:
+            # Execution errors go back as tool results so the model can read and correct them.
+            return _response(
+                request_id,
+                {"content": [{"type": "text", "text": str(exc)}], "isError": True},
+            )
+    return _error(request_id, -32601, "method not found")
+
+
+def _write(stdout, message):
+    stdout.write(json.dumps(message) + "\n")
+    stdout.flush()
 
 
 def serve(stdin=None, stdout=None):
@@ -162,15 +215,21 @@ def serve(stdin=None, stdout=None):
     conn = db.connect()
     try:
         for line in stdin:
+            if not line.strip():
+                continue
             try:
                 request = json.loads(line)
+            except ValueError as exc:
+                _write(stdout, _error(None, -32700, str(exc)))
+                continue
+            try:
                 response = handle(request, conn)
-                if response is not None:
-                    stdout.write(json.dumps(response) + "\n")
-                    stdout.flush()
-            except (ValueError, TypeError, json.JSONDecodeError) as exc:
-                stdout.write(json.dumps(_response(None, error={"code": -32700, "message": str(exc)})) + "\n")
-                stdout.flush()
+            except Exception as exc:  # noqa: BLE001 - one bad request must not end the server
+                db.log_error(f"mcp: {exc!r}")
+                request_id = request.get("id") if isinstance(request, dict) else None
+                response = _error(request_id, -32603, "internal error")
+            if response is not None:
+                _write(stdout, response)
     finally:
         conn.close()
 

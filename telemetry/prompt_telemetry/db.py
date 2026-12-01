@@ -3,11 +3,9 @@ import json
 import os
 import sqlite3
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
-from .prices import load_prices, price_call
-
-os.umask(0o077)
+from .prices import csv_digest, load_prices, price_call
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -37,6 +35,7 @@ CREATE TABLE IF NOT EXISTS prompts (
   cache_read_tokens  INTEGER NOT NULL DEFAULT 0,
   cache_write_tokens INTEGER NOT NULL DEFAULT 0,
   cost_usd       REAL,
+  cost_incomplete INTEGER NOT NULL DEFAULT 0,
   ai_units       REAL,
   cost_basis     TEXT NOT NULL,
   feedback_score INTEGER,
@@ -80,7 +79,11 @@ CREATE INDEX IF NOT EXISTS ix_tools_prompt ON tool_calls(prompt_id);
 CREATE TABLE IF NOT EXISTS otel_roots (
   trace_id TEXT PRIMARY KEY, input_tokens INTEGER, output_tokens INTEGER
 );
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
+
+# Bump when SCHEMA or a column migration changes; connect() upgrades older databases.
+SCHEMA_VERSION = 3
 
 
 def home() -> str:
@@ -105,14 +108,38 @@ def ensure_dirs():
         os.chmod(d, 0o700)
 
 
+def private_open(path: str, flags: int, mode: int = 0o600) -> int:
+    """os.open that creates the file owner-only from the start, whatever the process umask."""
+    return os.open(path, flags | os.O_CLOEXEC if hasattr(os, "O_CLOEXEC") else flags, mode)
+
+
 def log_error(msg: str):
     try:
         ensure_dirs()
-        with open(error_log_path(), "a", encoding="utf-8") as f:
+        fd = private_open(error_log_path(), os.O_WRONLY | os.O_APPEND | os.O_CREAT)
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
             f.write(f"{now_iso()} {msg}\n")
         os.chmod(error_log_path(), 0o600)
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 - logging must never break a hook
         pass
+
+
+def hash_salt() -> bytes | None:
+    """Per-install secret used to key prompt hashes; None if the data dir is not writable."""
+    path = os.path.join(home(), "hash_salt")
+    try:
+        ensure_dirs()
+        try:
+            fd = private_open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+        except FileExistsError:
+            with open(path, "rb") as f:
+                return f.read().strip() or None
+        with os.fdopen(fd, "wb") as f:
+            f.write(os.urandom(32).hex().encode())
+        with open(path, "rb") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
 
 
 def secure_files():
@@ -135,18 +162,49 @@ def capture_mode() -> str:
     return mode if mode in ("off", "preview") else "preview"
 
 
+def _add_column(conn, table, column, ddl):
+    cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in cols:
+        try:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+        except sqlite3.OperationalError as e:  # a concurrent hook may have added it first
+            if "duplicate column" not in str(e).lower():
+                raise
+
+
 def init_db(conn):
+    """Create or upgrade the schema and sync the shipped price table. Safe to run repeatedly."""
+    previous = conn.execute("PRAGMA user_version").fetchone()[0]
     conn.executescript(SCHEMA)
-    prompt_columns = {row[1] for row in conn.execute("PRAGMA table_info(prompts)")}
-    if "feedback_score" not in prompt_columns:
-        conn.execute("ALTER TABLE prompts ADD COLUMN feedback_score INTEGER")
-    if "feedback_note" not in prompt_columns:
-        conn.execute("ALTER TABLE prompts ADD COLUMN feedback_note TEXT")
-    tool_columns = {row[1] for row in conn.execute("PRAGMA table_info(tool_calls)")}
-    if "status" not in tool_columns:
-        conn.execute("ALTER TABLE tool_calls ADD COLUMN status TEXT NOT NULL DEFAULT 'unknown'")
+    _add_column(conn, "prompts", "cost_incomplete", "INTEGER NOT NULL DEFAULT 0")
+    _add_column(conn, "prompts", "feedback_score", "INTEGER")
+    _add_column(conn, "prompts", "feedback_note", "TEXT")
+    _add_column(conn, "tool_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
     conn.execute("PRAGMA journal_mode=WAL")
-    load_prices(conn)
+    with tx(conn):
+        digest = csv_digest()
+        stored = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
+        prices_changed = stored is None or stored[0] != digest
+        if prices_changed:
+            load_prices(conn)
+            reprice_all(conn)
+        if prices_changed or previous < SCHEMA_VERSION:
+            for (pid,) in conn.execute("SELECT prompt_id FROM prompts").fetchall():
+                recompute_prompt(conn, pid)
+        if prices_changed:
+            conn.execute("INSERT INTO meta (key, value) VALUES ('prices_sha256', ?) "
+                         "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (digest,))
+    conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+
+def _needs_init(conn) -> bool:
+    if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
+        return True
+    try:
+        row = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
+    except sqlite3.OperationalError:
+        return True
+    return row is None or row[0] != csv_digest()
 
 
 def connect(create: bool = True) -> sqlite3.Connection:
@@ -156,16 +214,14 @@ def connect(create: bool = True) -> sqlite3.Connection:
         if not create:
             raise FileNotFoundError(path)
         ensure_dirs()
+    if fresh:  # create owner-only before SQLite opens it; -wal/-shm inherit the main file's mode
+        os.close(private_open(path, os.O_WRONLY | os.O_CREAT))
     conn = sqlite3.connect(path, timeout=5, isolation_level=None)
     conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA foreign_keys=ON")
-    if fresh:
+    if fresh or _needs_init(conn):
         init_db(conn)
-    else:
-        tool_columns = {row[1] for row in conn.execute("PRAGMA table_info(tool_calls)")}
-        if "status" not in tool_columns:
-            conn.execute("ALTER TABLE tool_calls ADD COLUMN status TEXT NOT NULL DEFAULT 'unknown'")
     secure_files()
     return conn
 
@@ -182,6 +238,9 @@ def tx(conn):
 
 
 # ---- time helpers -------------------------------------------------------
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
 
 def ns_to_iso(ns: int) -> str:
     sec, rem = divmod(int(ns), 1_000_000_000)
@@ -210,7 +269,8 @@ def to_ns(v) -> int | None:
                 return None
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
-            return int(dt.timestamp() * 1e9)
+            delta = dt - _EPOCH  # integer math: float timestamps can lose a millisecond
+            return ((delta.days * 86400 + delta.seconds) * 1_000_000 + delta.microseconds) * 1000
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
     a = abs(v)
@@ -230,6 +290,8 @@ def norm_ts(v) -> str | None:
 
 def add_seconds(iso: str, seconds: float) -> str:
     ns = to_ns(iso)
+    if ns is None:
+        raise ValueError(f"not a timestamp: {iso!r}")
     return ns_to_iso(ns + int(seconds * 1e9))
 
 
@@ -283,7 +345,10 @@ def reprice_all(conn):
 
 
 def recompute_prompt(conn, prompt_id: str):
-    """Prompt totals are always derived from llm_calls / tool_calls."""
+    """Prompt totals are always derived from llm_calls / tool_calls.
+
+    cost_usd is the sum over priced calls (NULL when none is priced); cost_incomplete flags prompts
+    that also contain unpriced calls, so the known part of the cost is not thrown away."""
     n, i, o, cr, cw, unpriced, usd, ncount, aiu = conn.execute(
         """SELECT COUNT(*), COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0),
                   COALESCE(SUM(cache_read_tokens),0), COALESCE(SUM(cache_write_tokens),0),
@@ -300,8 +365,9 @@ def recompute_prompt(conn, prompt_id: str):
     ai_units = (aiu / 1e9) if (basis[0] == "copilot_aiu" and ncount) else None
     conn.execute(
         """UPDATE prompts SET llm_call_count=?, tool_call_count=?, input_tokens=?, output_tokens=?,
-             cache_read_tokens=?, cache_write_tokens=?, cost_usd=?, ai_units=?, model=? WHERE prompt_id=?""",
-        (n, tools, i, o, cr, cw, None if unpriced else usd, ai_units, top[0] if top else None, prompt_id))
+             cache_read_tokens=?, cache_write_tokens=?, cost_usd=?, cost_incomplete=?, ai_units=?, model=? WHERE prompt_id=?""",
+        (n, tools, i, o, cr, cw, usd if n > unpriced else None, int(unpriced > 0), ai_units,
+         top[0] if top else None, prompt_id))
 
 
 # ---- incremental file reads --------------------------------------------

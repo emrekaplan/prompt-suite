@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from test_prompt_telemetry import Patcher, claude_entry, run_hook, wjsonl
+
 from prompt_telemetry import claude, cli, db, report
-from test_prompt_telemetry import claude_entry, run_hook, wjsonl, Patcher
 
 
 def run_cli(argv):

@@ -2,7 +2,6 @@ import io
 import json
 import os
 import sys
-
 import tempfile
 import unittest
 from pathlib import Path
@@ -282,21 +281,75 @@ def copilot_join_never_guesses_when_ambiguous(conn, tmp_path, monkeypatch):
 
 @case
 def copilot_unmatched_hook_aborts(conn, tmp_path, monkeypatch):
-    old = db.now_iso()
     run_hook(monkeypatch, ["copilot"], hook_payload("Z", 1_000_000_000_000, "old"))  # year 2001
     copilot.import_all(conn, [])
     assert conn.execute("SELECT status, input_tokens FROM prompts WHERE prompt_id LIKE 'cph:%'").fetchone() == ("aborted", 0)
 
 
+@case
+def claude_same_millisecond_prompts_attribute_to_latest(conn, tmp_path, monkeypatch):
+    ts = db.now_iso()
+    for pid in ("a", "b", "c"):
+        conn.execute("INSERT INTO sessions (session_id, client, started_at) VALUES ('s9','claude-code',?) "
+                     "ON CONFLICT DO NOTHING", (ts,))
+        conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis) "
+                     "VALUES (?, 's9', 'claude-code', ?, 'api_list')", (pid, ts))
+    assert claude.prompt_for_ts(conn, "s9", ts) == "c"
+
+
+def iso_timestamps_round_trip_exactly(self=None):
+    for _ in range(2000):
+        iso = db.now_iso()
+        assert db.norm_ts(iso) == iso, iso
+    assert db.norm_ts("2026-12-01T22:10:12.478Z") == "2026-12-01T22:10:12.478Z"
+
+
+@case
+def git_branch_keeps_slashes(conn, tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "HEAD").write_text("ref: refs/heads/feature/foo\n")
+    assert claude.git_info(str(tmp_path)) == (tmp_path.name, "feature/foo")
+
+
+@case
+def old_database_is_upgraded_and_reprices(conn, tmp_path, monkeypatch):
+    conn.close()
+    path = db.db_path()
+    import sqlite3
+    raw = sqlite3.connect(path)
+    raw.executescript("""
+        ALTER TABLE prompts DROP COLUMN feedback_score;
+        ALTER TABLE prompts DROP COLUMN feedback_note;
+        DROP TABLE meta;
+        DELETE FROM prices;
+        PRAGMA user_version=0;""")
+    raw.close()
+    conn = db.connect()
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(prompts)")}
+        assert {"feedback_score", "feedback_note"} <= cols
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+        assert conn.execute("SELECT COUNT(*) FROM prices").fetchone()[0] > 0
+    finally:
+        conn.close()
+
+
 class PromptTelemetryTests(unittest.TestCase):
-    pass
+    test_price_lookup_prefix_and_tiers = price_lookup_prefix_and_tiers
+    test_redaction = redaction
+    test_iso_timestamps_round_trip_exactly = iso_timestamps_round_trip_exactly
+    test_claude_flow = claude_flow
+    test_claude_hook_guard_drops_copilot_payload = claude_hook_guard_drops_copilot_payload
+    test_hooks_never_fail = hooks_never_fail
+    test_copilot_import_shapes_and_idempotency = copilot_import_shapes_and_idempotency
+    test_copilot_unknown_model_and_missing_root = copilot_unknown_model_and_missing_root
+    test_copilot_hook_join_two_sessions = copilot_hook_join_two_sessions
+    test_copilot_join_never_guesses_when_ambiguous = copilot_join_never_guesses_when_ambiguous
+    test_copilot_unmatched_hook_aborts = copilot_unmatched_hook_aborts
+    test_claude_same_millisecond_prompts_attribute_to_latest = claude_same_millisecond_prompts_attribute_to_latest
+    test_git_branch_keeps_slashes = git_branch_keeps_slashes
+    test_old_database_is_upgraded_and_reprices = old_database_is_upgraded_and_reprices
 
-
-for _fn in (price_lookup_prefix_and_tiers, redaction, claude_flow, claude_hook_guard_drops_copilot_payload,
-            hooks_never_fail, copilot_import_shapes_and_idempotency, copilot_unknown_model_and_missing_root,
-            copilot_hook_join_two_sessions, copilot_join_never_guesses_when_ambiguous,
-            copilot_unmatched_hook_aborts):
-    setattr(PromptTelemetryTests, "test_" + _fn.__name__, _fn if _fn is redaction else (lambda self, f=_fn: f(self)))
 
 if __name__ == "__main__":
     unittest.main()

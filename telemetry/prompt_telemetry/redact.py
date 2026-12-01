@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import re
 
 _PATTERNS = [
@@ -10,7 +11,13 @@ _PATTERNS = [
     re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
     re.compile(r"\beyJ[A-Za-z0-9_\-]{5,}\.eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*"),
     re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/\-]+=*"),
-    re.compile(r"(?i)\b(?:password|passwd|token|secret|api[_-]?key)\s*[=:]\s*\S+"),
+    re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
+    re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}"),
+    re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"),
+    re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"),
+    re.compile(r"\bglpat-[A-Za-z0-9_\-]{20,}"),
+    # Quoted values may contain spaces; an unterminated quote redacts to the end of the line.
+    re.compile(r"""(?i)\b(?:password|passwd|pwd|token|secret|api[_-]?key)\s*[=:]\s*(?:"[^"\n]*"?|'[^'\n]*'?|\S+)"""),
     re.compile(r"(?i)\b[a-z][a-z0-9+.\-]*://[^\s/:@]+:[^\s/@]+@"),
 ]
 
@@ -31,6 +38,14 @@ def preview(text: str | None, mode: str = "preview") -> str | None:
 
 
 def sha256(text: str | None) -> str | None:
+    """Keyed hash (HMAC-SHA256) so a short or guessable prompt can't be confirmed from the DB alone.
+
+    The key is a per-install random salt; without one (unwritable data dir) it is a plain SHA-256."""
     if text is None:
         return None
-    return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
+    data = text.encode("utf-8", "replace")
+    from . import db
+    salt = db.hash_salt()
+    if salt:
+        return hmac.new(salt, data, hashlib.sha256).hexdigest()
+    return hashlib.sha256(data).hexdigest()

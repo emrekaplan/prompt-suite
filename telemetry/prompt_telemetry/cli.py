@@ -74,7 +74,7 @@ def main(argv=None):
     p.add_argument("source", choices=["copilot"])
     p.add_argument("file", nargs="?")
     p = sub.add_parser("stats", help="totals")
-    p.add_argument("--days", type=int, default=7)
+    p.add_argument("--days", type=_positive_int, default=7)
     p.add_argument("--by", choices=["day", "repo", "model", "client"], default="day")
     p = sub.add_parser("tail", help="last N prompts")
     p.add_argument("-n", type=int, default=20)
