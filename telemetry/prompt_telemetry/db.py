@@ -3,7 +3,7 @@ import json
 import os
 import sqlite3
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from .prices import csv_digest, load_prices, price_call
 
@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS prompts (
   cache_read_tokens  INTEGER NOT NULL DEFAULT 0,
   cache_write_tokens INTEGER NOT NULL DEFAULT 0,
   cost_usd       REAL,
+  cost_incomplete INTEGER NOT NULL DEFAULT 0,
   ai_units       REAL,
   cost_basis     TEXT NOT NULL,
   feedback_score INTEGER,
@@ -84,7 +85,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
 # Bump when SCHEMA or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def home() -> str:
@@ -151,7 +152,9 @@ def _add_column(conn, table, column, ddl):
 
 def init_db(conn):
     """Create or upgrade the schema and sync the shipped price table. Safe to run repeatedly."""
+    previous = conn.execute("PRAGMA user_version").fetchone()[0]
     conn.executescript(SCHEMA)
+    _add_column(conn, "prompts", "cost_incomplete", "INTEGER NOT NULL DEFAULT 0")
     _add_column(conn, "prompts", "feedback_score", "INTEGER")
     _add_column(conn, "prompts", "feedback_note", "TEXT")
     _add_column(conn, "tool_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
@@ -159,11 +162,14 @@ def init_db(conn):
     with tx(conn):
         digest = csv_digest()
         stored = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
-        if stored is None or stored[0] != digest:
+        prices_changed = stored is None or stored[0] != digest
+        if prices_changed:
             load_prices(conn)
             reprice_all(conn)
+        if prices_changed or previous < SCHEMA_VERSION:
             for (pid,) in conn.execute("SELECT prompt_id FROM prompts").fetchall():
                 recompute_prompt(conn, pid)
+        if prices_changed:
             conn.execute("INSERT INTO meta (key, value) VALUES ('prices_sha256', ?) "
                          "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (digest,))
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
@@ -260,6 +266,8 @@ def norm_ts(v) -> str | None:
 
 def add_seconds(iso: str, seconds: float) -> str:
     ns = to_ns(iso)
+    if ns is None:
+        raise ValueError(f"not a timestamp: {iso!r}")
     return ns_to_iso(ns + int(seconds * 1e9))
 
 
@@ -313,7 +321,10 @@ def reprice_all(conn):
 
 
 def recompute_prompt(conn, prompt_id: str):
-    """Prompt totals are always derived from llm_calls / tool_calls."""
+    """Prompt totals are always derived from llm_calls / tool_calls.
+
+    cost_usd is the sum over priced calls (NULL when none is priced); cost_incomplete flags prompts
+    that also contain unpriced calls, so the known part of the cost is not thrown away."""
     n, i, o, cr, cw, unpriced, usd, ncount, aiu = conn.execute(
         """SELECT COUNT(*), COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0),
                   COALESCE(SUM(cache_read_tokens),0), COALESCE(SUM(cache_write_tokens),0),
@@ -330,8 +341,9 @@ def recompute_prompt(conn, prompt_id: str):
     ai_units = (aiu / 1e9) if (basis[0] == "copilot_aiu" and ncount) else None
     conn.execute(
         """UPDATE prompts SET llm_call_count=?, tool_call_count=?, input_tokens=?, output_tokens=?,
-             cache_read_tokens=?, cache_write_tokens=?, cost_usd=?, ai_units=?, model=? WHERE prompt_id=?""",
-        (n, tools, i, o, cr, cw, None if unpriced else usd, ai_units, top[0] if top else None, prompt_id))
+             cache_read_tokens=?, cache_write_tokens=?, cost_usd=?, cost_incomplete=?, ai_units=?, model=? WHERE prompt_id=?""",
+        (n, tools, i, o, cr, cw, usd if n > unpriced else None, int(unpriced > 0), ai_units,
+         top[0] if top else None, prompt_id))
 
 
 # ---- incremental file reads --------------------------------------------

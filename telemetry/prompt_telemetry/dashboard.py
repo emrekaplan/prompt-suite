@@ -65,7 +65,9 @@ def _table(headers, rows):
         "<tr>" + "".join(f"<td>{html.escape(str(value))}</td>" for value in row) + "</tr>"
         for row in rows
     )
-    return f"<table><thead><tr>{head}</tr></thead><tbody>{body or '<tr><td colspan=\"1\">No data</td></tr>'}</tbody></table>"
+    if not body:
+        body = f'<tr><td colspan="{len(headers)}">No data</td></tr>'
+    return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
 
 def _render(conn, days, generated_at):
@@ -73,7 +75,7 @@ def _render(conn, days, generated_at):
     summary = conn.execute(
         """SELECT COUNT(*), COALESCE(SUM(p.cost_usd),0.0), COALESCE(SUM(p.ai_units),0.0),
                   SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens),
-                  SUM(p.cost_usd IS NULL AND p.llm_call_count>0)
+                  SUM(p.cost_incomplete)
            FROM prompts p WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'""",
         (since,),
     ).fetchone()
@@ -158,7 +160,7 @@ footer {{ color:var(--muted); font-size:12px; margin-top:18px }}
 <section class="cards">
   <div class="card"><div class="metric">Prompts</div><div class="value">{_number(summary[0])}</div></div>
   <div class="card"><div class="metric">Tokens</div><div class="value">{_number(summary[3])}</div></div>
-  <div class="card"><div class="metric">API-equivalent</div><div class="value">{_money(summary[1])}</div><div class="detail">{summary[4]} unpriced prompts</div></div>
+  <div class="card"><div class="metric">API-equivalent</div><div class="value">{_money(summary[1])}</div><div class="detail">{int(summary[4] or 0)} prompts with unpriced calls</div></div>
   <div class="card"><div class="metric">Copilot AI units</div><div class="value">{summary[2]:.2f}</div></div>
   <div class="card"><div class="metric">Latency p50</div><div class="value">{_duration(p50)}</div></div>
   <div class="card"><div class="metric">Latency p95</div><div class="value">{_duration(p95)}</div></div>

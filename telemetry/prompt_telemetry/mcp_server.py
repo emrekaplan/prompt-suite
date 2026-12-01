@@ -3,10 +3,14 @@
 import json
 import sqlite3
 import sys
+import time
 
 from . import db
 
 MAX_ROWS = 200
+SYNC_INTERVAL_S = 5.0
+SYNC_BUDGET_S = 1.0
+_last_sync = 0.0
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS = [
@@ -61,6 +65,19 @@ def _limit(value, default=MAX_ROWS):
         return default
 
 
+def _sync(conn):
+    """Import new Copilot telemetry before answering, at most every few seconds."""
+    global _last_sync
+    if time.monotonic() - _last_sync < SYNC_INTERVAL_S:
+        return
+    _last_sync = time.monotonic()
+    try:
+        from . import copilot
+        copilot.import_all(conn, retention=True, budget_s=SYNC_BUDGET_S)
+    except Exception as exc:  # noqa: BLE001 - stale data beats a failed query
+        db.log_error(f"mcp import: {exc!r}")
+
+
 def _rows(conn, sql, params=()):
     cur = conn.execute(sql, params)
     names = [col[0] for col in cur.description]
@@ -69,18 +86,22 @@ def _rows(conn, sql, params=()):
 
 def call_tool(conn, name, arguments=None):
     arguments = arguments or {}
+    if name in ("daily_spend", "turn_summary", "tool_stats"):
+        _sync(conn)
     if name == "daily_spend":
         days = _limit(arguments.get("days"), 30)
+        # Same day boundaries and filters as `prompt_telemetry stats`.
         return _rows(
             conn,
-            """SELECT date(started_at) AS day, COUNT(*) AS prompts,
+            """SELECT date(started_at, 'localtime') AS day, COUNT(*) AS prompts,
                       COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens +
                                    cache_write_tokens), 0) AS tokens,
-                      ROUND(SUM(cost_usd), 6) AS cost_usd
+                      ROUND(SUM(cost_usd), 6) AS cost_usd,
+                      COALESCE(SUM(cost_incomplete), 0) AS prompts_with_unpriced_calls
                FROM prompts
-               WHERE started_at >= datetime('now', ?)
+               WHERE started_at >= ? AND prompt_id NOT LIKE 'cph:%'
                GROUP BY day ORDER BY day DESC""",
-            (f"-{days} days",),
+            (db.add_seconds(db.now_iso(), -days * 86400),),
         )
     if name == "turn_summary":
         limit = _limit(arguments.get("limit"))
@@ -90,10 +111,11 @@ def call_tool(conn, name, arguments=None):
             conn,
             f"""SELECT p.prompt_id, p.started_at, p.client, p.status, p.model,
                        p.input_tokens, p.output_tokens, p.cache_read_tokens,
-                       p.cache_write_tokens, p.cost_usd, p.latency_ms,
+                       p.cache_write_tokens, p.cost_usd, p.cost_incomplete, p.latency_ms,
                        {selected} p.llm_call_count, p.tool_call_count,
                        p.feedback_score, p.feedback_note
-                FROM prompts p ORDER BY p.started_at DESC LIMIT ?""",
+                FROM prompts p WHERE p.prompt_id NOT LIKE 'cph:%'
+                ORDER BY p.started_at DESC LIMIT ?""",
             (limit,),
         )
     if name == "tool_stats":

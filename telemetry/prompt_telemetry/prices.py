@@ -3,7 +3,10 @@ import hashlib
 import os
 
 _TERMINATORS = ("", "-", "@", "[")
-_cache: dict[int, list] = {}
+# conn id -> (conn, rows). The entry keeps the connection alive, so its id cannot be recycled
+# for a different connection while cached; lookups also check identity.
+_cache: dict[int, tuple] = {}
+_CACHE_MAX = 16
 
 
 def csv_path() -> str:
@@ -38,13 +41,16 @@ def load_prices(conn, path: str | None = None) -> int:
 
 
 def _rows(conn):
-    rows = _cache.get(id(conn))
+    entry = _cache.get(id(conn))
+    rows = entry[1] if entry and entry[0] is conn else None
     if rows is None:
         rows = conn.execute(
             """SELECT price_id, model_prefix, effective_from, min_prompt_tokens, in_per_m, out_per_m,
                       cache_write_5m_per_m, cache_write_1h_per_m, cache_read_per_m FROM prices"""
         ).fetchall()
-        _cache[id(conn)] = rows
+        if len(_cache) >= _CACHE_MAX:
+            _cache.clear()
+        _cache[id(conn)] = (conn, rows)
     return rows
 
 

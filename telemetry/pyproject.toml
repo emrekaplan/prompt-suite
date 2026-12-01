@@ -18,3 +18,17 @@ packages = ["prompt_telemetry"]
 
 [tool.setuptools.package-data]
 prompt_telemetry = ["prices.csv"]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.6", "mypy>=1.10"]
+
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["build", "dist"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["prompt_telemetry"]

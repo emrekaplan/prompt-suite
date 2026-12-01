@@ -1,4 +1,3 @@
-import json
 import os
 import time
 
@@ -37,7 +36,7 @@ def stats(conn, days=7, by="day"):
     rows = conn.execute(
         f"""SELECT {expr} AS g, COUNT(*), ROUND(SUM(p.cost_usd),2), ROUND(SUM(p.ai_units),2),
                    SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens),
-                   ROUND(AVG(p.latency_ms)/1000.0,1), SUM(p.cost_usd IS NULL AND p.llm_call_count>0)
+                   ROUND(AVG(p.latency_ms)/1000.0,1), SUM(p.cost_incomplete)
             FROM prompts p {join} WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'
             GROUP BY g ORDER BY g DESC""", (since,)).fetchall()
     print(_table([by, "prompts", "usd_api_equiv", "ai_units", "tokens", "avg_s", "unpriced"], rows))
@@ -89,7 +88,7 @@ def doctor(conn_factory):
     print(f"prompt_telemetry home: {db.home()}")
     path = db.db_path()
     if not os.path.exists(path):
-        print(f"WARN db missing: run `prompt_telemetry init`")
+        print("WARN db missing: run `prompt_telemetry init`")
         return
     for p in (path, path + "-wal", path + "-shm"):
         if os.path.exists(p):

@@ -2,7 +2,6 @@ import io
 import json
 import os
 import sys
-
 import tempfile
 import unittest
 from pathlib import Path
@@ -282,7 +281,6 @@ def copilot_join_never_guesses_when_ambiguous(conn, tmp_path, monkeypatch):
 
 @case
 def copilot_unmatched_hook_aborts(conn, tmp_path, monkeypatch):
-    old = db.now_iso()
     run_hook(monkeypatch, ["copilot"], hook_payload("Z", 1_000_000_000_000, "old"))  # year 2001
     copilot.import_all(conn, [])
     assert conn.execute("SELECT status, input_tokens FROM prompts WHERE prompt_id LIKE 'cph:%'").fetchone() == ("aborted", 0)
