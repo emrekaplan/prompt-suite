@@ -5,7 +5,7 @@ import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
 
-from .prices import load_prices, price_call
+from .prices import csv_digest, load_prices, price_call
 
 os.umask(0o077)
 
@@ -80,7 +80,11 @@ CREATE INDEX IF NOT EXISTS ix_tools_prompt ON tool_calls(prompt_id);
 CREATE TABLE IF NOT EXISTS otel_roots (
   trace_id TEXT PRIMARY KEY, input_tokens INTEGER, output_tokens INTEGER
 );
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
+
+# Bump when SCHEMA or a column migration changes; connect() upgrades older databases.
+SCHEMA_VERSION = 2
 
 
 def home() -> str:
@@ -135,18 +139,44 @@ def capture_mode() -> str:
     return mode if mode in ("off", "preview") else "preview"
 
 
+def _add_column(conn, table, column, ddl):
+    cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in cols:
+        try:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+        except sqlite3.OperationalError as e:  # a concurrent hook may have added it first
+            if "duplicate column" not in str(e).lower():
+                raise
+
+
 def init_db(conn):
+    """Create or upgrade the schema and sync the shipped price table. Safe to run repeatedly."""
     conn.executescript(SCHEMA)
-    prompt_columns = {row[1] for row in conn.execute("PRAGMA table_info(prompts)")}
-    if "feedback_score" not in prompt_columns:
-        conn.execute("ALTER TABLE prompts ADD COLUMN feedback_score INTEGER")
-    if "feedback_note" not in prompt_columns:
-        conn.execute("ALTER TABLE prompts ADD COLUMN feedback_note TEXT")
-    tool_columns = {row[1] for row in conn.execute("PRAGMA table_info(tool_calls)")}
-    if "status" not in tool_columns:
-        conn.execute("ALTER TABLE tool_calls ADD COLUMN status TEXT NOT NULL DEFAULT 'unknown'")
+    _add_column(conn, "prompts", "feedback_score", "INTEGER")
+    _add_column(conn, "prompts", "feedback_note", "TEXT")
+    _add_column(conn, "tool_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
     conn.execute("PRAGMA journal_mode=WAL")
-    load_prices(conn)
+    with tx(conn):
+        digest = csv_digest()
+        stored = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
+        if stored is None or stored[0] != digest:
+            load_prices(conn)
+            reprice_all(conn)
+            for (pid,) in conn.execute("SELECT prompt_id FROM prompts").fetchall():
+                recompute_prompt(conn, pid)
+            conn.execute("INSERT INTO meta (key, value) VALUES ('prices_sha256', ?) "
+                         "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (digest,))
+    conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+
+def _needs_init(conn) -> bool:
+    if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
+        return True
+    try:
+        row = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
+    except sqlite3.OperationalError:
+        return True
+    return row is None or row[0] != csv_digest()
 
 
 def connect(create: bool = True) -> sqlite3.Connection:
@@ -160,12 +190,8 @@ def connect(create: bool = True) -> sqlite3.Connection:
     conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA foreign_keys=ON")
-    if fresh:
+    if fresh or _needs_init(conn):
         init_db(conn)
-    else:
-        tool_columns = {row[1] for row in conn.execute("PRAGMA table_info(tool_calls)")}
-        if "status" not in tool_columns:
-            conn.execute("ALTER TABLE tool_calls ADD COLUMN status TEXT NOT NULL DEFAULT 'unknown'")
     secure_files()
     return conn
 
@@ -182,6 +208,9 @@ def tx(conn):
 
 
 # ---- time helpers -------------------------------------------------------
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
 
 def ns_to_iso(ns: int) -> str:
     sec, rem = divmod(int(ns), 1_000_000_000)
@@ -210,7 +239,8 @@ def to_ns(v) -> int | None:
                 return None
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
-            return int(dt.timestamp() * 1e9)
+            delta = dt - _EPOCH  # integer math: float timestamps can lose a millisecond
+            return ((delta.days * 86400 + delta.seconds) * 1_000_000 + delta.microseconds) * 1000
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
     a = abs(v)

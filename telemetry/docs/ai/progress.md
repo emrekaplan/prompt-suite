@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 ## Introduction
 
@@ -20,10 +20,35 @@ python -m unittest discover -s tests
 
 - [ ] Verify on a real Copilot export fixture that `gen_ai.usage.input_tokens` includes cached tokens before relying on the current normalization.
 - [ ] Verify the shipped model price rows and effective dates before relying on cost estimates.
+- [ ] Verify the Claude hook config in `cli.CLAUDE_HOOKS` (`args` array, `"async": true`) against the current Claude Code hooks docs.
+
+### Review backlog (from the 2026-12-01 code review; batch 1 is done)
+
+Batch 2 (medium fixes):
+
+- [ ] `recompute_prompt` sets `cost_usd` to NULL if any call is unpriced, so `SUM` drops the whole prompt. Store the partial cost and flag it incomplete.
+- [ ] `prices._cache` is keyed by `id(conn)`; a recycled id can serve stale rows (even from another DB). Key by DB path or attach to the connection.
+- [ ] MCP `daily_spend` uses UTC `date()` while `stats` uses `localtime`, counts pending `cph:%` rows, and compares `T…Z` strings with `datetime('now')`. `report.sync` is never run by the MCP server, so its data can be stale.
+- [ ] `copilot._truncate_if_large` can lose spans an exporter appends between the offset check and the truncate.
+- [ ] Add a CI workflow (none exists), plus `ruff`/`mypy` config and a dev extras group.
+
+Batch 3 (low fixes):
+
+- [ ] Dashboard prints "None unpriced prompts" for an empty period (`SUM` returns NULL); empty-table `colspan` is hard-coded to 1.
+- [ ] `stats --days` accepts 0/negative; reuse `_positive_int`.
+- [ ] `os.umask(0o077)` runs at import time in `db.py` and affects the host process.
+- [ ] Redaction gaps: only the first token of `password: "a b"` is masked; missing `AIza…`, `xox[bp]-…`, npm and Stripe tokens. The prompt SHA-256 is unsalted.
+- [ ] `SessionEnd` does not close open prompts.
+- [ ] Convert the dynamic `setattr` test registration to plain `unittest` methods.
+
+Feature ideas:
+
+- Quick wins: `feedback` CLI command; `init --apply` (safe merge into `settings.json`); `export` (CSV/JSON); `prune`/retention by age; `show <prompt_id>` per-call breakdown incl. subagents; `stats --by session|tool` and `--since/--until`; `prices update` plus a user override CSV in the data home; `doctor` that validates hook JSON instead of substring matching.
+- Medium: budget thresholds with alerts; dashboard time-series, cache-hit ratio and cost per tool; Claude `StopFailure` hook; Windows support (`chmod`, `PATH`).
 
 ## Work in Progress
 
-No active implementation work is recorded as of 2026-11-30.
+No active implementation work is recorded as of 2026-12-01.
 
 For each active item, update this section at the end of each work session so another agent can continue without repeating investigation. Record the goal, latest state and decisions, changed files, validation performed and results, blockers, and the next concrete action. Use this template:
 
@@ -48,6 +73,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 - Stdio MCP server with daily spend, turn summary, tool statistics, and feedback tools.
 - Self-contained local HTML dashboard with spend by day/repo/model, latency percentiles, and recorded tool failure rates; validated by the full `python -m unittest discover -s tests` suite.
 - Automated tests covering ingestion, CLI/reporting, and MCP behavior.
+- Review batch 1 (2026-12-01): `db.to_ns` parsed ISO strings via float timestamps and could lose 1 ms, which made `test_claude_flow` flaky (about 1 in 3 runs) and could misattribute tokens to the previous prompt; it now uses integer math. Also added a `rowid` tiebreaker in `claude.prompt_for_ts`/`_current_prompt`; git branch names keep slashes (`feature/x`); `PRAGMA user_version` schema versioning plus a `meta` table that stores the `prices.csv` hash, so existing DBs migrate and reload/reprice shipped prices on connect; MCP server hardened (non-object requests, notifications get no reply, `ping`, tool execution errors returned as `isError` results, unexpected exceptions no longer kill the server). 36 tests pass; 60 consecutive suite runs had 0 failures. Files: `db.py`, `claude.py`, `prices.py`, `mcp_server.py`, `tests/`.
 
 ## Future Work
 

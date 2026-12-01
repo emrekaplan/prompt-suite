@@ -1,6 +1,7 @@
-"""Small, read-only MCP server for local prompt telemetry."""
+"""Small stdio MCP server for local prompt telemetry: read-only queries plus record_feedback."""
 
 import json
+import sqlite3
 import sys
 
 from . import db
@@ -47,6 +48,10 @@ TOOLS = [
         },
     },
 ]
+
+
+class UnknownTool(ValueError):
+    """Raised for a tool name the server does not offer (a protocol-level error)."""
 
 
 def _limit(value, default=MAX_ROWS):
@@ -118,7 +123,7 @@ def call_tool(conn, name, arguments=None):
         if conn.isolation_level is not None:
             conn.commit()
         return {"prompt_id": prompt_id, "score": score, "note": note}
-    raise ValueError(f"unknown tool: {name}")
+    raise UnknownTool(f"unknown tool: {name}")
 
 
 def _response(request_id, result=None, error=None):
@@ -127,9 +132,19 @@ def _response(request_id, result=None, error=None):
     return response
 
 
+def _error(request_id, code, message):
+    return _response(request_id, error={"code": code, "message": message})
+
+
 def handle(request, conn):
+    if not isinstance(request, dict):
+        return _error(None, -32600, "invalid request")
     method = request.get("method")
-    request_id = request.get("id")
+    if "id" not in request:
+        return None  # notifications never get a response
+    request_id = request["id"]
+    if not isinstance(method, str):
+        return _error(request_id, -32600, "invalid request")
     if method == "initialize":
         return _response(
             request_id,
@@ -139,21 +154,37 @@ def handle(request, conn):
                 "serverInfo": {"name": "prompt_telemetry", "version": "1.0.0"},
             },
         )
-    if method == "notifications/initialized":
-        return None
+    if method == "ping":
+        return _response(request_id, {})
     if method == "tools/list":
         return _response(request_id, {"tools": TOOLS})
     if method == "tools/call":
-        params = request.get("params") or {}
+        params = request.get("params")
+        if not isinstance(params, dict):
+            return _error(request_id, -32602, "params must be an object")
+        arguments = params.get("arguments")
+        if arguments is not None and not isinstance(arguments, dict):
+            return _error(request_id, -32602, "arguments must be an object")
         try:
-            value = call_tool(conn, params.get("name"), params.get("arguments"))
+            value = call_tool(conn, params.get("name"), arguments)
             return _response(
                 request_id,
                 {"content": [{"type": "text", "text": json.dumps(value, default=str)}]},
             )
-        except (ValueError, KeyError) as exc:
-            return _response(request_id, error={"code": -32602, "message": str(exc)})
-    return _response(request_id, error={"code": -32601, "message": "method not found"})
+        except UnknownTool as exc:
+            return _error(request_id, -32602, str(exc))
+        except (ValueError, KeyError, sqlite3.Error) as exc:
+            # Execution errors go back as tool results so the model can read and correct them.
+            return _response(
+                request_id,
+                {"content": [{"type": "text", "text": str(exc)}], "isError": True},
+            )
+    return _error(request_id, -32601, "method not found")
+
+
+def _write(stdout, message):
+    stdout.write(json.dumps(message) + "\n")
+    stdout.flush()
 
 
 def serve(stdin=None, stdout=None):
@@ -162,15 +193,21 @@ def serve(stdin=None, stdout=None):
     conn = db.connect()
     try:
         for line in stdin:
+            if not line.strip():
+                continue
             try:
                 request = json.loads(line)
+            except ValueError as exc:
+                _write(stdout, _error(None, -32700, str(exc)))
+                continue
+            try:
                 response = handle(request, conn)
-                if response is not None:
-                    stdout.write(json.dumps(response) + "\n")
-                    stdout.flush()
-            except (ValueError, TypeError, json.JSONDecodeError) as exc:
-                stdout.write(json.dumps(_response(None, error={"code": -32700, "message": str(exc)})) + "\n")
-                stdout.flush()
+            except Exception as exc:  # noqa: BLE001 - one bad request must not end the server
+                db.log_error(f"mcp: {exc!r}")
+                request_id = request.get("id") if isinstance(request, dict) else None
+                response = _error(request_id, -32603, "internal error")
+            if response is not None:
+                _write(stdout, response)
     finally:
         conn.close()
 

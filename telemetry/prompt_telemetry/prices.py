@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import os
 
 _TERMINATORS = ("", "-", "@", "[")
@@ -7,6 +8,11 @@ _cache: dict[int, list] = {}
 
 def csv_path() -> str:
     return os.path.join(os.path.dirname(__file__), "prices.csv")
+
+
+def csv_digest(path: str | None = None) -> str:
+    with open(path or csv_path(), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
 
 
 def load_prices(conn, path: str | None = None) -> int:

@@ -25,7 +25,10 @@ def _git_info(cwd):
                 with open(os.path.join(g, "HEAD"), encoding="utf-8") as f:
                     head = f.read().strip()
                 if head.startswith("ref:"):
-                    branch = head.rsplit("/", 1)[-1]
+                    ref = head.removeprefix("ref:").strip()
+                    # Keep slashes: refs/heads/feature/x is branch "feature/x".
+                    branch = ref.removeprefix("refs/heads/") if ref.startswith("refs/heads/") \
+                        else ref.rsplit("/", 1)[-1]
             except OSError:
                 pass
             return os.path.basename(d), branch
@@ -43,10 +46,10 @@ def prompt_for_ts(conn, session_id, ts):
     """Latest prompt of the session that started at or before ts (fallback: earliest)."""
     row = conn.execute(
         "SELECT prompt_id FROM prompts WHERE session_id=? AND client=? AND started_at<=? "
-        "ORDER BY started_at DESC LIMIT 1", (session_id, CLIENT, ts or db.now_iso())).fetchone()
+        "ORDER BY started_at DESC, rowid DESC LIMIT 1", (session_id, CLIENT, ts or db.now_iso())).fetchone()
     if row is None:
         row = conn.execute(
-            "SELECT prompt_id FROM prompts WHERE session_id=? AND client=? ORDER BY started_at LIMIT 1",
+            "SELECT prompt_id FROM prompts WHERE session_id=? AND client=? ORDER BY started_at, rowid LIMIT 1",
             (session_id, CLIENT)).fetchone()
     return row[0] if row else None
 
@@ -173,7 +176,7 @@ def finalize(conn, prompt_id, close=True):
 
 def _current_prompt(conn, session_id):
     row = conn.execute("SELECT prompt_id FROM prompts WHERE session_id=? AND client=? "
-                       "ORDER BY started_at DESC LIMIT 1", (session_id, CLIENT)).fetchone()
+                       "ORDER BY started_at DESC, rowid DESC LIMIT 1", (session_id, CLIENT)).fetchone()
     return row[0] if row else None
 
 
