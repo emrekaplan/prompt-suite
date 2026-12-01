@@ -7,8 +7,6 @@ from datetime import datetime, timezone
 
 from .prices import csv_digest, load_prices, price_call
 
-os.umask(0o077)
-
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
   session_id  TEXT PRIMARY KEY,
@@ -110,14 +108,38 @@ def ensure_dirs():
         os.chmod(d, 0o700)
 
 
+def private_open(path: str, flags: int, mode: int = 0o600) -> int:
+    """os.open that creates the file owner-only from the start, whatever the process umask."""
+    return os.open(path, flags | os.O_CLOEXEC if hasattr(os, "O_CLOEXEC") else flags, mode)
+
+
 def log_error(msg: str):
     try:
         ensure_dirs()
-        with open(error_log_path(), "a", encoding="utf-8") as f:
+        fd = private_open(error_log_path(), os.O_WRONLY | os.O_APPEND | os.O_CREAT)
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
             f.write(f"{now_iso()} {msg}\n")
         os.chmod(error_log_path(), 0o600)
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 - logging must never break a hook
         pass
+
+
+def hash_salt() -> bytes | None:
+    """Per-install secret used to key prompt hashes; None if the data dir is not writable."""
+    path = os.path.join(home(), "hash_salt")
+    try:
+        ensure_dirs()
+        try:
+            fd = private_open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+        except FileExistsError:
+            with open(path, "rb") as f:
+                return f.read().strip() or None
+        with os.fdopen(fd, "wb") as f:
+            f.write(os.urandom(32).hex().encode())
+        with open(path, "rb") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
 
 
 def secure_files():
@@ -192,6 +214,8 @@ def connect(create: bool = True) -> sqlite3.Connection:
         if not create:
             raise FileNotFoundError(path)
         ensure_dirs()
+    if fresh:  # create owner-only before SQLite opens it; -wal/-shm inherit the main file's mode
+        os.close(private_open(path, os.O_WRONLY | os.O_CREAT))
     conn = sqlite3.connect(path, timeout=5, isolation_level=None)
     conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA synchronous=NORMAL")

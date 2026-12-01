@@ -335,15 +335,21 @@ def old_database_is_upgraded_and_reprices(conn, tmp_path, monkeypatch):
 
 
 class PromptTelemetryTests(unittest.TestCase):
-    pass
+    test_price_lookup_prefix_and_tiers = price_lookup_prefix_and_tiers
+    test_redaction = redaction
+    test_iso_timestamps_round_trip_exactly = iso_timestamps_round_trip_exactly
+    test_claude_flow = claude_flow
+    test_claude_hook_guard_drops_copilot_payload = claude_hook_guard_drops_copilot_payload
+    test_hooks_never_fail = hooks_never_fail
+    test_copilot_import_shapes_and_idempotency = copilot_import_shapes_and_idempotency
+    test_copilot_unknown_model_and_missing_root = copilot_unknown_model_and_missing_root
+    test_copilot_hook_join_two_sessions = copilot_hook_join_two_sessions
+    test_copilot_join_never_guesses_when_ambiguous = copilot_join_never_guesses_when_ambiguous
+    test_copilot_unmatched_hook_aborts = copilot_unmatched_hook_aborts
+    test_claude_same_millisecond_prompts_attribute_to_latest = claude_same_millisecond_prompts_attribute_to_latest
+    test_git_branch_keeps_slashes = git_branch_keeps_slashes
+    test_old_database_is_upgraded_and_reprices = old_database_is_upgraded_and_reprices
 
-
-for _fn in (price_lookup_prefix_and_tiers, redaction, iso_timestamps_round_trip_exactly, claude_flow, claude_hook_guard_drops_copilot_payload,
-            hooks_never_fail, copilot_import_shapes_and_idempotency, copilot_unknown_model_and_missing_root,
-            copilot_hook_join_two_sessions, copilot_join_never_guesses_when_ambiguous,
-            copilot_unmatched_hook_aborts, claude_same_millisecond_prompts_attribute_to_latest,
-            git_branch_keeps_slashes, old_database_is_upgraded_and_reprices):
-    setattr(PromptTelemetryTests, "test_" + _fn.__name__, _fn if _fn in (redaction, iso_timestamps_round_trip_exactly) else (lambda self, f=_fn: f(self)))
 
 if __name__ == "__main__":
     unittest.main()

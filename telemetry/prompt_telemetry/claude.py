@@ -169,7 +169,7 @@ def finalize(conn, prompt_id, close=True):
         last = conn.execute("SELECT MAX(ts) FROM llm_calls WHERE prompt_id=?", (prompt_id,)).fetchone()[0]
         ended = last if (last and last >= row[0]) else db.now_iso()
         db.recompute_prompt(conn, prompt_id)
-        status = "done" if (close and row[1] in ("open", "done")) else row[1]
+        status = "done" if (close and row[1] in ("open", "done", "session_ended")) else row[1]
         conn.execute("UPDATE prompts SET ended_at=?, latency_ms=?, status=? WHERE prompt_id=?",
                      (ended, db.ms_between(row[0], ended), status, prompt_id))
 
@@ -202,6 +202,9 @@ def handle_hook(payload: dict):
             with db.tx(conn):
                 conn.execute("UPDATE sessions SET ended_at=?, end_reason=? WHERE session_id=?",
                              (db.now_iso(), payload.get("reason"), sid))
+                # An async Stop may still be importing this turn, so use a status finalize() can finish.
+                conn.execute("UPDATE prompts SET status='session_ended' WHERE session_id=? AND client=? "
+                             "AND status='open'", (sid, CLIENT))
     finally:
         conn.close()
 
