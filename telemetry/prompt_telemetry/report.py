@@ -1,7 +1,8 @@
+import json
 import os
 import time
 
-from . import copilot, db
+from . import copilot, db, insights
 
 NOTE = "USD is API-equivalent (an estimate, not your bill). Copilot cost is shown in AI units first."
 
@@ -54,6 +55,53 @@ def tail(conn, n=20):
             for r in rows]
     print(_table(["started_utc", "client", "status", "model", "secs", "llm", "tools", "usd_est", "aiu", "preview"], rows))
     print(f"\n{NOTE}")
+
+
+def _usd(v):
+    return None if v is None else f"{v:.4f}"
+
+
+def waste(conn, days=7, limit=20, as_json=False):
+    sync(conn)
+    data = insights.find_waste(conn, days, limit)
+    if as_json:
+        print(json.dumps(data, indent=2))
+        return data
+    share = f" ({100 * data['estimated_waste_usd'] / data['total_cost_usd']:.1f}% of spend)" \
+        if data["total_cost_usd"] else ""
+    print(f"Last {days} days: {data['flagged_prompts']} flagged prompts, estimated avoidable cache "
+          f"cost ${data['estimated_waste_usd']:.4f} of ${data['total_cost_usd']:.4f}{share}; "
+          f"{data['sessions_with_repeated_rebuilds']} sessions rebuilt the cache more than once.\n")
+    rows = [[f["started_at"][:19], f["client"], f["repo"], f["model"], ",".join(f["signals"]),
+             f["rebuilds"], f["rebuilds_while_cache_live"], f["rebuilt_tokens"],
+             f"{f['longest_gap_s']:.0f}", _usd(f["est_waste_usd"]), _usd(f["cost_usd"]), f["prompt_id"]]
+            for f in data["findings"]]
+    print(_table(["started_utc", "client", "repo", "model", "signals", "rebuilds", "while_live",
+                  "rebuilt_tok", "max_gap_s", "est_waste_usd", "cost_usd", "prompt_id"], rows))
+    print("\nest_waste_usd = cache-write premium over a cache hit for the rebuilt tokens (an estimate). "
+          f"Rebuilds after an idle gap over {insights.CACHE_TTL_S}s are often unavoidable; "
+          "'while_live' rebuilds happened inside the cache lifetime and are worth investigating.")
+    return data
+
+
+def alerts(conn, days=1, baseline_days=30, factor=3.0, as_json=False):
+    sync(conn)
+    data = insights.find_anomalies(conn, days, baseline_days, factor)
+    if as_json:
+        print(json.dumps(data, indent=2))
+        return data
+    if data["alerts"]:
+        rows = [[a["started_at"][:19], a["client"], a["repo"], a["model"], a["metric"],
+                 a["value"], a["baseline_p95"], "inf" if a["ratio"] is None else f"{a['ratio']}x",
+                 a["prompt_id"]] for a in data["alerts"]]
+        print(_table(["started_utc", "client", "repo", "model", "metric", "value", "p95", "ratio",
+                      "prompt_id"], rows))
+    else:
+        print(f"No anomalies in the last {days} days (threshold {factor}x the {baseline_days}-day p95).")
+    if data["insufficient_baseline"]:
+        print(f"\nSkipped (fewer than {data['min_baseline_samples']} baseline prompts): "
+              + ", ".join(data["insufficient_baseline"]))
+    return data
 
 
 def dashboard(conn, days=7, output=None):
