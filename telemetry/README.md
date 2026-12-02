@@ -9,6 +9,8 @@ Python 3.11+, stdlib only. Nothing listens on a port and nothing leaves the mach
 - **Collection:** Claude Code hooks and Copilot OpenTelemetry file exports feed one shared schema.
 - **Per-prompt metrics:** tokens (input, output, cached), estimated USD cost, latency, model, repo, and tool-call count.
 - **Reporting:** built-in `stats` and `tail` commands summarise usage, while `dashboard` generates a self-contained local HTML report.
+- **Insights:** `waste` finds avoidable prompt-cache rebuilds, and `alerts` flags prompts far above your own cost or tool-call baseline.
+- **MCP:** `prompt_telemetry mcp` exposes the same data to MCP clients over stdio (local, read-only except for feedback ratings).
 - **Privacy:** no network listeners and no uploads. Prompt previews are redacted and truncated, and capture can be turned off so only a hash is stored.
 - **Lightweight:** Python 3.11+, standard library only.
 
@@ -21,10 +23,14 @@ prompt_telemetry init             # creates the DB (WAL, 0600) and prints the co
 
 `init` never edits your settings or shell profile; paste the printed snippets yourself.
 
+**Upgrading:** existing databases are upgraded automatically the next time any command or hook runs. The schema is versioned (`PRAGMA user_version`), and a change to the shipped `prices.csv` reloads the price table and re-prices stored calls, so no manual step is needed.
+
 - **Claude Code:** add the hooks to `~/.claude/settings.json` (user level, not the repo's).
 - **Copilot CLI:** `export COPILOT_OTEL_FILE_EXPORTER_PATH=~/.local/share/prompt_telemetry/otel/copilot-cli.jsonl`; optionally add `~/.copilot/hooks/prompt_telemetry.json` for prompt previews.
 - **VS Code Copilot Chat:** set `github.copilot.chat.otel.{enabled,exporterType,outfile}`.
 - Keep OTel content capture off.
+
+Supported and tested on Python 3.11, 3.12 and 3.13.
 
 ## Commands
 
@@ -33,14 +39,14 @@ prompt_telemetry init             # creates the DB (WAL, 0600) and prints the co
 | `prompt_telemetry init [--claude] [--copilot]` | Create DB, load `prices.csv`, print config |
 | `prompt_telemetry hook claude\|copilot` | Hook entry points (stdin JSON; silent, always exit 0) |
 | `prompt_telemetry import copilot [file]` | Import new OTel lines |
-| `prompt_telemetry stats [--days 7] [--by day\|repo\|model\|client]` | Totals |
+| `prompt_telemetry stats [--days 7] [--by day\|repo\|model\|client]` | Totals; `--days` must be at least 1 |
 | `prompt_telemetry tail [-n 20]` | Last prompts |
 | `prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with estimated cost |
 | `prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose cost or tool/model-call count is far above your own p95 |
 | `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard |
 | `prompt_telemetry rescan --all` | Reset offsets, re-parse, reprice |
 | `prompt_telemetry doctor` | Check hooks, OTel files, permissions, unpriced models |
-| `prompt_telemetry mcp` | MCP server over stdio: read-only queries (incl. `waste_report`, `anomaly_alerts`) plus feedback ratings |
+| `prompt_telemetry mcp` | MCP server over stdio (see [MCP server](#mcp-server)) |
 
 ## Waste detector and anomaly alerts
 
@@ -48,19 +54,47 @@ prompt_telemetry init             # creates the DB (WAL, 0600) and prints the co
 - `alerts` compares recent prompts with your own history: the p95 of `cost_usd`, `tool_call_count` and `llm_call_count` per client over the `--baseline-days` before the window (the window itself is excluded). A prompt alerts when it exceeds `--factor` x p95 and an absolute floor (USD 0.25, 25 calls). Metrics with fewer than 20 baseline prompts are skipped and listed, not guessed. `--exit-code` exits 1 when anything fires.
 - Both use only stored token counts, timestamps and prices; no prompt text is read. They are heuristics, so treat the dollar figures as estimates.
 
+## MCP server
+
+`prompt_telemetry mcp` speaks MCP over stdio and reads the same local database. Register it in your MCP client as a command server, for example:
+
+```json
+{ "mcpServers": { "prompt_telemetry": { "command": "prompt_telemetry", "args": ["mcp"] } } }
+```
+
+| Tool | Returns |
+| --- | --- |
+| `daily_spend` (`days`) | Prompts, tokens and estimated USD per local-time day, plus how many prompts had unpriced calls |
+| `turn_summary` (`limit`, `include_preview`) | Recent prompts with tokens, cost, latency and call counts; previews are opt-in |
+| `tool_stats` | Recorded tool calls and prompts per client |
+| `waste_report` (`days`, `limit`) | Same data as `prompt_telemetry waste` |
+| `anomaly_alerts` (`days`, `baseline_days`, `factor`) | Same data as `prompt_telemetry alerts` |
+| `record_feedback` (`prompt_id`, `score` 1-5, `note`) | The only write: stores a rating on a prompt |
+
+Query results are capped at 200 rows, and `daily_spend` uses the same local-time days and window as `stats`. Before answering, the read tools import any new Copilot telemetry (at most every 5 seconds, with a 1 second budget). Invalid arguments come back as tool errors (`isError`) so the client can correct them.
+
 ## Notes
 
 - Data dir: `$PROMPT_TELEMETRY_HOME` or `~/.local/share/prompt_telemetry`. Set `PROMPT_TELEMETRY_CAPTURE=off` (or `{"capture": "off"}` in `config.json`) to store only a prompt hash (HMAC-SHA256 keyed by a random per-install `hash_salt` file, so short prompts can't be confirmed by dictionary attack).
-- Prompt previews are 200 chars, redacted before truncation. Answer text is never stored.
+- Prompt previews are 200 chars, redacted before truncation. Redaction covers common API keys and tokens (Anthropic, OpenAI-style, GitHub, AWS, Google, Slack, npm, Stripe, GitLab), JWTs, bearer tokens, private keys, credentials in URLs, and `password`/`token`/`secret`/`api_key` assignments including quoted values. Answer text is never stored.
+- The database, `errors.log` and `hash_salt` are created owner-only (`0600`) and the data directories `0700`, independent of your umask. `doctor` checks the database file modes.
 - USD is API-equivalent (an estimate, not your bill). Copilot's primary cost is AI units (`github.copilot.nano_aiu`).
+- A prompt's `cost_usd` sums its priced calls. If some calls use a model missing from `prices.csv`, the known part is kept and the prompt is flagged `cost_incomplete`; `stats`, the dashboard and the MCP tools report how many such prompts there are, and `doctor` names the unpriced models. A `prices.csv` shipped with an upgrade (or `rescan --all`) re-prices stored calls.
+- Prompt `status` is one of `open`, `done`, `aborted` (superseded by a newer prompt), `session_ended` (the Claude session ended while it was open; a late `Stop` hook can still finish it as `done`) or `error` (a failed Copilot turn).
+- Copilot export files over 50 MB that are fully imported and have not been written to for 60 seconds are truncated after import, to bound disk use. This runs from `import`, the reports and the MCP read tools, not from hooks.
 - Copilot `input_tokens` is assumed to include cached tokens and is normalized to the uncached remainder; verify on a recorded fixture.
-- Besides the five planned tables there are two helpers: `tool_calls` (dedupes tool uses for idempotent re-imports) and `otel_roots` (root-span totals for the cross-check, logged to `errors.log` on mismatch).
+- Besides the five planned tables there are three helpers: `tool_calls` (dedupes tool uses for idempotent re-imports), `otel_roots` (root-span totals for the cross-check, logged to `errors.log` on mismatch) and `meta` (stores the `prices.csv` hash used to detect price updates).
 - `dashboard` writes a self-contained report under the local data directory by default. It has no external assets, listener, or network requests, and the file mode is `0600`.
 - Dashboard tool failure rates use recorded outcomes from Copilot OTel spans and Claude `tool_result` records; older or incomplete records can remain unknown.
 - The `claude-sonnet-4-x` seed row is stored as prefix `claude-sonnet-4`. Verify seed prices before relying on them.
 
-## Tests
+## Development
 
 ```sh
-python -m unittest discover -s tests
+pip install -e ".[dev]"                  # ruff and mypy; the tool itself has no dependencies
+python -m unittest discover -s tests     # tests (stdlib unittest)
+ruff check .
+mypy
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the tests on Python 3.11, 3.12 and 3.13, plus `ruff` and `mypy`, on every pull request. Project context and the working backlog for contributors and AI agents are in `docs/ai/progress.md`.
