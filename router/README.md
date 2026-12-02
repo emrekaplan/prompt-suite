@@ -1,5 +1,5 @@
 # Prompt Router
-[![Validate plugin](https://github.com/emrekaplan/prompt_router/actions/workflows/validate.yml/badge.svg)](https://github.com/emrekaplan/prompt_router/actions/workflows/validate.yml)
+[![Validate plugin](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
 
 A markdown-only plugin for **Claude Code** and **GitHub Copilot** (CLI and
 VS Code) that routes every prompt to an **eco**, **balanced** or **smart** model tier
@@ -67,13 +67,13 @@ or `high`.
 In Claude Code 2.1.275 or later:
 
 ```text
-/plugin install prompt-router --marketplace emrekaplan/prompt_router
+/plugin install prompt-router --marketplace emrekaplan/prompt_suite
 ```
 
 From a local checkout:
 
 ```bash
-claude --plugin-dir /path/to/prompt_router
+claude --plugin-dir /path/to/prompt_suite/router
 ```
 
 For a release download, use the `prompt-router-claude-<version>.zip` asset.
@@ -195,9 +195,9 @@ The same folder is also a Copilot plugin: the root `plugin.json` (Agent Plugins
 **Install (Copilot CLI):**
 
 ```bash
-copilot plugin install emrekaplan/prompt_router
+copilot plugin install emrekaplan/prompt_suite:router
 # or, from a local checkout:
-copilot --plugin-dir /path/to/prompt_router
+copilot --plugin-dir /path/to/prompt_suite/router
 ```
 
 For a release download, use the `prompt-router-copilot-<version>.zip` asset.
@@ -226,7 +226,7 @@ default, so select the router yourself:
 ## Development
 
 ```bash
-claude plugin validate --strict .                           # marketplace
+claude plugin validate --strict ..                          # marketplace (suite root)
 claude plugin validate --strict .claude-plugin/plugin.json  # plugin
 ```
 
@@ -234,7 +234,7 @@ CI runs the same check on every push and pull request.
 
 Routing evals (100 labeled prompts, run with `claude plugin eval`) live in
 `evals/`; see `evals/README.md` for the command, metrics and gates. Release
-steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. Pushing a `v*` tag
+steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. Pushing a `router-v*` tag
 runs the `Release` workflow. It publishes a GitHub Release with a zip and
 tar.gz of the runtime files only (no tests, evals or docs).
 

@@ -1,9 +1,11 @@
-name: Validate plugin
+name: Validate router plugin
 
 on:
   push:
     branches: [main]
+    paths: ['router/**', '.claude-plugin/**', '.github/workflows/router-validate.yml']
   pull_request:
+    paths: ['router/**', '.claude-plugin/**', '.github/workflows/router-validate.yml']
 
 permissions:
   contents: read
@@ -15,6 +17,9 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: router
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -39,3 +44,6 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code@2.1.312
       - run: claude plugin validate --strict .
       - run: claude plugin validate --strict .claude-plugin/plugin.json
+      - name: Validate suite marketplace
+        working-directory: .
+        run: claude plugin validate --strict .

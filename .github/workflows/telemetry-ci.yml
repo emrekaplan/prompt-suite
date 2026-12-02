@@ -1,12 +1,18 @@
-name: CI
+name: Telemetry CI
 
 on:
   push:
     branches: [main]
+    paths: ['telemetry/**', '.github/workflows/telemetry-ci.yml']
   pull_request:
+    paths: ['telemetry/**', '.github/workflows/telemetry-ci.yml']
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: telemetry
 
 jobs:
   test:

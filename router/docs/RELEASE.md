@@ -29,7 +29,7 @@ node --test tests/*.test.js
 ```
 
 ```bash
-claude plugin validate --strict .
+claude plugin validate --strict ..   # marketplace lives at the suite root
 ```
 
 ```bash
@@ -52,9 +52,9 @@ claude plugin validate --strict .claude-plugin/plugin.json
 - [ ] `CHANGELOG.md` has a section for the new version with today's date.
 - [ ] Bump `version` in both manifests (semantic versioning).
 - [ ] README and `docs/PLAN.md` describe the shipped behavior.
-- [ ] Merge to `main`, then tag `v<version>` on the merge commit.
+- [ ] Merge to `main`, then tag `router-v<version>` on the merge commit.
 
-Pushing the tag runs the `Release` workflow. It publishes separate `.zip` and
+Pushing the tag runs the `Release router` workflow. It publishes separate `.zip` and
 `.tar.gz` archives for Claude Code and GitHub Copilot. Each archive contains
 only that host's install files, shared `skills/` and `strategies/`, and
 `calculation_details.md` (which the router references). Claude archives include

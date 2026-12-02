@@ -1,8 +1,8 @@
-name: Release
+name: Release router
 
 on:
   push:
-    tags: ['v*']
+    tags: ['router-v*']
 
 permissions:
   contents: write
@@ -10,18 +10,21 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: router
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Check tag matches manifest versions
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${GITHUB_REF_NAME#router-v}"
           for f in plugin.json .claude-plugin/plugin.json; do
             [ "$(jq -r .version "$f")" = "$v" ] || { echo "::error file=$f::version differs from tag $GITHUB_REF_NAME"; exit 1; }
           done
       - name: Build host-specific install archives
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${GITHUB_REF_NAME#router-v}"
 
           claude="prompt-router-claude-${version}"
           mkdir -p "$claude/.claude-plugin"
