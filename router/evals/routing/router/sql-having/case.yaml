@@ -1,0 +1,31 @@
+schema_version: "1.1"
+name: router-sql-having
+tags: [router]
+execution:
+  prompt: |
+    In SQL, when do you use HAVING instead of WHERE?
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ router · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ router · Haiku 5\.5 · low · '
+  - name: no-escalation
+    type: regex
+    pattern: '· escalated:'
+    match: 'not_contains'
+  - name: no-delegation
+    type: tool_used
+    tool: Agent
+    min: 0
+    max: 0

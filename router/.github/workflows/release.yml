@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag matches manifest versions
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          for f in plugin.json .claude-plugin/plugin.json; do
+            [ "$(jq -r .version "$f")" = "$v" ] || { echo "::error file=$f::version differs from tag $GITHUB_REF_NAME"; exit 1; }
+          done
+      - name: Build host-specific install archives
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+
+          claude="prompt-router-claude-${version}"
+          mkdir -p "$claude/.claude-plugin"
+          cp .claude-plugin/plugin.json "$claude/.claude-plugin/"
+          cp -r agents skills strategies "$claude/"
+          cp calculation_details.md "$claude/"
+          zip -rq "$claude.zip" "$claude"
+          tar -czf "$claude.tar.gz" "$claude"
+
+          copilot="prompt-router-copilot-${version}"
+          mkdir "$copilot"
+          cp plugin.json calculation_details.md "$copilot/"
+          cp -r com.github.copilot skills strategies "$copilot/"
+          zip -rq "$copilot.zip" "$copilot"
+          tar -czf "$copilot.tar.gz" "$copilot"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            prompt-router-claude-*.zip prompt-router-claude-*.tar.gz \
+            prompt-router-copilot-*.zip prompt-router-copilot-*.tar.gz \
+            --title "$GITHUB_REF_NAME" --generate-notes

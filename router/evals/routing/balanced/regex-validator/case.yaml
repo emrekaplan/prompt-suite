@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: balanced-regex-validator
+tags: [balanced]
+execution:
+  prompt: |
+    Write a function that validates semantic version strings like `1.2.3` and `1.2.3-beta.1`, with tests for valid and invalid inputs.
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ balanced · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ balanced · Sonnet 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router|eco) · '
+    match: 'not_contains'
+  - name: no-escalation
+    type: regex
+    pattern: '· escalated:'
+    match: 'not_contains'

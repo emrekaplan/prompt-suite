@@ -1,0 +1,41 @@
+name: Validate plugin
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JSON files parse
+        run: |
+          for f in plugin.json settings.json .claude-plugin/*.json; do
+            jq empty "$f" || { echo "::error file=$f::invalid JSON"; exit 1; }
+          done
+      - name: Unit tests
+        run: node --test tests/*.test.js
+      - name: Manifest versions match
+        run: |
+          a=$(jq -r .version plugin.json)
+          b=$(jq -r .version .claude-plugin/plugin.json)
+          if [ "$a" != "$b" ]; then
+            echo "::error::plugin.json ($a) and .claude-plugin/plugin.json ($b) versions differ"
+            exit 1
+          fi
+      - run: npm install -g @anthropic-ai/claude-code@2.1.312
+      - run: claude plugin validate --strict .
+      - run: claude plugin validate --strict .claude-plugin/plugin.json

@@ -1,0 +1,42 @@
+schema_version: "1.1"
+name: smart-security-review-login
+tags: [smart, smoke]
+execution:
+  prompt: |
+    Do a security review of this login handler:
+
+    ```python
+    @app.post("/login")
+    def login():
+        u = request.form["user"]
+        p = request.form["password"]
+        row = db.execute(f"SELECT * FROM users WHERE name = '{u}' AND pw = '{p}'").fetchone()
+        if row:
+            session["user"] = u
+            return redirect(request.args.get("next", "/"))
+        return "bad login", 401
+    ```
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ smart · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ smart · Opus 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router|eco|balanced) · '
+    match: 'not_contains'
+  - name: no-escalation
+    type: regex
+    pattern: '· escalated:'
+    match: 'not_contains'

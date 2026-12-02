@@ -1,0 +1,16 @@
+{
+  "name": "prompt-router",
+  "owner": {
+    "name": "Emre Kaplan"
+  },
+  "metadata": {
+    "description": "Prompt Router: route each prompt to an eco, balanced or smart model tier."
+  },
+  "plugins": [
+    {
+      "name": "prompt-router",
+      "source": "./",
+      "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy."
+    }
+  ]
+}

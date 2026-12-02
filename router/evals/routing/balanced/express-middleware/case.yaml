@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: balanced-express-middleware
+tags: [balanced]
+execution:
+  prompt: |
+    Write an Express middleware that rejects requests without an `X-API-Key` header matching `process.env.API_KEY`, with tests.
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ balanced · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ balanced · Sonnet 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router|eco) · '
+    match: 'not_contains'
+  - name: no-escalation
+    type: regex
+    pattern: '· escalated:'
+    match: 'not_contains'
