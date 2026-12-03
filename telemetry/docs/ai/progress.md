@@ -30,7 +30,7 @@ python -m unittest discover -s tests
 
 Feature ideas:
 
-- Quick wins: `feedback` CLI command; `export` (CSV/JSON); `prune`/retention by age; `show <prompt_id>` per-call breakdown incl. subagents; `stats --by session|tool` and `--since/--until`; `prices update` plus a user override CSV in the data home.
+- Quick wins: `feedback` CLI command; `stats --by session|tool` and `--since/--until`; `prices update` plus a user override CSV in the data home.
 - Medium: budget thresholds (anomaly alerts exist; absolute spend caps do not); dashboard time-series, cache-hit ratio and cost per tool; Claude `StopFailure` hook; Windows support (`chmod`, `PATH`).
 
 New feature ideas (brainstormed 2026-12-01; none verified against the available data yet; check that each needed signal exists in Claude transcripts / Copilot OTel exports before starting):
@@ -45,7 +45,6 @@ New feature ideas (brainstormed 2026-12-01; none verified against the available 
   - Rating vs cost view.
   - Prompt A/B tagging (`--tag`) to compare cost, latency and rating across experiments.
 - Workflow integration:
-  - Statusline segment with session and day spend (must be fast and fail silently, like the hooks).
   - Per-repo budgets via a `.prompt_telemetry.toml` with a spend cap and warning hook.
   - Optional AI-usage summary for PR descriptions or git trailers.
   - Weekly digest report (HTML/Markdown) written to a local folder.
@@ -80,6 +79,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 1.3.0 (2026-12-03): `show`, `export`, `prune` (`prompt_telemetry/manage.py`) and `statusline` (`prompt_telemetry/statusline.py`, read-only, ~30 ms, never fails). Tests: `tests/test_manage.py`.
 - 1.2.0 (2026-12-03): `init --apply` (`prompt_telemetry/install.py`: safe merge with backup, atomic write, `CLAUDE_CONFIG_DIR` / `COPILOT_HOME`); JSON-validating `doctor`; Prompt Router tier tracking (`claude.ROUTE_RE`, schema v5 route columns, `insights.routing_savings`, `routing` CLI, `stats --by tier`, MCP `routing_savings`); unique fallback Claude prompt ids (fixes a flaky test). Tests: `tests/test_features.py`.
 - 1.1.0 release prep (2026-12-03): `telemetry-release.yml` (tag `telemetry-v*`: version and changelog check, tests, build, GitHub Release); `CHANGELOG.md`; `docs/RELEASE.md`; CI pins ruff 0.16.9 and mypy 2.3.1; calendar-day windows for `stats`, `dashboard` and MCP `daily_spend` (`db.local_day_start`); MCP protocol version negotiation; 1-hour cache lifetime in `waste`. Tests: `tests/test_improvements.py`. Local wheel build and install checked.
 - Review fixes (2026-12-03): `tail` hides `cph:` hook placeholders and requires `-n >= 1`; an async Claude `Stop` picks the prompt that was current when the hook fired and can close a prompt a racing `UserPromptSubmit` marked `aborted`; only the stopped prompt is closed; per-call `tool_uses` counts tool ids split across ingest batches; Copilot traces with no root span become `incomplete` after 10 minutes (a late root still sets the final status); the MCP server no longer truncates export files, `daily_spend` returns `ai_units`, and `serverInfo.version` and the package version both come from `prompt_telemetry.__version__`. Tests: `tests/test_review_fixes.py`.
