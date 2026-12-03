@@ -99,6 +99,26 @@ class CopilotOpenTraceTests(HomeTestCase):
         self.assertEqual(st(), "done")
 
 
+class CopilotHookConfigTests(HomeTestCase):
+    def test_each_hook_passes_its_event_name(self):
+        for ev, entries in cli.COPILOT_HOOKS["hooks"].items():
+            with self.subTest(ev=ev):
+                self.assertEqual(entries[0]["args"], ["hook", "copilot", ev])
+
+    def test_explicit_event_beats_payload_inference(self):
+        # A sessionEnd-looking payload (has `reason`) sent by the agentStop hook must not end the session.
+        hook_run = __import__("prompt_telemetry.hook", fromlist=["run"]).run
+        with mock.patch("sys.stdin", io.StringIO(json.dumps({"sessionId": "cs", "reason": "x"}))):
+            hook_run(["copilot", "agentStop"])
+        self.assertIsNone(self.conn.execute("SELECT ended_at FROM sessions WHERE session_id='cs'").fetchone())
+        with mock.patch("sys.stdin", io.StringIO(json.dumps({"sessionId": "cs", "prompt": "hi"}))):
+            hook_run(["copilot", "userPromptSubmitted"])
+        with mock.patch("sys.stdin", io.StringIO(json.dumps({"sessionId": "cs", "reason": "complete"}))):
+            hook_run(["copilot", "sessionEnd"])
+        self.assertEqual(self.conn.execute("SELECT end_reason FROM sessions WHERE session_id='cs'").fetchone()[0],
+                         "complete")
+
+
 class McpTests(HomeTestCase):
     def test_daily_spend_includes_ai_units(self):
         with mock.patch.object(mcp_server, "_sync"):

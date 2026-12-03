@@ -37,7 +37,7 @@ Supported and tested on Python 3.11, 3.12 and 3.13.
 | Command | Purpose |
 | --- | --- |
 | `prompt_telemetry init [--claude] [--copilot]` | Create DB, load `prices.csv`, print config |
-| `prompt_telemetry hook claude\|copilot` | Hook entry points (stdin JSON; silent, always exit 0) |
+| `prompt_telemetry hook claude\|copilot [event]` | Hook entry points (stdin JSON; silent, always exit 0). The Copilot hooks pass the event name; without it, it is inferred from the payload. |
 | `prompt_telemetry import copilot [file]` | Import new OTel lines |
 | `prompt_telemetry stats [--days 7] [--by day\|repo\|model\|client]` | Totals; `--days` must be at least 1 |
 | `prompt_telemetry tail [-n 20]` | Last prompts |

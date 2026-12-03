@@ -14,7 +14,8 @@ CLAUDE_HOOKS = {
 COPILOT_HOOKS = {
     "version": 1,
     "hooks": {
-        ev: [{"type": "command", "exec": "prompt_telemetry", "args": ["hook", "copilot"], "timeoutSec": 5}]
+        # Pass the event name: camelCase payloads carry none, so it would otherwise be inferred.
+        ev: [{"type": "command", "exec": "prompt_telemetry", "args": ["hook", "copilot", ev], "timeoutSec": 5}]
         for ev in ("userPromptSubmitted", "agentStop", "sessionEnd")
     },
 }
