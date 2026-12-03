@@ -19,7 +19,7 @@ The router estimates savings. Telemetry measures real usage. They do not depend 
 
 - Each tool keeps its own README, tests, docs and version.
 - CI is split by path: `router-validate.yml` and `telemetry-ci.yml` run only when their folder changes.
-- Releases are tagged per tool: `router-v<version>`. Telemetry has no release workflow yet.
+- Releases are tagged per tool: `router-v<version>` and `telemetry-v<version>`. Each tag runs that tool's release workflow (`router-release.yml`, `telemetry-release.yml`).
 - History of both original repositories is preserved under `router/` and `telemetry/`. PR numbers in old commit messages refer to the original repositories.
 
 ## License

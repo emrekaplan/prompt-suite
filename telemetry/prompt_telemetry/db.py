@@ -3,7 +3,7 @@ import json
 import os
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from .prices import csv_digest, load_prices, price_call
 
@@ -286,6 +286,15 @@ def to_ns(v) -> int | None:
     if a >= 1e11:
         return int(v * 1_000_000)
     return int(v * 1_000_000_000)
+
+
+def local_day_start(days: int) -> str:
+    """UTC ISO time of local midnight at the start of the last `days` calendar days (today included).
+
+    Daily reports group by local date, so their window must start on a local day boundary;
+    mktime applies the local DST rules for that date."""
+    start = date.today() - timedelta(days=days - 1)
+    return ns_to_iso(int(time.mktime(start.timetuple())) * 1_000_000_000)
 
 
 def norm_ts(v) -> str | None:

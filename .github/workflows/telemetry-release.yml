@@ -1,0 +1,43 @@
+name: Release telemetry
+
+on:
+  push:
+    tags: ['telemetry-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: telemetry
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Check tag matches package version and changelog
+        run: |
+          v="${GITHUB_REF_NAME#telemetry-v}"
+          pkg=$(python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
+          [ "$pkg" = "$v" ] || { echo "::error file=telemetry/prompt_telemetry/__init__.py::version $pkg differs from tag $GITHUB_REF_NAME"; exit 1; }
+          grep -q "^## \[$v\]" CHANGELOG.md || { echo "::error file=telemetry/CHANGELOG.md::no section for $v"; exit 1; }
+      - name: Run tests and enforce coverage threshold
+        run: python tests/check_coverage.py
+      - name: Build sdist and wheel
+        run: |
+          pip install build==1.6.1
+          python -m build
+          ls -l dist
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#telemetry-v}"
+          # Release notes: this version's CHANGELOG section, without its heading.
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Prompt Telemetry $v" --notes-file notes.md
