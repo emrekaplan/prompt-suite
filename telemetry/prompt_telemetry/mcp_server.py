@@ -6,7 +6,7 @@ import sqlite3
 import sys
 import time
 
-from . import db, insights
+from . import __version__, db, insights
 
 MAX_ROWS = 200
 SYNC_INTERVAL_S = 5.0
@@ -106,14 +106,16 @@ def _factor_arg(arguments):
 
 
 def _sync(conn):
-    """Import new Copilot telemetry before answering, at most every few seconds."""
+    """Import new Copilot telemetry before answering, at most every few seconds.
+
+    Read-only: never truncates export files (that is left to the CLI)."""
     global _last_sync
     if time.monotonic() - _last_sync < SYNC_INTERVAL_S:
         return
     _last_sync = time.monotonic()
     try:
         from . import copilot
-        copilot.import_all(conn, retention=True, max_bytes=SYNC_MAX_BYTES, budget_s=SYNC_BUDGET_S)
+        copilot.import_all(conn, retention=False, max_bytes=SYNC_MAX_BYTES, budget_s=SYNC_BUDGET_S)
     except Exception as exc:  # noqa: BLE001 - stale data beats a failed query
         db.log_error(f"mcp import: {exc!r}")
 
@@ -139,6 +141,7 @@ def call_tool(conn, name, arguments=None):
                       COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens +
                                    cache_write_tokens), 0) AS tokens,
                       ROUND(SUM(cost_usd), 6) AS cost_usd,
+                      ROUND(SUM(ai_units), 6) AS ai_units,
                       COALESCE(SUM(cost_incomplete), 0) AS prompts_with_unpriced_calls
                FROM prompts
                WHERE started_at >= ? AND prompt_id NOT LIKE 'cph:%'
@@ -231,7 +234,7 @@ def handle(request, conn):
             {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "prompt_telemetry", "version": "1.0.0"},
+                "serverInfo": {"name": "prompt_telemetry", "version": __version__},
             },
         )
     if method == "ping":

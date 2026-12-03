@@ -40,10 +40,9 @@ claude plugin validate --strict .claude-plugin/plugin.json
 
 ## 3. Evals
 
-- [ ] Run the full suite locally per `evals/README.md`, or run the `Routing
-      evals` workflow (Actions → Routing evals → Run workflow) with an empty
-      tag. The workflow needs the `ANTHROPIC_API_KEY` repository secret; it is
-      not set today, so local runs are the default.
+- [ ] Run the full suite locally per `evals/README.md`. There is no evals
+      workflow: it was removed because the repository has no
+      `ANTHROPIC_API_KEY` secret.
 - [ ] The gates pass: tier ≥ 0.85, tier+effort ≥ 0.80, under-routing ≤ 0.05.
 - [ ] The metrics and the run cost are recorded in `docs/PLAN.md` §11.
 

@@ -320,6 +320,9 @@ def join_pending(conn):
         conn.execute("DELETE FROM prompts WHERE prompt_id=?", (hook_id,))
     conn.execute("UPDATE prompts SET status='aborted' WHERE prompt_id LIKE 'cph:%' AND status='open' "
                  "AND started_at<?", (stale,))
+    # Traces whose root invoke_agent span never arrived; a late root still sets the final status.
+    conn.execute("UPDATE prompts SET status='incomplete' WHERE prompt_id LIKE 'cp:%' AND status='open' "
+                 "AND started_at<?", (stale,))
 
 
 # ---- hooks --------------------------------------------------------------

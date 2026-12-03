@@ -5,7 +5,7 @@ A markdown-only plugin for **Claude Code** and **GitHub Copilot** (CLI and
 VS Code) that routes every prompt to an **eco**, **balanced** or **smart** model tier
 based on a pluggable Markdown strategy.
 
-> **Status: v1.2.** Claude Code is tested end to end. GitHub Copilot files are
+> **Status: v1.4.** Claude Code is tested end to end. GitHub Copilot files are
 > built from the official docs and load in Copilot CLI, but routing on Copilot
 > has not been run live yet. See [`docs/PLAN.md`](docs/PLAN.md) §11.
 
@@ -251,7 +251,7 @@ CI runs the same check on every push and pull request.
 Routing evals (100 labeled prompts, run with `claude plugin eval`) live in
 `evals/`; see `evals/README.md` for the command, metrics and gates. Release
 steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. Pushing a `router-v*` tag
-runs the `Release` workflow. It publishes a GitHub Release with a zip and
+runs the `Release router` workflow. It publishes a GitHub Release with a zip and
 tar.gz of the runtime files only (no tests, evals or docs).
 
 ## License
