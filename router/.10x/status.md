@@ -10,6 +10,7 @@
 | `ste-style` | Phase 6 Delivery complete | Released before the monorepo move (old tag scheme `v1.1.0`) |
 | `token-savings` | Built (v1.2.0), draft PR open | Owner reviews; run smoke evals and compare with `/cost` |
 | `ste-default` | Merged (PR #18); v1.4.0 prepared | Review host-specific archives, merge release prep, then tag `router-v1.4.0` |
+| `router-design-review` | Decided (ADR-005) | None: pinned model IDs, savings estimate kept, layout unchanged |
 
 ## Milestones (docs/PLAN.md §9)
 - [x] M0 skeleton + tier agents
