@@ -87,4 +87,29 @@ for (const [router, dir, ext] of routers) {
     const want = [...strat.matchAll(/\*\*Model tier:\*\*\s*`?(\w+)`?[\s\S]*?\*\*Effort:\*\*\s*`?(\w+)`?/g)].map((m) => `${m[1]}/${m[2]}`);
     assert.deepEqual(tiers, want.slice(0, tiers.length));
   });
+
+  test(`${router}: strategy reuse is invalidated on reselection and failed reads`, () => {
+    const text = read(router);
+    assert.match(text, /reuse that successful read while it is visible/);
+    assert.match(text, /even for the same ID, invalidates earlier reads/);
+    assert.match(text, /reload if you know either\nstrategy location changed/);
+    assert.match(text, /Do not cache\nfailed reads/);
+  });
+
+  test(`${router}: direct eco explanations preserve the read-only boundary`, () => {
+    const text = read(router);
+    assert.match(text, /main router agent, the selected tier is eco at low or medium/);
+    assert.match(text, /explanation of at most one\nfile/);
+    assert.match(text, /Do not use this fast path for\nedits, commands, reviews, multi-file investigation/);
+    assert.match(text, /routing line: this is the router's actual effort/);
+    assert.match(text, /strategy's escalation rule\nand delegate once/);
+  });
 }
+
+test('routing skill reuses its host-specific procedure, but not the main-agent fast path', () => {
+  const text = read('skills/prompt-router/SKILL.md');
+  assert.match(text, /successful read of the applicable file is still visible/);
+  assert.match(text, /Otherwise read the file/);
+  assert.match(text, /If you know the file\nhas changed, read it again/);
+  assert.match(text, /do not use its eco fast\npath/);
+});
