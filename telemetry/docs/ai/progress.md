@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Introduction
 
@@ -77,6 +77,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- Telemetry CI lint fix (2026-12-03): addressed Ruff I001 import-order errors in `tests/check_coverage.py` and `tests/test_mcp_server.py`, reported in Actions run 47196434824. Local Ruff verification was unavailable because Ruff is not installed and installing an external executable was not approved.
 - Claude Code hook ingestion, transcript parsing, and subagent-call attribution.
 - Copilot OpenTelemetry file import for CLI and VS Code Chat, including optional prompt-preview hooks.
 - Shared SQLite storage for sessions, prompts, model calls, prices, file offsets, tool calls, and Copilot span cross-checks.

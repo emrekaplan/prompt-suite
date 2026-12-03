@@ -4,8 +4,7 @@ import sqlite3
 import unittest
 from unittest import mock
 
-from prompt_telemetry import db
-from prompt_telemetry import mcp_server
+from prompt_telemetry import db, mcp_server
 from prompt_telemetry.mcp_server import call_tool, serve
 
 
