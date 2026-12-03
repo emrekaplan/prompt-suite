@@ -29,3 +29,4 @@ configured default (`balanced` on GitHub Copilot). Do not print a marker line.
   IDs. Do not print a marker line. The current strategy stays active.
 
 Do not add a routing line to this reply. Do not delegate to a tier agent.
+Selecting an ID again also refreshes its cached strategy on the next request.

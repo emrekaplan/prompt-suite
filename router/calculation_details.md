@@ -69,6 +69,11 @@ saved_in  = 100 × (1 − 0.025) = 97.5
 saved_out = 100 × (1 − 0.025 × 0.6 × s)
 ```
 
+The same formulas apply to a direct eco explanation: the router does not send
+a second prompt to a tier. If the direct attempt escalates, use the normal
+formula with only the delegated tier's ratio in `R`; the `0.025` router
+overhead already accounts for the initial attempt.
+
 Rounding: nearest whole percent, written with `~`. Negative values mean the
 run cost **more** than the baseline estimate (for example `smart` at `high`)
 and are shown as `~-60%`, not hidden.
@@ -133,6 +138,7 @@ With STE on, multiply the `r × f` term by 0.85 for output, and replace `1` with
 | smart, high, STE off | in -2.5; out `1−1×1.6`=-60 | `~-3% in / ~-60% out` |
 | eco → balanced (escalated), medium | R=.525: in `1−.525−.025`=45.0; out 50.0 | `~45% in / ~50% out` |
 | trivial (router, low), STE off | in 97.5; out `1−.025×.6`=98.5 | `~98% in / ~99% out` |
+| direct eco (router, low), STE off | in 97.5; out `1−.025×.6`=98.5 | `~98% in / ~99% out` |
 
 **Dollar check** (1,000-token prompt, 800-token reply, balanced, medium, STE off):
 

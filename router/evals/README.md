@@ -43,10 +43,10 @@ All graders are free (no judge model) and read the reply's routing line,
 | `format` | The reply ends with a valid routing line |
 | `one-line` | The reply has exactly one routing line |
 | `tier` | The tier is the label |
-| `tier-effort` | The tier, model and effort match the label |
+| `tier-effort` | The tier, model and actual effort match the expected path |
 | `no-under-route` | The tier is not lower than the label (not on `router` cases) |
 | `no-escalation` | The reason has no `escalated:` prefix (diagnostic only) |
-| `no-delegation` | `router` cases only: no tier agent was called |
+| `no-delegation` | `router` and read-only eco explanation cases: no tier agent was called |
 
 ## STE cases
 
@@ -106,8 +106,9 @@ Runs that ended on an API error have no grader results; they are counted in
 3. Write the prompt the way a user would. Put any code in the prompt itself:
    each run starts in an empty folder.
 4. Set the label to the tier the first matching rule in
-   `strategies/balanced.md` gives. A prompt that needs no tools and no files is
-   `router`. Leave out prompts where two rules could both match.
+   `strategies/balanced.md` gives. A prompt that needs no tools, files or
+   multi-step reasoning is `router`. Direct eco explanations use the `eco`
+   label and low effort. Leave out prompts where two rules could both match.
 5. Update the graders for the label: change `tier`, `tier-effort` and
    `no-under-route` (see any case with the same label).
 

@@ -29,7 +29,12 @@ line in this conversation. If it says `off`, stop and do nothing. If it says
 
 ## Procedure
 
-Read `${CLAUDE_PLUGIN_ROOT}/agents/router.md`. Follow its routing procedure
-(everything after the front matter) for this request. On GitHub Copilot, that
-path shows a `${` placeholder. Read `../../com.github.copilot/agents/router.agent.md`
+Use `${CLAUDE_PLUGIN_ROOT}/agents/router.md`. On GitHub Copilot, that path shows
+a `${` placeholder; use `../../com.github.copilot/agents/router.agent.md`
 (relative to this file) instead.
+
+If a successful read of the applicable file is still visible in this
+conversation, reuse its contents. Otherwise read the file. If you know the file
+has changed, read it again. Follow its routing procedure (everything after the
+front matter). You are not the main router agent, so do not use its eco fast
+path; delegate eco tasks normally.

@@ -93,6 +93,15 @@ test('escalation: input sums tiers, output uses final tier', () => {
   assert.ok(Math.abs(r.out - 50) < 1e-9);
 });
 
+test('direct eco and its escalation do not double-count the router', () => {
+  assert.equal(shown(savings({ trivial: true })), '~98% in / ~99% out');
+  assert.equal(shown(savings({ tiers: ['balanced'], effort: 'medium' })), '~48% in / ~50% out');
+  for (const f of ['agents/router.md', 'com.github.copilot/agents/router.agent.md']) {
+    assert.match(read(f), /Eco fast path: use the trivial-answer formulas/);
+    assert.match(read(f), /only the delegated tier's `r`/);
+  }
+});
+
 test('negative savings are kept', () => {
   assert.equal(round(savings({ tiers: ['smart'], effort: 'high' }).out), -60);
 });

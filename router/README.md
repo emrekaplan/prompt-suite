@@ -14,9 +14,17 @@ based on a pluggable Markdown strategy.
 While the plugin is enabled, a small **router** agent (Haiku 5.5, low effort)
 runs the main session. For each prompt it either:
 
-- answers a trivial question itself (no tools, no files needed), or
-- reads the active strategy, picks a tier and effort, and hands the work to that
-  tier's agent.
+- answers a trivial question itself (no tools, no files needed);
+- answers a straightforward, read-only eco explanation of at most one file
+  itself; or
+- selects a tier and hands the work to that tier's agent.
+
+The router reuses a strategy read while it remains in the conversation. The
+eco fast path runs at the router's **low** effort even when the strategy asks
+for medium, and shows the actual effort in the routing line. Edits, commands,
+reviews, high-effort rules and harder tasks still go to a tier agent. The fast
+path applies only when the router is the main agent, not when its skill runs
+inside another agent.
 
 Every reply ends with one routing line:
 
@@ -110,6 +118,12 @@ To switch for the current session only:
 
 An unknown ID is rejected and the current strategy stays active.
 
+After changing a strategy file or adding a project override during a session,
+reselect the active ID with `/prompt-router:strategy <id>` to refresh it on the
+next routed request. Strategy reuse is based on visible conversation history,
+not a persistent cache; it may require another read after compaction. Failed
+reads are retried.
+
 | Strategy | Routing |
 |---|---|
 | balanced | Hard tasks → smart, normal coding → balanced, simple asks → eco |
@@ -149,7 +163,9 @@ uses an STE-inspired style, not certified STE.
 
 On by default. When on, the router rewrites your request in short, plain
 sentences before it sends it to a tier, and asks the tier to reply the same
-way: active voice, one instruction per sentence, lists for steps.
+way: active voice, one instruction per sentence, lists for steps. For a direct
+eco answer, the router applies the same reply style without rewriting the
+request.
 
 - For the rest of this session: `/prompt-router:ste on` or `/prompt-router:ste off` (use `off` to turn it off).
 - For every session: set the plugin option `ste` to `on` (`auto` is the

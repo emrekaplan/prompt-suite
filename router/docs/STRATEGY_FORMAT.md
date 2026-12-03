@@ -1,8 +1,12 @@
 # Prompt Router strategy format
 
-Each strategy is one Markdown file in `strategies/`. The selected strategy is
-read for each prompt. The router picks a model tier and reasoning effort from
-it and applies them: the prompt runs on that tier's model at that effort.
+Each strategy is one Markdown file in `strategies/`. The router reuses a
+successful strategy read while it remains in the conversation. Reselect the
+strategy after changing it or adding a project override to refresh it.
+The router picks a tier and effort from the strategy. A straightforward,
+read-only eco explanation of at most one file can run directly on the main
+router at low effort instead of the selected low or medium effort; its routing
+line reports the actual effort. High-effort rules still use a tier agent.
 
 Use plain Markdown headings and lists rather than platform-specific front
 matter. This keeps strategy files portable and lets users add strategies
