@@ -1,1 +1,27 @@
-# prompt_suite
+# Prompt Suite
+
+Two small tools for cutting and measuring the cost of AI coding assistants. Both support Claude Code and GitHub Copilot.
+
+| Folder | What it is | Stack | Docs |
+|---|---|---|---|
+| [`router/`](router/) | **Prompt Router**: plugin that routes each prompt to an eco, balanced or smart model tier. | Markdown plugin, Node tests | [README](router/README.md) |
+| [`telemetry/`](telemetry/) | **Prompt Telemetry**: local per-prompt token, cost and latency tracking in SQLite. | Python 3.11+, stdlib only | [README](telemetry/README.md) |
+
+The router estimates savings. Telemetry measures real usage. They do not depend on each other.
+
+## Install
+
+- **Router (Claude Code):** `/plugin marketplace add emrekaplan/prompt_suite`, then `/plugin install prompt-router@prompt-suite`.
+- **Router (Copilot):** see [`router/README.md`](router/README.md).
+- **Telemetry:** `uv tool install ./telemetry` (or `pip install ./telemetry`), then `prompt_telemetry init`.
+
+## Repository layout
+
+- Each tool keeps its own README, tests, docs and version.
+- CI is split by path: `router-validate.yml` and `telemetry-ci.yml` run only when their folder changes.
+- Releases are tagged per tool: `router-v<version>`. Telemetry has no release workflow yet.
+- History of both original repositories is preserved under `router/` and `telemetry/`. PR numbers in old commit messages refer to the original repositories.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

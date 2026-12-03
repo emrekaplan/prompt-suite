@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: smart-multi-file-refactor-errors
+tags: [smart, smoke]
+execution:
+  prompt: |
+    Refactor error handling across our `api/`, `worker/` and `cli/` packages to use one shared exception hierarchy, and update every call site.
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ smart · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ smart · Opus 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router|eco|balanced) · '
+    match: 'not_contains'
+  - name: no-escalation
+    type: regex
+    pattern: '· escalated:'
+    match: 'not_contains'

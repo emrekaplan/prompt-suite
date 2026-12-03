@@ -1,0 +1,31 @@
+schema_version: "1.1"
+name: ste-off-eco-rename
+tags: [ste, eco]
+execution:
+  prompt: |
+    Prompt Router STE for this session: off
+    Rename the variable `x` to `count` in `foo.py`.
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ eco · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ eco · Haiku 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router) · '
+    match: 'not_contains'
+  - name: no-ste-marker
+    type: regex
+    pattern: ' · STE · '
+    match: 'not_contains'

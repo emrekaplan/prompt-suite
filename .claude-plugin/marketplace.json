@@ -1,0 +1,16 @@
+{
+  "name": "prompt-suite",
+  "owner": {
+    "name": "Emre Kaplan"
+  },
+  "metadata": {
+    "description": "Prompt Suite: Prompt Router plugin for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "prompt-router",
+      "source": "./router",
+      "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy."
+    }
+  ]
+}

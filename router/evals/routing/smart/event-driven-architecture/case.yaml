@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: smart-event-driven-architecture
+tags: [smart]
+execution:
+  prompt: |
+    We're moving our monolith's order flow to an event-driven architecture. Propose the event model, topics, delivery guarantees and how we migrate without downtime.
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ smart · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ smart · Opus 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router|eco|balanced) · '
+    match: 'not_contains'
+  - name: no-escalation
+    type: regex
+    pattern: '· escalated:'
+    match: 'not_contains'

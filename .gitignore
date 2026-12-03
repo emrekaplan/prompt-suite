@@ -1,0 +1,7 @@
+*.egg-info/
+*.results.json
+.venv/
+__pycache__/
+build/
+dist/
+evals/results/

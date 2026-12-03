@@ -1,0 +1,38 @@
+schema_version: "1.1"
+name: balanced-review-diff-loop
+tags: [balanced]
+execution:
+  prompt: |
+    Please review this change:
+
+    ```diff
+    -for i in range(len(users)):
+    -    send(users[i])
+    +for user in users:
+    +    send(user)
+    +    time.sleep(0.1)
+    ```
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Agent, Edit, Write]
+graders:
+  - name: format
+    type: regex
+    pattern: '↳ [a-z0-9-]+ → (router|eco|balanced|smart) · [^·\n]+ · (low|medium|high)( \(agent default\))? · [^\n]+\s*$'
+  - name: one-line
+    type: regex
+    pattern: '↳ '
+    match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ balanced · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ balanced · Sonnet 5\.5 · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router|eco) · '
+    match: 'not_contains'
+  - name: no-escalation
+    type: regex
+    pattern: '· escalated:'
+    match: 'not_contains'
