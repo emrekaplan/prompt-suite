@@ -15,6 +15,10 @@ names a command.
 - [ ] Both routers have the same steps 1–8 and the same "STE style" section;
       only host-specific wording differs.
 - [ ] `.claude-plugin/plugin.json` and `plugin.json` have the same `version`.
+- [ ] On a new model release: tier agents keep full model IDs, not aliases
+      (ADR-005). Update the `model:` values, both routing-line tables, the
+      README tier table and the reference prices in `calculation_details.md`
+      together.
 
 Quick check of the `model:` values:
 

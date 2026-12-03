@@ -35,7 +35,7 @@ Every reply ends with one routing line:
 The line reads: strategy → tier · model · effort · reason. It also ends with
 an estimate of the tokens saved (see below).
 
-[Prompt Telemetry](../telemetry/) parses this line to measure the real cost of
+[Prompt Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/telemetry) parses this line to measure the real cost of
 each tier (`prompt_telemetry routing`). Keep its format stable: a change to
 the `↳ strategy → tier · model · effort ·` prefix needs a matching change to
 `ROUTE_RE` in `telemetry/prompt_telemetry/claude.py`.
@@ -54,7 +54,8 @@ The routing line ends with an estimate of what routing saved:
 - A negative value means that run cost more than the baseline (for example
   `smart` at `high`).
 - It is an estimate, not a measurement. The plugin can't read real token counts.
-  Use `/cost` for actual usage.
+  Use `/cost` for actual usage, or [Prompt Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/telemetry)
+  (`prompt_telemetry routing`) for measured cost per tier.
 - Shown after the reason, and after ` · STE` when STE is on. Not shown when
   routing is off.
 - STE (short prompts and replies) raises the savings a little. A higher effort

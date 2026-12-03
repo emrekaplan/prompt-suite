@@ -8,7 +8,9 @@ Every routed reply can end with an estimated savings segment:
 
 The numbers are **estimates, not measurements**. The plugin is markdown-only
 and cannot read real token counts (see `docs/PLAN.md` §1, non-goals). The
-router computes the figures from the formulas below.
+router computes the figures from the formulas below. For measured cost per
+tier, use [Prompt Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/telemetry): `prompt_telemetry routing`
+re-prices the same calls at the baseline model.
 
 Read it as: "compared with running this prompt on the baseline model, the
 price-weighted input tokens were ~95% lower and the price-weighted output
