@@ -37,7 +37,7 @@ Supported and tested on Python 3.11, 3.12 and 3.13.
 | Command | Purpose |
 | --- | --- |
 | `prompt_telemetry init [--claude] [--copilot]` | Create DB, load `prices.csv`, print config |
-| `prompt_telemetry hook claude\|copilot` | Hook entry points (stdin JSON; silent, always exit 0) |
+| `prompt_telemetry hook claude\|copilot [event]` | Hook entry points (stdin JSON; silent, always exit 0). The Copilot hooks pass the event name; without it, it is inferred from the payload. |
 | `prompt_telemetry import copilot [file]` | Import new OTel lines |
 | `prompt_telemetry stats [--days 7] [--by day\|repo\|model\|client]` | Totals; `--days` must be at least 1 |
 | `prompt_telemetry tail [-n 20]` | Last prompts |
@@ -80,7 +80,7 @@ Query results are capped at 200 rows, and `daily_spend` uses the same local-time
 - The database, `errors.log` and `hash_salt` are created owner-only (`0600`) and the data directories `0700`, independent of your umask. `doctor` checks the database file modes.
 - USD is API-equivalent (an estimate, not your bill). Copilot's primary cost is AI units (`github.copilot.nano_aiu`).
 - A prompt's `cost_usd` sums its priced calls. If some calls use a model missing from `prices.csv`, the known part is kept and the prompt is flagged `cost_incomplete`; `stats`, the dashboard and the MCP tools report how many such prompts there are, and `doctor` names the unpriced models. A `prices.csv` shipped with an upgrade (or `rescan --all`) re-prices stored calls.
-- Prompt `status` is one of `open`, `done`, `aborted` (superseded by a newer prompt), `session_ended` (the Claude session ended while it was open; a late `Stop` hook can still finish it as `done`) or `error` (a failed Copilot turn).
+- Prompt `status` is one of `open`, `done`, `aborted` (superseded by a newer prompt; a late `Stop` hook for that prompt can still finish it as `done`), `session_ended` (the Claude session ended while it was open; a late `Stop` hook can still finish it as `done`), `incomplete` (a Copilot trace whose root span never arrived within 10 minutes; a late root still sets its final status) or `error` (a failed Copilot turn).
 - Copilot export files over 50 MB that are fully imported and have not been written to for 60 seconds are truncated after import, to bound disk use. This runs from `import`, the reports and the MCP read tools, not from hooks.
 - Copilot `input_tokens` is assumed to include cached tokens and is normalized to the uncached remainder; verify on a recorded fixture.
 - Besides the five planned tables there are three helpers: `tool_calls` (dedupes tool uses for idempotent re-imports), `otel_roots` (root-span totals for the cross-check, logged to `errors.log` on mismatch) and `meta` (stores the `prices.csv` hash used to detect price updates).

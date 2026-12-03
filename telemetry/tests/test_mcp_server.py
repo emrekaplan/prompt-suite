@@ -53,7 +53,7 @@ class McpServerTests(unittest.TestCase):
             mcp_server._sync(self.conn)
         import_all.assert_called_once_with(
             self.conn,
-            retention=True,
+            retention=False,
             max_bytes=mcp_server.SYNC_MAX_BYTES,
             budget_s=mcp_server.SYNC_BUDGET_S,
         )

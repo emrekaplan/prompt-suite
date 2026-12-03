@@ -242,7 +242,7 @@ def copilot_unknown_model_and_missing_root(conn, tmp_path, monkeypatch):
     wjsonl(f, [as_otlp([s])])
     copilot.import_all(conn, [str(f)])
     r = conn.execute("SELECT status, client, cost_usd, ai_units, session_id FROM prompts").fetchone()
-    assert r == ("open", "copilot-vscode", None, 1.0, "cp-trace:" + "c" * 32)
+    assert r == ("incomplete", "copilot-vscode", None, 1.0, "cp-trace:" + "c" * 32)
 
 
 def hook_payload(sid, ts_ms, prompt=None):

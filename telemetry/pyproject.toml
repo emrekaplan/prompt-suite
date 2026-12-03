@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prompt_telemetry"
-version = "1.0.0"
+dynamic = ["version"]
 description = "Per-prompt telemetry for Claude Code and GitHub Copilot, stored in local SQLite"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -15,6 +15,9 @@ prompt_telemetry = "prompt_telemetry.cli:main"
 
 [tool.setuptools]
 packages = ["prompt_telemetry"]
+
+[tool.setuptools.dynamic]
+version = { attr = "prompt_telemetry.__version__" }
 
 [tool.setuptools.package-data]
 prompt_telemetry = ["prices.csv"]

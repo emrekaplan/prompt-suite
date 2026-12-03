@@ -125,7 +125,11 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
         d["tool_uses"] = len(tool_ids)
         old = conn.execute("SELECT tool_uses FROM llm_calls WHERE call_key=?", (key,)).fetchone()
         if old:
-            d["tool_uses"] = max(d["tool_uses"], old[0])
+            # Streamed blocks of one message can span batches: add only tool ids not seen before.
+            seen = {r[0] for r in conn.execute(
+                f"SELECT call_key FROM tool_calls WHERE call_key IN ({','.join('?' * len(tool_ids))})",
+                tool_ids)} if tool_ids else set()
+            d["tool_uses"] = old[0] + sum(1 for t in tool_ids if t not in seen)
         db.upsert_call(conn, d)
         for t in tool_ids:
             conn.execute(
@@ -161,7 +165,9 @@ def ingest_transcript(conn, path, forced_prompt=None, forced_session=None, force
         time.sleep(0.25)
 
 
-def finalize(conn, prompt_id, close=True):
+def finalize(conn, prompt_id, close=True, completed=False):
+    """Recompute totals and timing. `completed` means a Stop hook confirmed this turn finished
+    (Stop does not fire on a user interrupt), so it overrides an `aborted` set by a racing prompt."""
     with db.tx(conn):
         row = conn.execute("SELECT started_at, status FROM prompts WHERE prompt_id=?", (prompt_id,)).fetchone()
         if not row:
@@ -169,14 +175,17 @@ def finalize(conn, prompt_id, close=True):
         last = conn.execute("SELECT MAX(ts) FROM llm_calls WHERE prompt_id=?", (prompt_id,)).fetchone()[0]
         ended = last if (last and last >= row[0]) else db.now_iso()
         db.recompute_prompt(conn, prompt_id)
-        status = "done" if (close and row[1] in ("open", "done", "session_ended")) else row[1]
+        closable = ("open", "done", "session_ended") + (("aborted",) if completed else ())
+        status = "done" if (close and row[1] in closable) else row[1]
         conn.execute("UPDATE prompts SET ended_at=?, latency_ms=?, status=? WHERE prompt_id=?",
                      (ended, db.ms_between(row[0], ended), status, prompt_id))
 
 
-def _current_prompt(conn, session_id):
-    row = conn.execute("SELECT prompt_id FROM prompts WHERE session_id=? AND client=? "
-                       "ORDER BY started_at DESC, rowid DESC LIMIT 1", (session_id, CLIENT)).fetchone()
+def _current_prompt(conn, session_id, before=None):
+    """Latest prompt of the session, ignoring prompts submitted after `before` (ISO time)."""
+    row = conn.execute("SELECT prompt_id FROM prompts WHERE session_id=? AND client=? AND started_at<=? "
+                       "ORDER BY started_at DESC, rowid DESC LIMIT 1",
+                       (session_id, CLIENT, before or db.now_iso())).fetchone()
     return row[0] if row else None
 
 
@@ -186,6 +195,7 @@ def handle_hook(payload: dict):
     # Copilot CLI also fires Claude-style hooks configured in a repo: drop its payloads.
     if "sessionId" in payload or not payload.get("transcript_path"):
         return
+    received = db.now_iso()  # before any DB wait: an async Stop must not pick a newer prompt
     event = payload.get("hook_event_name")
     sid = payload.get("session_id")
     if not sid:
@@ -195,9 +205,9 @@ def handle_hook(payload: dict):
         if event == "UserPromptSubmit":
             _on_prompt(conn, payload, sid)
         elif event == "Stop":
-            _on_stop(conn, payload, sid, payload["transcript_path"], False)
+            _on_stop(conn, payload, sid, payload["transcript_path"], False, received)
         elif event == "SubagentStop":
-            _on_stop(conn, payload, sid, payload.get("agent_transcript_path"), True)
+            _on_stop(conn, payload, sid, payload.get("agent_transcript_path"), True, received)
         elif event == "SessionEnd":
             with db.tx(conn):
                 conn.execute("UPDATE sessions SET ended_at=?, end_reason=? WHERE session_id=?",
@@ -228,15 +238,15 @@ def _on_prompt(conn, p, sid):
             (pid, sid, CLIENT, preview(text, db.capture_mode()), sha256(text), now))
 
 
-def _on_stop(conn, p, sid, path, sub):
+def _on_stop(conn, p, sid, path, sub, received=None):
     if not path:
         return
     pid = p.get("prompt_id")
     if not pid or not conn.execute("SELECT 1 FROM prompts WHERE prompt_id=?", (pid,)).fetchone():
-        pid = _current_prompt(conn, sid)
+        pid = _current_prompt(conn, sid, received)
     if not pid:
         return
     touched = ingest_transcript(conn, path, forced_prompt=pid, forced_session=sid, forced_sub=sub,
                                 retry_s=0.0 if sub else 3.0)
     for t in touched | {pid}:
-        finalize(conn, t, close=not sub)
+        finalize(conn, t, close=not sub and t == pid, completed=not sub and t == pid)

@@ -49,7 +49,8 @@ def tail(conn, n=20):
     rows = conn.execute(
         """SELECT substr(p.started_at,1,19), p.client, p.status, p.model, p.latency_ms/1000.0,
                   p.llm_call_count, p.tool_call_count, p.cost_usd, p.ai_units, substr(p.prompt_preview,1,50)
-           FROM prompts p ORDER BY p.started_at DESC LIMIT ?""", (n,)).fetchall()
+           FROM prompts p WHERE p.prompt_id NOT LIKE 'cph:%'
+           ORDER BY p.started_at DESC LIMIT ?""", (n,)).fetchall()
     rows = [[r[0], r[1], r[2], r[3], None if r[4] is None else f"{r[4]:.1f}", r[5], r[6],
              None if r[7] is None else f"{r[7]:.4f}", None if r[8] is None else f"{r[8]:.2f}", r[9]]
             for r in rows]
