@@ -66,6 +66,18 @@ TOOLS = [
         },
     },
     {
+        "name": "routing_savings",
+        "description": "Measured cost per Prompt Router strategy and tier against the same tokens at a "
+                       "baseline model's prices.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "days": {"type": "integer", "minimum": 1, "maximum": 200},
+                "baseline": {"type": "string", "maxLength": 100},
+            },
+        },
+    },
+    {
         "name": "record_feedback",
         "description": "Record a 1-5 rating for a telemetry turn.",
         "inputSchema": {
@@ -163,7 +175,8 @@ def call_tool(conn, name, arguments=None):
                        p.input_tokens, p.output_tokens, p.cache_read_tokens,
                        p.cache_write_tokens, p.cost_usd, p.cost_incomplete, p.latency_ms,
                        {selected} p.llm_call_count, p.tool_call_count,
-                       p.feedback_score, p.feedback_note
+                       p.feedback_score, p.feedback_note, p.route_strategy, p.route_tier,
+                       p.route_effort, p.route_escalated
                 FROM prompts p WHERE p.prompt_id NOT LIKE 'cph:%'
                 ORDER BY p.started_at DESC LIMIT ?""",
             (limit,),
@@ -187,6 +200,13 @@ def call_tool(conn, name, arguments=None):
         factor = _factor_arg(arguments)
         _sync(conn)
         return insights.find_anomalies(conn, days, baseline, factor)
+    if name == "routing_savings":
+        days = _integer_arg(arguments, "days", 7, 1, 200)
+        baseline = arguments.get("baseline", insights.DEFAULT_BASELINE)
+        if not isinstance(baseline, str) or not baseline or len(baseline) > 100:
+            raise ValueError("baseline must be a model id")
+        _sync(conn)
+        return insights.routing_savings(conn, days, baseline)
     if name == "record_feedback":
         prompt_id = arguments.get("prompt_id")
         score = arguments.get("score")

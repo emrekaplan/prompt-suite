@@ -1,11 +1,30 @@
 import json
 import os
+import re
 import time
 
 from . import db
 from .redact import preview, sha256
 
 CLIENT = "claude-code"
+
+# Prompt Router's routing line: "↳ <strategy> → <tier> · <model> · <effort> · [STE · ]<reason>".
+# Only these structured fields are stored; the reply text itself never is.
+ROUTE_RE = re.compile(
+    r"^\s*↳\s*(?P<strategy>[\w.-]+)\s*→\s*(?P<tier>[\w.-]+)\s*·\s*[^·\n]+?\s*·\s*"
+    r"(?P<effort>low|medium|high|xhigh|max)\b[^·\n]*·(?P<rest>[^\n]*)$", re.M)
+
+
+def parse_route(text):
+    """(strategy, tier, effort, escalated) from the last routing line in text, or None."""
+    if not isinstance(text, str) or "↳" not in text:
+        return None
+    m = None
+    for m in ROUTE_RE.finditer(text):
+        pass
+    if m is None:
+        return None
+    return m["strategy"], m["tier"], m["effort"], int("escalated:" in m["rest"])
 
 
 def _git_info(cwd):
@@ -57,6 +76,7 @@ def prompt_for_ts(conn, session_id, ts):
 def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
     calls: dict[str, dict] = {}
     tool_results: dict[str, tuple[str, str]] = {}
+    routes: dict[str, tuple] = {}
     for line in lines:
         line = line.strip()
         if not line:
@@ -106,9 +126,14 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
         if not pid:
             continue
         tool_ids = []
+        main_thread = not (forced_sub or e.get("isSidechain"))
         for i, b in enumerate(msg.get("content") or []):
             if isinstance(b, dict) and b.get("type") == "tool_use":
                 tool_ids.append(b.get("id") or f"{key}#{i}")
+            elif main_thread and isinstance(b, dict) and b.get("type") == "text":
+                route = parse_route(b.get("text"))
+                if route:
+                    routes[pid] = route
         prev = calls.get(key)
         calls[key] = {  # last copy wins: streamed chunks repeat the usage
             "call_key": key, "prompt_id": pid, "client": CLIENT, "model": model, "ts": ts,
@@ -142,6 +167,10 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
             "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id, status=excluded.status",
             (tool_id, pid, status),
         )
+        touched.add(pid)
+    for pid, (strategy, tier, effort, escalated) in routes.items():
+        conn.execute("UPDATE prompts SET route_strategy=?, route_tier=?, route_effort=?, route_escalated=? "
+                     "WHERE prompt_id=?", (strategy, tier, effort, escalated, pid))
         touched.add(pid)
     for pid in touched:
         db.recompute_prompt(conn, pid)
@@ -224,7 +253,8 @@ def _on_prompt(conn, p, sid):
     cwd = p.get("cwd")
     repo, branch = git_info(cwd)
     text = p.get("prompt") if isinstance(p.get("prompt"), str) else None
-    pid = p.get("prompt_id") or f"cc:{sid}:{int(time.time() * 1000)}"
+    # Random suffix: two prompts in the same millisecond must not share (and overwrite) one row.
+    pid = p.get("prompt_id") or f"cc:{sid}:{int(time.time() * 1000)}:{os.urandom(4).hex()}"
     with db.tx(conn):
         db.upsert_session(conn, sid, CLIENT, now, cwd, repo, branch)
         conn.execute("UPDATE prompts SET status='aborted' WHERE session_id=? AND client=? "

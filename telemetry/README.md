@@ -23,7 +23,12 @@ uv tool install ./prompt_telemetry-<version>-py3-none-any.whl   # or, from this 
 prompt_telemetry init             # creates the DB (WAL, 0600) and prints the config snippets
 ```
 
-`init` never edits your settings or shell profile; paste the printed snippets yourself.
+`init` only prints the snippets. `init --apply` writes the hook config for you:
+
+- **Claude Code:** merges the four hooks into `settings.json` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Existing settings and hooks are kept; entries already present are not added twice.
+- **Copilot CLI:** writes `hooks/prompt_telemetry.json` in `$COPILOT_HOME` (default `~/.copilot`).
+- Before changing a file it saves a copy next to it (`*.bak-<time>`). It refuses to touch a file that is not valid JSON or whose `hooks` has an unexpected shape, and tells you to add the snippet by hand.
+- It never edits your shell profile or VS Code settings (which allow comments, so they cannot be rewritten safely); it prints those lines instead.
 
 **Upgrading:** existing databases are upgraded automatically the next time any command or hook runs. The schema is versioned (`PRAGMA user_version`), and a change to the shipped `prices.csv` reloads the price table and re-prices stored calls, so no manual step is needed.
 
@@ -38,16 +43,17 @@ Supported and tested on Python 3.11, 3.12 and 3.13.
 
 | Command | Purpose |
 | --- | --- |
-| `prompt_telemetry init [--claude] [--copilot]` | Create DB, load `prices.csv`, print config |
+| `prompt_telemetry init [--claude] [--copilot] [--apply]` | Create DB, load `prices.csv`, print config; `--apply` writes the hook config (see above) |
 | `prompt_telemetry hook claude\|copilot [event]` | Hook entry points (stdin JSON; silent, always exit 0). The Copilot hooks pass the event name; without it, it is inferred from the payload. |
 | `prompt_telemetry import copilot [file]` | Import new OTel lines |
-| `prompt_telemetry stats [--days 7] [--by day\|repo\|model\|client]` | Totals; `--days` must be at least 1 |
+| `prompt_telemetry stats [--days 7] [--by day\|repo\|model\|client\|tier]` | Totals over whole local days (`--days 1` = today); `tier` groups by Prompt Router strategy and tier |
 | `prompt_telemetry tail [-n 20]` | Last prompts |
 | `prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with estimated cost |
 | `prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose cost or tool/model-call count is far above your own p95 |
+| `prompt_telemetry routing [--days 7] [--baseline claude-opus-5-5] [--json]` | Measured cost per Prompt Router strategy and tier, against the same tokens at the baseline model's prices |
 | `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard |
 | `prompt_telemetry rescan --all` | Reset offsets, re-parse, reprice |
-| `prompt_telemetry doctor` | Check hooks, OTel files, permissions, unpriced models |
+| `prompt_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, permissions, unpriced models |
 | `prompt_telemetry mcp` | MCP server over stdio (see [MCP server](#mcp-server)) |
 
 ## Waste detector and anomaly alerts
@@ -71,9 +77,17 @@ Supported and tested on Python 3.11, 3.12 and 3.13.
 | `tool_stats` | Recorded tool calls and prompts per client |
 | `waste_report` (`days`, `limit`) | Same data as `prompt_telemetry waste` |
 | `anomaly_alerts` (`days`, `baseline_days`, `factor`) | Same data as `prompt_telemetry alerts` |
+| `routing_savings` (`days`, `baseline`) | Same data as `prompt_telemetry routing` |
 | `record_feedback` (`prompt_id`, `score` 1-5, `note`) | The only write: stores a rating on a prompt |
 
 Query results are capped at 200 rows, and `daily_spend` uses the same local-time days and window as `stats`. Before answering, the read tools import any new Copilot telemetry (at most every 5 seconds, with a 1 second budget and a 2 MiB read cap per export file). If a bounded read ends inside a JSONL record, that record is skipped through its next newline across later syncs and logged so following records can import. Invalid arguments come back as tool errors (`isError`) so the client can correct them.
+
+## Prompt Router tiers
+
+If you use [Prompt Router](../router/), telemetry reads its routing line (`↳ <strategy> → <tier> · <model> · <effort> · <reason>`) from the final reply in the Claude Code transcript. It stores only the strategy, tier, effort and whether the prompt escalated, never the reply text. `routing` then compares the real cost of each tier with the same calls priced at a baseline model (default `claude-opus-5-5`, the router's own baseline). This replaces the router's estimated savings with measured cost; the baseline is still an estimate, because a different model would not use exactly the same tokens.
+
+- Claude Code only: Copilot OTel exports carry no reply text while content capture is off.
+- Prompts recorded before 1.2.0 have no tier. `prompt_telemetry rescan --all` re-reads the transcripts and fills it in where they still exist.
 
 ## Notes
 

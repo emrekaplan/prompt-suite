@@ -35,6 +35,11 @@ Every reply ends with one routing line:
 The line reads: strategy → tier · model · effort · reason. It also ends with
 an estimate of the tokens saved (see below).
 
+[Prompt Telemetry](../telemetry/) parses this line to measure the real cost of
+each tier (`prompt_telemetry routing`). Keep its format stable: a change to
+the `↳ strategy → tier · model · effort ·` prefix needs a matching change to
+`ROUTE_RE` in `telemetry/prompt_telemetry/claude.py`.
+
 ## Token savings estimate
 
 The routing line ends with an estimate of what routing saved:

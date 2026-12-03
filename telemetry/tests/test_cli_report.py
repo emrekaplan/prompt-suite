@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import runpy
 import sys
@@ -168,7 +169,7 @@ class CliReportTests(unittest.TestCase):
         Path(otel, "copilot-cli.jsonl").write_text("{}\n")
         claude_dir = self.tmp_path / "userhome" / ".claude"
         claude_dir.mkdir(parents=True)
-        (claude_dir / "settings.json").write_text('{"command": "prompt_telemetry"}')
+        (claude_dir / "settings.json").write_text(json.dumps(cli.CLAUDE_HOOKS))
         db.log_error("boom")
         conn = db.connect()
         conn.execute("INSERT INTO sessions(session_id, client, started_at) VALUES ('s','copilot-cli',?)",
