@@ -1,6 +1,7 @@
 """Small stdio MCP server for local prompt telemetry: read-only queries plus record_feedback."""
 
 import json
+import math
 import sqlite3
 import sys
 import time
@@ -10,6 +11,7 @@ from . import db, insights
 MAX_ROWS = 200
 SYNC_INTERVAL_S = 5.0
 SYNC_BUDGET_S = 1.0
+SYNC_MAX_BYTES = db.MAX_JSONL_LINE_BYTES
 _last_sync = 0.0
 PROTOCOL_VERSION = "2024-11-05"
 
@@ -81,11 +83,26 @@ class UnknownTool(ValueError):
     """Raised for a tool name the server does not offer (a protocol-level error)."""
 
 
-def _limit(value, default=MAX_ROWS):
+def _integer_arg(arguments, name, default, minimum, maximum):
+    value = arguments.get(name, default)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{name} must be an integer")
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}")
+    return value
+
+
+def _factor_arg(arguments):
+    value = arguments.get("factor", 3.0)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("factor must be a finite number greater than 1")
     try:
-        return max(1, min(MAX_ROWS, int(value)))
-    except (TypeError, ValueError):
-        return default
+        value = float(value)
+    except OverflowError:
+        raise ValueError("factor must be a finite number greater than 1") from None
+    if not math.isfinite(value) or value <= 1:
+        raise ValueError("factor must be a finite number greater than 1")
+    return value
 
 
 def _sync(conn):
@@ -96,7 +113,7 @@ def _sync(conn):
     _last_sync = time.monotonic()
     try:
         from . import copilot
-        copilot.import_all(conn, retention=True, budget_s=SYNC_BUDGET_S)
+        copilot.import_all(conn, retention=True, max_bytes=SYNC_MAX_BYTES, budget_s=SYNC_BUDGET_S)
     except Exception as exc:  # noqa: BLE001 - stale data beats a failed query
         db.log_error(f"mcp import: {exc!r}")
 
@@ -108,11 +125,13 @@ def _rows(conn, sql, params=()):
 
 
 def call_tool(conn, name, arguments=None):
-    arguments = arguments or {}
-    if name in ("daily_spend", "turn_summary", "tool_stats", "waste_report", "anomaly_alerts"):
-        _sync(conn)
+    if arguments is None:
+        arguments = {}
+    if not isinstance(arguments, dict):
+        raise ValueError("arguments must be an object")
     if name == "daily_spend":
-        days = _limit(arguments.get("days"), 30)
+        days = _integer_arg(arguments, "days", 30, 1, 200)
+        _sync(conn)
         # Same day boundaries and filters as `prompt_telemetry stats`.
         return _rows(
             conn,
@@ -127,8 +146,11 @@ def call_tool(conn, name, arguments=None):
             (db.add_seconds(db.now_iso(), -days * 86400),),
         )
     if name == "turn_summary":
-        limit = _limit(arguments.get("limit"))
-        preview = bool(arguments.get("include_preview"))
+        limit = _integer_arg(arguments, "limit", MAX_ROWS, 1, MAX_ROWS)
+        preview = arguments.get("include_preview", False)
+        if not isinstance(preview, bool):
+            raise ValueError("include_preview must be a boolean")
+        _sync(conn)
         selected = "p.prompt_preview," if preview else ""
         return _rows(
             conn,
@@ -142,6 +164,7 @@ def call_tool(conn, name, arguments=None):
             (limit,),
         )
     if name == "tool_stats":
+        _sync(conn)
         return _rows(
             conn,
             """SELECT p.client, COUNT(*) AS tool_calls, COUNT(DISTINCT p.prompt_id) AS prompts
@@ -149,30 +172,28 @@ def call_tool(conn, name, arguments=None):
                GROUP BY p.client ORDER BY tool_calls DESC""",
         )
     if name == "waste_report":
-        return insights.find_waste(conn, _limit(arguments.get("days"), 7), _limit(arguments.get("limit"), 20))
+        days = _integer_arg(arguments, "days", 7, 1, 200)
+        limit = _integer_arg(arguments, "limit", 20, 1, MAX_ROWS)
+        _sync(conn)
+        return insights.find_waste(conn, days, limit)
     if name == "anomaly_alerts":
-        try:
-            factor = float(arguments.get("factor", 3.0))
-        except (TypeError, ValueError):
-            raise ValueError("factor must be a number greater than 1") from None
-        if factor <= 1:
-            raise ValueError("factor must be a number greater than 1")
-        try:
-            baseline = max(1, min(365, int(arguments.get("baseline_days", 30))))
-        except (TypeError, ValueError):
-            raise ValueError("baseline_days must be an integer") from None
-        return insights.find_anomalies(conn, _limit(arguments.get("days"), 1), baseline, factor)
+        days = _integer_arg(arguments, "days", 1, 1, 200)
+        baseline = _integer_arg(arguments, "baseline_days", 30, 1, 365)
+        factor = _factor_arg(arguments)
+        _sync(conn)
+        return insights.find_anomalies(conn, days, baseline, factor)
     if name == "record_feedback":
         prompt_id = arguments.get("prompt_id")
-        try:
-            score = int(arguments["score"])
-        except (KeyError, TypeError, ValueError):
+        score = arguments.get("score")
+        if isinstance(score, bool) or not isinstance(score, int):
             raise ValueError("score must be an integer from 1 to 5")
-        if not prompt_id or not 1 <= score <= 5:
+        if not isinstance(prompt_id, str) or not prompt_id or not 1 <= score <= 5:
             raise ValueError("prompt_id is required and score must be from 1 to 5")
         note = arguments.get("note")
         if note is not None and not isinstance(note, str):
             raise ValueError("note must be a string")
+        if note is not None and len(note) > 1000:
+            raise ValueError("note must be at most 1000 characters")
         cur = conn.execute(
             "UPDATE prompts SET feedback_score=?, feedback_note=? WHERE prompt_id=?",
             (score, note, prompt_id),

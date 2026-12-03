@@ -1,4 +1,5 @@
 import json
+import math
 import sys
 
 CLAUDE_HOOKS = {
@@ -54,8 +55,8 @@ def _positive_int(value):
 
 def _factor(value):
     value = float(value)
-    if value <= 1:
-        raise ValueError("must be greater than 1")
+    if not math.isfinite(value) or value <= 1:
+        raise ValueError("must be a finite number greater than 1")
     return value
 
 

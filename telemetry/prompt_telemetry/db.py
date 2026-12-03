@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS llm_calls (
 CREATE INDEX IF NOT EXISTS ix_calls_prompt ON llm_calls(prompt_id);
 CREATE TABLE IF NOT EXISTS file_offsets (
   path TEXT PRIMARY KEY, kind TEXT NOT NULL,
-  byte_offset INTEGER NOT NULL DEFAULT 0, inode INTEGER, size INTEGER, updated_at TEXT
+  byte_offset INTEGER NOT NULL DEFAULT 0, inode INTEGER, size INTEGER,
+  discarding_line INTEGER NOT NULL DEFAULT 0, updated_at TEXT
 );
 -- Helper tables (not in the plan's five): dedupe tool calls and keep root-span totals for the cross-check.
 CREATE TABLE IF NOT EXISTS tool_calls (
@@ -83,7 +84,10 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
 # Bump when SCHEMA or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+PROMPT_TOTALS_SCHEMA_VERSION = 3
+READ_CHUNK_BYTES = 64 * 1024
+MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
 
 
 def home() -> str:
@@ -180,6 +184,7 @@ def init_db(conn):
     _add_column(conn, "prompts", "feedback_score", "INTEGER")
     _add_column(conn, "prompts", "feedback_note", "TEXT")
     _add_column(conn, "tool_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
+    _add_column(conn, "file_offsets", "discarding_line", "INTEGER NOT NULL DEFAULT 0")
     conn.execute("PRAGMA journal_mode=WAL")
     with tx(conn):
         digest = csv_digest()
@@ -188,7 +193,7 @@ def init_db(conn):
         if prices_changed:
             load_prices(conn)
             reprice_all(conn)
-        if prices_changed or previous < SCHEMA_VERSION:
+        if prices_changed or previous < PROMPT_TOTALS_SCHEMA_VERSION:
             for (pid,) in conn.execute("SELECT prompt_id FROM prompts").fetchall():
                 recompute_prompt(conn, pid)
         if prices_changed:
@@ -376,25 +381,51 @@ def ingest_file(conn, path: str, kind: str, handler, max_bytes: int | None = Non
                 budget_s: float | None = None, batch_lines: int = 500) -> int:
     """Feed new complete lines to handler(lines); the offset advances in the same transaction.
 
-    Resets to offset 0 if the file shrank or its inode changed. Returns lines processed.
+    Resets to offset 0 if the file shrank or its inode changed. Oversized incomplete lines are
+    skipped incrementally across calls. Returns lines processed.
     """
     deadline = time.monotonic() + budget_s if budget_s else None
     st = os.stat(path)
-    row = conn.execute("SELECT byte_offset, inode, size FROM file_offsets WHERE path=?", (path,)).fetchone()
+    row = conn.execute(
+        "SELECT byte_offset, inode, size, discarding_line FROM file_offsets WHERE path=?", (path,)
+    ).fetchone()
     offset = 0
+    discarding_line = False
     if row and row[1] == st.st_ino and st.st_size >= (row[2] or 0) and st.st_size >= row[0]:
         offset = row[0]
+        discarding_line = bool(row[3])
     with open(path, "rb") as f:
         f.seek(offset)
-        data = f.read(max_bytes) if max_bytes else f.read()
-    end = data.rfind(b"\n")
-    data = data[: end + 1] if end >= 0 else b""
-    lines = data.split(b"\n")[:-1] if data else []
+        data = _read_available(f, max_bytes, deadline)
+    read_limited = max_bytes is not None and len(data) == max_bytes
+    if deadline is not None and time.monotonic() >= deadline and st.st_size > offset + len(data):
+        read_limited = True
+
     done = 0
     pos = offset
+    if discarding_line:
+        end = data.find(b"\n")
+        if end < 0:
+            if data:
+                with tx(conn):
+                    _set_offset(conn, path, kind, offset + len(data), st, discarding_line=True)
+            return 0
+        pos += end + 1
+        data = data[end + 1:]
+        discarding_line = False
+
+    data_offset = pos
+    end = data.rfind(b"\n")
+    complete = data[:end + 1] if end >= 0 else b""
+    trailing = data[end + 1:] if end >= 0 else data
+    lines = complete.split(b"\n")[:-1] if complete else []
     if not lines:
+        if trailing and (len(trailing) >= MAX_JSONL_LINE_BYTES or read_limited):
+            pos += len(trailing)
+            discarding_line = True
+            log_error(f"ingest skipped incomplete line in {path} at a bounded read limit")
         with tx(conn):
-            _set_offset(conn, path, kind, offset, st)
+            _set_offset(conn, path, kind, pos, st, discarding_line=discarding_line)
         return 0
     for start in range(0, len(lines), batch_lines):
         chunk = lines[start:start + batch_lines]
@@ -405,12 +436,36 @@ def ingest_file(conn, path: str, kind: str, handler, max_bytes: int | None = Non
         done += len(chunk)
         if deadline and time.monotonic() > deadline:
             break
+    if trailing and (len(trailing) >= MAX_JSONL_LINE_BYTES or read_limited) \
+            and pos == data_offset + len(complete):
+        pos += len(trailing)
+        discarding_line = True
+        with tx(conn):
+            _set_offset(conn, path, kind, pos, st, discarding_line=True)
+        log_error(f"ingest skipped incomplete line in {path} at a bounded read limit")
     return done
 
 
-def _set_offset(conn, path, kind, offset, st):
+def _read_available(f, max_bytes: int | None, deadline: float | None) -> bytes:
+    chunks = []
+    total = 0
+    while max_bytes is None or total < max_bytes:
+        if deadline is not None and time.monotonic() >= deadline:
+            break
+        size = READ_CHUNK_BYTES if max_bytes is None else min(READ_CHUNK_BYTES, max_bytes - total)
+        chunk = f.read(size)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+    return b"".join(chunks)
+
+
+def _set_offset(conn, path, kind, offset, st, discarding_line=False):
     conn.execute(
-        """INSERT INTO file_offsets (path, kind, byte_offset, inode, size, updated_at) VALUES (?,?,?,?,?,?)
+        """INSERT INTO file_offsets
+           (path, kind, byte_offset, inode, size, discarding_line, updated_at) VALUES (?,?,?,?,?,?,?)
            ON CONFLICT(path) DO UPDATE SET kind=excluded.kind, byte_offset=excluded.byte_offset,
-             inode=excluded.inode, size=excluded.size, updated_at=excluded.updated_at""",
-        (path, kind, offset, st.st_ino, st.st_size, now_iso()))
+             inode=excluded.inode, size=excluded.size, discarding_line=excluded.discarding_line,
+             updated_at=excluded.updated_at""",
+        (path, kind, offset, st.st_ino, st.st_size, int(discarding_line), now_iso()))
