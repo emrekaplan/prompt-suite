@@ -39,7 +39,9 @@ CREATE TABLE IF NOT EXISTS prompts (
   ai_units       REAL,
   cost_basis     TEXT NOT NULL,
   feedback_score INTEGER,
-  feedback_note TEXT
+  feedback_note TEXT,
+  route_strategy TEXT, route_tier TEXT, route_effort TEXT,
+  route_escalated INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_prompts_session ON prompts(session_id, started_at);
 CREATE INDEX IF NOT EXISTS ix_prompts_started ON prompts(started_at);
@@ -84,7 +86,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
 # Bump when SCHEMA or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 PROMPT_TOTALS_SCHEMA_VERSION = 3
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
@@ -183,6 +185,9 @@ def init_db(conn):
     _add_column(conn, "prompts", "cost_incomplete", "INTEGER NOT NULL DEFAULT 0")
     _add_column(conn, "prompts", "feedback_score", "INTEGER")
     _add_column(conn, "prompts", "feedback_note", "TEXT")
+    for col in ("route_strategy", "route_tier", "route_effort"):
+        _add_column(conn, "prompts", col, "TEXT")
+    _add_column(conn, "prompts", "route_escalated", "INTEGER")
     _add_column(conn, "tool_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
     _add_column(conn, "file_offsets", "discarding_line", "INTEGER NOT NULL DEFAULT 0")
     conn.execute("PRAGMA journal_mode=WAL")

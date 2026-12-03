@@ -3,6 +3,23 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [1.2.0] - 2026-12-03
+
+### Added
+
+- `init --apply` writes the hook config: it merges the Claude Code hooks into `settings.json` (in `$CLAUDE_CONFIG_DIR`, default `~/.claude`) and writes the Copilot CLI hooks file (in `$COPILOT_HOME`, default `~/.copilot`). It backs up each changed file and refuses to edit files it cannot parse.
+- Prompt Router tiers: the routing line in Claude Code replies is parsed into `route_strategy`, `route_tier`, `route_effort` and `route_escalated` (schema version 5; existing databases upgrade automatically).
+- `prompt_telemetry routing` and MCP `routing_savings`: measured cost per strategy and tier, against the same tokens at a baseline model's prices.
+- `stats --by tier`; MCP `turn_summary` includes the route fields.
+
+### Changed
+
+- `doctor` parses the hook config and lists missing events instead of searching for a substring.
+
+### Fixed
+
+- Claude prompts without a `prompt_id` in the hook payload get a unique id; two prompts in the same millisecond no longer share one row.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added

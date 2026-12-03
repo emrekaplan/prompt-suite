@@ -1,8 +1,9 @@
 import json
 import math
 import sys
+from typing import Any
 
-CLAUDE_HOOKS = {
+CLAUDE_HOOKS: dict[str, Any] = {
     "hooks": {
         "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "timeout": 5}]}],
         "Stop": [{"hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "async": True}]}],
@@ -11,7 +12,7 @@ CLAUDE_HOOKS = {
     }
 }
 
-COPILOT_HOOKS = {
+COPILOT_HOOKS: dict[str, Any] = {
     "version": 1,
     "hooks": {
         # Pass the event name: camelCase payloads carry none, so it would otherwise be inferred.
@@ -30,6 +31,8 @@ def _init(args):
     conn.close()
     print(f"Database ready: {db.db_path()} (WAL, mode 0600)")
     both = not (args.claude or args.copilot)
+    if args.apply:
+        return _apply(args.claude or both, args.copilot or both)
     if args.claude or both:
         print("\n# Claude Code: merge into ~/.claude/settings.json (user level, not the repo's)")
         print(json.dumps(CLAUDE_HOOKS, indent=2))
@@ -45,6 +48,35 @@ def _init(args):
             "github.copilot.chat.otel.outfile": f"{otel}/vscode.jsonl"}, indent=2))
         print("\n# Optional Copilot CLI hooks (prompt preview + import trigger): ~/.copilot/hooks/prompt_telemetry.json")
         print(json.dumps(COPILOT_HOOKS, indent=2))
+
+
+def _apply(claude, copilot):
+    """Write the hook config; print what cannot be applied safely (shell profile, VS Code)."""
+    from . import db, install
+    status = 0
+    steps = []
+    if claude:
+        steps.append(("Claude Code hooks", install.apply_claude))
+    if copilot:
+        steps.append(("Copilot CLI hooks", install.apply_copilot))
+    for label, fn in steps:
+        try:
+            path, added, backup = fn()
+        except (install.ApplyError, OSError) as e:
+            print(f"{label}: not changed: {e}", file=sys.stderr)
+            status = 1
+            continue
+        if not added:
+            print(f"{label}: already set up in {path}")
+        else:
+            note = f" (backup: {backup})" if backup else ""
+            print(f"{label}: added {', '.join(added)} to {path}{note}")
+    if copilot:
+        otel = db.otel_dir()
+        print("\n# Not applied (edit these yourself):")
+        print(f"export COPILOT_OTEL_FILE_EXPORTER_PATH={otel}/copilot-cli.jsonl   # shell profile")
+        print("# VS Code settings.json: see `prompt_telemetry init --copilot` for the otel keys")
+    return status
 
 
 def _positive_int(value):
@@ -77,6 +109,8 @@ def main(argv=None):
     p = sub.add_parser("init", help="create the DB and print config snippets")
     p.add_argument("--claude", action="store_true")
     p.add_argument("--copilot", action="store_true")
+    p.add_argument("--apply", action="store_true",
+                   help="merge the hooks into your Claude Code / Copilot CLI settings (with a backup)")
     p = sub.add_parser("hook", help="hook entry point (reads stdin JSON)")
     p.add_argument("client", choices=["claude", "copilot"])
     p = sub.add_parser("import", help="import new telemetry")
@@ -84,7 +118,7 @@ def main(argv=None):
     p.add_argument("file", nargs="?")
     p = sub.add_parser("stats", help="totals")
     p.add_argument("--days", type=_positive_int, default=7)
-    p.add_argument("--by", choices=["day", "repo", "model", "client"], default="day")
+    p.add_argument("--by", choices=["day", "repo", "model", "client", "tier"], default="day")
     p = sub.add_parser("tail", help="last N prompts")
     p.add_argument("-n", type=_positive_int, default=20)
     p = sub.add_parser("dashboard", help="generate a local HTML usage dashboard")
@@ -100,6 +134,10 @@ def main(argv=None):
     p.add_argument("--factor", type=_factor, default=3.0, help="alert above FACTOR x baseline p95 (default 3)")
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p.add_argument("--exit-code", action="store_true", help="exit 1 when any alert fires (for scripts)")
+    p = sub.add_parser("routing", help="measured cost per Prompt Router tier vs a single-model baseline")
+    p.add_argument("--days", type=_positive_int, default=7)
+    p.add_argument("--baseline", default="claude-opus-5-5", help="model to compare with (default claude-opus-5-5)")
+    p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p = sub.add_parser("rescan", help="reset offsets and re-parse")
     p.add_argument("--all", action="store_true", required=True)
     sub.add_parser("doctor", help="check the setup")
@@ -107,8 +145,7 @@ def main(argv=None):
 
     from . import db, report
     if args.cmd == "init":
-        _init(args)
-        return 0
+        return _init(args) or 0
     if args.cmd == "doctor":
         report.doctor(db.connect)
         return 0
@@ -130,6 +167,12 @@ def main(argv=None):
         elif args.cmd == "alerts":
             found = report.alerts(conn, args.days, args.baseline_days, args.factor, args.json)
             status = 1 if (args.exit_code and found["alerts"]) else 0
+        elif args.cmd == "routing":
+            try:
+                report.routing(conn, args.days, args.baseline, args.json)
+            except ValueError as e:
+                print(f"prompt_telemetry routing: {e}", file=sys.stderr)
+                status = 2
         elif args.cmd == "rescan":
             report.rescan(conn)
             print("rescan complete")

@@ -27,6 +27,7 @@ GROUPS = {
     "repo": ("COALESCE(s.repo,'(unknown)')", "LEFT JOIN sessions s ON s.session_id=p.session_id"),
     "model": ("COALESCE(p.model,'(none)')", ""),
     "client": ("p.client", ""),
+    "tier": ("COALESCE(p.route_strategy || ' -> ' || p.route_tier, '(unrouted)')", ""),
 }
 
 
@@ -106,6 +107,23 @@ def alerts(conn, days=1, baseline_days=30, factor=3.0, as_json=False):
     return data
 
 
+def routing(conn, days=7, baseline=insights.DEFAULT_BASELINE, as_json=False):
+    sync(conn)
+    data = insights.routing_savings(conn, days, baseline)
+    if as_json:
+        print(json.dumps(data, indent=2))
+        return data
+    rows = [[g["strategy"], g["tier"], g["prompts"], g["escalated"], _usd(g["cost_usd"]),
+             _usd(g["baseline_usd"]), "" if g["saved_pct"] is None else f"{g['saved_pct']}%", g["unpriced_calls"]]
+            for g in data["groups"] + [data["total"]]]
+    print(_table(["strategy", "tier", "prompts", "escalated", "usd_actual", "usd_baseline", "saved",
+                  "unpriced_calls"], rows))
+    print(f"\nBaseline: the same calls' tokens priced as {baseline} (an estimate; another model would not use "
+          f"exactly the same tokens). {data['unrouted_claude_prompts']} Claude Code prompts in the window had "
+          "no Prompt Router routing line.")
+    return data
+
+
 def dashboard(conn, days=7, output=None):
     from .dashboard import write
     sync(conn)
@@ -144,15 +162,18 @@ def doctor(conn_factory):
         if os.path.exists(p):
             mode = os.stat(p).st_mode & 0o777
             print(f"{ok(mode & 0o077 == 0)} {os.path.basename(p)} mode {mode:o}")
-    claude_cfg = os.path.expanduser("~/.claude/settings.json")
-    try:
-        with open(claude_cfg, encoding="utf-8") as f:
-            installed = "prompt_telemetry" in f.read()
-    except OSError:
-        installed = False
-    print(f"{ok(installed)} Claude hooks in {claude_cfg}")
-    hooks = os.path.expanduser("~/.copilot/hooks/prompt_telemetry.json")
-    print(f"{ok(os.path.exists(hooks))} Copilot CLI hooks (optional) at {hooks}")
+    from . import install
+    for label, path, missing_fn, optional in (
+            ("Claude hooks", install.claude_settings_path(), install.claude_missing_events, ""),
+            ("Copilot CLI hooks", install.copilot_hooks_path(), install.copilot_missing_events, " (optional)")):
+        try:
+            missing = missing_fn(install._read_json(path))
+        except install.ApplyError as e:
+            print(f"WARN {label}{optional}: {e}")
+            continue
+        detail = "all events" if not missing else "missing " + ", ".join(missing)
+        hint = "" if not missing else " (fix: prompt_telemetry init --apply)"
+        print(f"{ok(not missing)} {label}{optional} in {path}: {detail}{hint}")
     env = os.environ.get("COPILOT_OTEL_FILE_EXPORTER_PATH")
     print(f"{ok(bool(env))} COPILOT_OTEL_FILE_EXPORTER_PATH = {env or '(unset)'}")
     files = copilot.default_files()

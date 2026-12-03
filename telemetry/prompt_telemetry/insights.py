@@ -6,6 +6,7 @@ nothing new is stored and no prompt text is read.
 import math
 
 from . import db
+from .prices import lookup, price_call
 
 # ---- waste detector -----------------------------------------------------
 
@@ -183,3 +184,62 @@ def find_anomalies(conn, days=1, baseline_days=30, factor=3.0):
         "insufficient_baseline": sorted(f"{c}:{m}" for c, m in skipped),
         "min_baseline_samples": MIN_BASELINE_SAMPLES,
     }
+
+
+# ---- routing savings ----------------------------------------------------
+
+DEFAULT_BASELINE = "claude-opus-5-5"   # Prompt Router's own baseline: always Opus 5.5
+
+_ROUTED_CALLS_SQL = """
+SELECT p.prompt_id, p.route_strategy, p.route_tier, p.route_escalated, l.model, l.ts,
+       l.input_tokens, l.output_tokens, l.cache_read_tokens, l.cache_write_tokens,
+       l.cache_write_1h_tokens, l.cost_usd
+FROM prompts p LEFT JOIN llm_calls l ON l.prompt_id = p.prompt_id
+WHERE p.started_at >= ? AND p.route_tier IS NOT NULL
+"""
+
+
+def routing_savings(conn, days=7, baseline=DEFAULT_BASELINE):
+    """Measured cost per Prompt Router strategy and tier, against the same tokens at baseline prices.
+
+    The baseline re-prices each call's own token counts at the baseline model's prices. It is an
+    estimate: a different model would not have used exactly the same tokens. Calls that either
+    price cannot cover are left out of both sums and counted as unpriced.
+    """
+    if lookup(conn, baseline, None) is None:
+        raise ValueError(f"no price for baseline model {baseline!r}")
+    since = _since(days)
+    groups: dict[tuple, dict] = {}
+    for pid, strategy, tier, esc, model, ts, i, o, cr, cw, cw1h, cost in conn.execute(_ROUTED_CALLS_SQL, (since,)):
+        g = groups.setdefault((strategy, tier), {"prompts": set(), "escalated": set(), "cost_usd": 0.0,
+                                                 "baseline_usd": 0.0, "unpriced_calls": 0})
+        g["prompts"].add(pid)
+        if esc:
+            g["escalated"].add(pid)
+        if model is None and ts is None:  # prompt with no calls (LEFT JOIN)
+            continue
+        base, _ = price_call(conn, baseline, ts, i, o, cr, cw, cw1h)
+        if cost is None or base is None:
+            g["unpriced_calls"] += 1
+            continue
+        g["cost_usd"] += cost
+        g["baseline_usd"] += base
+
+    def row(strategy, tier, g):
+        saved = None if not g["baseline_usd"] else round(100 * (1 - g["cost_usd"] / g["baseline_usd"]), 1)
+        return {"strategy": strategy, "tier": tier, "prompts": len(g["prompts"]),
+                "escalated": len(g["escalated"]), "cost_usd": round(g["cost_usd"], 6),
+                "baseline_usd": round(g["baseline_usd"], 6), "saved_pct": saved,
+                "unpriced_calls": g["unpriced_calls"]}
+
+    rows = [row(s, t, g) for (s, t), g in sorted(groups.items(), key=lambda kv: (kv[0][0] or "", kv[0][1] or ""))]
+    total = {"prompts": set(), "escalated": set(), "cost_usd": 0.0, "baseline_usd": 0.0, "unpriced_calls": 0}
+    for g in groups.values():
+        total["prompts"] |= g["prompts"]
+        total["escalated"] |= g["escalated"]
+        for k in ("cost_usd", "baseline_usd", "unpriced_calls"):
+            total[k] += g[k]
+    unrouted = conn.execute("SELECT COUNT(*) FROM prompts WHERE started_at >= ? AND client = 'claude-code' "
+                            "AND route_tier IS NULL", (since,)).fetchone()[0]
+    return {"window_days": days, "baseline_model": baseline, "groups": rows,
+            "total": row("(all)", "(all)", total), "unrouted_claude_prompts": unrouted}
