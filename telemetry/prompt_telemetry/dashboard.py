@@ -71,7 +71,7 @@ def _table(headers, rows):
 
 
 def _render(conn, days, generated_at):
-    since = db.add_seconds(db.now_iso(), -days * 86400)
+    since = db.local_day_start(days)
     summary = conn.execute(
         """SELECT COUNT(*), COALESCE(SUM(p.cost_usd),0.0), COALESCE(SUM(p.ai_units),0.0),
                   SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens),

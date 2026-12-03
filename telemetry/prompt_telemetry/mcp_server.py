@@ -13,7 +13,9 @@ SYNC_INTERVAL_S = 5.0
 SYNC_BUDGET_S = 1.0
 SYNC_MAX_BYTES = db.MAX_JSONL_LINE_BYTES
 _last_sync = 0.0
-PROTOCOL_VERSION = "2024-11-05"
+# Newest first. The server only uses tools with text content, which all of these versions support.
+SUPPORTED_PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0]
 
 TOOLS = [
     {
@@ -146,7 +148,7 @@ def call_tool(conn, name, arguments=None):
                FROM prompts
                WHERE started_at >= ? AND prompt_id NOT LIKE 'cph:%'
                GROUP BY day ORDER BY day DESC""",
-            (db.add_seconds(db.now_iso(), -days * 86400),),
+            (db.local_day_start(days),),
         )
     if name == "turn_summary":
         limit = _integer_arg(arguments, "limit", MAX_ROWS, 1, MAX_ROWS)
@@ -229,10 +231,14 @@ def handle(request, conn):
     if not isinstance(method, str):
         return _error(request_id, -32600, "invalid request")
     if method == "initialize":
+        params = request.get("params")
+        requested = params.get("protocolVersion") if isinstance(params, dict) else None
+        # Echo a version we support; otherwise offer our latest and let the client decide.
+        version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else PROTOCOL_VERSION
         return _response(
             request_id,
             {
-                "protocolVersion": PROTOCOL_VERSION,
+                "protocolVersion": version,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "prompt_telemetry", "version": __version__},
             },

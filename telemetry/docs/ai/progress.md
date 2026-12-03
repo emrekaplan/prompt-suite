@@ -20,7 +20,8 @@ python -m unittest discover -s tests
 
 - [ ] Verify on a real Copilot export fixture that `gen_ai.usage.input_tokens` includes cached tokens before relying on the current normalization.
 - [ ] Verify the shipped model price rows and effective dates before relying on cost estimates.
-- [ ] Tune the waste/anomaly thresholds (`insights.py` constants) on a real multi-week database; the 5-minute cache lifetime assumption ignores 1-hour cache users.
+- [ ] Tune the waste/anomaly thresholds (`insights.py` constants) on a real multi-week database. Sessions with 1-hour cache writes now use a 1-hour lifetime (1.1.0).
+- [ ] Push tag `telemetry-v1.1.0` on the merge commit and check the first `Release telemetry` run and its assets.
 - [x] Verify the Claude hook config in `cli.CLAUDE_HOOKS` (`args` array, `"async": true`) against the current Claude Code hooks docs (checked 2026-12-03: both are documented).
 - [x] Verify `cli.COPILOT_HOOKS` against GitHub's Copilot CLI hooks reference (checked 2026-12-03): `version: 1`, `~/.copilot/hooks/*.json`, `exec` + `args` (Copilot CLI only), `timeoutSec`, and the `userPromptSubmitted` / `agentStop` / `sessionEnd` events are all documented. The camelCase payloads carry no event name, so `copilot._infer_event` relies on `prompt` / `reason`; that matches the documented payloads.
 
@@ -78,6 +79,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 1.1.0 release prep (2026-12-03): `telemetry-release.yml` (tag `telemetry-v*`: version and changelog check, tests, build, GitHub Release); `CHANGELOG.md`; `docs/RELEASE.md`; CI pins ruff 0.16.9 and mypy 2.3.1; calendar-day windows for `stats`, `dashboard` and MCP `daily_spend` (`db.local_day_start`); MCP protocol version negotiation; 1-hour cache lifetime in `waste`. Tests: `tests/test_improvements.py`. Local wheel build and install checked.
 - Review fixes (2026-12-03): `tail` hides `cph:` hook placeholders and requires `-n >= 1`; an async Claude `Stop` picks the prompt that was current when the hook fired and can close a prompt a racing `UserPromptSubmit` marked `aborted`; only the stopped prompt is closed; per-call `tool_uses` counts tool ids split across ingest batches; Copilot traces with no root span become `incomplete` after 10 minutes (a late root still sets the final status); the MCP server no longer truncates export files, `daily_spend` returns `ai_units`, and `serverInfo.version` and the package version both come from `prompt_telemetry.__version__`. Tests: `tests/test_review_fixes.py`.
 - Telemetry CI lint fix (2026-12-03): addressed Ruff I001 import-order errors in `tests/check_coverage.py` and `tests/test_mcp_server.py`, reported in Actions run 47196434824. Local Ruff verification was unavailable because Ruff is not installed and installing an external executable was not approved.
 - Claude Code hook ingestion, transcript parsing, and subagent-call attribution.

@@ -37,7 +37,8 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install dev tools
-        run: pip install -e ".[dev]"
+        # Pinned so a new ruff or mypy release cannot turn CI red without a code change.
+        run: pip install -e . ruff==0.16.9 mypy==2.3.1
       - name: Ruff
         run: ruff check .
       - name: Mypy

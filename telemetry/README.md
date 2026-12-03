@@ -16,8 +16,10 @@ Python 3.11+, stdlib only. Nothing listens on a port and nothing leaves the mach
 
 ## Install
 
+From a [release](https://github.com/emrekaplan/prompt_suite/releases) (download the `prompt_telemetry-<version>-py3-none-any.whl` asset), or from a checkout of this folder:
+
 ```sh
-uv tool install .            # or: pip install .
+uv tool install ./prompt_telemetry-<version>-py3-none-any.whl   # or, from this folder: uv tool install .  (or pip install .)
 prompt_telemetry init             # creates the DB (WAL, 0600) and prints the config snippets
 ```
 
@@ -97,4 +99,4 @@ ruff check .
 mypy
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the tests on Python 3.11, 3.12 and 3.13, plus `ruff` and `mypy`, on every pull request. Project context and the working backlog for contributors and AI agents are in `docs/ai/progress.md`.
+GitHub Actions (`.github/workflows/telemetry-ci.yml`) runs the tests on Python 3.11, 3.12 and 3.13, plus `ruff` and `mypy`, on every pull request. Project context and the working backlog for contributors and AI agents are in `docs/ai/progress.md`. Release steps are in [`docs/RELEASE.md`](docs/RELEASE.md); changes are in [`CHANGELOG.md`](CHANGELOG.md).

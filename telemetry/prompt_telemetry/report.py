@@ -33,7 +33,7 @@ GROUPS = {
 def stats(conn, days=7, by="day"):
     sync(conn)
     expr, join = GROUPS[by]
-    since = db.add_seconds(db.now_iso(), -days * 86400)
+    since = db.local_day_start(days)
     rows = conn.execute(
         f"""SELECT {expr} AS g, COUNT(*), ROUND(SUM(p.cost_usd),2), ROUND(SUM(p.ai_units),2),
                    SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens),
@@ -80,7 +80,8 @@ def waste(conn, days=7, limit=20, as_json=False):
     print(_table(["started_utc", "client", "repo", "model", "signals", "rebuilds", "while_live",
                   "rebuilt_tok", "max_gap_s", "est_waste_usd", "cost_usd", "prompt_id"], rows))
     print("\nest_waste_usd = cache-write premium over a cache hit for the rebuilt tokens (an estimate). "
-          f"Rebuilds after an idle gap over {insights.CACHE_TTL_S}s are often unavoidable; "
+          f"Rebuilds after an idle gap over {insights.CACHE_TTL_S}s ({insights.CACHE_TTL_1H_S}s for sessions "
+          "using the 1-hour cache) are often unavoidable; "
           "'while_live' rebuilds happened inside the cache lifetime and are worth investigating.")
     return data
 

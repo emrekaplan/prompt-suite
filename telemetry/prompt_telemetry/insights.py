@@ -12,6 +12,7 @@ from . import db
 REBUILD_MIN_TOKENS = 20_000      # smaller cache writes are normal turn-to-turn growth
 REBUILD_MAX_READ_SHARE = 0.2     # cache_read / (cache_read + cache_write) below this = cold cache
 CACHE_TTL_S = 300                # default prompt-cache lifetime; longer gaps explain a rebuild
+CACHE_TTL_1H_S = 3600            # lifetime for sessions that write to the 1-hour cache
 WRITE_HEAVY_MIN_TOKENS = 50_000
 WRITE_HEAVY_MIN_CALLS = 3
 
@@ -31,6 +32,11 @@ FROM c JOIN prompts p ON p.prompt_id = c.prompt_id
 LEFT JOIN prices pr ON pr.price_id = c.price_id
 WHERE p.started_at >= ? AND c.prev_ts IS NOT NULL AND c.cw >= ?
 ORDER BY c.ts
+"""
+
+_HOUR_CACHE_SESSIONS_SQL = """
+SELECT DISTINCT p.session_id FROM llm_calls l JOIN prompts p ON p.prompt_id = l.prompt_id
+WHERE l.cache_write_1h_tokens > 0 AND p.session_id IN (SELECT session_id FROM prompts WHERE started_at >= ?)
 """
 
 _PROMPT_SQL = """
@@ -56,6 +62,8 @@ def find_waste(conn, days=7, limit=20, min_rebuild_tokens=REBUILD_MIN_TOKENS):
     since = _since(days)
     findings: dict[str, dict] = {}
     per_session: dict[str, int] = {}
+    # A session that writes 1-hour cache entries keeps its cache for an hour, not 5 minutes.
+    hour_cache = {r[0] for r in conn.execute(_HOUR_CACHE_SESSIONS_SQL, (since,))}
     for pid, sid, ts, prev_ts, cr, cw, cw1h, p5, p1h, pread in conn.execute(
             _REBUILD_SQL, (since, since, min_rebuild_tokens)):
         if cr / (cr + cw) >= REBUILD_MAX_READ_SHARE:
@@ -66,7 +74,7 @@ def find_waste(conn, days=7, limit=20, min_rebuild_tokens=REBUILD_MIN_TOKENS):
         f["rebuilds"] += 1
         f["rebuilt_tokens"] += cw
         f["longest_gap_s"] = max(f["longest_gap_s"], gap_s)
-        f["idle_gap_rebuilds"] += gap_s > CACHE_TTL_S
+        f["idle_gap_rebuilds"] += gap_s > (CACHE_TTL_1H_S if sid in hour_cache else CACHE_TTL_S)
         per_session[sid] = per_session.get(sid, 0) + 1
         if p5 is not None:
             cw1h = min(cw1h, cw)
