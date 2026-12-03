@@ -22,7 +22,7 @@ python -m unittest discover -s tests
 - [ ] Verify the shipped model price rows and effective dates before relying on cost estimates.
 - [ ] Tune the waste/anomaly thresholds (`insights.py` constants) on a real multi-week database; the 5-minute cache lifetime assumption ignores 1-hour cache users.
 - [x] Verify the Claude hook config in `cli.CLAUDE_HOOKS` (`args` array, `"async": true`) against the current Claude Code hooks docs (checked 2026-12-03: both are documented).
-- [ ] Verify `cli.COPILOT_HOOKS` (`exec`/`args`, `agentStop`) against GitHub's Copilot CLI hooks docs; the documented format may use `bash`/`powershell` keys.
+- [x] Verify `cli.COPILOT_HOOKS` against GitHub's Copilot CLI hooks reference (checked 2026-12-03): `version: 1`, `~/.copilot/hooks/*.json`, `exec` + `args` (Copilot CLI only), `timeoutSec`, and the `userPromptSubmitted` / `agentStop` / `sessionEnd` events are all documented. The camelCase payloads carry no event name, so `copilot._infer_event` relies on `prompt` / `reason`; that matches the documented payloads.
 
 ### Review backlog (from the 2026-12-01 code review; batches 1-3 are done)
 
