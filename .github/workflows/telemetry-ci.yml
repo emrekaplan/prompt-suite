@@ -26,8 +26,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Run tests
-        run: python -m unittest discover -s tests
+      - name: Run tests and enforce coverage threshold
+        run: python tests/check_coverage.py
 
   lint:
     runs-on: ubuntu-latest

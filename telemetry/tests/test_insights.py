@@ -203,7 +203,9 @@ class SurfaceTests(unittest.TestCase):
         self.assertEqual(self.run_cli("alerts")[0], 0)
 
     def test_cli_rejects_bad_arguments(self):
-        for argv in (["waste", "--days", "0"], ["alerts", "--factor", "1"], ["alerts", "--baseline-days", "-1"]):
+        for argv in (["waste", "--days", "0"], ["alerts", "--factor", "1"],
+                     ["alerts", "--factor", "nan"], ["alerts", "--factor", "inf"],
+                     ["alerts", "--baseline-days", "-1"]):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
                 cli.main(argv)
             self.assertEqual(cm.exception.code, 2)
@@ -219,6 +221,10 @@ class SurfaceTests(unittest.TestCase):
                     call_tool(conn, "anomaly_alerts", {"factor": 1})
                 with self.assertRaises(ValueError):
                     call_tool(conn, "anomaly_alerts", {"factor": "x"})
+                with self.assertRaises(ValueError):
+                    call_tool(conn, "anomaly_alerts", {"factor": float("nan")})
+                with self.assertRaises(ValueError):
+                    call_tool(conn, "anomaly_alerts", {"factor": float("inf")})
         finally:
             conn.close()
 

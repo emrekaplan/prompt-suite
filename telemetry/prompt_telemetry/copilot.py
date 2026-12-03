@@ -240,7 +240,13 @@ def import_all(conn, files=None, max_bytes=None, budget_s=None, retention=False)
     deadline = time.monotonic() + budget_s if budget_s else None
     total = 0
     for path in files or default_files():
-        left = max(0.001, deadline - time.monotonic()) if deadline else None
+        if deadline is None:
+            left = None
+        else:
+            now = time.monotonic()
+            if now >= deadline:
+                break
+            left = deadline - now
         try:
             total += import_file(conn, path, max_bytes, left)
             if retention:

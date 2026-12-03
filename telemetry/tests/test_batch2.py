@@ -1,3 +1,5 @@
+import io
+import json
 import os
 import sqlite3
 import tempfile
@@ -19,6 +21,142 @@ def memory_db():
 def add_prompt(conn, pid, started=None):
     conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis) "
                  "VALUES (?, 's1', 'claude-code', ?, 'api_list')", (pid, started or db.now_iso()))
+
+
+class BudgetedReadTests(unittest.TestCase):
+    def test_read_stops_between_chunks_when_budget_expires(self):
+        source = io.BytesIO(b"x" * (db.READ_CHUNK_BYTES * 4))
+        clock = iter((0.0, 2.0))
+        with mock.patch("prompt_telemetry.db.time.monotonic", side_effect=lambda: next(clock)):
+            data = db._read_available(source, None, deadline=1.0)
+        self.assertEqual(len(data), db.READ_CHUNK_BYTES)
+
+
+class OversizedRecordTests(unittest.TestCase):
+    @staticmethod
+    def _write_source(path, incomplete_record):
+        span = {
+            "traceId": "a" * 32,
+            "spanId": "b" * 16,
+            "name": "chat",
+            "startTimeUnixNano": "1800000000000000000",
+            "endTimeUnixNano": "1800000000000001000",
+            "attributes": {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.response.model": "claude-sonnet-4.5",
+                "gen_ai.usage.input_tokens": 12,
+                "gen_ai.usage.output_tokens": 3,
+            },
+        }
+        path.write_bytes(incomplete_record + b"\n" + json.dumps(span).encode() + b"\n")
+
+    def _assert_following_event_imported(self, conn):
+        self.assertEqual(
+            conn.execute("SELECT llm_call_count FROM prompts").fetchone()[0], 1
+        )
+        self.assertEqual(
+            conn.execute("SELECT discarding_line FROM file_offsets").fetchone()[0], 0
+        )
+
+    def test_oversized_record_is_skipped_across_syncs(self):
+        conn = memory_db()
+        self.addCleanup(conn.close)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "copilot.jsonl"
+            self._write_source(
+                path, b"x" * (db.MAX_JSONL_LINE_BYTES + 100)
+            )
+            with mock.patch("prompt_telemetry.db.log_error") as log_error:
+                imported = copilot.import_file(
+                    conn, str(path), max_bytes=db.MAX_JSONL_LINE_BYTES
+                )
+                self.assertEqual(imported, 0)
+                self.assertEqual(
+                    conn.execute(
+                        "SELECT byte_offset, discarding_line FROM file_offsets"
+                    ).fetchone(),
+                    (db.MAX_JSONL_LINE_BYTES, 1),
+                )
+                imported = copilot.import_file(
+                    conn, str(path), max_bytes=db.MAX_JSONL_LINE_BYTES
+                )
+            self.assertEqual(imported, 1)
+            self._assert_following_event_imported(conn)
+            log_error.assert_called_once()
+
+    def test_smaller_read_limit_skips_record_and_imports_next_sync(self):
+        conn = memory_db()
+        self.addCleanup(conn.close)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "copilot.jsonl"
+            self._write_source(path, b"x" * 4096)
+            with mock.patch("prompt_telemetry.db.log_error"):
+                for expected_offset in (1024, 2048, 3072, 4096):
+                    self.assertEqual(
+                        copilot.import_file(conn, str(path), max_bytes=1024), 0
+                    )
+                    self.assertEqual(
+                        conn.execute(
+                            "SELECT byte_offset, discarding_line FROM file_offsets"
+                        ).fetchone(),
+                        (expected_offset, 1),
+                    )
+                imported = copilot.import_file(conn, str(path), max_bytes=1024)
+            self.assertEqual(imported, 1)
+            self._assert_following_event_imported(conn)
+
+    def test_expired_budget_skips_record_and_imports_next_sync(self):
+        conn = memory_db()
+        self.addCleanup(conn.close)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "copilot.jsonl"
+            self._write_source(
+                path, b"x" * (db.READ_CHUNK_BYTES * 3)
+            )
+            clock = iter(
+                (0.0, 0.0, 2.0, 2.0) * 3 + (0.0, 0.0, 2.0, 2.0, 2.0)
+            )
+            with mock.patch(
+                "prompt_telemetry.db.time.monotonic", side_effect=lambda: next(clock)
+            ), mock.patch("prompt_telemetry.db.log_error"):
+                for expected_offset in (
+                    db.READ_CHUNK_BYTES,
+                    db.READ_CHUNK_BYTES * 2,
+                    db.READ_CHUNK_BYTES * 3,
+                ):
+                    self.assertEqual(
+                        copilot.import_file(
+                            conn,
+                            str(path),
+                            max_bytes=db.MAX_JSONL_LINE_BYTES,
+                            budget_s=1.0,
+                        ),
+                        0,
+                    )
+                    self.assertEqual(
+                        conn.execute(
+                            "SELECT byte_offset, discarding_line FROM file_offsets"
+                        ).fetchone(),
+                        (expected_offset, 1),
+                    )
+                imported = copilot.import_file(
+                    conn,
+                    str(path),
+                    max_bytes=db.MAX_JSONL_LINE_BYTES,
+                    budget_s=1.0,
+                )
+            self.assertEqual(imported, 1)
+            self._assert_following_event_imported(conn)
+
+    def test_v3_file_offsets_gain_discard_state_on_upgrade(self):
+        conn = memory_db()
+        self.addCleanup(conn.close)
+        conn.execute("ALTER TABLE file_offsets DROP COLUMN discarding_line")
+        conn.execute("PRAGMA user_version=3")
+        db.init_db(conn)
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(file_offsets)")}
+        self.assertIn("discarding_line", columns)
+        self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
 
 
 class PartialCostTests(unittest.TestCase):

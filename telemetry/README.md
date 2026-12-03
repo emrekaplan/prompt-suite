@@ -71,7 +71,7 @@ Supported and tested on Python 3.11, 3.12 and 3.13.
 | `anomaly_alerts` (`days`, `baseline_days`, `factor`) | Same data as `prompt_telemetry alerts` |
 | `record_feedback` (`prompt_id`, `score` 1-5, `note`) | The only write: stores a rating on a prompt |
 
-Query results are capped at 200 rows, and `daily_spend` uses the same local-time days and window as `stats`. Before answering, the read tools import any new Copilot telemetry (at most every 5 seconds, with a 1 second budget). Invalid arguments come back as tool errors (`isError`) so the client can correct them.
+Query results are capped at 200 rows, and `daily_spend` uses the same local-time days and window as `stats`. Before answering, the read tools import any new Copilot telemetry (at most every 5 seconds, with a 1 second budget and a 2 MiB read cap per export file). If a bounded read ends inside a JSONL record, that record is skipped through its next newline across later syncs and logged so following records can import. Invalid arguments come back as tool errors (`isError`) so the client can correct them.
 
 ## Notes
 
@@ -92,7 +92,7 @@ Query results are capped at 200 rows, and `daily_spend` uses the same local-time
 
 ```sh
 pip install -e ".[dev]"                  # ruff and mypy; the tool itself has no dependencies
-python -m unittest discover -s tests     # tests (stdlib unittest)
+python tests/check_coverage.py           # tests (stdlib unittest) and >90% package line coverage
 ruff check .
 mypy
 ```
