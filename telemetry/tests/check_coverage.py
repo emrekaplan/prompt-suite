@@ -10,7 +10,6 @@ import trace
 import unittest
 from pathlib import Path
 
-
 MIN_COVERAGE = 90.0
 
 
