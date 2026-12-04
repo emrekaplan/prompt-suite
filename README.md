@@ -13,7 +13,16 @@ The router estimates savings. Telemetry measures real usage. They do not depend 
 
 - **Router (Claude Code):** `/plugin marketplace add emrekaplan/prompt_suite`, then `/plugin install prompt-router@prompt-suite`.
 - **Router (Copilot):** see [`router/README.md`](router/README.md).
-- **Telemetry:** `uv tool install ./telemetry` (or `pip install ./telemetry`), then `prompt_telemetry init`.
+- **Telemetry:** needs Python 3.11+.
+
+  ```sh
+  git clone https://github.com/emrekaplan/prompt_suite.git
+  uv tool install ./prompt_suite/telemetry   # or: pip install ./prompt_suite/telemetry
+  prompt_telemetry init --apply              # database + Claude Code and Copilot CLI hooks
+  prompt_telemetry doctor                    # check the setup
+  ```
+
+  Copilot OTel export, VS Code, the status line and MCP need a few manual lines: see [Set up](telemetry/README.md#set-up). Release wheels are on the [Releases](https://github.com/emrekaplan/prompt_suite/releases) page.
 
 ## Repository layout
 
