@@ -44,16 +44,30 @@ def jsonl_line(session_id):
     return "PT " + " · ".join(parts)
 
 
+def _budget_part(conn, cwd):
+    try:
+        from . import budget
+        rows, _ = budget.status(conn, cwd)
+        w = budget.worst(rows)
+        return f" · {budget.short(w)}" if w else ""
+    except Exception:  # noqa: BLE001 - a broken budget file must not blank the whole line
+        return ""
+
+
 def run(stdin=None, stdout=None):
     stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
     out = ""
-    sid = None
-    try:  # a bad payload only loses the session part
+    sid = cwd = None
+    try:  # a bad payload only loses the session and budget parts
         raw = stdin.read()
         payload = json.loads(raw) if raw.strip() else {}
-        sid = payload.get("session_id") if isinstance(payload, dict) else None
+        if isinstance(payload, dict):
+            sid = payload.get("session_id")
+            ws = payload.get("workspace") if isinstance(payload.get("workspace"), dict) else {}
+            cwd = ws.get("current_dir") or payload.get("cwd")
     except Exception:  # noqa: BLE001
         sid = None
+    cwd = cwd if isinstance(cwd, str) else None
     try:
         from . import settings
         from .db import db_path
@@ -61,12 +75,12 @@ def run(stdin=None, stdout=None):
         if not settings.enabled():
             out = "PT off"
         elif settings.store() == "jsonl":
-            out = jsonl_line(sid if isinstance(sid, str) else None)
+            out = jsonl_line(sid if isinstance(sid, str) else None) + _budget_part(None, cwd)
         elif os.path.exists(path):
             import sqlite3
             conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=0.5)
             try:
-                out = line(conn, sid if isinstance(sid, str) else None)
+                out = line(conn, sid if isinstance(sid, str) else None) + _budget_part(conn, cwd)
             finally:
                 conn.close()
     except Exception:  # noqa: BLE001 - a status line must never show a traceback

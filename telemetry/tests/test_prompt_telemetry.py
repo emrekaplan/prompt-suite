@@ -318,6 +318,7 @@ def old_database_is_upgraded_and_reprices(conn, tmp_path, monkeypatch):
     import sqlite3
     raw = sqlite3.connect(path)
     raw.executescript("""
+        DROP VIEW v_daily; DROP VIEW v_tool_calls; DROP VIEW v_llm_calls; DROP VIEW v_prompts;
         ALTER TABLE prompts DROP COLUMN feedback_score;
         ALTER TABLE prompts DROP COLUMN feedback_note;
         DROP TABLE meta;

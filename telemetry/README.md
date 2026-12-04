@@ -118,6 +118,8 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `prompt_telemetry hook claude\|copilot [event]` | Hook entry points (stdin JSON; silent, always exit 0). The Copilot hooks pass the event name; without it, it is inferred from the payload. |
 | `prompt_telemetry import copilot [file]` | Import new OTel lines |
 | `prompt_telemetry import jsonl [file]` | Move prompts recorded without SQLite into the database (see [No SQLite](#no-sqlite)); safe to re-run |
+| `prompt_telemetry budget [set\|clear] [--daily USD] [--weekly USD] [--monthly USD] [--repo NAME] [--json] [--exit-code]` | Spend caps overall or per repository, and how much of each is used (see [Budgets](#budgets)) |
+| `prompt_telemetry sql "<query>" [--format table\|csv\|json\|md]` | Read-only SQL over the database; use the [views](#sql-views) |
 | `prompt_telemetry off` / `on` / `status` | Pause and resume recording, and show the state (see [Turning recording off](#turning-recording-off)) |
 | `prompt_telemetry summary [--days 7] [--since DATE] [--until DATE] [--format md\|json] [-o file] [--auto md,json\|off]` | Readable Markdown or JSON summary (see [Summaries](#summaries)) |
 | `prompt_telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|tier\|session]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first |
@@ -266,6 +268,54 @@ prompt_telemetry export --format md > prompts.md
 - A summary has totals, tables by day, model, client and repo, and the 10 most expensive prompts. It never includes prompt previews.
 - With `--auto`, the Stop hooks (Claude Code `Stop`, Copilot `agentStop`) rewrite the files at most every 10 minutes, covering the last 7 days. They are created `0600`.
 - Works with either storage, so it is the easiest way to read the numbers without SQLite tools.
+
+## Budgets
+
+```sh
+prompt_telemetry budget set --daily 5 --monthly 100        # all spend
+prompt_telemetry budget set --weekly 20 --repo my-service   # one repository (its folder name)
+prompt_telemetry budget                                     # spent / limit per period
+prompt_telemetry budget set --daily 0                       # remove one limit
+prompt_telemetry budget clear [--repo my-service]           # remove all limits of a scope
+```
+
+Or commit limits with the repository, in `.prompt_telemetry.toml` at its root (these win over `budget set --repo` for that repository):
+
+```toml
+[budget]
+daily_usd = 5
+weekly_usd = 20
+monthly_usd = 60
+```
+
+- Periods are local calendar periods: today, this week (from Monday) and this month.
+- Spend is the API-equivalent USD estimate, so Copilot prompts count only where they have a USD price.
+- Warnings start at 80%:
+  - The status line shows the budget closest to its limit, for example `⚠ daily $5.20/$5` or `weekly budget 85%`. Repository limits apply to the folder Claude Code runs in.
+  - `doctor` and `summary` list budgets too.
+- `budget --exit-code` exits 1 when a budget is exceeded, for scripts and CI.
+- Budgets warn; they never block a prompt.
+- Without SQLite, budgets are read from `prompts.jsonl`.
+
+## SQL views
+
+The database has stable views for your own queries, in the `sqlite3` CLI, a notebook or a BI tool, or with `prompt_telemetry sql`:
+
+| View | One row per |
+|---|---|
+| `v_prompts` | prompt, with repository, branch, local `day`, tokens (`total_tokens`), cost, AI units, route and rating |
+| `v_llm_calls` | model call, with repository, `day` and `ai_units` |
+| `v_tool_calls` | tool call, with name, status, client and repository |
+| `v_daily` | local day and client: prompts, USD, AI units, tokens, unpriced prompts, average latency |
+
+```sh
+prompt_telemetry sql "SELECT repo, ROUND(SUM(cost_usd), 2) AS usd FROM v_prompts WHERE day >= date('now', '-30 days') GROUP BY repo ORDER BY usd DESC"
+prompt_telemetry sql "SELECT * FROM v_daily ORDER BY day DESC LIMIT 14" --format md
+```
+
+- Views version 1: columns are only ever added, never renamed or removed. A breaking change would get new view names. Query the views, not the tables, whose layout can change between releases.
+- Prompt previews are not in the views.
+- `sql` opens the database read-only and refuses writes, `ATTACH` and `PRAGMA`.
 
 ## Retention
 

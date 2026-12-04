@@ -231,6 +231,8 @@ class SchemaUpgradeTests(unittest.TestCase):
         conn = sqlite3.connect(":memory:", isolation_level=None)
         self.addCleanup(conn.close)
         db.init_db(conn)
+        for v in db.VIEWS:  # a version 4 database had no views
+            conn.execute(f"DROP VIEW {v}")
         conn.execute("ALTER TABLE prompts DROP COLUMN route_tier")
         conn.execute("PRAGMA user_version=4")
         self.assertTrue(db._needs_init(conn))

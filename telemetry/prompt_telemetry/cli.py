@@ -212,6 +212,17 @@ def main(argv=None):
     p = sub.add_parser("rescan", help="reset offsets and re-parse")
     p.add_argument("--all", action="store_true", required=True)
     sub.add_parser("doctor", help="check the setup")
+    p = sub.add_parser("budget", help="spend caps: show status, set or clear limits")
+    p.add_argument("action", nargs="?", choices=["show", "set", "clear"], default="show")
+    for period in ("daily", "weekly", "monthly"):
+        p.add_argument(f"--{period}", type=_non_negative_float, metavar="USD", help=f"{period} limit (0 removes it)")
+    p.add_argument("--repo", help="limit for one repository (its folder name) instead of all spend")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--exit-code", action="store_true", help="exit 1 if any budget is exceeded")
+    p = sub.add_parser("sql", help="run a read-only SQL query (use the v_prompts, v_llm_calls, v_tool_calls "
+                       "and v_daily views)")
+    p.add_argument("query")
+    p.add_argument("--format", choices=["table", "csv", "json", "md"], default="table")
     sub.add_parser("on", help="turn recording on")
     sub.add_parser("off", help="turn recording off: hooks do nothing and data written meanwhile is skipped")
     sub.add_parser("status", help="show whether recording is on and which storage is used")
@@ -228,6 +239,8 @@ def main(argv=None):
     from . import db, report, settings
     if args.cmd in ("on", "off", "status", "summary"):
         return _settings_cmd(args)
+    if args.cmd == "budget":
+        return _budget_cmd(args)
     if args.cmd == "init":
         return _init(args) or 0
     if args.cmd == "doctor":
@@ -235,6 +248,8 @@ def main(argv=None):
         return 0
     if settings.store() == "jsonl":
         return _jsonl_cmd(args)
+    if args.cmd == "sql":
+        return _sql_cmd(args)
     conn = db.connect()
     status = 0
     try:
@@ -314,6 +329,68 @@ def main(argv=None):
     finally:
         conn.close()
     return status
+
+
+def _non_negative_float(value):
+    value = float(value)  # argparse turns the ValueError into a usage error
+    if not math.isfinite(value) or value < 0:
+        raise ValueError("must be a number of 0 or more")
+    return value
+
+
+def _budget_cmd(args):
+    from . import budget, db, report, settings
+    if args.action in ("set", "clear"):
+        values = (args.daily, args.weekly, args.monthly)
+        if args.action == "set" and all(v is None for v in values):
+            print("prompt_telemetry budget set: give --daily, --weekly and/or --monthly", file=sys.stderr)
+            return 2
+        budget.set_limits(*values, repo=args.repo, clear=args.action == "clear")
+        if args.action == "clear":
+            print(f"budget cleared for {args.repo or 'all spend'}")
+            return 0
+    conn = db.connect() if settings.store() == "sqlite" else None
+    try:
+        rows, problems = budget.status(conn, os.getcwd())
+    finally:
+        if conn is not None:
+            conn.close()
+    for msg in problems:
+        print(f"WARN {msg}", file=sys.stderr)
+    if args.json:
+        print(json.dumps(rows, indent=2))
+    elif not rows:
+        print("no budgets set; e.g. `prompt_telemetry budget set --daily 5 --monthly 100`, "
+              f"or a [budget] table in {budget.REPO_FILE} at a repository root")
+    else:
+        print(report._table(["scope", "period", "spent_usd", "limit_usd", "used", "state"],
+                            [[r["scope"], budget.PERIOD_LABELS[r["period"]], f"{r['spent']:.2f}", f"{r['limit']:.2f}",
+                              f"{r['pct']}%", r["state"].upper() if r["state"] != "ok" else "ok"] for r in rows]))
+        print("\nSpend is the API-equivalent USD estimate; budgets warn, they never block prompts.")
+    return 1 if args.exit_code and any(r["state"] == "over" for r in rows) else 0
+
+
+def _sql_cmd(args):
+    from . import db, manage, report
+    try:
+        conn = db.connect_readonly()
+    except FileNotFoundError:
+        print("prompt_telemetry sql: no database yet; run `prompt_telemetry init`", file=sys.stderr)
+        return 2
+    try:
+        cur = conn.execute(args.query)
+        cols = [d[0] for d in cur.description or []]
+        rows = cur.fetchall()
+    except db.sqlite3.Error as e:
+        print(f"prompt_telemetry sql: {e}", file=sys.stderr)
+        return 2
+    finally:
+        conn.close()
+    if args.format == "table":
+        print(report._table(cols, rows))
+    else:
+        manage.write_export(cols, rows, args.format)
+    return 0
 
 
 def _settings_cmd(args):

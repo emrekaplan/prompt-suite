@@ -3,6 +3,18 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [1.6.0] - 2026-12-04
+
+### Added
+
+- Versioned SQL views `v_prompts`, `v_llm_calls`, `v_tool_calls` and `v_daily` (views version 1): a stable interface for the `sqlite3` CLI, notebooks and BI tools. Within a version, columns are only added, never renamed or removed. Prompt previews are not in the views.
+- `sql "<query>" [--format table|csv|json|md]`: run a read-only query. Only reads are allowed (no writes, `ATTACH` or `PRAGMA`).
+- Budgets: `budget set --daily/--weekly/--monthly USD [--repo NAME]`, `budget clear`, and `budget [--json] [--exit-code]`. Per-repository limits can also live in a `.prompt_telemetry.toml` at the repository root. The status line shows the budget closest to its limit at 80% or more, and `doctor` and `summary` list budgets. Budgets warn; they never block prompts.
+
+### Changed
+
+- Schema version 7 (adds the views; no table changes).
+
 ## [1.5.0] - 2026-12-04
 
 ### Added
