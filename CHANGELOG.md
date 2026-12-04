@@ -15,6 +15,7 @@ feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/C
 ### Added
 
 - README: "Manual install (no marketplace)" section covering the release zip and a clone, with `--plugin-dir`, wheel install, and update notes.
+- README: how to run the telemetry dashboard and keep its data up to date (regenerate, `import`, `rescan`, scheduled refresh).
 
 ## [1.0.1] - 2026-12-04
 

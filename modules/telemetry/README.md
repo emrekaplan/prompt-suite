@@ -232,6 +232,65 @@ prompt_telemetry prune --older-than 90                               # shows wha
 prompt_telemetry prune --older-than 90 --yes --vacuum                # deletes it and compacts the file
 ```
 
+## Dashboard
+
+`dashboard` writes one self-contained HTML file. It has no server, no external assets and no network requests. The file is a snapshot of the database at the moment you ran the command.
+
+**Run it**
+
+```sh
+prompt_telemetry dashboard                       # last 7 local days → dashboard.html in the data folder
+prompt_telemetry dashboard --days 30             # a longer window
+prompt_telemetry dashboard -o ~/usage.html       # write somewhere else
+```
+
+The command prints the file's full path. Open it in a browser:
+
+```sh
+open "$(prompt_telemetry dashboard | sed 's/^Dashboard written: //')"        # macOS
+xdg-open "$(prompt_telemetry dashboard | sed 's/^Dashboard written: //')"    # Linux
+```
+
+On Windows, run `prompt_telemetry dashboard`, then `start "" "%LOCALAPPDATA%\prompt_telemetry\dashboard.html"`.
+
+Default location: `~/.local/share/prompt_telemetry/dashboard.html` (`%LOCALAPPDATA%\prompt_telemetry\dashboard.html` on Windows, or under `$PROMPT_TELEMETRY_HOME`).
+
+**Update the data**
+
+Reloading the page in the browser does not fetch new data. To update the dashboard, run `prompt_telemetry dashboard` again, then reload the page.
+
+The database itself fills up as you work, while recording is on (`prompt_telemetry status`):
+
+- **Claude Code:** the hooks import each turn when it ends (`Stop`). A turn that is still running is not counted yet.
+- **Copilot CLI and VS Code:** new lines in the OTel export files (set up in steps 2 and 3) are imported every time you run `dashboard` or another report. Copilot CLI hooks also import them during a session.
+
+If something is missing, fill the gaps by hand, then regenerate:
+
+```sh
+prompt_telemetry import copilot          # import new Copilot OTel lines now
+prompt_telemetry import jsonl            # move prompts recorded without SQLite into the database
+prompt_telemetry rescan --all            # re-read every known transcript and OTel file from the start
+prompt_telemetry doctor                  # if data still doesn't appear: check hooks, OTel files and recording state
+prompt_telemetry dashboard
+```
+
+`rescan --all` is safe to re-run, but it only reads transcripts and OTel files that still exist.
+
+**Keep it fresh automatically (optional)**
+
+Regenerate it on a schedule and reload the browser tab when you want to look:
+
+```sh
+# Linux/macOS crontab (crontab -e): every 15 minutes. Use the full path from `which prompt_telemetry`.
+*/15 * * * * /path/to/prompt_telemetry dashboard >/dev/null 2>&1
+```
+
+On Windows, use Task Scheduler with the full path from `where prompt_telemetry`:
+
+```bat
+schtasks /create /sc minute /mo 15 /tn prompt_telemetry_dashboard /tr "C:\path\to\prompt_telemetry.exe dashboard"
+```
+
 ## Waste detector and anomaly alerts
 
 The dashboard shows both: the rebuilt cache tokens and alert count as cards, the top findings as tables. The status line shows today's alert count.

@@ -119,6 +119,8 @@ prompt_telemetry dashboard          # local HTML dashboard
 prompt_telemetry pr-summary         # AI usage on this branch, for a PR description
 ```
 
+The dashboard is a static HTML snapshot. To see new data, run `prompt_telemetry dashboard` again and reload the page; see [Dashboard](modules/telemetry/README.md#dashboard) for opening it, filling gaps and scheduled refreshes.
+
 All commands: [telemetry README](modules/telemetry/README.md#commands).
 
 ## Turning features on and off
