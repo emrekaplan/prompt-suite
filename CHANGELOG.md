@@ -1,0 +1,14 @@
+# Changelog
+
+Prompt Suite releases. Each release ships both tools at the versions listed;
+their own changes are in [`router/CHANGELOG.md`](router/CHANGELOG.md) and
+[`telemetry/CHANGELOG.md`](telemetry/CHANGELOG.md). Versions follow
+[Semantic Versioning](https://semver.org/). Releases are tagged `v<version>`
+(the version in [`VERSION`](VERSION)).
+
+## [1.0.0] - 2026-12-04
+
+First suite release: one GitHub Release with both tools.
+
+- Prompt Router 1.5.1
+- Prompt Telemetry 2.1.0 (breaking for 1.x users: tokens are the only usage metric and budgets are token caps)

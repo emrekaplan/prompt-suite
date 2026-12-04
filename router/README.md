@@ -274,9 +274,9 @@ CI runs the same check on every push and pull request.
 
 Routing evals (100 labeled prompts, run with `claude plugin eval`) live in
 `evals/`; see `evals/README.md` for the command, metrics and gates. Release
-steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. Pushing a `router-v*` tag
-runs the `Release router` workflow. It publishes a GitHub Release with a zip and
-tar.gz of the runtime files only (no tests, evals or docs).
+steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. The router ships in
+the Prompt Suite release (a `v*` tag, see the [suite README](../README.md)): a zip
+and tar.gz per host with the runtime files only (no tests, evals or docs).
 
 ## License
 

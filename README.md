@@ -28,7 +28,14 @@ The router estimates savings. Telemetry measures real usage. They do not depend 
 
 - Each tool keeps its own README, tests, docs and version.
 - CI is split by path: `router-validate.yml` and `telemetry-ci.yml` run only when their folder changes.
-- Releases are tagged and versioned per tool: `router-v<version>` and `telemetry-v<version>`. Each tag runs that tool's release workflow (`router-release.yml`, `telemetry-release.yml`), which publishes a GitHub Release titled under the suite: "Prompt Suite · Router <version>" or "Prompt Suite · Telemetry <version>".
+- Each tool keeps its own version and changelog. The suite has one version too ([`VERSION`](VERSION), [`CHANGELOG.md`](CHANGELOG.md)).
+- **One release for the suite.** Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag matches `VERSION` and that every changelog has a section for its current version. Then it runs both tools' tests and publishes a single GitHub Release, **"Prompt Suite <version>"**, with the router archives (Claude Code and Copilot) and the telemetry wheel and sdist. Pull requests that touch the release files, and manual runs, do a dry run that uploads the assets as a workflow artifact.
+
+  ```sh
+  # bump VERSION and add a CHANGELOG.md section (plus any tool versions), merge, then:
+  git tag v<version> <merge-commit> && git push origin v<version>
+  ```
+
 - History of both original repositories is preserved under `router/` and `telemetry/`. PR numbers in old commit messages refer to the original repositories.
 
 ## License

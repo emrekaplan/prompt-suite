@@ -5,7 +5,7 @@ All notable changes to this plugin are listed here. Versions follow
 
 ## [1.5.1] - 2026-12-04
 
-First tagged router release: it includes 1.5.0 below.
+Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (see `router/CHANGELOG.md`).
 
 ### Docs
 
