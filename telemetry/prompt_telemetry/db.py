@@ -93,8 +93,41 @@ CREATE TABLE IF NOT EXISTS otel_roots (
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
-# Bump when SCHEMA or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 6
+# Stable, versioned views for external tools (sqlite3 CLI, notebooks, BI tools) and `prompt_telemetry sql`.
+# Contract: within a version, columns are only ever added, never renamed or removed; a breaking change
+# gets new view names (v2_*). Prompt previews are left out; `day` is the local calendar date.
+VIEWS_VERSION = 1
+VIEWS = {
+    "v_prompts": """
+SELECT p.prompt_id, p.session_id, p.client, s.repo, s.git_branch, p.started_at, p.ended_at,
+       date(p.started_at, 'localtime') AS day, p.status, p.kind, p.model, p.latency_ms,
+       p.llm_call_count, p.tool_call_count, p.input_tokens, p.output_tokens,
+       p.cache_read_tokens, p.cache_write_tokens,
+       p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens AS total_tokens,
+       p.cost_usd, p.cost_incomplete, p.ai_units, p.cost_basis,
+       p.route_strategy, p.route_tier, p.route_effort, p.route_escalated, p.feedback_score, p.feedback_note
+FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id
+WHERE p.prompt_id NOT LIKE 'cph:%'""",
+    "v_llm_calls": """
+SELECT c.call_key, c.prompt_id, c.client, s.repo, c.model, c.ts, date(c.ts, 'localtime') AS day,
+       c.duration_ms, c.is_subagent, c.input_tokens, c.output_tokens, c.cache_read_tokens,
+       c.cache_write_tokens, c.cache_write_1h_tokens, c.tool_uses, c.nano_aiu / 1e9 AS ai_units, c.cost_usd
+FROM llm_calls c JOIN prompts p ON p.prompt_id = c.prompt_id
+LEFT JOIN sessions s ON s.session_id = p.session_id""",
+    "v_tool_calls": """
+SELECT t.call_key, t.prompt_id, p.client, s.repo, t.name, t.status, p.started_at AS prompt_started_at,
+       date(p.started_at, 'localtime') AS day
+FROM tool_calls t JOIN prompts p ON p.prompt_id = t.prompt_id
+LEFT JOIN sessions s ON s.session_id = p.session_id""",
+    "v_daily": """
+SELECT day, client, COUNT(*) AS prompts, ROUND(SUM(cost_usd), 6) AS cost_usd, SUM(ai_units) AS ai_units,
+       SUM(total_tokens) AS total_tokens, SUM(cost_incomplete) AS unpriced_prompts,
+       ROUND(AVG(latency_ms) / 1000.0, 1) AS avg_latency_s
+FROM v_prompts GROUP BY day, client""",
+}
+
+# Bump when SCHEMA, VIEWS or a column migration changes; connect() upgrades older databases.
+SCHEMA_VERSION = 7
 PROMPT_TOTALS_SCHEMA_VERSION = 3
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
@@ -201,6 +234,7 @@ def init_db(conn):
     _add_column(conn, "file_offsets", "discarding_line", "INTEGER NOT NULL DEFAULT 0")
     conn.execute("PRAGMA journal_mode=WAL")
     with tx(conn):
+        create_views(conn)
         digest = current_digest()
         stored = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
         prices_changed = stored is None or stored[0] != digest
@@ -214,6 +248,30 @@ def init_db(conn):
             conn.execute("INSERT INTO meta (key, value) VALUES ('prices_sha256', ?) "
                          "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (digest,))
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+
+def create_views(conn):
+    """(Re)create the public views; dependants first so DROP never hits a view still in use."""
+    for name in reversed(VIEWS):
+        conn.execute(f"DROP VIEW IF EXISTS {name}")
+    for name, sql in VIEWS.items():
+        conn.execute(f"CREATE VIEW {name} AS {sql}")
+    conn.execute("INSERT INTO meta (key, value) VALUES ('views_version', ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(VIEWS_VERSION),))
+
+
+def connect_readonly():
+    """Read-only connection for user-supplied SQL: the file is opened mode=ro and query_only is set."""
+    path = db_path()
+    if not os.path.exists(path):
+        raise FileNotFoundError(path)
+    conn = connect()  # make sure the schema and views are current
+    conn.close()
+    ro = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5, isolation_level=None)
+    ro.execute("PRAGMA query_only=ON")
+    allowed = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
+    ro.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in allowed else sqlite3.SQLITE_DENY)
+    return ro
 
 
 def _needs_init(conn) -> bool:

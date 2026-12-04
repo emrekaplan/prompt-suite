@@ -275,6 +275,16 @@ def doctor(conn_factory):
             print(f"WARN unpriced model {m!r}: {n} calls")
         if not unpriced:
             print("ok   all models priced")
+        from . import budget
+        rows, problems = budget.status(conn, os.getcwd())
+        for msg in problems:
+            print(f"WARN budget: {msg}")
+        for r in rows:
+            if r["state"] != "ok":
+                print(f"WARN budget {r['scope']} {budget.PERIOD_LABELS[r['period']]}: ${r['spent']:.2f} of "
+                      f"${r['limit']:g} ({r['pct']}%)")
+        if rows and not any(r["state"] != "ok" for r in rows):
+            print(f"ok   {len(rows)} budgets within limits")
     finally:
         conn.close()
     try:

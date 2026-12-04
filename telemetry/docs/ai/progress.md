@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 ## Introduction
 
@@ -21,7 +21,7 @@ python -m unittest discover -s tests
 - [ ] Verify on a real Copilot export fixture that `gen_ai.usage.input_tokens` includes cached tokens before relying on the current normalization.
 - [x] Verify the shipped model price rows against the official pricing page (checked 2026-12-04: all rows correct; missing Fable 5.1/5, Mythos 5.x and Opus 4.x rows added in 1.3.1). `effective_from` dates are still placeholders; batch, fast mode, US-only inference and partner-cloud prices are not modelled.
 - [ ] Tune the waste/anomaly thresholds (`insights.py` constants) on a real multi-week database. Sessions with 1-hour cache writes now use a 1-hour lifetime (1.1.0).
-- [ ] Push a release tag (`telemetry-v1.1.0` on 507e187 and/or `telemetry-v1.2.0` on the 1.2.0 merge commit) and check the first `Release telemetry` run and its assets.
+- [ ] Push a release tag (none exist yet; e.g. `telemetry-v1.6.0` on the 1.6.0 merge commit, `telemetry-v1.5.0` on 3b9e64f) and check the first `Release telemetry` run and its assets. Pushing tags is blocked from cloud sessions, so the maintainer does it.
 - [ ] Check `ROUTE_RE` against real Prompt Router replies in a live Claude Code transcript (tests use hand-written lines that follow `router/agents/router.md`).
 - [x] Verify the Claude hook config in `cli.CLAUDE_HOOKS` (`args` array, `"async": true`) against the current Claude Code hooks docs (checked 2026-12-03: both are documented).
 - [x] Verify `cli.COPILOT_HOOKS` against GitHub's Copilot CLI hooks reference (checked 2026-12-03): `version: 1`, `~/.copilot/hooks/*.json`, `exec` + `args` (Copilot CLI only), `timeoutSec`, and the `userPromptSubmitted` / `agentStop` / `sessionEnd` events are all documented. The camelCase payloads carry no event name, so `copilot._infer_event` relies on `prompt` / `reason`; that matches the documented payloads.
@@ -31,7 +31,7 @@ python -m unittest discover -s tests
 Feature ideas:
 
 - Quick wins: done in 1.4.0 (see Done). `stats --by tool` became the `tools` command; `prices update` (download) was dropped because the tool makes no network requests, and `prices.override.csv` covers local rates.
-- Medium: budget thresholds (anomaly alerts exist; absolute spend caps do not); dashboard time-series, cache-hit ratio and cost per tool; Claude `StopFailure` hook; Windows support (`chmod`, `PATH`).
+- Medium: budget caps done in 1.6.0 (they warn; a blocking `UserPromptSubmit` hook is possible but would need a synchronous hook). Remaining: dashboard time-series, cache-hit ratio and cost per tool; Claude `StopFailure` hook; Windows support (`chmod`, `PATH`).
 
 New feature ideas (brainstormed 2026-12-01; none verified against the available data yet; check that each needed signal exists in Claude transcripts / Copilot OTel exports before starting):
 
@@ -45,20 +45,20 @@ New feature ideas (brainstormed 2026-12-01; none verified against the available 
   - Rating vs cost view.
   - Prompt A/B tagging (`--tag`) to compare cost, latency and rating across experiments.
 - Workflow integration:
-  - Per-repo budgets via a `.prompt_telemetry.toml` with a spend cap and warning hook.
+  - Per-repo budgets: done in 1.6.0 (`.prompt_telemetry.toml`, `budget`).
   - Optional AI-usage summary for PR descriptions or git trailers.
-  - Weekly digest report (HTML/Markdown) written to a local folder.
+  - Weekly digest report: mostly covered by `summary --auto md` (1.5.0, rolling 7 days in the data directory).
 - Observability depth:
   - Per-session timeline (prompts, model calls, tool calls) to see where latency goes.
   - Tool leaderboard by failure rate, latency and downstream token cost.
   - Cache health score for 5-minute vs 1-hour cache windows.
   - Claude Code vs Copilot comparison per repo and period (note the unit difference: USD estimate vs AI units).
 - Platform and data:
-  - Versioned SQL views (`v_prompts`, `v_daily`) so external tools don't depend on table layout.
+  - Versioned SQL views: done in 1.6.0 (`v_prompts`, `v_llm_calls`, `v_tool_calls`, `v_daily`, plus `sql`).
   - Parquet/DuckDB export for heavy analysis without touching the live DB.
   - Reader plugin interface for other assistants' local logs.
   - Redaction test corpus/fuzzing so redaction regressions fail CI.
-- Waste detector and anomaly alerts are done (see Done). Suggested next: versioned SQL views, then a dashboard section and statusline segment that surface the new signals.
+- Waste detector and anomaly alerts are done (see Done). Suggested next: a dashboard section and statusline segment that surface the waste/alert signals, built on the views.
 - Trade-offs: outcome linking and auto-ratings are valuable but noisy; anything that stores more per prompt works against the privacy-first design, so prefer derived signals and hashes over text.
 
 ## Work in Progress
@@ -79,6 +79,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 1.6.0 (2026-12-04): versioned SQL views (schema 7, `db.VIEWS`, views version 1) and read-only `sql` (mode=ro, query_only, allow-list authorizer); budgets (`budget.py`: config.json `budget` / `repo_budgets` and `.prompt_telemetry.toml`, calendar periods, warn at 80%) in `budget`, status line, `doctor` and `summary`. Tests: `tests/test_budget_views.py`.
 - 1.5.0 (2026-12-04): `off`/`on`/`status` with timestamped off periods (`settings.py`, `config.json`); `prompts.jsonl` fallback store when there is no sqlite3 module (`jsonl_store.py`, Claude Code only; `import jsonl`); `summary` md/json with `--auto` refresh (`summary.py`); `export --format md`; `tail` shows ids. Tests: `tests/test_storage.py`.
 - 1.4.0 (2026-12-04): `feedback`, `stats --by session`, `--since/--until` (stats, tools, export), `tools`, `prices` and `prices.override.csv`; schema 6 stores tool names. Tests: `tests/test_quick_wins.py`.
 - 1.3.1 (2026-12-04): price table verified against the official pricing page; 10 missing models added. Tests: `tests/test_prices.py`.

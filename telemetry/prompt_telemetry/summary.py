@@ -88,6 +88,7 @@ def md_table(headers, rows) -> str:
 def build(days=AUTO_DAYS, since=None, until=None) -> dict:
     start, end = db.window(days, since, until)
     prompts = load_prompts(start, end)
+    budgets = _budgets()
     usd = [p["cost_usd"] for p in prompts if p.get("cost_usd") is not None]
     aiu = [p["ai_units"] for p in prompts if p.get("ai_units") is not None]
     top = sorted((p for p in prompts if p.get("cost_usd") is not None), key=lambda p: -p["cost_usd"])[:10]
@@ -101,9 +102,22 @@ def build(days=AUTO_DAYS, since=None, until=None) -> dict:
                    "unpriced_prompts": sum(int(p.get("cost_incomplete") or 0) for p in prompts)},
         **{f"by_{by}": [dict(zip([by] + STATS_HEADERS, r)) for r in group(prompts, by)]
            for by in ("day", "model", "client", "repo")},
+        "budgets": budgets,
         "top_prompts": [{k: p.get(k) for k in ("prompt_id", "started_at", "client", "model", "cost_usd",
                                                "llm_call_count", "tool_call_count", "route_tier")} for p in top],
     }
+
+
+def _budgets() -> list:
+    """Budget status for the summary (overall and configured repositories; not tied to a folder)."""
+    from . import budget
+    if settings.store() == "jsonl":
+        return budget.status(None)[0]
+    conn = db.connect()
+    try:
+        return budget.status(conn)[0]
+    finally:
+        conn.close()
 
 
 def render_md(s: dict) -> str:
@@ -118,6 +132,10 @@ def render_md(s: dict) -> str:
     for by in ("day", "model", "client", "repo"):
         rows = [list(r.values()) for r in s[f"by_{by}"]]
         out += ["", f"## By {by}", "", md_table([by] + STATS_HEADERS, rows) if rows else "_No prompts._"]
+    if s.get("budgets"):
+        out += ["", "## Budgets", "", md_table(["scope", "period", "spent_usd", "limit_usd", "used", "state"],
+                                               [[b["scope"], b["period"], f"{b['spent']:.2f}", f"{b['limit']:g}",
+                                                 f"{b['pct']}%", b["state"]] for b in s["budgets"]])]
     if s["top_prompts"]:
         cols = list(s["top_prompts"][0])
         out += ["", "## Most expensive prompts", "", md_table(cols, [list(p.values()) for p in s["top_prompts"]])]
