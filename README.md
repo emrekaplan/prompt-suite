@@ -56,6 +56,18 @@ Prompt as usual. Each answer starts with a routing line, for example
 
 On Copilot the commands have no prefix: `/strategy`, `/eco`, `/balanced`, `/smart`, `/off`, `/ste`.
 
+### Why token savings can be negative
+
+The routing line's `saved ~<in>% in / ~<out>% out` compares token counts with sending the same prompt straight to one model at medium effort, without the router. A negative number means routing used **more** tokens than that baseline.
+
+- **Input is usually negative.** The router reads your prompt, then the tier it picks reads it again: one delegation is about `~-100% in`, an escalation (two tiers) about `~-200% in`. STE shortens the copy the tier gets (for example `~-80%`). Trivial and direct eco answers have no second read (`~0% in`).
+- **Output depends on effort and STE.** `low` effort writes fewer tokens (`~40% out`), `medium` breaks even (`~0%`), `high` writes more (`~-60%`). STE's shorter replies add about 15 points.
+- **What the figure leaves out.** It counts only your prompt and the reply. The router's own instructions (about 1.5K tokens) and the context both paths share are not in it, so real input on short prompts is higher. It also ignores which model does the work: routing sends easy tasks to a smaller, faster tier, which the token count cannot show.
+- **Measure, don't guess.** The figure is an estimate. `prompt_telemetry routing` shows the measured tokens per tier against your unrouted prompts. A negative result for `smart` is normal there, because hard tasks are bigger.
+- **Fewer tokens:** keep STE on, use the `eco` strategy, run known-simple tasks with `/prompt-router:eco <task>` (no router pass), or turn routing off with `/prompt-router:off`.
+
+Formulas and assumptions: [`router/calculation_details.md`](router/calculation_details.md).
+
 ### Prompt Telemetry
 
 ```sh

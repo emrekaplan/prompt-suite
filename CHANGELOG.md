@@ -19,4 +19,4 @@ First suite release: one GitHub Release with both tools.
 
 ### Docs
 
-- README: install from the release, basic usage for both tools, and a table of what can be turned on and off and how.
+- README: install from the release, basic usage for both tools, why the router's token savings can be negative, and a table of what can be turned on and off and how.
