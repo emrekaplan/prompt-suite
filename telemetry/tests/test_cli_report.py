@@ -14,6 +14,8 @@ from test_prompt_telemetry import Patcher, claude_entry, run_hook, wjsonl
 
 from prompt_telemetry import claude, cli, db, report
 
+POSIX = os.name != "nt"
+
 
 def run_cli(argv):
     out = io.StringIO()
@@ -31,6 +33,7 @@ class CliReportTests(unittest.TestCase):
         self.addCleanup(self.mp.stop)
         self.mp.setenv("PROMPT_TELEMETRY_HOME", str(self.tmp_path / "home"))
         self.mp.setenv("HOME", str(self.tmp_path / "userhome"))
+        self.mp.setenv("USERPROFILE", str(self.tmp_path / "userhome"))  # what expanduser reads on Windows
         os.environ.pop("COPILOT_OTEL_FILE_EXPORTER_PATH", None)
 
     def seed_claude_prompt(self):
@@ -46,7 +49,8 @@ class CliReportTests(unittest.TestCase):
         rc, out = run_cli(["init"])
         self.assertEqual(rc, 0)
         self.assertTrue(os.path.exists(db.db_path()))
-        self.assertEqual(os.stat(db.db_path()).st_mode & 0o077, 0)
+        if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
+            self.assertEqual(os.stat(db.db_path()).st_mode & 0o077, 0)
         for text in ("UserPromptSubmit", "COPILOT_OTEL_FILE_EXPORTER_PATH", "github.copilot.chat.otel.enabled",
                      "userPromptSubmitted", "prompt_telemetry"):
             self.assertIn(text, out)
@@ -97,8 +101,9 @@ class CliReportTests(unittest.TestCase):
         rc, out = run_cli(["dashboard", "--days", "1", "--output", str(output)])
 
         self.assertEqual(rc, 0)
-        self.assertIn(str(output), out)
-        self.assertEqual(output.stat().st_mode & 0o077, 0)
+        self.assertIn(str(output.resolve()), out)
+        if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
+            self.assertEqual(output.stat().st_mode & 0o077, 0)
         html = output.read_text()
         self.assertNotIn("$", html.split("</style>")[1])
         for text in ("Prompt Telemetry Dashboard", "Tokens by day", "Tokens by repo",

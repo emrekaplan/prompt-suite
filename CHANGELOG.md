@@ -11,7 +11,7 @@ their own changes are in [`router/CHANGELOG.md`](router/CHANGELOG.md) and
 First suite release: one GitHub Release with both tools.
 
 - Prompt Router 1.5.1
-- Prompt Telemetry 2.1.0 (breaking for 1.x users: tokens are the only usage metric and budgets are token caps)
+- Prompt Telemetry 2.2.0: now on Linux, macOS and Windows (breaking for 1.x users: tokens are the only usage metric and budgets are token caps)
 
 ### Release
 

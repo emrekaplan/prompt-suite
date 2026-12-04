@@ -13,6 +13,8 @@ import recording_on  # noqa: F401  (recording on for hook tests)
 
 from prompt_telemetry import cli, db, redact
 
+POSIX = os.name != "nt"
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -89,7 +91,8 @@ class PermissionTests(HomeTestCase):
         found = [p for p in home.iterdir() if p.is_file()]
         self.assertTrue({"errors.log", "hash_salt", "prompt_telemetry.db"} <= {p.name for p in found})
         for p in found:
-            self.assertEqual(p.stat().st_mode & 0o077, 0, p.name)
+            if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
+                self.assertEqual(p.stat().st_mode & 0o077, 0, p.name)
 
 
 class SessionEndTests(HomeTestCase):

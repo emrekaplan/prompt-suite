@@ -13,6 +13,8 @@ import recording_on  # noqa: F401  (recording on for hook tests)
 
 from prompt_telemetry import claude, cli, db, insights, install, mcp_server
 
+POSIX = os.name != "nt"
+
 ROUTE = "Done.\n\n↳ balanced → eco · Haiku 5.5 · medium · rename only · saved ~96% in / ~97% out (est.)"
 
 
@@ -60,7 +62,8 @@ class ApplyClaudeTests(SandboxCase):
         self.assertEqual(merged["hooks"]["Stop"][0], own_stop)  # user's hook kept, first
         self.assertEqual(merged["hooks"]["Stop"][1:], cli.CLAUDE_HOOKS["hooks"]["Stop"])
         self.assertEqual(json.loads(Path(backup).read_text()), original)
-        self.assertEqual(os.stat(self.settings).st_mode & 0o777, 0o640)
+        if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
+            self.assertEqual(os.stat(self.settings).st_mode & 0o777, 0o640)
         self.assertEqual(len(added), 5)
 
     def test_hand_written_shell_entry_is_not_duplicated(self):

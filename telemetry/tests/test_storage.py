@@ -22,6 +22,8 @@ from prompt_telemetry import (
     summary,
 )
 
+POSIX = os.name != "nt"
+
 ROUTE = "Done.\n\n↳ balanced → eco · Haiku 5.5 · low · rename only · saved ~90% (est.)"
 
 
@@ -60,7 +62,8 @@ class SettingsTests(DataCase):
         self.assertTrue(settings.set_enabled(True))
         end = settings.off_periods()[0][1]
         self.assertTrue(settings.recording_at(db.add_seconds(end, 1)))
-        self.assertEqual(os.stat(settings.config_path()).st_mode & 0o777, 0o600)
+        if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
+            self.assertEqual(os.stat(settings.config_path()).st_mode & 0o777, 0o600)
 
     def test_bad_config_and_unknown_keys(self):
         db.ensure_dirs()
@@ -172,7 +175,8 @@ class JsonlStoreTests(JsonlCase):
         self.assertNotIn("cost_usd", r)
         self.assertEqual(sorted(t["status"] for t in r["tools"]), ["error", "unknown"])
         self.assertEqual((r["route_strategy"], r["route_tier"], r["route_effort"]), ("balanced", "eco", "low"))
-        self.assertEqual(os.stat(jsonl_store.records_path()).st_mode & 0o777, 0o600)
+        if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
+            self.assertEqual(os.stat(jsonl_store.records_path()).st_mode & 0o777, 0o600)
 
     def test_abort_subagent_session_end_and_guards(self):
         self.fire("UserPromptSubmit", prompt="one")
@@ -409,7 +413,8 @@ class SummaryTests(DataCase):
         target = self.tmp / "s.md"
         rc, _, err = self.cli(["summary", "-o", str(target)])
         self.assertIn("summary written", err)
-        self.assertEqual(os.stat(target).st_mode & 0o777, 0o600)
+        if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
+            self.assertEqual(os.stat(target).st_mode & 0o777, 0o600)
         self.assertEqual(self.cli(["summary", "--auto", "pdf"])[0], 2)
         out = self.cli(["summary", "--auto", "md, json"])[1]
         self.assertIn("summary.md", out)
@@ -464,6 +469,7 @@ class DefaultOffTests(DataCase):
         self.addCleanup(patcher.stop)
 
     def test_new_install_is_off_until_turned_on(self):
+        self.conn.close()  # Windows can't delete a file that is still open
         os.remove(db.db_path())
         self.assertFalse(settings.enabled())
         rc, out, _ = self.cli(["init"])
@@ -477,6 +483,7 @@ class DefaultOffTests(DataCase):
         self.assertNotIn("Recording is off", self.cli(["init"])[1])
 
     def test_on_without_init_skips_earlier_history(self):
+        self.conn.close()
         os.remove(db.db_path())
         self.assertTrue(settings.set_enabled(True))
         self.assertEqual(settings.off_periods()[0][0], settings.EPOCH)

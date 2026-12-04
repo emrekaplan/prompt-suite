@@ -238,7 +238,11 @@ def default_files():
     if env:
         files.append(os.path.expanduser(env))
     files += sorted(glob.glob(os.path.join(db.otel_dir(), "*.jsonl")))
-    return list(dict.fromkeys(f for f in files if os.path.isfile(f)))
+    unique: dict = {}  # one entry per file, however the path is spelled (`/` vs `\`, case on Windows)
+    for f in files:
+        if os.path.isfile(f):
+            unique.setdefault(os.path.normcase(os.path.abspath(f)), f)
+    return list(unique.values())
 
 
 def import_all(conn, files=None, max_bytes=None, budget_s=None, retention=False):

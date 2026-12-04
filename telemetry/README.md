@@ -18,6 +18,17 @@ Python 3.11+, stdlib only. Nothing listens on a port and nothing leaves the mach
 
 Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt_telemetry doctor` checks it); without the module, see [No SQLite](#no-sqlite).
 
+Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
+
+| | Linux / macOS | Windows |
+|---|---|---|
+| Data folder | `~/.local/share/prompt_telemetry` | `%LOCALAPPDATA%\prompt_telemetry` |
+| Privacy of the files | Owner-only modes (`0600` files, `0700` folders) | Your user profile's ACLs (other users can't read it) |
+| `prompt_telemetry` on `PATH` (uv) | `~/.local/bin` | `%USERPROFILE%\.local\bin` (run `uv tool update-shell` once) |
+| Find the full path | `which prompt_telemetry` | `where.exe prompt_telemetry` |
+
+`PROMPT_TELEMETRY_HOME` overrides the data folder on every platform.
+
 SQLite version by Python source (typical versions; `prompt_telemetry doctor` prints yours):
 
 | Python 3.11+ from | Python | SQLite linked | Works | 1.x → 2.0 upgrade |
@@ -80,6 +91,12 @@ Add to your shell profile (`~/.bashrc`, `~/.zshrc`, ...), then open a new termin
 export COPILOT_OTEL_FILE_EXPORTER_PATH="$HOME/.local/share/prompt_telemetry/otel/copilot-cli.jsonl"
 ```
 
+On Windows (PowerShell; it persists for new terminals):
+
+```powershell
+[Environment]::SetEnvironmentVariable("COPILOT_OTEL_FILE_EXPORTER_PATH", "$env:LOCALAPPDATA\prompt_telemetry\otel\copilot-cli.jsonl", "User")
+```
+
 Leave `COPILOT_OTEL_CAPTURE_CONTENT` unset or off. If you set `PROMPT_TELEMETRY_HOME`, use its `otel/` folder instead (`init --copilot` prints the exact path).
 
 ### 3. VS Code Copilot Chat: turn on the OTel file export
@@ -93,6 +110,8 @@ Add to your VS Code user `settings.json`, with the path `init --copilot` prints:
   "github.copilot.chat.otel.outfile": "/home/<you>/.local/share/prompt_telemetry/otel/vscode.jsonl"
 }
 ```
+
+On macOS the path starts with `/Users/<you>/`; on Windows use `C:\\Users\\<you>\\AppData\\Local\\prompt_telemetry\\otel\\vscode.jsonl` (JSON needs doubled backslashes).
 
 ### 4. Optional: status line (Claude Code)
 
@@ -110,7 +129,7 @@ It prints, for example, `PT today 4.2M tok + 2.5 AIU · session 1.1M tok · last
 
 - Today's tokens cover every recorded session and client (Copilot also adds its AI units), unlike Claude Code's own per-session readout.
 - Figures update when a turn's `Stop` hook has imported it, so the running turn is not counted yet.
-- It opens the database read-only, takes about 30 ms, and prints an empty line instead of an error. A blank line usually means `prompt_telemetry` is not on the `PATH` Claude Code sees: use the full path from `which prompt_telemetry`.
+- It opens the database read-only, takes about 30 ms, and prints an empty line instead of an error. A blank line usually means `prompt_telemetry` is not on the `PATH` Claude Code sees: use the full path from `which prompt_telemetry` (`where.exe prompt_telemetry` on Windows).
 - A settings file holds one `statusLine`. To keep an existing one, call both from a small script and point `command` at it; each command's output becomes its own line:
 
   ```sh
@@ -135,7 +154,7 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 ## Upgrade and uninstall
 
 - **Upgrade:** install the new version over the old one (`uv tool install --force <wheel or folder>`, or `pip install --upgrade ...`). The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`). Upgrading from 1.x to 2.0 drops the price table and the money columns (`cost_usd` and related); token counts are kept. SQLite 3.35+ drops the columns in place; older SQLite rebuilds those tables instead.
-- **Uninstall:** remove the prompt_telemetry hook entries from `~/.claude/settings.json`, delete `~/.copilot/hooks/prompt_telemetry.json`, the `statusLine` entry and the OTel settings, then run `uv tool uninstall prompt_telemetry` (or `pip uninstall prompt_telemetry`). Your data stays in `~/.local/share/prompt_telemetry` (or `$PROMPT_TELEMETRY_HOME`) until you delete that folder.
+- **Uninstall:** remove the prompt_telemetry hook entries from `~/.claude/settings.json`, delete `~/.copilot/hooks/prompt_telemetry.json`, the `statusLine` entry and the OTel settings, then run `uv tool uninstall prompt_telemetry` (or `pip uninstall prompt_telemetry`). Your data stays in the data folder (`~/.local/share/prompt_telemetry`, `%LOCALAPPDATA%\prompt_telemetry` on Windows, or `$PROMPT_TELEMETRY_HOME`) until you delete that folder.
 
 ## Commands
 
@@ -356,7 +375,7 @@ If you use [Prompt Router](../router/), telemetry reads its routing line (`↳ <
 
 ## Notes
 
-- Data dir: `$PROMPT_TELEMETRY_HOME` or `~/.local/share/prompt_telemetry`. Set `PROMPT_TELEMETRY_CAPTURE=off` (or `{"capture": "off"}` in `config.json`) to store only a prompt hash (HMAC-SHA256 keyed by a random per-install `hash_salt` file, so short prompts can't be confirmed by dictionary attack).
+- Data dir: `$PROMPT_TELEMETRY_HOME`, else `~/.local/share/prompt_telemetry` (Linux, macOS) or `%LOCALAPPDATA%\prompt_telemetry` (Windows). Set `PROMPT_TELEMETRY_CAPTURE=off` (or `{"capture": "off"}` in `config.json`) to store only a prompt hash (HMAC-SHA256 keyed by a random per-install `hash_salt` file, so short prompts can't be confirmed by dictionary attack).
 - Prompt previews are 200 chars, redacted before truncation. Redaction covers common API keys and tokens (Anthropic, OpenAI-style, GitHub, AWS, Google API keys and OAuth tokens, Slack tokens and webhooks, Hugging Face, npm, Stripe, GitLab), JWTs, bearer and basic `Authorization` headers, private keys, credentials in URLs, and `password`/`token`/`secret`/`api_key` assignments including quoted values. Answer text is never stored.
 - The database, `errors.log` and `hash_salt` are created owner-only (`0600`) and the data directories `0700`, independent of your umask. `doctor` checks the database file modes.
 - Tokens are the only usage metric; the tool has no prices and computes no money figures. Copilot also reports AI units (`github.copilot.nano_aiu`), kept as a raw count.

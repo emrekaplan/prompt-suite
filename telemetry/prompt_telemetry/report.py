@@ -248,10 +248,13 @@ def doctor(conn_factory):
     if not os.path.exists(path):
         print("WARN db missing: run `prompt_telemetry init`")
         return
-    for p in (path, path + "-wal", path + "-shm"):
-        if os.path.exists(p):
-            mode = os.stat(p).st_mode & 0o777
-            print(f"{ok(mode & 0o077 == 0)} {os.path.basename(p)} mode {mode:o}")
+    if db.WINDOWS:  # no POSIX modes: privacy comes from the per-user data folder's ACLs
+        print(f"ok   files are in your user profile ({db.home()}); Windows ACLs keep them private")
+    else:
+        for p in (path, path + "-wal", path + "-shm"):
+            if os.path.exists(p):
+                mode = os.stat(p).st_mode & 0o777
+                print(f"{ok(mode & 0o077 == 0)} {os.path.basename(p)} mode {mode:o}")
     from . import install
     for label, path, missing_fn, optional in (
             ("Claude hooks", install.claude_settings_path(), install.claude_missing_events, ""),
