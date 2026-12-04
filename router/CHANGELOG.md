@@ -3,6 +3,10 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] - 2026-12-04
+
+First Prompt Suite release; the router feature uses the shared suite version.
+
 ## [1.5.1] - 2026-12-04
 
 Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (see `router/CHANGELOG.md`).
