@@ -202,7 +202,7 @@ def call_tool(conn, name, arguments=None):
         return insights.find_anomalies(conn, days, baseline, factor)
     if name == "routing_savings":
         days = _integer_arg(arguments, "days", 7, 1, 200)
-        baseline = arguments.get("baseline", insights.DEFAULT_BASELINE)
+        baseline = arguments.get("baseline") or insights.baseline_model()
         if not isinstance(baseline, str) or not baseline or len(baseline) > 100:
             raise ValueError("baseline must be a model id")
         _sync(conn)

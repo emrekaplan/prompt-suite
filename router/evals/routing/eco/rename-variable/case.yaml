@@ -27,7 +27,7 @@ graders:
     pattern: '→ eco · '
   - name: tier-effort
     type: regex
-    pattern: '→ eco · Haiku 5\.5 · medium · '
+    pattern: '→ eco · Haiku · medium · '
   - name: no-under-route
     type: regex
     pattern: '→ (router) · '

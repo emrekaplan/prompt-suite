@@ -133,7 +133,8 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `prompt_telemetry tail [-n 20]` | Last prompts, with an id prefix to pass to `show` or `feedback` |
 | `prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with estimated cost |
 | `prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose cost or tool/model-call count is far above your own p95 |
-| `prompt_telemetry routing [--days 7] [--baseline claude-opus-5-5] [--json]` | Measured cost per Prompt Router strategy and tier, against the same tokens at the baseline model's prices |
+| `prompt_telemetry routing [--days 7] [--baseline MODEL] [--json]` | Measured cost per Prompt Router strategy and tier, against the same tokens at the baseline model's prices |
+| `prompt_telemetry routing --set-baseline MODEL` | Save the default baseline in `config.json` (`""` restores `claude-opus-5-5`) |
 | `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard: totals, daily spend and cache-hit charts, cost per tool, cache waste, anomaly alerts and failed turns |
 | `prompt_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
 | `prompt_telemetry export [--table prompts\|calls] [--format csv\|json\|md] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV, JSON or Markdown tables. Previews are left out unless asked for; `-o` files are created `0600` |
@@ -329,7 +330,7 @@ prompt_telemetry sql "SELECT * FROM v_daily ORDER BY day DESC LIMIT 14" --format
 
 ## Prompt Router tiers
 
-If you use [Prompt Router](../router/), telemetry reads its routing line (`↳ <strategy> → <tier> · <model> · <effort> · <reason>`) from the final reply in the Claude Code transcript. It stores only the strategy, tier, effort and whether the prompt escalated, never the reply text. `routing` then compares the real cost of each tier with the same calls priced at a baseline model (default `claude-opus-5-5`, the router's own baseline). This replaces the router's estimated savings with measured cost; the baseline is still an estimate, because a different model would not use exactly the same tokens.
+If you use [Prompt Router](../router/), telemetry reads its routing line (`↳ <strategy> → <tier> · <model> · <effort> · <reason>`) from the final reply in the Claude Code transcript. It stores only the strategy, tier, effort and whether the prompt escalated, never the reply text. `routing` then compares the real cost of each tier with the same calls priced at a baseline model (default `claude-opus-5-5`; change it with `routing --set-baseline MODEL`, saved as `routing_baseline` in `config.json`). The router's own estimate counts tokens only (since router 1.5); this adds measured cost; the baseline is still an estimate, because a different model would not use exactly the same tokens.
 
 - Claude Code only: Copilot OTel exports carry no reply text while content capture is off.
 - Prompts recorded before 1.2.0 have no tier. `prompt_telemetry rescan --all` re-reads the transcripts and fills it in where they still exist.

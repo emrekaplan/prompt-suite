@@ -8,39 +8,30 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-const R = { router: 0.025, eco: 0.025, balanced: 0.5, smart: 1 };
 const F = { low: 0.6, medium: 1, high: 1.6 };
-const OVERHEAD = 0.025;
 
-// Round half away from zero, as the doc does (-2.5 -> -3, 47.5 -> 48).
-const round = (x) => Math.sign(x) * Math.round(Math.abs(x) + 1e-9);
+// Round half away from zero, as the doc does.
+const round = (x) => Math.sign(x) * Math.round(Math.abs(x) + 1e-9) || 0;
 
-function savings({ tiers, effort, ste = false, k = 1, trivial = false }) {
+// Token-only estimate (calculation_details.md §2): T tier calls, prompt factor k, final effort, STE.
+function savings({ calls = 1, effort = 'medium', ste = false, k = 1 }) {
   const s = ste ? 0.85 : 1;
-  if (trivial) {
-    return {
-      in: 100 * (1 - OVERHEAD),
-      out: 100 * (1 - R.router * F.low * s),
-    };
-  }
-  const sumR = tiers.reduce((a, t) => a + R[t], 0);
-  const final = tiers[tiers.length - 1];
   return {
-    in: 100 * (1 - (ste ? k : 1) * sumR - OVERHEAD),
-    out: 100 * (1 - R[final] * F[effort] * s),
+    in: -100 * calls * (ste ? k : 1),
+    out: 100 * (1 - F[effort] * s),
   };
 }
 const shown = (o) => `~${round(o.in)}% in / ~${round(o.out)}% out`;
 
 test('worked examples from calculation_details.md', () => {
   const cases = [
-    [{ tiers: ['eco'], effort: 'medium' }, '~95% in / ~98% out'],
-    [{ tiers: ['eco'], effort: 'medium', ste: true, k: 0.8 }, '~96% in / ~98% out'],
-    [{ tiers: ['balanced'], effort: 'medium' }, '~48% in / ~50% out'],
-    [{ tiers: ['balanced'], effort: 'medium', ste: true, k: 0.8 }, '~58% in / ~58% out'],
-    [{ tiers: ['smart'], effort: 'high' }, '~-3% in / ~-60% out'],
-    [{ tiers: ['eco', 'balanced'], effort: 'medium' }, '~45% in / ~50% out'],
-    [{ trivial: true }, '~98% in / ~99% out'],
+    [{ effort: 'medium' }, '~-100% in / ~0% out'],
+    [{ effort: 'low' }, '~-100% in / ~40% out'],
+    [{ effort: 'medium', ste: true, k: 0.8 }, '~-80% in / ~15% out'],
+    [{ effort: 'high' }, '~-100% in / ~-60% out'],
+    [{ calls: 2, effort: 'medium' }, '~-200% in / ~0% out'],
+    [{ calls: 0, effort: 'low' }, '~0% in / ~40% out'],
+    [{ calls: 0, effort: 'low', ste: true }, '~0% in / ~49% out'],
   ];
   const doc = read('calculation_details.md');
   for (const [args, expected] of cases) {
@@ -49,33 +40,29 @@ test('worked examples from calculation_details.md', () => {
   }
 });
 
-test('output lookup table (STE off)', () => {
-  const table = {
-    eco: [98.5, 97.5, 96.0],
-    balanced: [70, 50, 20],
-    smart: [40, 0, -60],
-  };
-  for (const [tier, vals] of Object.entries(table)) {
-    ['low', 'medium', 'high'].forEach((e, i) => {
-      const out = savings({ tiers: [tier], effort: e }).out;
-      assert.ok(Math.abs(out - vals[i]) < 1e-9, `${tier}/${e}: ${out}`);
-    });
+test('output lookup table', () => {
+  const doc = read('calculation_details.md');
+  for (const effort of Object.keys(F)) {
+    const off = round(savings({ effort }).out);
+    const on = round(savings({ effort, ste: true }).out);
+    assert.ok(doc.includes(`| ${effort} | ${off} | ${on} |`), `${effort}: ${off} / ${on}`);
   }
 });
 
-test('input lookup table (STE off)', () => {
-  const want = { eco: 95, balanced: 47.5, smart: -2.5 };
-  for (const [tier, v] of Object.entries(want)) {
-    assert.ok(Math.abs(savings({ tiers: [tier], effort: 'medium' }).in - v) < 1e-9);
-  }
-  assert.equal(savings({ trivial: true }).in, 97.5);
+test('input lookup table', () => {
+  const doc = read('calculation_details.md');
+  assert.ok(doc.includes('| trivial or direct eco (`T` = 0) | 0 | 0 |'));
+  assert.ok(doc.includes('| delegated (`T` = 1) | -100 | -80 |'));
+  assert.ok(doc.includes('| escalated (`T` = 2) | -200 | -160 |'));
+  assert.equal(savings({ calls: 1, ste: true, k: 0.8 }).in, -80);
+  assert.equal(savings({ calls: 2, ste: true, k: 0.8 }).in, -160);
 });
 
 test('STE never lowers savings when k <= 1', () => {
-  for (const tier of ['eco', 'balanced', 'smart']) {
+  for (const calls of [0, 1, 2]) {
     for (const effort of Object.keys(F)) {
-      const off = savings({ tiers: [tier], effort });
-      const on = savings({ tiers: [tier], effort, ste: true, k: 0.9 });
+      const off = savings({ calls, effort });
+      const on = savings({ calls, effort, ste: true, k: 0.9 });
       assert.ok(on.in >= off.in);
       assert.ok(on.out >= off.out);
     }
@@ -83,47 +70,33 @@ test('STE never lowers savings when k <= 1', () => {
 });
 
 test('STE off ignores k (prompt unchanged)', () => {
-  const a = savings({ tiers: ['balanced'], effort: 'medium', k: 0.5 });
-  assert.equal(a.in, 47.5);
+  assert.equal(savings({ k: 0.5 }).in, -100);
 });
 
-test('escalation: input sums tiers, output uses final tier', () => {
-  const r = savings({ tiers: ['eco', 'balanced'], effort: 'medium' });
-  assert.ok(Math.abs(r.in - 45) < 1e-9);
-  assert.ok(Math.abs(r.out - 50) < 1e-9);
-});
-
-test('direct eco and its escalation do not double-count the router', () => {
-  assert.equal(shown(savings({ trivial: true })), '~98% in / ~99% out');
-  assert.equal(shown(savings({ tiers: ['balanced'], effort: 'medium' })), '~48% in / ~50% out');
-  for (const f of ['agents/router.md', 'com.github.copilot/agents/router.agent.md']) {
-    assert.match(read(f), /Eco fast path: use the trivial-answer formulas/);
-    assert.match(read(f), /only the delegated tier's `r`/);
+test('no price terms remain', () => {
+  const files = ['calculation_details.md', 'agents/router.md', 'com.github.copilot/agents/router.agent.md'];
+  for (const f of files) {
+    const t = read(f);
+    assert.doesNotMatch(t, /0\.025|price ratio|\$\d/, f);
   }
 });
 
-test('negative savings are kept', () => {
-  assert.equal(round(savings({ tiers: ['smart'], effort: 'high' }).out), -60);
-});
-
-test('dollar check: 1000-token prompt, 800-token reply, balanced/medium', () => {
-  const base = (1000 * 4 + 800 * 20) / 1e6;
-  const routed = (1000 * 2 + 1000 * 0.1 + 800 * 10) / 1e6;
-  assert.ok(Math.abs(base - 0.02) < 1e-12);
-  assert.ok(Math.abs(routed - 0.0101) < 1e-12);
-  const inSaved = 1 - (1000 * 2 + 1000 * 0.1) / (1000 * 4);
-  assert.ok(Math.abs(inSaved - 0.475) < 1e-12);
+test('token check: 1000-token prompt, 800-token reply, one tier call', () => {
+  const base = { in: 1000, out: 800 };
+  const routed = { in: 1000 + 1000, out: 800 };
+  assert.equal(round(100 * (1 - routed.in / base.in)), savings({}).in);
+  assert.equal(round(100 * (1 - routed.out / base.out)), savings({}).out);
 });
 
 for (const f of ['agents/router.md', 'com.github.copilot/agents/router.agent.md']) {
   test(`${f} carries the documented savings constants`, () => {
     const t = read(f);
-    assert.match(t, /eco or router 0\.025, balanced 0\.5, smart 1/);
     assert.match(t, /low 0\.6, medium 1, high 1\.6/);
     assert.match(t, /0\.85 if STE is on/);
-    assert.ok(t.includes('in = 100 × (1 − k × r − 0.025)'));
-    assert.ok(t.includes('out = 100 × (1 − r × f × s)'));
-    assert.ok(t.includes('saved ~<in>% in / ~<out>% out (est.)'));
+    assert.match(t, /0 for a trivial or direct eco answer, 1 when you delegated,\n\s*2 if you escalated/);
+    assert.ok(t.includes('in = −100 × T × k'));
+    assert.ok(t.includes('out = 100 × (1 − f × s)'));
+    assert.ok(t.includes('saved ~<in>% in / ~<out>% out tokens (est.)'));
   });
 
   test(`${f} wires STE marker and precedence`, () => {

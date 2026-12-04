@@ -1,0 +1,9 @@
+{
+  "$comment": "Single source of truth for tier models and default efforts. After editing, run `node scripts/sync-tiers.js` (tests fail while files drift). Claude Code values are aliases (haiku, sonnet, opus, fable) that follow the newest model, or a full model ID to pin one. Copilot values are model names as Copilot shows them.",
+  "tiers": {
+    "router":   { "effort": "low",    "claude": "haiku",  "copilot": "GPT-6 Luna" },
+    "eco":      { "effort": "medium", "claude": "haiku",  "copilot": "GPT-6 Luna" },
+    "balanced": { "effort": "medium", "claude": "sonnet", "copilot": "GPT-6.1 Terra" },
+    "smart":    { "effort": "medium", "claude": "opus",   "copilot": "GPT-6.1 Sol" }
+  }
+}

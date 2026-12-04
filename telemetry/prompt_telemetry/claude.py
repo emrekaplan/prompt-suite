@@ -9,10 +9,11 @@ from .redact import preview, sha256
 CLIENT = "claude-code"
 
 # Prompt Router's routing line: "↳ <strategy> → <tier> · <model> · <effort> · [STE · ]<reason>".
-# Only these structured fields are stored; the reply text itself never is.
+# Only these structured fields are stored; the reply text itself never is. The model and effort
+# come from the router's tiers.json, so any model name and any lower-case effort word is accepted.
 ROUTE_RE = re.compile(
     r"^\s*↳\s*(?P<strategy>[\w.-]+)\s*→\s*(?P<tier>[\w.-]+)\s*·\s*[^·\n]+?\s*·\s*"
-    r"(?P<effort>low|medium|high|xhigh|max)\b[^·\n]*·(?P<rest>[^\n]*)$", re.M)
+    r"(?P<effort>[a-z]+)\b[^·\n]*·(?P<rest>[^\n]*)$", re.M)
 
 
 def parse_route(text):

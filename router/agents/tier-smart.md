@@ -1,7 +1,7 @@
 ---
 name: tier-smart
 description: Prompt Router smart tier. Handles hard tasks that need deep or broad reasoning.
-model: claude-opus-5-5
+model: opus
 effort: medium
 ---
 

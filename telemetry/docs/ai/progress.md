@@ -79,6 +79,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 1.8.0 (2026-12-04): configurable `routing_baseline` (`routing --set-baseline`), routing-line parser accepts any effort word and alias model names (router 1.5 `tiers.json`). Tests: `tests/test_signals.py` `RoutingBaselineTests`.
 - 1.7.0 (2026-12-04): `StopFailure` hook (schema 8, `prompts.error_type`, only the documented type is stored); dashboard daily spend and cache-hit charts (inline SVG), cache-hit/waste/alerts/failed-turn cards, cost per tool, waste, alerts and failed-turn tables; status line alert count and failed last turn. Tests: `tests/test_signals.py`.
 - 1.6.0 (2026-12-04): versioned SQL views (schema 7, `db.VIEWS`, views version 1) and read-only `sql` (mode=ro, query_only, allow-list authorizer); budgets (`budget.py`: config.json `budget` / `repo_budgets` and `.prompt_telemetry.toml`, calendar periods, warn at 80%) in `budget`, status line, `doctor` and `summary`. Tests: `tests/test_budget_views.py`.
 - 1.5.0 (2026-12-04): `off`/`on`/`status` with timestamped off periods (`settings.py`, `config.json`); `prompts.jsonl` fallback store when there is no sqlite3 module (`jsonl_store.py`, Claude Code only; `import jsonl`); `summary` md/json with `--auto` refresh (`summary.py`); `export --format md`; `tail` shows ids. Tests: `tests/test_storage.py`.

@@ -136,7 +136,7 @@ class ParseRouteTests(unittest.TestCase):
                 self.assertEqual(claude.parse_route(text), want)
 
     def test_non_routing_text(self):
-        for text in (None, "", "no arrow here", "↳ just an arrow", "↳ a → b · model · speedy · x"):
+        for text in (None, "", "no arrow here", "↳ just an arrow", "↳ a → b · model · Speedy · x", "↳ a → b · model · x"):
             with self.subTest(text=text):
                 self.assertIsNone(claude.parse_route(text))
 

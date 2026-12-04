@@ -11,7 +11,7 @@ based on a pluggable Markdown strategy.
 
 ## How it works
 
-While the plugin is enabled, a small **router** agent (Haiku 5.5, low effort)
+While the plugin is enabled, a small **router** agent (Haiku, low effort)
 runs the main session. For each prompt it either:
 
 - answers a trivial question itself (no tools, no files needed);
@@ -29,7 +29,7 @@ inside another agent.
 Every reply ends with one routing line:
 
 ```text
-↳ balanced → smart · Opus 5.5 · medium · multi-file refactor
+↳ balanced → smart · Opus · medium · multi-file refactor
 ```
 
 The line reads: strategy → tier · model · effort · reason. It also ends with
@@ -42,39 +42,57 @@ the `↳ strategy → tier · model · effort ·` prefix needs a matching change
 
 ## Token savings estimate
 
-The routing line ends with an estimate of what routing saved:
+The routing line ends with an estimate of the tokens routing saved:
 
 ```text
-↳ balanced → eco · Haiku 5.5 · medium · rename · saved ~95% in / ~98% out (est.)
+↳ balanced → eco · Haiku · low · rename · saved ~-100% in / ~40% out tokens (est.)
 ```
 
-- Compared with sending the same prompt to Opus 5.5 (medium) every time.
-- Price-weighted with Anthropic list prices. It counts the cheaper model, the
-  effort used, a leaner prompt and reply (with STE), and the router's own cost.
-- A negative value means that run cost more than the baseline (for example
-  `smart` at `high`).
-- It is an estimate, not a measurement. The plugin can't read real token counts.
-  Use `/cost` for actual usage, or [Prompt Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/telemetry)
-  (`prompt_telemetry routing`) for measured cost per tier.
+- It counts tokens, not money: compared with sending the same prompt straight
+  to a model at medium effort, without the router and without STE.
+- **Input** is usually negative. The router reads your prompt, as any main
+  agent would, and the tier reads it again. STE shortens the copy sent to the
+  tier, so it reduces the loss. Trivial and direct eco answers have no second
+  read (`~0% in`).
+- **Output** comes from the effort the strategy picked (`low` writes fewer
+  tokens, `high` more) and from STE's shorter replies.
+- The cheaper model a tier uses lowers your bill but not the token count, so it
+  is not part of this figure. For measured cost per tier, use [Prompt
+  Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/telemetry)
+  (`prompt_telemetry routing`), or `/cost` for actual usage.
+- It is an estimate, not a measurement: the plugin can't read real token counts.
 - Shown after the reason, and after ` · STE` when STE is on. Not shown when
-  routing is off.
-- STE (short prompts and replies) raises the savings a little. A higher effort
-  lowers them.
-- On GitHub Copilot the same ratios are assumed by tier, because there are no
-  official GPT-6 prices. Treat those figures as indicative.
-- Formulas, assumptions and reference values: [`calculation_details.md`](calculation_details.md).
+  routing is off. The same formula applies on GitHub Copilot.
+- Formulas and assumptions: [`calculation_details.md`](calculation_details.md).
 
 ## Tiers
 
 | Tier | Claude Code | GitHub Copilot | Default effort |
 |---|---|---|---|
-| router | Haiku 5.5 | GPT-6 Luna | low |
-| eco | Haiku 5.5 | GPT-6 Luna | medium |
-| balanced | Sonnet 5.5 | GPT-6.1 Terra | medium |
-| smart | Opus 5.5 | GPT-6.1 Sol | medium |
+| router | `haiku` (Haiku) | GPT-6 Luna | low |
+| eco | `haiku` (Haiku) | GPT-6 Luna | medium |
+| balanced | `sonnet` (Sonnet) | GPT-6.1 Terra | medium |
+| smart | `opus` (Opus) | GPT-6.1 Sol | medium |
 
 Strategy rules pick the effort for each prompt, so a tier can also run at `low`
 or `high`.
+
+Models and default efforts come from [`tiers.json`](tiers.json):
+
+- Claude Code tiers use model aliases (`haiku`, `sonnet`, `opus`), so they move
+  to the newest model of each family without a plugin update. The routing line
+  names the family only.
+- To use other models, set `ANTHROPIC_DEFAULT_HAIKU_MODEL`,
+  `ANTHROPIC_DEFAULT_SONNET_MODEL` or `ANTHROPIC_DEFAULT_OPUS_MODEL` to a model
+  ID. These variables set what each alias resolves to, so they change it for
+  your whole Claude Code session, not only for the router. On some providers
+  (for example Bedrock) an alias resolves to an older version: pin one with
+  these variables.
+- `CLAUDE_CODE_EFFORT_LEVEL` sets one effort for every agent and overrides the
+  tiers' effort.
+- To change the plugin itself, edit `tiers.json` and run
+  `node scripts/sync-tiers.js`. It rewrites the agent files, the routing tables,
+  this table and the eval graders; the tests fail while any of them differ.
 
 ## Install
 
@@ -150,7 +168,7 @@ Skip routing for a single task:
 
 - For the rest of this session: `/prompt-router:off`. Everything then goes to
   the balanced tier, and the routing line reads
-  `↳ off → balanced · Sonnet 5.5 · medium · routing off`.
+  `↳ off → balanced · Sonnet · medium · routing off`.
   `/prompt-router:strategy <id>` turns routing back on.
 - For the rest of this session, stop the routing skill: `/prompt-router:prompt-router off`.
   The skill then does nothing. `/prompt-router:prompt-router on` (or no

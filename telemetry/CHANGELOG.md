@@ -3,6 +3,13 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [1.8.0] - 2026-12-04
+
+### Changed
+
+- `routing` baseline is configurable: `prompt_telemetry routing --set-baseline MODEL` saves it as `routing_baseline` in `config.json` (`--set-baseline ""` restores `claude-opus-5-5`). `--baseline` still overrides it for one run, and the MCP `routing_savings` tool uses the saved value too.
+- The routing line parser accepts any lower-case effort word and any model name, so it keeps working when Prompt Router 1.5 tiers change in `tiers.json` (model aliases such as `Sonnet`, new effort levels).
+
 ## [1.7.0] - 2026-12-04
 
 ### Added
