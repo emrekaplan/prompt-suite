@@ -8,6 +8,7 @@ CLAUDE_HOOKS: dict[str, Any] = {
     "hooks": {
         "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "timeout": 5}]}],
         "Stop": [{"hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "async": True}]}],
+        "StopFailure": [{"hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "async": True}]}],
         "SubagentStop": [{"matcher": "*", "hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "async": True}]}],
         "SessionEnd": [{"matcher": "*", "hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "timeout": 2}]}],
     }

@@ -31,7 +31,7 @@ python -m unittest discover -s tests
 Feature ideas:
 
 - Quick wins: done in 1.4.0 (see Done). `stats --by tool` became the `tools` command; `prices update` (download) was dropped because the tool makes no network requests, and `prices.override.csv` covers local rates.
-- Medium: budget caps done in 1.6.0 (they warn; a blocking `UserPromptSubmit` hook is possible but would need a synchronous hook). Remaining: dashboard time-series, cache-hit ratio and cost per tool; Claude `StopFailure` hook; Windows support (`chmod`, `PATH`).
+- Medium: budget caps done in 1.6.0 (they warn; a blocking `UserPromptSubmit` hook is possible but would need a synchronous hook). Dashboard time-series, cache-hit ratio, cost per tool and the `StopFailure` hook are done in 1.7.0. Remaining: Windows support (`chmod`, `PATH`).
 
 New feature ideas (brainstormed 2026-12-01; none verified against the available data yet; check that each needed signal exists in Claude transcripts / Copilot OTel exports before starting):
 
@@ -58,7 +58,7 @@ New feature ideas (brainstormed 2026-12-01; none verified against the available 
   - Parquet/DuckDB export for heavy analysis without touching the live DB.
   - Reader plugin interface for other assistants' local logs.
   - Redaction test corpus/fuzzing so redaction regressions fail CI.
-- Waste detector and anomaly alerts are done (see Done). Suggested next: a dashboard section and statusline segment that surface the waste/alert signals, built on the views.
+- Waste detector and anomaly alerts are done (see Done). Their dashboard sections and the status line alert count are done (1.7.0). Suggested next: tune the thresholds on real data.
 - Trade-offs: outcome linking and auto-ratings are valuable but noisy; anything that stores more per prompt works against the privacy-first design, so prefer derived signals and hashes over text.
 
 ## Work in Progress
@@ -79,6 +79,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 1.7.0 (2026-12-04): `StopFailure` hook (schema 8, `prompts.error_type`, only the documented type is stored); dashboard daily spend and cache-hit charts (inline SVG), cache-hit/waste/alerts/failed-turn cards, cost per tool, waste, alerts and failed-turn tables; status line alert count and failed last turn. Tests: `tests/test_signals.py`.
 - 1.6.0 (2026-12-04): versioned SQL views (schema 7, `db.VIEWS`, views version 1) and read-only `sql` (mode=ro, query_only, allow-list authorizer); budgets (`budget.py`: config.json `budget` / `repo_budgets` and `.prompt_telemetry.toml`, calendar periods, warn at 80%) in `budget`, status line, `doctor` and `summary`. Tests: `tests/test_budget_views.py`.
 - 1.5.0 (2026-12-04): `off`/`on`/`status` with timestamped off periods (`settings.py`, `config.json`); `prompts.jsonl` fallback store when there is no sqlite3 module (`jsonl_store.py`, Claude Code only; `import jsonl`); `summary` md/json with `--auto` refresh (`summary.py`); `export --format md`; `tail` shows ids. Tests: `tests/test_storage.py`.
 - 1.4.0 (2026-12-04): `feedback`, `stats --by session`, `--since/--until` (stats, tools, export), `tools`, `prices` and `prices.override.csv`; schema 6 stores tool names. Tests: `tests/test_quick_wins.py`.

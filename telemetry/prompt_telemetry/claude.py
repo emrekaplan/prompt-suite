@@ -259,6 +259,9 @@ def handle_hook(payload: dict):
             _on_prompt(conn, payload, sid)
         elif event == "Stop":
             _on_stop(conn, payload, sid, payload["transcript_path"], False, received)
+        elif event == "StopFailure":
+            _on_stop(conn, payload, sid, payload["transcript_path"], False, received,
+                     failure=error_type(payload.get("error")))
         elif event == "SubagentStop":
             _on_stop(conn, payload, sid, payload.get("agent_transcript_path"), True, received)
         elif event == "SessionEnd":
@@ -292,7 +295,18 @@ def _on_prompt(conn, p, sid):
             (pid, sid, CLIENT, preview(text, db.capture_mode()), sha256(text), now))
 
 
-def _on_stop(conn, p, sid, path, sub, received=None):
+# StopFailure `error` values documented for Claude Code hooks; anything else is stored as "unknown".
+ERROR_TYPES = ("rate_limit", "authentication_failed", "oauth_org_not_allowed", "account_on_hold", "billing_error",
+               "invalid_request", "model_not_found", "server_error", "max_output_tokens", "cloud_credential_error",
+               "unknown")
+
+
+def error_type(value) -> str:
+    """Only the documented error type is stored, never error_details or the error message text."""
+    return value if value in ERROR_TYPES else "unknown"
+
+
+def _on_stop(conn, p, sid, path, sub, received=None, failure=None):
     if not path:
         return
     pid = p.get("prompt_id")
@@ -304,3 +318,5 @@ def _on_stop(conn, p, sid, path, sub, received=None):
                                 retry_s=0.0 if sub else 3.0)
     for t in touched | {pid}:
         finalize(conn, t, close=not sub and t == pid, completed=not sub and t == pid)
+    if failure:  # StopFailure replaces Stop: the turn ended on an API error
+        conn.execute("UPDATE prompts SET status='error', error_type=? WHERE prompt_id=?", (failure, pid))

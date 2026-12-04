@@ -12,7 +12,7 @@ _PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_
                 "model", "llm_call_count", "tool_call_count", "input_tokens", "output_tokens",
                 "cache_read_tokens", "cache_write_tokens", "cost_usd", "cost_incomplete", "ai_units",
                 "cost_basis", "route_strategy", "route_tier", "route_effort", "route_escalated",
-                "feedback_score", "feedback_note", "prompt_preview")
+                "feedback_score", "feedback_note", "error_type", "prompt_preview")
 _CALL_COLS = ("call_key", "ts", "model", "is_subagent", "duration_ms", "input_tokens", "output_tokens",
               "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens", "tool_uses", "nano_aiu",
               "cost_usd")
@@ -65,6 +65,8 @@ def format_detail(d: dict) -> str:
     if d["route_tier"]:
         lines.append(f"route    {d['route_strategy']} -> {d['route_tier']} ({d['route_effort']})"
                      + (" escalated" if d["route_escalated"] else ""))
+    if d.get("error_type"):
+        lines.append(f"error    {d['error_type']} (the turn ended on an API error)")
     if d["feedback_score"] is not None:
         lines.append(f"rating   {d['feedback_score']}/5 {d['feedback_note'] or ''}".rstrip())
     if d["prompt_preview"]:

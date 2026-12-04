@@ -11,7 +11,7 @@ import os
 import time
 
 from . import db, prices, settings
-from .claude import CLIENT, assistant_call, git_info, parse_route
+from .claude import CLIENT, assistant_call, error_type, git_info, parse_route
 from .redact import preview, sha256
 
 try:
@@ -23,7 +23,7 @@ PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_a
                "model", "llm_call_count", "tool_call_count", "input_tokens", "output_tokens",
                "cache_read_tokens", "cache_write_tokens", "cost_usd", "cost_incomplete", "ai_units",
                "cost_basis", "route_strategy", "route_tier", "route_effort", "route_escalated",
-               "feedback_score", "feedback_note", "prompt_preview", "repo", "git_branch")
+               "feedback_score", "feedback_note", "error_type", "prompt_preview", "repo", "git_branch")
 _TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens")
 
 
@@ -90,6 +90,9 @@ def handle_claude_hook(payload: dict):
             while not _ingest(state, cur, payload["transcript_path"], sub=False) and time.monotonic() < deadline:
                 time.sleep(0.25)
             _finish(state, sid, "done")
+        elif event == "StopFailure" and cur:
+            _ingest(state, cur, payload["transcript_path"], sub=False)
+            _finish(state, sid, "error", error_type(payload.get("error")))
         elif event == "SubagentStop" and cur and payload.get("agent_transcript_path"):
             _ingest(state, cur, payload["agent_transcript_path"], sub=True)
         elif event == "SessionEnd" and cur:
@@ -161,7 +164,7 @@ def _ingest(state: dict, cur: dict, path: str, sub: bool) -> bool:
     return added
 
 
-def _finish(state: dict, sid: str, status: str):
+def _finish(state: dict, sid: str, status: str, error: str | None = None):
     cur = state["open"].pop(sid)
     rows = prices.file_rows()
     calls = sorted(cur["calls"].values(), key=lambda c: (c["ts"] or "", c["call_key"]))
@@ -188,7 +191,7 @@ def _finish(state: dict, sid: str, status: str):
         "cost_usd": round(usd, 6) if len(calls) > unpriced else None, "cost_incomplete": int(unpriced > 0),
         "ai_units": None, "cost_basis": "api_list",
         "route_strategy": route[0], "route_tier": route[1], "route_effort": route[2], "route_escalated": route[3],
-        "feedback_score": None, "feedback_note": None,
+        "feedback_score": None, "feedback_note": None, "error_type": error,
         "prompt_preview": cur["prompt_preview"], "prompt_sha256": cur["prompt_sha256"],
         "repo": cur["repo"], "git_branch": cur["git_branch"],
         "calls": calls, "tools": [{"call_key": k, **v} for k, v in cur["tools"].items()],
@@ -265,11 +268,12 @@ def import_into(conn, path: str | None = None) -> int:
                              (t["call_key"], pid, t.get("status") or "unknown", t.get("name")))
             db.recompute_prompt(conn, pid)
             conn.execute("""UPDATE prompts SET ended_at=?, latency_ms=?, route_strategy=?, route_tier=?,
-                              route_effort=?, route_escalated=?,
+                              route_effort=?, route_escalated=?, status=?, error_type=?,
                               feedback_score=COALESCE(feedback_score, ?), feedback_note=COALESCE(feedback_note, ?)
                             WHERE prompt_id=?""",
                          (r.get("ended_at"), r.get("latency_ms"), r.get("route_strategy"), r.get("route_tier"),
-                          r.get("route_effort"), r.get("route_escalated"), r.get("feedback_score"),
+                          r.get("route_effort"), r.get("route_escalated"), r.get("status") or "done",
+                          r.get("error_type"), r.get("feedback_score"),
                           r.get("feedback_note"), pid))
         n += 1
     return n

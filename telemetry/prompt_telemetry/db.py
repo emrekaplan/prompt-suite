@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS prompts (
   feedback_score INTEGER,
   feedback_note TEXT,
   route_strategy TEXT, route_tier TEXT, route_effort TEXT,
-  route_escalated INTEGER
+  route_escalated INTEGER,
+  error_type TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_prompts_session ON prompts(session_id, started_at);
 CREATE INDEX IF NOT EXISTS ix_prompts_started ON prompts(started_at);
@@ -105,7 +106,8 @@ SELECT p.prompt_id, p.session_id, p.client, s.repo, s.git_branch, p.started_at, 
        p.cache_read_tokens, p.cache_write_tokens,
        p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens AS total_tokens,
        p.cost_usd, p.cost_incomplete, p.ai_units, p.cost_basis,
-       p.route_strategy, p.route_tier, p.route_effort, p.route_escalated, p.feedback_score, p.feedback_note
+       p.route_strategy, p.route_tier, p.route_effort, p.route_escalated, p.feedback_score, p.feedback_note,
+       p.error_type
 FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id
 WHERE p.prompt_id NOT LIKE 'cph:%'""",
     "v_llm_calls": """
@@ -122,12 +124,13 @@ LEFT JOIN sessions s ON s.session_id = p.session_id""",
     "v_daily": """
 SELECT day, client, COUNT(*) AS prompts, ROUND(SUM(cost_usd), 6) AS cost_usd, SUM(ai_units) AS ai_units,
        SUM(total_tokens) AS total_tokens, SUM(cost_incomplete) AS unpriced_prompts,
-       ROUND(AVG(latency_ms) / 1000.0, 1) AS avg_latency_s
+       ROUND(AVG(latency_ms) / 1000.0, 1) AS avg_latency_s,
+       SUM(status = 'error') AS failed_prompts
 FROM v_prompts GROUP BY day, client""",
 }
 
 # Bump when SCHEMA, VIEWS or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 PROMPT_TOTALS_SCHEMA_VERSION = 3
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
@@ -229,6 +232,7 @@ def init_db(conn):
     for col in ("route_strategy", "route_tier", "route_effort"):
         _add_column(conn, "prompts", col, "TEXT")
     _add_column(conn, "prompts", "route_escalated", "INTEGER")
+    _add_column(conn, "prompts", "error_type", "TEXT")
     _add_column(conn, "tool_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
     _add_column(conn, "tool_calls", "name", "TEXT")
     _add_column(conn, "file_offsets", "discarding_line", "INTEGER NOT NULL DEFAULT 0")

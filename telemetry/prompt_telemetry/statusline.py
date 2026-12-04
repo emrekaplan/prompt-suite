@@ -16,6 +16,9 @@ def line(conn, session_id):
         "SELECT COALESCE(SUM(cost_usd), 0), SUM(ai_units) FROM prompts "
         "WHERE started_at >= ? AND prompt_id NOT LIKE 'cph:%'", (local_day_start(1),)).fetchone()
     parts = [f"today ${today_usd:.2f}" + (f" + {today_aiu:.1f} AIU" if today_aiu else "")]
+    alerts = _alerts_today(conn)
+    if alerts:
+        parts.append(f"⚠ {alerts} alert{'s' if alerts > 1 else ''}")
     if session_id:
         session_usd, route = conn.execute(
             "SELECT COALESCE(SUM(cost_usd), 0), "
@@ -25,7 +28,19 @@ def line(conn, session_id):
         parts.append(f"session ${session_usd:.2f}")
         if route:
             parts.append(f"last tier {route}")
+        last = conn.execute("SELECT status, error_type FROM prompts WHERE session_id=? "
+                            "ORDER BY started_at DESC, rowid DESC LIMIT 1", (session_id,)).fetchone()
+        if last and last[0] == "error":
+            parts.append(f"last turn failed: {last[1] or 'error'}")
     return "PT " + " · ".join(parts)
+
+
+def _alerts_today(conn) -> int:
+    """Prompts since local midnight that the anomaly detector flags (same rules as `alerts --days 1`)."""
+    from .db import local_day_start
+    from .insights import find_anomalies
+    start = local_day_start(1)
+    return len({a["prompt_id"] for a in find_anomalies(conn, days=1)["alerts"] if a["started_at"] >= start})
 
 
 def jsonl_line(session_id):
@@ -41,6 +56,8 @@ def jsonl_line(session_id):
         tiers = [r["route_tier"] for r in mine if r.get("route_tier")]
         if tiers:
             parts.append(f"last tier {tiers[-1]}")
+        if mine and mine[-1].get("status") == "error":
+            parts.append(f"last turn failed: {mine[-1].get('error_type') or 'error'}")
     return "PT " + " · ".join(parts)
 
 

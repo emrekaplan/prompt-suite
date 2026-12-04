@@ -3,6 +3,22 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [1.7.0] - 2026-12-04
+
+### Added
+
+- Claude Code `StopFailure` hook: a turn that ends on an API error is closed with status `error` and its error type (`rate_limit`, `server_error`, `billing_error` and so on). Only the documented type is stored, never the error details or message. Run `prompt_telemetry init --apply` again to add the hook; `doctor` reports it as missing until then.
+- Dashboard:
+  - daily charts for spend and cache hit ratio
+  - cards for cache hit ratio, estimated cache waste, anomaly alerts and failed turns
+  - tables for cost per tool, the top cache-waste prompts, anomaly alerts and failed turns by error type
+- Status line: `⚠ N alerts` when today's prompts trip the anomaly detector, and `last turn failed: <type>` for the session.
+- `summary`, `v_prompts` (`error_type`) and `v_daily` (`failed_prompts`) count failed turns. Both view changes only add columns, so the views version stays 1.
+
+### Changed
+
+- Schema version 8 (`prompts.error_type`). Exports gain an `error_type` column.
+
 ## [1.6.0] - 2026-12-04
 
 ### Added

@@ -44,7 +44,7 @@ prompt_telemetry init --apply     # creates the DB and writes the Claude Code an
 
 What `--apply` writes:
 
-- **Claude Code:** merges the four hooks into `settings.json` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`), at user level, not in a repo. Existing settings and hooks are kept; entries already present are not added twice.
+- **Claude Code:** merges the five hooks (`UserPromptSubmit`, `Stop`, `StopFailure`, `SubagentStop`, `SessionEnd`) into `settings.json` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`), at user level, not in a repo. Existing settings and hooks are kept; entries already present are not added twice.
 - **Copilot CLI:** writes `hooks/prompt_telemetry.json` in `$COPILOT_HOME` (default `~/.copilot`). These hooks add prompt previews and trigger imports; the token and cost data comes from the OTel export below.
 - Before changing a file it saves a copy next to it (`*.bak-<time>`). It refuses to touch a file that is not valid JSON or whose `hooks` has an unexpected shape, and tells you to add the snippet by hand.
 - It never edits your shell profile or VS Code settings (which allow comments, so they cannot be rewritten safely). Do steps 2 and 3 yourself.
@@ -79,7 +79,11 @@ Add to `~/.claude/settings.json`:
 { "statusLine": { "type": "command", "command": "prompt_telemetry statusline" } }
 ```
 
-It prints, for example, `PT today $3.41 + 2.5 AIU · session $0.88 · last tier eco`.
+It prints, for example, `PT today $3.41 + 2.5 AIU · session $0.88 · last tier eco`. Extra parts appear when they apply:
+
+- `⚠ 2 alerts`: today's prompts that `alerts` flags (far above your own p95 cost or tool/model-call count).
+- `last turn failed: rate_limit`: the session's latest turn ended on an API error (from the `StopFailure` hook).
+- a budget warning (see [Budgets](#budgets)), or `PT off` while recording is off.
 
 - Today's spend covers every recorded session and client (Copilot in AI units), unlike Claude Code's own per-session cost.
 - Figures update when a turn's `Stop` hook has imported it, so the running turn is not counted yet.
@@ -130,11 +134,11 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with estimated cost |
 | `prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose cost or tool/model-call count is far above your own p95 |
 | `prompt_telemetry routing [--days 7] [--baseline claude-opus-5-5] [--json]` | Measured cost per Prompt Router strategy and tier, against the same tokens at the baseline model's prices |
-| `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard |
+| `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard: totals, daily spend and cache-hit charts, cost per tool, cache waste, anomaly alerts and failed turns |
 | `prompt_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
 | `prompt_telemetry export [--table prompts\|calls] [--format csv\|json\|md] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV, JSON or Markdown tables. Previews are left out unless asked for; `-o` files are created `0600` |
 | `prompt_telemetry prune --older-than DAYS [--yes] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes` |
-| `prompt_telemetry statusline` | One status-bar line: today's spend, this session's spend, last routed tier (see [Set up](#4-optional-status-line-claude-code)) |
+| `prompt_telemetry statusline` | One status-bar line: today's spend, this session's spend, last routed tier, alerts, a failed last turn, budget warnings (see [Set up](#4-optional-status-line-claude-code)) |
 | `prompt_telemetry rescan --all` | Reset offsets, re-parse, reprice |
 | `prompt_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, permissions, unpriced models |
 | `prompt_telemetry mcp` | MCP server over stdio (see [MCP server](#mcp-server)) |
@@ -196,6 +200,8 @@ prompt_telemetry prune --older-than 90 --yes --vacuum                # deletes i
 ```
 
 ## Waste detector and anomaly alerts
+
+The dashboard shows both: the estimated waste and alert count as cards, the top findings as tables. The status line shows today's alert count.
 
 - `waste` looks for **cache rebuilds**: a main-thread call that is not the session's first, writes at least 20k tokens of cache and reads back under 20% of it. The estimate is the cache-write premium over a cache hit for those tokens (from `prices.csv`). Rebuilds after more than 5 minutes idle are usually unavoidable; the `while_live` column counts rebuilds inside the cache lifetime, which point at something invalidating the cache. `write_heavy` marks prompts with 3+ calls that wrote 50k+ cache tokens and wrote more than they read. Subagent calls are excluded from rebuild detection because they keep their own cache.
 - `alerts` compares recent prompts with your own history: the p95 of `cost_usd`, `tool_call_count` and `llm_call_count` per client over the `--baseline-days` before the window (the window itself is excluded). A prompt alerts when it exceeds `--factor` x p95 and an absolute floor (USD 0.25, 25 calls). Metrics with fewer than 20 baseline prompts are skipped and listed, not guessed. `--exit-code` exits 1 when anything fires.

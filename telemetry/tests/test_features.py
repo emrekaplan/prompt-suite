@@ -59,7 +59,7 @@ class ApplyClaudeTests(SandboxCase):
         self.assertEqual(merged["hooks"]["Stop"][1:], cli.CLAUDE_HOOKS["hooks"]["Stop"])
         self.assertEqual(json.loads(Path(backup).read_text()), original)
         self.assertEqual(os.stat(self.settings).st_mode & 0o777, 0o640)
-        self.assertEqual(len(added), 4)
+        self.assertEqual(len(added), 5)
 
     def test_hand_written_shell_entry_is_not_duplicated(self):
         self.settings.parent.mkdir(parents=True)
@@ -104,7 +104,7 @@ class ApplyCliTests(SandboxCase):
         self.settings.write_text("{}")
         rc, out, _ = self.run_cli(["init", "--apply", "--claude"])
         self.assertEqual(rc, 0)
-        self.assertIn("Claude Code hooks: added UserPromptSubmit, Stop, SubagentStop, SessionEnd", out)
+        self.assertIn("Claude Code hooks: added UserPromptSubmit, Stop, StopFailure, SubagentStop, SessionEnd", out)
         self.assertNotIn("Copilot", out)
 
     def test_doctor_validates_structure_not_substrings(self):
@@ -113,7 +113,7 @@ class ApplyCliTests(SandboxCase):
         self.settings.write_text('{"note": "prompt_telemetry"}')
         out = self.run_cli(["doctor"])[1]
         self.assertIn("WARN Claude hooks", out)
-        self.assertIn("missing UserPromptSubmit, Stop, SubagentStop, SessionEnd", out)
+        self.assertIn("missing UserPromptSubmit, Stop, StopFailure, SubagentStop, SessionEnd", out)
         install.apply_claude()
         install.apply_copilot()
         out = self.run_cli(["doctor"])[1]

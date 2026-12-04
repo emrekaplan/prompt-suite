@@ -2,9 +2,10 @@ import html
 import math
 import os
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 
-from . import db
+from . import db, insights
 
 
 def _percentile(values, percentile):
@@ -59,6 +60,46 @@ def _bars(rows, value_index, money=False):
     return f'<ol class="bars">{"".join(items)}</ol>'
 
 
+def _days(days):
+    today = date.today()
+    return [(today - timedelta(days=n)).isoformat() for n in range(days - 1, -1, -1)]
+
+
+def _columns(points, fmt, title, scale=None):
+    """One-series column chart as inline SVG: one column per day (missing days are 0), a hairline
+    baseline, the largest value labelled on its cap, and a hover tooltip (<title>) per column."""
+    if not points or not any(v for _, v in points):
+        return '<p class="empty">No telemetry in this period.</p>'
+    w, h, top, bottom = 640, 180, 22, 24
+    plot = h - top - bottom
+    slot = w / len(points)
+    bar = min(24.0, max(2.0, slot - 2))  # thin marks, at least a 2px surface gap
+    peak = scale or max(v for _, v in points) or 1
+    peak_i = max(range(len(points)), key=lambda i: points[i][1])
+    marks, labels = [], []
+    for i, (day, value) in enumerate(points):
+        x = i * slot + (slot - bar) / 2
+        bh = plot * value / peak
+        y = top + plot - bh
+        r = min(4.0, bar / 2, bh)
+        tip = html.escape(f"{day}: {fmt(value)}")
+        # rounded data end, square at the baseline; the hit target is the full slot height
+        marks.append(f'<g><title>{tip}</title><rect x="{i * slot:.1f}" y="{top}" width="{slot:.1f}" '
+                     f'height="{plot}" fill="transparent"/>'
+                     + (f'<path d="M{x:.1f},{top + plot} V{y + r:.1f} Q{x:.1f},{y:.1f} {x + r:.1f},{y:.1f} '
+                        f'H{x + bar - r:.1f} Q{x + bar:.1f},{y:.1f} {x + bar:.1f},{y + r:.1f} V{top + plot} Z" '
+                        f'class="col"/>' if bh > 0 else "") + "</g>")
+        if i == peak_i:
+            labels.append(f'<text x="{x + bar / 2:.1f}" y="{y - 6:.1f}" text-anchor="middle">{html.escape(fmt(value))}</text>')
+    step = max(1, math.ceil(len(points) / 7))
+    for i in range(0, len(points), step):
+        labels.append(f'<text x="{i * slot + slot / 2:.1f}" y="{h - 6}" text-anchor="middle" class="tick">'
+                      f'{points[i][0][5:]}</text>')
+    return (f'<svg class="chart" viewBox="0 0 {w} {h}" role="img" aria-label="{html.escape(title)}">'
+            f'<line x1="0" x2="{w}" y1="{top + plot}" y2="{top + plot}" class="axis"/>'
+            + "".join(marks) + "".join(labels) + "</svg>")
+
+
 def _table(headers, rows):
     head = "".join(f"<th>{html.escape(header)}</th>" for header in headers)
     body = "".join(
@@ -93,6 +134,38 @@ def _render(conn, days, generated_at):
         (since,),
     ).fetchone()
     daily = _groups(conn, since, "date(p.started_at,'localtime')")
+    cache = {row[0]: row[1:] for row in conn.execute(
+        """SELECT date(started_at,'localtime'), SUM(cache_read_tokens),
+                  SUM(input_tokens + cache_read_tokens + cache_write_tokens)
+           FROM prompts WHERE started_at>=? AND prompt_id NOT LIKE 'cph:%' GROUP BY 1""", (since,))}
+    by_day = {row[0]: row for row in daily}
+    spend_points = [(d, float(by_day[d][2]) if d in by_day else 0.0) for d in _days(days)]
+    hit_points = [(d, 100 * cache[d][0] / cache[d][1] if d in cache and cache[d][1] else 0.0) for d in _days(days)]
+    read_total = sum(v[0] or 0 for v in cache.values())
+    input_total = sum(v[1] or 0 for v in cache.values())
+    hit_ratio = f"{100 * read_total / input_total:.0f}%" if input_total else "-"
+    failed_turns = conn.execute(
+        """SELECT COALESCE(error_type, '(no type)'), COUNT(*), COALESCE(SUM(cost_usd), 0) FROM prompts
+           WHERE started_at>=? AND prompt_id NOT LIKE 'cph:%' AND status='error' GROUP BY 1 ORDER BY 2 DESC""",
+        (since,)).fetchall()
+    tool_cost = conn.execute(
+        """SELECT COALESCE(t.name, '(unnamed)'), COUNT(*), COUNT(*) FILTER (WHERE t.status='error'),
+                  COUNT(*) FILTER (WHERE t.status IN ('ok','error')), COUNT(DISTINCT t.prompt_id),
+                  (SELECT COALESCE(SUM(p2.cost_usd), 0) FROM prompts p2 WHERE p2.prompt_id IN
+                     (SELECT t2.prompt_id FROM tool_calls t2 WHERE COALESCE(t2.name, '(unnamed)') =
+                      COALESCE(t.name, '(unnamed)')) AND p2.started_at>=?)
+           FROM tool_calls t JOIN prompts p ON p.prompt_id=t.prompt_id
+           WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'
+           GROUP BY 1 ORDER BY 6 DESC, 2 DESC LIMIT 15""", (since, since)).fetchall()
+    tool_rows = [[name, _number(calls), _number(fails), f"{100 * fails / known:.1f}%" if known else "-",
+                  _number(prompts), _money(spend)] for name, calls, fails, known, prompts, spend in tool_cost]
+    waste = insights.find_waste(conn, days=days, limit=5)
+    waste_rows = [[w["started_at"][:19], w["repo"], ", ".join(w["signals"]), _number(w["rebuilt_tokens"]),
+                   _money(w["est_waste_usd"]), _money(w["cost_usd"])] for w in waste["findings"]]
+    anomalies = insights.find_anomalies(conn, days=days)
+    alert_rows = [[a["started_at"][:19], a["client"], a["repo"], a["metric"], a["value"], a["baseline_p95"],
+                   "-" if a["ratio"] is None else f"{a['ratio']}x"] for a in anomalies["alerts"][:10]]
+    failed_rows = [[kind, _number(n), _money(cost)] for kind, n, cost in failed_turns]
     repos = _groups(
         conn, since, "COALESCE(s.repo,'(unknown)')",
         "LEFT JOIN sessions s ON s.session_id=p.session_id",
@@ -153,6 +226,9 @@ table {{ border-collapse:collapse; width:100% }} th,td {{ padding:9px 8px; text-
   vertical-align:top; word-break:break-word }} th {{ color:var(--muted); font-size:12px }}
 .empty {{ color:var(--muted) }} .wide {{ grid-column:1/-1; overflow:auto }}
 footer {{ color:var(--muted); font-size:12px; margin-top:18px }}
+.chart {{ width:100%; height:auto; display:block }} .chart .col {{ fill:var(--accent) }}
+.chart .axis {{ stroke:var(--line); stroke-width:1 }} .chart text {{ fill:var(--ink); font-size:11px }}
+.chart .tick {{ fill:var(--muted) }} .chart g:hover .col {{ opacity:.8 }}
 </style>
 </head>
 <body><main>
@@ -165,6 +241,14 @@ footer {{ color:var(--muted); font-size:12px; margin-top:18px }}
   <div class="card"><div class="metric">Latency p50</div><div class="value">{_duration(p50)}</div></div>
   <div class="card"><div class="metric">Latency p95</div><div class="value">{_duration(p95)}</div></div>
   <div class="card"><div class="metric">Tool failure rate</div><div class="value">{failure_rate}</div><div class="detail">{failed} of {known_tools} known outcomes; {tools - known_tools} unknown</div></div>
+  <div class="card"><div class="metric">Cache hit ratio</div><div class="value">{hit_ratio}</div><div class="detail">cache reads / all input tokens</div></div>
+  <div class="card"><div class="metric">Est. cache waste</div><div class="value">{_money(waste["estimated_waste_usd"])}</div><div class="detail">{waste["flagged_prompts"]} prompts flagged (see <code>waste</code>)</div></div>
+  <div class="card"><div class="metric">Anomaly alerts</div><div class="value">{len(anomalies["alerts"])}</div><div class="detail">above 3&times; your own p95 (see <code>alerts</code>)</div></div>
+  <div class="card"><div class="metric">Failed turns</div><div class="value">{_number(sum(r[1] for r in failed_turns))}</div><div class="detail">ended on an API error</div></div>
+</section>
+<section class="grid">
+  <article class="card"><h2>Daily spend (API-equivalent USD)</h2>{_columns(spend_points, lambda v: f"${v:.2f}" if v >= 1 else f"${v:.4f}", "Daily spend in USD")}</article>
+  <article class="card"><h2>Daily cache hit ratio (%)</h2>{_columns(hit_points, lambda v: f"{v:.0f}%", "Daily cache hit ratio", scale=100)}</article>
 </section>
 <section class="grid">
   <article class="card"><h2>Spend by day</h2>{_bars(daily, 2, True)}</article>
@@ -175,6 +259,10 @@ footer {{ color:var(--muted); font-size:12px; margin-top:18px }}
 <section class="grid">
   <article class="card wide"><h2>Repository totals</h2>{_table(["Repository", "Prompts", "API equiv.", "AI units", "Tokens"], repo_table)}</article>
   <article class="card wide"><h2>Model totals</h2>{_table(["Model", "Prompts", "API equiv.", "AI units", "Tokens"], model_table)}</article>
+  <article class="card wide"><h2>Cost per tool</h2><p class="detail">Spend is the total of the prompts that used the tool, so a prompt that used several tools counts under each.</p>{_table(["Tool", "Calls", "Failures", "Fail rate", "Prompts", "Spend of those prompts"], tool_rows)}</article>
+  <article class="card wide"><h2>Cache waste (top 5)</h2>{_table(["Started (UTC)", "Repository", "Signals", "Rebuilt tokens", "Est. waste", "Prompt cost"], waste_rows)}</article>
+  <article class="card wide"><h2>Anomaly alerts</h2>{_table(["Started (UTC)", "Client", "Repository", "Metric", "Value", "Baseline p95", "Ratio"], alert_rows)}</article>
+  <article class="card wide"><h2>Failed turns by error type</h2>{_table(["Error type", "Turns", "Spend"], failed_rows)}</article>
   <article class="card wide"><h2>Recent prompts</h2>{_table(["Started (UTC)", "Client", "Status", "Model", "Latency", "Tools", "API equiv.", "AI units"], recent_rows)}</article>
 </section>
 <footer>USD is API-equivalent, not your bill. Tool outcomes remain unknown until the assistant records a result.</footer>
