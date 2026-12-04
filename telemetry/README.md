@@ -18,6 +18,26 @@ Python 3.11+, stdlib only. Nothing listens on a port and nothing leaves the mach
 
 Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt_telemetry doctor` checks it); without the module, see [No SQLite](#no-sqlite).
 
+SQLite version by Python source (typical versions; `prompt_telemetry doctor` prints yours):
+
+| Python 3.11+ from | Python | SQLite linked | Works | 1.x → 2.0 upgrade |
+|---|---|---|---|---|
+| uv (`uv python install`) | 3.11 – 3.13 | 3.53 (own copy) | ✅ | in place |
+| python.org installer (macOS, Windows) | 3.11 – 3.13 | own copy, 3.39+ | ✅ | in place |
+| Homebrew (`brew install python`) | 3.11 – 3.13 | Homebrew's, current | ✅ | in place |
+| Ubuntu 24.04 / Debian 13 | 3.12 / 3.13 | 3.45 / 3.46 | ✅ | in place |
+| Debian 12 | 3.11 | 3.40 | ✅ | in place |
+| Amazon Linux 2023 (`python3.11` package) | 3.11 | 3.40 | ✅ | in place |
+| RHEL 9 and clones (`python3.11`/`python3.12`) | 3.11 / 3.12 | 3.34 | ✅ | table rebuild |
+| Ubuntu 22.04 / 20.04 (deadsnakes PPA) | 3.11+ | 3.37 / 3.31 | ✅ | in place / table rebuild |
+| RHEL 8 and clones (`python3.11`/`python3.12`) | 3.11 / 3.12 | 3.26 | ✅ | table rebuild |
+| A build linking SQLite older than 3.25 | any | < 3.25 | ❌ `doctor` warns | — |
+
+- **Minimum: SQLite 3.25** (UPSERT needs 3.24, window functions 3.25).
+- **3.35+** drops the old money columns in place when upgrading from 1.x; older versions rebuild those two tables instead (same result).
+- Distro Pythons link the system SQLite, so a distro row shows that release's SQLite. uv and python.org Pythons ship their own.
+- No `sqlite3` module at all (some pyenv builds): see [No SQLite](#no-sqlite).
+
 1. Get the package, either:
    - **Release:** download `prompt_telemetry-<version>-py3-none-any.whl` from [Releases](https://github.com/emrekaplan/prompt_suite/releases), or
    - **Source:** `git clone https://github.com/emrekaplan/prompt_suite.git` and use its `telemetry/` folder.
