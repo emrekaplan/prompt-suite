@@ -3,6 +3,19 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
 
+## [1.0.2] - 2026-12-04
+
+### Fixed
+
+- Creating the database from commands other than `init` no longer enables
+  recording on a new install.
+- Budget limits below one token and non-finite values are rejected instead of
+  causing division-by-zero errors.
+- `import jsonl` counts only newly added prompts and leaves existing prompts
+  unchanged.
+- The Windows JSONL lock gives up after three seconds and logs the timeout
+  instead of retrying indefinitely.
+
 ## [1.0.1] - 2026-12-04
 
 Package telemetry with Prompt Suite 1.0.1.

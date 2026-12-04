@@ -3,6 +3,13 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-04
+
+### Changed
+
+- Moved the router module under `modules/router/`. Checkout-based install paths
+  now use that location; marketplace and release assets are unchanged.
+
 ## [1.0.1] - 2026-12-04
 
 Package the router with Prompt Suite 1.0.1 for both supported hosts.

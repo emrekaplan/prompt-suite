@@ -8,6 +8,8 @@ feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/C
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-04
+
 ### Changed
 
 - Modules moved under `modules/`: `router/` → `modules/router/`, `telemetry/` → `modules/telemetry/`. New modules go in `modules/<name>/`. Install paths from a checkout change accordingly: `uv tool install ./prompt_suite/modules/telemetry`, `copilot plugin install emrekaplan/prompt_suite:modules/router`, `--plugin-dir /path/to/prompt_suite/modules/router`. The Claude Code marketplace (`/plugin install prompt-router@prompt-suite`) and the release assets are unchanged.
