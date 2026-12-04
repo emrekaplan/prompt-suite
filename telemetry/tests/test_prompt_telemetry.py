@@ -297,8 +297,8 @@ def git_branch_keeps_slashes(conn, tmp_path, monkeypatch):
     assert claude.git_info(str(tmp_path)) == (tmp_path.name, "feature/foo")
 
 
-@case
-def old_database_is_upgraded_and_loses_money_columns(conn, tmp_path, monkeypatch):
+def _upgrade_money_db(conn, monkeypatch, drop_column):
+    monkeypatch.setattr(db, "_HAS_DROP_COLUMN", drop_column)
     conn.execute("INSERT INTO sessions (session_id, client, started_at) VALUES ('s1', 'claude-code', '2026-12-01')")
     conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, status) "
                  "VALUES ('p1', 's1', 'claude-code', '2026-12-01', 'done')")
@@ -335,8 +335,24 @@ def old_database_is_upgraded_and_loses_money_columns(conn, tmp_path, monkeypatch
         assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
         assert conn.execute("SELECT input_tokens, output_tokens FROM v_prompts").fetchone() == (7, 3)
         assert "cost_usd" not in [d[0] for d in conn.execute("SELECT * FROM v_prompts").description]
+        indexes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index'")}
+        assert {"ix_prompts_session", "ux_prompts_trace", "ix_calls_prompt"} <= indexes
+        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+        db.upsert_call(conn, {"call_key": "k2", "prompt_id": "p1", "client": "claude-code", "model": "m",
+                              "ts": "2026-12-01", "input_tokens": 1, "output_tokens": 1})
     finally:
         conn.close()
+
+
+@case
+def old_database_is_upgraded_and_loses_money_columns(conn, tmp_path, monkeypatch):
+    _upgrade_money_db(conn, monkeypatch, True)
+
+
+@case
+def old_database_upgrades_on_sqlite_without_drop_column(conn, tmp_path, monkeypatch):
+    _upgrade_money_db(conn, monkeypatch, False)  # SQLite < 3.35 rebuilds the tables instead
 
 
 class PromptTelemetryTests(unittest.TestCase):
@@ -353,6 +369,7 @@ class PromptTelemetryTests(unittest.TestCase):
     test_claude_same_millisecond_prompts_attribute_to_latest = claude_same_millisecond_prompts_attribute_to_latest
     test_git_branch_keeps_slashes = git_branch_keeps_slashes
     test_old_database_is_upgraded_and_loses_money_columns = old_database_is_upgraded_and_loses_money_columns
+    test_old_database_upgrades_on_sqlite_without_drop_column = old_database_upgrades_on_sqlite_without_drop_column
 
 
 if __name__ == "__main__":

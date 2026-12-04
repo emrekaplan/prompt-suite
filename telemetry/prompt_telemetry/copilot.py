@@ -322,6 +322,11 @@ def join_pending(conn):
                      (prev, sha, target[0]))
         if target[1].startswith("cp-trace:"):
             conn.execute("UPDATE prompts SET session_id=? WHERE prompt_id=?", (hsid, target[0]))
+        elif target[1] != hsid:  # OTel-only session: take the hook's folder so repo budgets see it
+            hook = "(SELECT {0} FROM sessions WHERE session_id=:h)"
+            conn.execute("UPDATE sessions SET " + ", ".join(f"{c}=COALESCE({c}, {hook.format(c)})"
+                                                            for c in ("cwd", "repo", "git_branch"))
+                         + " WHERE session_id=:t", {"h": hsid, "t": target[1]})
         conn.execute("DELETE FROM prompts WHERE prompt_id=?", (hook_id,))
     conn.execute("UPDATE prompts SET status='aborted' WHERE prompt_id LIKE 'cph:%' AND status='open' "
                  "AND started_at<?", (stale,))

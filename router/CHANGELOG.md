@@ -9,6 +9,13 @@ All notable changes to this plugin are listed here. Versions follow
 
 - README and `calculation_details.md` point to Prompt Telemetry for measured
   tokens per tier; telemetry 2.0.0 no longer computes cost.
+- The savings estimate defines effort factors for `xhigh` (2.2) and `max` (3.0),
+  the other efforts `tiers.json` accepts. Like the others, they are estimates.
+
+### Fixed
+
+- The Claude Code release archive includes `settings.json`, which makes the
+  router the default agent. Without it, installs from the archive did not route.
 
 ## [1.5.0] - 2026-12-04
 

@@ -77,19 +77,17 @@ def handle_claude_hook(payload: dict):
     event = payload.get("hook_event_name")
     if not sid:
         return
+    if event == "Stop":
+        _on_stop(sid, payload["transcript_path"])
+        return
     with _locked():
         state = _load_state()
         cur = state["open"].get(sid)
         if event == "UserPromptSubmit":
-            if cur:  # superseded before its Stop arrived (interrupt): keep what it used
+            if cur:  # superseded before its Stop finished: keep what it used
                 _ingest(state, cur, cur["transcript"], sub=False)
-                _finish(state, sid, "aborted")
+                _finish(state, sid, "done" if cur.get("stopped") else "aborted")
             state["open"][sid] = _new_prompt(payload, sid)
-        elif event == "Stop" and cur:
-            deadline = time.monotonic() + 3.0  # the transcript can lag the hook by a moment
-            while not _ingest(state, cur, payload["transcript_path"], sub=False) and time.monotonic() < deadline:
-                time.sleep(0.25)
-            _finish(state, sid, "done")
         elif event == "StopFailure" and cur:
             _ingest(state, cur, payload["transcript_path"], sub=False)
             _finish(state, sid, "error", error_type(payload.get("error")))
@@ -99,6 +97,27 @@ def handle_claude_hook(payload: dict):
             _ingest(state, cur, cur["transcript"], sub=False)
             _finish(state, sid, "session_ended")
         _save_state(state)
+
+
+def _on_stop(sid: str, path: str, wait_s: float = 3.0):
+    """Finish the open prompt. The transcript can lag the hook by a moment, so retry briefly, but
+    sleep without the lock: a new prompt's hook must not wait behind this one."""
+    deadline = time.monotonic() + wait_s
+    pid = None
+    while True:
+        with _locked():
+            state = _load_state()
+            cur = state["open"].get(sid)
+            if not cur or (pid and cur["prompt_id"] != pid):
+                return  # nothing open, or a newer prompt already finished this one as done
+            pid = cur["prompt_id"]
+            cur["stopped"] = True
+            if _ingest(state, cur, path, sub=False) or time.monotonic() >= deadline:
+                _finish(state, sid, "done")
+                _save_state(state)
+                return
+            _save_state(state)
+        time.sleep(0.25)
 
 
 def _new_prompt(p: dict, sid: str) -> dict:

@@ -223,11 +223,17 @@ def finalize(conn, prompt_id, close=True, completed=False):
     """Recompute totals and timing. `completed` means a Stop hook confirmed this turn finished
     (Stop does not fire on a user interrupt), so it overrides an `aborted` set by a racing prompt."""
     with db.tx(conn):
-        row = conn.execute("SELECT started_at, status FROM prompts WHERE prompt_id=?", (prompt_id,)).fetchone()
+        row = conn.execute("SELECT started_at, status, ended_at FROM prompts WHERE prompt_id=?",
+                           (prompt_id,)).fetchone()
         if not row:
             return
         last = conn.execute("SELECT MAX(ts) FROM llm_calls WHERE prompt_id=?", (prompt_id,)).fetchone()[0]
-        ended = last if (last and last >= row[0]) else db.now_iso()
+        if last and last >= row[0]:
+            ended = last
+        elif close:
+            ended = db.now_iso()
+        else:  # no model call and nothing closing it (e.g. `rescan`): "now" would invent a huge latency
+            ended = row[2]
         db.recompute_prompt(conn, prompt_id)
         closable = ("open", "done", "session_ended") + (("aborted",) if completed else ())
         status = "done" if (close and row[1] in closable) else row[1]

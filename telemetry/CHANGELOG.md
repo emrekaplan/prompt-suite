@@ -3,6 +3,16 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [2.0.1] - 2026-12-04
+
+### Fixed
+
+- Upgrading a 1.x database on SQLite older than 3.35 no longer fails on every hook and command. Those builds lack `ALTER TABLE DROP COLUMN`, so the upgrade rebuilds `prompts` and `llm_calls` without the money columns instead.
+- `rescan --all` no longer gives prompts without model calls (for example aborted ones) a latency running up to "now". Their stored end time is kept.
+- JSONL store: a `Stop` hook waiting for a lagging transcript sleeps without holding the lock, so the next prompt's hook is not delayed by up to 3 s. A prompt that arrives meanwhile finishes the stopped turn as `done`, not `aborted`.
+- `import jsonl` holds the hooks' lock while it reads and moves `prompts.jsonl`, so a record appended meanwhile is not lost. A second import no longer overwrites the earlier `.imported` file, and prompts still open are reported.
+- Copilot CLI prompts whose OTel trace joins a hook prompt from another session take that session's folder, so repository budgets count them. Copilot traces with no hook still count toward overall budgets only (now documented).
+
 ## [2.0.0] - 2026-12-04
 
 Tokens are now the only usage metric. Every money figure, the price table and price-based estimates are gone.
@@ -10,7 +20,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 ### Removed (breaking)
 
 - `prices.csv`, `prices.override.csv` and the `prices` command. The tool no longer knows any model price.
-- Money columns: `prompts.cost_usd`, `cost_incomplete`, `cost_basis`, `llm_calls.cost_usd`, `price_id`, and the `prices` table. The upgrade (schema 9) drops them; token counts are kept. It needs SQLite 3.35+ (`ALTER TABLE DROP COLUMN`).
+- Money columns: `prompts.cost_usd`, `cost_incomplete`, `cost_basis`, `llm_calls.cost_usd`, `price_id`, and the `prices` table. The upgrade (schema 9) drops them; token counts are kept. It needed SQLite 3.35+ (`ALTER TABLE DROP COLUMN`); fixed in 2.0.1.
 - `model-fit` (CLI and MCP `model_fit`): it re-priced turns, so it has no token-only meaning.
 - `routing --baseline` / `--set-baseline` and the `routing_baseline` setting.
 - `doctor`'s unpriced-models check; `rescan --all` no longer re-prices.

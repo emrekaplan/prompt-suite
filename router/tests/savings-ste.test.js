@@ -8,7 +8,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-const F = { low: 0.6, medium: 1, high: 1.6 };
+const F = { low: 0.6, medium: 1, high: 1.6, xhigh: 2.2, max: 3 };
 
 // Round half away from zero, as the doc does.
 const round = (x) => Math.sign(x) * Math.round(Math.abs(x) + 1e-9) || 0;
@@ -132,4 +132,15 @@ test('STE evals exist and grade the marker and savings line', () => {
   }
   const sav = fs.readFileSync(path.join(dir, 'savings-line/case.yaml'), 'utf8');
   assert.match(sav, /saved/);
+});
+
+test('every effort tiers.json accepts has a savings factor in each router doc', () => {
+  const efforts = read('scripts/sync-tiers.js').match(/const EFFORTS = \[(.*?)\]/)[1].match(/'(\w+)'/g).map((e) => e.slice(1, -1));
+  assert.deepEqual(Object.keys(F), efforts);
+  for (const doc of ['agents/router.md', 'com.github.copilot/agents/router.agent.md']) {
+    const text = read(doc).replace(/\s+/g, ' ');
+    for (const e of efforts) assert.ok(text.includes(`${e} ${F[e]}`), `${doc} lacks f for ${e}`);
+  }
+  const calc = read('calculation_details.md').replace(/\s+/g, ' ');
+  for (const e of efforts) assert.ok(calc.includes(`\`${e}\` ${F[e].toFixed(1)}`), `calculation_details.md lacks f for ${e}`);
 });

@@ -142,6 +142,19 @@ class CliReportTests(unittest.TestCase):
         conn.close()
         self.assertEqual(before, after)
 
+    def test_rescan_keeps_latency_of_prompts_without_model_calls(self):
+        run_cli(["init"])
+        conn = db.connect()
+        conn.execute("INSERT INTO sessions (session_id, client, started_at) VALUES ('s9', 'claude-code', '2026-01-01T00:00:00Z')")
+        conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, ended_at, latency_ms, status) "
+                     "VALUES ('old', 's9', 'claude-code', '2026-01-01T00:00:00Z', '2026-01-01T00:00:02Z', 2000, 'aborted'),"
+                     " ('open', 's9', 'claude-code', '2026-01-02T00:00:00Z', NULL, NULL, 'open')")
+        report.rescan(conn)
+        rows = conn.execute("SELECT prompt_id, ended_at, latency_ms, status FROM prompts WHERE session_id='s9' "
+                            "ORDER BY prompt_id").fetchall()
+        conn.close()
+        self.assertEqual(rows, [("old", "2026-01-01T00:00:02Z", 2000, "aborted"), ("open", None, None, "open")])
+
     def test_rescan_skips_missing_source_files(self):
         run_cli(["init"])
         conn = db.connect()

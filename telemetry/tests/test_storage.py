@@ -198,6 +198,23 @@ class JsonlStoreTests(JsonlCase):
         sleep.assert_called_once()
         self.assertEqual(jsonl_store.read_records()[0]["llm_call_count"], 0)
 
+    def test_stop_sleeps_without_the_lock_and_a_new_prompt_finishes_it_as_done(self):
+        self.fire("UserPromptSubmit", prompt="x")
+        first = jsonl_store._load_state()["open"]["s1"]["prompt_id"]
+        held = []
+
+        def next_prompt(_):  # runs while Stop sleeps: it must be able to take the lock
+            held.append(True)
+            self.fire("UserPromptSubmit", prompt="y")
+
+        with mock.patch.object(jsonl_store.time, "monotonic", side_effect=[0, 0, 0, 0, 10]), \
+                mock.patch.object(jsonl_store.time, "sleep", side_effect=next_prompt):
+            self.fire("Stop")
+        self.assertEqual(held, [True])
+        recs = jsonl_store.read_records()
+        self.assertEqual([(r["prompt_id"], r["status"]) for r in recs], [(first, "done")])
+        self.assertEqual(len(jsonl_store._load_state()["open"]), 1)  # the new prompt stays open
+
     def test_offsets_restart_when_file_replaced_and_skip_history(self):
         write_lines(self.tp, [assistant(ago(1), "old")])  # before the prompt: skipped
         self.turn()
@@ -331,6 +348,16 @@ class JsonlCliTests(JsonlCase):
         write_lines(src, [{"started_at": "2026-01-01T00:00:00Z"}], "a")
         self.assertIn("imported 1 prompts", self.cli(["import", "jsonl", src])[1])
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0], 2)
+        self.assertTrue(os.path.exists(src))
+        # a second import keeps the first archive, and open prompts are reported, not lost
+        os.environ["PROMPT_TELEMETRY_STORE"] = "jsonl"  # hooks still on JSONL, the CLI shell is not
+        self.turn()
+        self.fire("UserPromptSubmit", prompt="still running")
+        os.environ.pop("PROMPT_TELEMETRY_STORE")
+        out = self.cli(["import", "jsonl"])[1]
+        self.assertIn("imported 1 prompts", out)
+        self.assertIn("moved it to " + src + ".1", out)
+        self.assertIn("1 prompt(s) were still open", out)
         self.assertTrue(os.path.exists(src))
 
     def test_doctor_hints_import_when_records_exist(self):

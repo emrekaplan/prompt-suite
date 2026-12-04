@@ -30,7 +30,7 @@ jobs:
           mkdir -p "$claude/.claude-plugin"
           cp .claude-plugin/plugin.json "$claude/.claude-plugin/"
           cp -r agents skills strategies "$claude/"
-          cp calculation_details.md "$claude/"
+          cp calculation_details.md settings.json "$claude/"  # settings.json makes the router the default agent
           zip -rq "$claude.zip" "$claude"
           tar -czf "$claude.tar.gz" "$claude"
 

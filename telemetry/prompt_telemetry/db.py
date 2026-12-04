@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -224,14 +225,21 @@ def init_db(conn):
     _add_column(conn, "tool_calls", "name", "TEXT")
     _add_column(conn, "file_offsets", "discarding_line", "INTEGER NOT NULL DEFAULT 0")
     conn.execute("PRAGMA journal_mode=WAL")
-    with tx(conn):
-        for name in reversed(VIEWS):  # views may still name the money columns dropped below
-            conn.execute(f"DROP VIEW IF EXISTS {name}")
-        _drop_money(conn)
-        create_views(conn)
-        if previous < PROMPT_TOTALS_SCHEMA_VERSION:
-            for (pid,) in conn.execute("SELECT prompt_id FROM prompts").fetchall():
-                recompute_prompt(conn, pid)
+    rebuild = not _HAS_DROP_COLUMN and _has_money(conn)
+    if rebuild:  # dropping a parent table needs FK checks off; the pragma is a no-op inside a transaction
+        conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        with tx(conn):
+            for name in reversed(VIEWS):  # views may still name the money columns dropped below
+                conn.execute(f"DROP VIEW IF EXISTS {name}")
+            _drop_money(conn, rebuild)
+            create_views(conn)
+            if previous < PROMPT_TOTALS_SCHEMA_VERSION:
+                for (pid,) in conn.execute("SELECT prompt_id FROM prompts").fetchall():
+                    recompute_prompt(conn, pid)
+    finally:
+        if rebuild:
+            conn.execute("PRAGMA foreign_keys=ON")
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 
@@ -243,11 +251,37 @@ def _columns(conn, table) -> set:
     return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
 
 
-def _drop_money(conn):
-    """Drop the price table and money columns of a database from before 2.0.0 (needs SQLite 3.35+)."""
+def _has_money(conn) -> bool:
+    return any(set(cols) & _columns(conn, t) for t, cols in _MONEY_COLUMNS.items())
+
+
+# ALTER TABLE ... DROP COLUMN arrived in SQLite 3.35; older builds rebuild the table instead.
+_HAS_DROP_COLUMN = sqlite3 is not None and sqlite3.sqlite_version_info >= (3, 35)
+
+
+def _rebuild_table(conn, table):
+    """Copy a table into a fresh one built from SCHEMA, keeping only the columns SCHEMA still has."""
+    ddl = re.search(rf"CREATE TABLE IF NOT EXISTS {table} \((.*?)\n\);", SCHEMA, re.S)
+    assert ddl, table
+    conn.execute(f"DROP TABLE IF EXISTS _new_{table}")
+    conn.execute(f"CREATE TABLE _new_{table} ({ddl.group(1)})")
+    keep = ", ".join(c for c in _columns(conn, f"_new_{table}") if c in _columns(conn, table))
+    conn.execute(f"INSERT INTO _new_{table} ({keep}) SELECT {keep} FROM {table}")
+    conn.execute(f"DROP TABLE {table}")
+    conn.execute(f"ALTER TABLE _new_{table} RENAME TO {table}")
+    for index in re.findall(rf"CREATE (?:UNIQUE )?INDEX IF NOT EXISTS \w+ ON {table}\(.*?;", SCHEMA):
+        conn.execute(index)
+
+
+def _drop_money(conn, rebuild: bool = False):
+    """Drop the price table and money columns of a database from before 2.0.0."""
     for table, cols in _MONEY_COLUMNS.items():
-        for col in cols:
-            if col in _columns(conn, table):
+        if not set(cols) & _columns(conn, table):
+            continue
+        if rebuild:
+            _rebuild_table(conn, table)
+        else:
+            for col in set(cols) & _columns(conn, table):
                 conn.execute(f"ALTER TABLE {table} DROP COLUMN {col}")
     conn.execute("DROP TABLE IF EXISTS prices")
     conn.execute("DELETE FROM meta WHERE key='prices_sha256'")
