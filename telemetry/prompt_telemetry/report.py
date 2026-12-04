@@ -28,21 +28,76 @@ GROUPS = {
     "model": ("COALESCE(p.model,'(none)')", ""),
     "client": ("p.client", ""),
     "tier": ("COALESCE(p.route_strategy || ' -> ' || p.route_tier, '(unrouted)')", ""),
+    "session": ("p.session_id || ' (' || COALESCE(s.repo,'-') || ')'",
+                "LEFT JOIN sessions s ON s.session_id=p.session_id"),
 }
+# Sessions sort by when they started, newest first; the other groupings sort by key.
+_ORDER = {"session": "MIN(p.started_at) DESC"}
 
 
-def stats(conn, days=7, by="day"):
+def _where(start, end, col="p.started_at"):
+    sql, params = "p.prompt_id NOT LIKE 'cph:%'", []
+    if start:
+        sql += f" AND {col}>=?"
+        params.append(start)
+    if end:
+        sql += f" AND {col}<?"
+        params.append(end)
+    return sql, params
+
+
+def stats(conn, days=7, by="day", since=None, until=None):
     sync(conn)
     expr, join = GROUPS[by]
-    since = db.local_day_start(days)
+    where, params = _where(*db.window(days, since, until))
     rows = conn.execute(
         f"""SELECT {expr} AS g, COUNT(*), ROUND(SUM(p.cost_usd),2), ROUND(SUM(p.ai_units),2),
                    SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens),
                    ROUND(AVG(p.latency_ms)/1000.0,1), SUM(p.cost_incomplete)
-            FROM prompts p {join} WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'
-            GROUP BY g ORDER BY g DESC""", (since,)).fetchall()
+            FROM prompts p {join} WHERE {where}
+            GROUP BY g ORDER BY {_ORDER.get(by, "g DESC")}""", params).fetchall()
     print(_table([by, "prompts", "usd_api_equiv", "ai_units", "tokens", "avg_s", "unpriced"], rows))
     print(f"\n{NOTE}")
+
+
+def tool_rows(conn, days=7, since=None, until=None, limit=30):
+    """Per tool name: calls, failures, failure rate, prompts. Names are recorded from 1.4.0 on."""
+    where, params = _where(*db.window(days, since, until))
+    return conn.execute(
+        f"""SELECT COALESCE(t.name, '(unnamed)') AS tool, p.client, COUNT(*) AS calls,
+                   SUM(t.status='error') AS failed, SUM(t.status='unknown') AS unknown,
+                   ROUND(100.0*SUM(t.status='error')/NULLIF(SUM(t.status!='unknown'),0),1) AS fail_pct,
+                   COUNT(DISTINCT t.prompt_id) AS prompts
+            FROM tool_calls t JOIN prompts p ON p.prompt_id=t.prompt_id WHERE {where}
+            GROUP BY tool, p.client ORDER BY calls DESC, tool LIMIT ?""", params + [limit]).fetchall()
+
+
+def tools(conn, days=7, since=None, until=None, limit=30, as_json=False):
+    sync(conn)
+    cols = ["tool", "client", "calls", "failed", "unknown", "fail_pct", "prompts"]
+    rows = tool_rows(conn, days, since, until, limit)
+    if as_json:
+        print(json.dumps([dict(zip(cols, r)) for r in rows], indent=2))
+        return
+    print(_table(cols, rows))
+    print("\nfail_pct leaves out calls whose outcome was not recorded. Tools recorded before 1.4.0 "
+          "show as (unnamed); `rescan --all` names them where the transcripts still exist.")
+
+
+def prices(conn, model=None):
+    from .prices import lookup, override_path
+    if model:
+        r = lookup(conn, model, db.now_iso())
+        print(f"{model}: " + ("no price (calls are flagged unpriced)" if r is None else
+                              f"row {r[1]} from {r[2]}: in {r[4]}, out {r[5]}, cache write 5m {r[6]} / "
+                              f"1h {r[7]}, cache read {r[8]} USD per 1M tokens"))
+        return
+    rows = conn.execute("""SELECT model_prefix, effective_from, min_prompt_tokens, in_per_m, out_per_m,
+                                  cache_write_5m_per_m, cache_write_1h_per_m, cache_read_per_m
+                           FROM prices ORDER BY model_prefix, effective_from, min_prompt_tokens""").fetchall()
+    print(_table(["prefix", "from", "min_prompt", "in", "out", "cw_5m", "cw_1h", "cache_rd"], rows))
+    path = override_path()
+    print(f"\nUSD per 1M tokens. Overrides: {path}" + ("" if os.path.exists(path) else " (none)"))
 
 
 def tail(conn, n=20):

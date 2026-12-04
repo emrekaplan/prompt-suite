@@ -76,6 +76,7 @@ def prompt_for_ts(conn, session_id, ts):
 def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
     calls: dict[str, dict] = {}
     tool_results: dict[str, tuple[str, str]] = {}
+    tool_names: dict[str, str] = {}
     routes: dict[str, tuple] = {}
     for line in lines:
         line = line.strip()
@@ -129,7 +130,10 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
         main_thread = not (forced_sub or e.get("isSidechain"))
         for i, b in enumerate(msg.get("content") or []):
             if isinstance(b, dict) and b.get("type") == "tool_use":
-                tool_ids.append(b.get("id") or f"{key}#{i}")
+                tid = b.get("id") or f"{key}#{i}"
+                tool_ids.append(tid)
+                if isinstance(b.get("name"), str):
+                    tool_names[tid] = b["name"][:200]
             elif main_thread and isinstance(b, dict) and b.get("type") == "text":
                 route = parse_route(b.get("text"))
                 if route:
@@ -158,8 +162,9 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
         db.upsert_call(conn, d)
         for t in tool_ids:
             conn.execute(
-                "INSERT INTO tool_calls (call_key, prompt_id) VALUES (?,?) "
-                "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id", (t, d["prompt_id"]))
+                "INSERT INTO tool_calls (call_key, prompt_id, name) VALUES (?,?,?) "
+                "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id, "
+                "name=COALESCE(excluded.name, tool_calls.name)", (t, d["prompt_id"], tool_names.get(t)))
         touched.add(d["prompt_id"])
     for tool_id, (pid, status) in tool_results.items():
         conn.execute(

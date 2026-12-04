@@ -57,7 +57,8 @@ claude plugin validate --strict .claude-plugin/plugin.json
 - [ ] README and `docs/PLAN.md` describe the shipped behavior.
 - [ ] Merge to `main`, then tag `router-v<version>` on the merge commit.
 
-Pushing the tag runs the `Release router` workflow. It publishes separate `.zip` and
+Pushing the tag runs the `Release router` workflow. It publishes a GitHub Release
+titled "Prompt Suite · Router <version>" with separate `.zip` and
 `.tar.gz` archives for Claude Code and GitHub Copilot. Each archive contains
 only that host's install files, shared `skills/` and `strategies/`, and
 `calculation_details.md` (which the router references). Claude archives include

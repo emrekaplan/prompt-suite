@@ -5,7 +5,7 @@ import sqlite3
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from .prices import csv_digest, load_prices, price_call
+from .prices import current_digest, price_call, reload_prices
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS file_offsets (
 -- Helper tables (not in the plan's five): dedupe tool calls and keep root-span totals for the cross-check.
 CREATE TABLE IF NOT EXISTS tool_calls (
   call_key TEXT PRIMARY KEY, prompt_id TEXT NOT NULL REFERENCES prompts(prompt_id),
-  status TEXT NOT NULL DEFAULT 'unknown'
+  status TEXT NOT NULL DEFAULT 'unknown', name TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_tools_prompt ON tool_calls(prompt_id);
 CREATE TABLE IF NOT EXISTS otel_roots (
@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
 # Bump when SCHEMA or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 PROMPT_TOTALS_SCHEMA_VERSION = 3
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
@@ -189,14 +189,15 @@ def init_db(conn):
         _add_column(conn, "prompts", col, "TEXT")
     _add_column(conn, "prompts", "route_escalated", "INTEGER")
     _add_column(conn, "tool_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
+    _add_column(conn, "tool_calls", "name", "TEXT")
     _add_column(conn, "file_offsets", "discarding_line", "INTEGER NOT NULL DEFAULT 0")
     conn.execute("PRAGMA journal_mode=WAL")
     with tx(conn):
-        digest = csv_digest()
+        digest = current_digest()
         stored = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
         prices_changed = stored is None or stored[0] != digest
         if prices_changed:
-            load_prices(conn)
+            reload_prices(conn)
             reprice_all(conn)
         if prices_changed or previous < PROMPT_TOTALS_SCHEMA_VERSION:
             for (pid,) in conn.execute("SELECT prompt_id FROM prompts").fetchall():
@@ -214,7 +215,7 @@ def _needs_init(conn) -> bool:
         row = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
     except sqlite3.OperationalError:
         return True
-    return row is None or row[0] != csv_digest()
+    return row is None or row[0] != current_digest()
 
 
 def connect(create: bool = True) -> sqlite3.Connection:
@@ -300,6 +301,22 @@ def local_day_start(days: int) -> str:
     mktime applies the local DST rules for that date."""
     start = date.today() - timedelta(days=days - 1)
     return ns_to_iso(int(time.mktime(start.timetuple())) * 1_000_000_000)
+
+
+def local_date_start(day: date) -> str:
+    """UTC ISO time of local midnight at the start of `day`."""
+    return ns_to_iso(int(time.mktime(day.timetuple())) * 1_000_000_000)
+
+
+def window(days: int | None = None, since: date | None = None, until: date | None = None):
+    """(start, end) UTC ISO bounds for a report: `since`/`until` are local dates (both inclusive)
+    and win over `days`; None means unbounded. end is exclusive."""
+    if since is None and until is None:
+        return (local_day_start(days) if days else None), None
+    if since and until and since > until:
+        raise ValueError("--since is after --until")
+    return (local_date_start(since) if since else None,
+            local_date_start(until + timedelta(days=1)) if until else None)
 
 
 def norm_ts(v) -> str | None:

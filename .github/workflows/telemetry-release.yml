@@ -40,4 +40,4 @@ jobs:
           # Release notes: this version's CHANGELOG section, without its heading.
           awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "Prompt Telemetry $v" --notes-file notes.md
+            --title "Prompt Suite · Telemetry $v" --notes-file notes.md

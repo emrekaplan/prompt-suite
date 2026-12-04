@@ -47,4 +47,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             prompt-router-claude-*.zip prompt-router-claude-*.tar.gz \
             prompt-router-copilot-*.zip prompt-router-copilot-*.tar.gz \
-            --title "$GITHUB_REF_NAME" --generate-notes
+            --title "Prompt Suite · Router ${GITHUB_REF_NAME#router-v}" --generate-notes

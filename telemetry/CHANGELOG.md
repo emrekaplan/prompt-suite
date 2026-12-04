@@ -3,6 +3,20 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [1.4.0] - 2026-12-04
+
+### Added
+
+- `feedback <prompt_id|last> <1-5> [--note]`: rate a prompt from the command line (`--clear` removes it).
+- `stats --by session`, and `--since`/`--until` (local dates, inclusive) for `stats`, `tools` and `export`.
+- `tools`: calls, failures, failure rate and prompts per tool name and client.
+- `prices [model]` and `prices.override.csv` in the data directory for your own rates; changes re-price stored calls.
+
+### Changed
+
+- GitHub Releases are titled under the suite: "Prompt Suite · Telemetry <version>" (tags stay `telemetry-v<version>`).
+- Schema version 6: tool calls store the tool name (Claude `tool_use.name`, Copilot `gen_ai.tool.name`). Older rows show as `(unnamed)` until `rescan --all`.
+
 ## [1.3.1] - 2026-12-04
 
 ### Changed
