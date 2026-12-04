@@ -195,6 +195,17 @@ def main(argv=None):
     p.add_argument("--factor", type=_factor, default=3.0, help="alert above FACTOR x baseline p95 (default 3)")
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p.add_argument("--exit-code", action="store_true", help="exit 1 when any alert fires (for scripts)")
+    p = sub.add_parser("model-fit", help="small turns on a pricier model, re-priced at cheaper models (estimate)")
+    p.add_argument("--days", type=_positive_int, default=30)
+    p.add_argument("--max-output", type=_positive_int, default=1500, help="output tokens per turn (default 1500)")
+    p.add_argument("--max-tools", type=int, default=2, help="tool calls per turn (default 2)")
+    p.add_argument("--to", help="comma-separated target models (default: newest priced Sonnet and Haiku)")
+    p.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    p = sub.add_parser("pr-summary", help="AI usage on the current branch, for a PR description or git trailer")
+    p.add_argument("--repo", help="repository name (default: from the current directory)")
+    p.add_argument("--branch", help="branch (default: the current branch)")
+    p.add_argument("--days", type=_positive_int, help="only the last N days (default: all)")
+    p.add_argument("--format", choices=("md", "trailer", "json"), default="md")
     p = sub.add_parser("routing", help="measured cost per Prompt Router tier vs a single-model baseline")
     p.add_argument("--days", type=_positive_int, default=7)
     p.add_argument("--baseline", help="model to compare with (default: config routing_baseline, else claude-opus-5-5)")
@@ -296,6 +307,22 @@ def main(argv=None):
         elif args.cmd == "alerts":
             found = report.alerts(conn, args.days, args.baseline_days, args.factor, args.json)
             status = 1 if (args.exit_code and found["alerts"]) else 0
+        elif args.cmd == "model-fit":
+            try:
+                targets = [t.strip() for t in args.to.split(",") if t.strip()] if args.to else None
+                report.model_fit(conn, args.days, args.max_output, max(args.max_tools, 0), targets, args.json)
+            except ValueError as e:
+                print(f"prompt_telemetry model-fit: {e}", file=sys.stderr)
+                status = 2
+        elif args.cmd == "pr-summary":
+            from .claude import git_info
+            repo, branch = git_info(os.getcwd())
+            repo, branch = args.repo or repo, args.branch or branch
+            if not repo or not branch:
+                print("prompt_telemetry pr-summary: not on a git branch; pass --repo and --branch", file=sys.stderr)
+                status = 2
+            else:
+                report.pr_summary(conn, repo, branch, args.days, args.format)
         elif args.cmd == "routing":
             try:
                 if args.set_baseline is not None:

@@ -78,6 +78,32 @@ TOOLS = [
         },
     },
     {
+        "name": "model_fit",
+        "description": "Small Claude Code turns run on a pricier model, re-priced at cheaper models (an estimate).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "days": {"type": "integer", "minimum": 1, "maximum": 200},
+                "max_output": {"type": "integer", "minimum": 1, "maximum": 100000},
+                "max_tools": {"type": "integer", "minimum": 0, "maximum": 100},
+            },
+        },
+    },
+    {
+        "name": "pr_summary",
+        "description": "AI usage recorded on a repository branch (counts, tokens, models, estimated cost) as "
+                       "data plus Markdown for a pull request description and a git trailer line.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["repo", "branch"],
+            "properties": {
+                "repo": {"type": "string", "maxLength": 200},
+                "branch": {"type": "string", "maxLength": 200},
+                "days": {"type": "integer", "minimum": 1, "maximum": 365},
+            },
+        },
+    },
+    {
         "name": "record_feedback",
         "description": "Record a 1-5 rating for a telemetry turn.",
         "inputSchema": {
@@ -207,6 +233,20 @@ def call_tool(conn, name, arguments=None):
             raise ValueError("baseline must be a model id")
         _sync(conn)
         return insights.routing_savings(conn, days, baseline)
+    if name == "model_fit":
+        days = _integer_arg(arguments, "days", 30, 1, 200)
+        max_output = _integer_arg(arguments, "max_output", insights.FIT_MAX_OUTPUT, 1, 100000)
+        max_tools = _integer_arg(arguments, "max_tools", insights.FIT_MAX_TOOLS, 0, 100)
+        _sync(conn)
+        return insights.model_fit(conn, days, max_output, max_tools)
+    if name == "pr_summary":
+        repo, branch = arguments.get("repo"), arguments.get("branch")
+        if not all(isinstance(v, str) and 0 < len(v) <= 200 for v in (repo, branch)):
+            raise ValueError("repo and branch must be non-empty strings")
+        days = _integer_arg(arguments, "days", 0, 0, 365) or None
+        _sync(conn)
+        data = insights.pr_usage(conn, repo, branch, days)
+        return {**data, "markdown": insights.pr_markdown(data), "trailer": insights.pr_trailer(data)}
     if name == "record_feedback":
         prompt_id = arguments.get("prompt_id")
         score = arguments.get("score")

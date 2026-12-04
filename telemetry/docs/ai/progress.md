@@ -37,7 +37,7 @@ New feature ideas (brainstormed 2026-12-01; none verified against the available 
 
 - Cost and efficiency insights:
   - Cost per outcome: link prompts to git commits/PRs made during the session and show spend per merged change.
-  - Model-fit advisor: find small turns run on an Opus-class model and estimate the cost on Sonnet/Haiku (depends on verified prices).
+  - Model-fit advisor: done in 1.9.0 (`model-fit`).
   - What-if pricing: re-price history under another model or price table.
 - Quality and feedback:
   - Retry detector: a near-duplicate prompt soon after a failed or low-rated turn, matched with the keyed hash (no stored text).
@@ -46,7 +46,7 @@ New feature ideas (brainstormed 2026-12-01; none verified against the available 
   - Prompt A/B tagging (`--tag`) to compare cost, latency and rating across experiments.
 - Workflow integration:
   - Per-repo budgets: done in 1.6.0 (`.prompt_telemetry.toml`, `budget`).
-  - Optional AI-usage summary for PR descriptions or git trailers.
+  - AI-usage summary for PR descriptions or git trailers: done in 1.9.0 (`pr-summary`).
   - Weekly digest report: mostly covered by `summary --auto md` (1.5.0, rolling 7 days in the data directory).
 - Observability depth:
   - Per-session timeline (prompts, model calls, tool calls) to see where latency goes.
@@ -57,7 +57,7 @@ New feature ideas (brainstormed 2026-12-01; none verified against the available 
   - Versioned SQL views: done in 1.6.0 (`v_prompts`, `v_llm_calls`, `v_tool_calls`, `v_daily`, plus `sql`).
   - Parquet/DuckDB export for heavy analysis without touching the live DB.
   - Reader plugin interface for other assistants' local logs.
-  - Redaction test corpus/fuzzing so redaction regressions fail CI.
+  - Redaction test corpus/fuzzing: done in 1.9.0 (`tests/redaction/`, found 5 leaking token kinds and a slow regex).
 - Waste detector and anomaly alerts are done (see Done). Their dashboard sections and the status line alert count are done (1.7.0). Suggested next: tune the thresholds on real data.
 - Trade-offs: outcome linking and auto-ratings are valuable but noisy; anything that stores more per prompt works against the privacy-first design, so prefer derived signals and hashes over text.
 
@@ -79,6 +79,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 1.9.0 (2026-12-04): `model-fit` advisor, `pr-summary` (Markdown, trailer, JSON; MCP tools too), redaction corpus + fuzz tests and five new redaction patterns, bounded URL-credential regex. Tests: `tests/test_fit_pr.py`, `tests/test_redaction_corpus.py`.
 - 1.8.0 (2026-12-04): recording off by default for new installs (`settings.DEFAULT_ENABLED`, `init` writes it; older installs with data keep recording; tests opt in via `tests/recording_on.py`); configurable `routing_baseline` (`routing --set-baseline`), routing-line parser accepts any effort word and alias model names (router 1.5 `tiers.json`). Tests: `tests/test_signals.py` `RoutingBaselineTests`.
 - 1.7.0 (2026-12-04): `StopFailure` hook (schema 8, `prompts.error_type`, only the documented type is stored); dashboard daily spend and cache-hit charts (inline SVG), cache-hit/waste/alerts/failed-turn cards, cost per tool, waste, alerts and failed-turn tables; status line alert count and failed last turn. Tests: `tests/test_signals.py`.
 - 1.6.0 (2026-12-04): versioned SQL views (schema 7, `db.VIEWS`, views version 1) and read-only `sql` (mode=ro, query_only, allow-list authorizer); budgets (`budget.py`: config.json `budget` / `repo_budgets` and `.prompt_telemetry.toml`, calendar periods, warn at 80%) in `budget`, status line, `doctor` and `summary`. Tests: `tests/test_budget_views.py`.

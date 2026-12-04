@@ -4,6 +4,7 @@ Everything here is computed from data already in the database (token counts, tim
 nothing new is stored and no prompt text is read.
 """
 import math
+import re
 
 from . import db, settings
 from .prices import lookup, price_call
@@ -262,3 +263,203 @@ def routing_savings(conn, days=7, baseline=None):
                             "AND route_tier IS NULL", (since,)).fetchone()[0]
     return {"window_days": days, "baseline_model": baseline, "groups": rows,
             "total": row("(all)", "(all)", total), "unrouted_claude_prompts": unrouted}
+
+
+# ---- model-fit advisor ----------------------------------------------------
+
+FIT_MAX_OUTPUT = 1500   # output tokens per prompt (all its calls) at or below which a turn counts as small
+FIT_MAX_TOOLS = 2       # tool calls per prompt at or below which a turn counts as small
+FIT_FAMILIES = ("sonnet", "haiku")
+
+_MODEL_RE = re.compile(r"^claude-([a-z]+)-(\d+)(?:-(\d+))?$")
+
+_FIT_SQL = """
+SELECT p.prompt_id, p.model, p.output_tokens, p.tool_call_count, p.cost_usd, p.cost_incomplete,
+       l.model, l.ts, l.input_tokens, l.output_tokens, l.cache_read_tokens, l.cache_write_tokens,
+       l.cache_write_1h_tokens
+FROM prompts p JOIN llm_calls l ON l.prompt_id = p.prompt_id
+WHERE p.started_at >= ? AND p.client = 'claude-code' AND p.status = 'done' AND p.cost_usd IS NOT NULL
+  AND p.prompt_id NOT LIKE 'cph:%'
+ORDER BY p.prompt_id
+"""
+
+
+def latest_models(conn, families=FIT_FAMILIES) -> list:
+    """Newest priced model id per family, from the price table (so no model id is hard-coded):
+    for example ['claude-sonnet-5-5', 'claude-haiku-5-5']."""
+    best: dict = {}
+    for (prefix,) in conn.execute("SELECT DISTINCT model_prefix FROM prices"):
+        m = _MODEL_RE.match(prefix)
+        if m and m[1] in families:
+            key = (int(m[2]), int(m[3] or 0))
+            if m[1] not in best or key > best[m[1]][0]:
+                best[m[1]] = (key, prefix)
+    return [best[f][1] for f in families if f in best]
+
+
+def _out_price(conn, model, ts):
+    r = lookup(conn, model, ts)
+    return None if r is None else r[5]
+
+
+def model_fit(conn, days=30, max_output=FIT_MAX_OUTPUT, max_tools=FIT_MAX_TOOLS, targets=None):
+    """Small Claude Code turns run on a model pricier than a cheaper target, re-priced at each target.
+
+    A turn is small when its total output tokens and tool calls are at or below the thresholds and it
+    finished normally. Re-pricing keeps each call's own token counts, so it is an estimate: a smaller
+    model may use more or fewer tokens, and it may not answer as well. Only turns whose every call is
+    priced are counted, and a target counts only for turns whose model has a higher output price.
+    """
+    targets = list(targets) if targets else latest_models(conn)
+    for t in targets:
+        if lookup(conn, t, None) is None:
+            raise ValueError(f"no price for target model {t!r}")
+    since = _since(days)
+    prompts: dict = {}
+    for row in conn.execute(_FIT_SQL, (since,)):
+        pid, model, out, tools, cost, incomplete = row[:6]
+        p = prompts.setdefault(pid, {"model": model, "small": out <= max_output and tools <= max_tools,
+                                     "cost": cost, "ok": not incomplete, "calls": []})
+        p["calls"].append(row[6:])
+    groups: dict = {}
+    for p in prompts.values():
+        g = groups.setdefault(p["model"] or "(none)", {"prompts": 0, "small_prompts": 0, "small_cost_usd": 0.0,
+                                                       "alternatives": {t: {"prompts": 0, "cost_usd": 0.0,
+                                                                            "actual_usd": 0.0} for t in targets}})
+        g["prompts"] += 1
+        if not (p["small"] and p["ok"]):
+            continue
+        g["small_prompts"] += 1
+        g["small_cost_usd"] += p["cost"]
+        first_ts = p["calls"][0][1]
+        for t in targets:
+            main, target = _out_price(conn, p["model"], first_ts), _out_price(conn, t, first_ts)
+            if main is None or target is None or target >= main:
+                continue  # the turn's model is not pricier than this target
+            total: float | None = 0.0
+            for model, ts, i, o, cr, cw, cw1h in p["calls"]:
+                mine = _out_price(conn, model, ts)
+                # calls already at or below the target's price (for example a Haiku subagent) stay as they are
+                tp = _out_price(conn, t, ts)
+                cheaper = t if mine is not None and tp is not None and tp < mine else model
+                cost = price_call(conn, cheaper, ts, i, o, cr, cw, cw1h)[0]
+                if cost is None:
+                    total = None
+                    break
+                total += cost
+            if total is not None:
+                a = g["alternatives"][t]
+                a["prompts"] += 1
+                a["cost_usd"] += total
+                a["actual_usd"] += p["cost"]
+
+    def finish(a):
+        saved = a["actual_usd"] - a["cost_usd"]
+        return {"prompts": a["prompts"], "actual_usd": round(a["actual_usd"], 6), "cost_usd": round(a["cost_usd"], 6),
+                "saved_usd": round(saved, 6),
+                "saved_pct": round(100 * saved / a["actual_usd"], 1) if a["actual_usd"] else None}
+
+    rows = [{"model": m, "prompts": g["prompts"], "small_prompts": g["small_prompts"],
+             "small_cost_usd": round(g["small_cost_usd"], 6),
+             "alternatives": {t: finish(a) for t, a in g["alternatives"].items()}}
+            for m, g in sorted(groups.items(), key=lambda kv: -kv[1]["small_cost_usd"])]
+    return {"window_days": days, "max_output_tokens": max_output, "max_tool_calls": max_tools,
+            "targets": targets, "groups": rows,
+            "note": "Estimate: each call's own tokens re-priced at the target. A smaller model may use different "
+                    "token counts and may not answer as well; check quality before switching."}
+
+
+# ---- AI usage summary for a pull request ----------------------------------------
+
+_PR_SQL = """
+SELECT p.prompt_id, p.client, p.session_id, p.started_at, p.model, p.status, p.tool_call_count,
+       p.input_tokens, p.output_tokens, p.cache_read_tokens, p.cache_write_tokens, p.cost_usd,
+       p.cost_incomplete, p.ai_units, p.route_tier
+FROM prompts p JOIN sessions s ON s.session_id = p.session_id
+WHERE s.repo = ? AND s.git_branch = ? AND p.started_at >= ? AND p.prompt_id NOT LIKE 'cph:%'
+ORDER BY p.started_at
+"""
+
+
+def pr_usage(conn, repo: str, branch: str, days: int | None = None) -> dict:
+    """AI usage recorded on one repository branch: counts, tokens, models and estimated cost.
+
+    Sessions are matched by the repository and branch they started on (a branch switched to mid-session
+    is not seen). No prompt text is read."""
+    since = _since(days) if days else ""
+    rows = conn.execute(_PR_SQL, (repo, branch, since)).fetchall()
+    models: dict = {}
+    tiers: dict = {}
+    out: dict = {"repo": repo, "branch": branch, "window_days": days, "prompts": len(rows),
+                 "sessions": len({r[2] for r in rows}), "first": rows[0][3][:10] if rows else None,
+                 "last": rows[-1][3][:10] if rows else None, "failed_prompts": 0, "tool_calls": 0,
+                 "input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0,
+                 "cost_usd": 0.0, "cost_incomplete": False, "ai_units": 0.0, "clients": {}}
+    for (_, client, _, _, model, status, tools, i, o, cr, cw, cost, incomplete, aiu, tier) in rows:
+        out["clients"][client] = out["clients"].get(client, 0) + 1
+        if model:
+            models[model] = models.get(model, 0) + 1
+        if tier:
+            tiers[tier] = tiers.get(tier, 0) + 1
+        out["failed_prompts"] += status == "error"
+        out["tool_calls"] += tools
+        out["input_tokens"] += i
+        out["output_tokens"] += o
+        out["cache_read_tokens"] += cr
+        out["cache_write_tokens"] += cw
+        out["cost_usd"] += cost or 0
+        out["cost_incomplete"] |= bool(incomplete) or (cost is None and aiu is None)
+        out["ai_units"] += aiu or 0
+    out["cost_usd"] = round(out["cost_usd"], 4)
+    out["ai_units"] = round(out["ai_units"], 2)
+    out["models"] = dict(sorted(models.items(), key=lambda kv: (-kv[1], kv[0])))
+    out["route_tiers"] = dict(sorted(tiers.items(), key=lambda kv: (-kv[1], kv[0])))
+    return out
+
+
+def _n(v: float) -> str:
+    for size, unit in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if v >= size:
+            return f"{v / size:.1f}{unit}"
+    return str(int(v))
+
+
+def _cost_text(u: dict) -> str:
+    parts = []
+    if u["cost_usd"] or not u["ai_units"]:
+        parts.append(f"${u['cost_usd']:.2f} API-equivalent")
+    if u["ai_units"]:
+        parts.append(f"{u['ai_units']:g} AI units (Copilot)")
+    return " + ".join(parts) + (" (some calls unpriced)" if u["cost_incomplete"] else "")
+
+
+def pr_markdown(u: dict) -> str:
+    """A short Markdown section for a pull request description."""
+    if not u["prompts"]:
+        return f"### AI usage\n\nNo AI usage recorded for `{u['repo']}` on `{u['branch']}`.\n"
+    period = u["first"] if u["first"] == u["last"] else f"{u['first']} to {u['last']}"
+    models = ", ".join(f"{m} ({c})" for m, c in u["models"].items()) or "unknown"
+    rows = [("Prompts", f"{u['prompts']} in {u['sessions']} session{'s' if u['sessions'] != 1 else ''} ({period})"),
+            ("Models", models),
+            ("Tokens", f"{_n(u['input_tokens'] + u['cache_read_tokens'] + u['cache_write_tokens'])} in "
+                       f"({_n(u['cache_read_tokens'])} cache reads) · {_n(u['output_tokens'])} out"),
+            ("Est. cost", _cost_text(u)),
+            ("Tool calls", f"{u['tool_calls']}" + (f" · {u['failed_prompts']} failed turns" if u["failed_prompts"] else ""))]
+    if u["route_tiers"]:
+        rows.append(("Router tiers", ", ".join(f"{t} ({c})" for t, c in u["route_tiers"].items())))
+    body = "\n".join(f"| {k} | {v} |" for k, v in rows)
+    return ("### AI usage\n\n| | |\n|---|---|\n" + body +
+            "\n\n<sub>Recorded locally by Prompt Telemetry for this branch. Costs are estimates; no prompt text "
+            "is included.</sub>\n")
+
+
+def pr_trailer(u: dict) -> str:
+    """One git trailer line, for example `AI-Usage: 23 prompts, $3.41 est., claude-sonnet-5-5`."""
+    if not u["prompts"]:
+        return "AI-Usage: none recorded"
+    top = next(iter(u["models"]), "unknown model")
+    more = f" +{len(u['models']) - 1}" if len(u["models"]) > 1 else ""
+    parts = ([f"${u['cost_usd']:.2f} est."] if u["cost_usd"] or not u["ai_units"] else []) + \
+        ([f"{u['ai_units']:g} AIU"] if u["ai_units"] else [])
+    cost = " + ".join(parts)
+    return f"AI-Usage: {u['prompts']} prompts, {cost}, {top}{more}"
