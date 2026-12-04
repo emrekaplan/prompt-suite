@@ -10,11 +10,11 @@ on:
     paths:
       - 'VERSION'
       - 'CHANGELOG.md'
-      - 'router/CHANGELOG.md'
-      - 'router/plugin.json'
-      - 'router/.claude-plugin/plugin.json'
-      - 'telemetry/CHANGELOG.md'
-      - 'telemetry/prompt_telemetry/__init__.py'
+      - 'modules/router/CHANGELOG.md'
+      - 'modules/router/plugin.json'
+      - 'modules/router/.claude-plugin/plugin.json'
+      - 'modules/telemetry/CHANGELOG.md'
+      - 'modules/telemetry/prompt_telemetry/__init__.py'
       - '.github/workflows/release.yml'
   workflow_dispatch:
 
@@ -38,40 +38,40 @@ jobs:
         id: v
         run: |
           suite=$(tr -d '[:space:]' < VERSION)
-          router=$(jq -r .version router/.claude-plugin/plugin.json)
-          telemetry=$(cd telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
+          router=$(jq -r .version modules/router/.claude-plugin/plugin.json)
+          telemetry=$(cd modules/telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
           fail() { echo "::error::$1"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             [ "$GITHUB_REF_NAME" = "v$suite" ] || fail "tag $GITHUB_REF_NAME differs from VERSION ($suite)"
           fi
-          [ "$(jq -r .version router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
+          [ "$(jq -r .version modules/router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
           [ "$router" = "$suite" ] || fail "router version ($router) differs from suite version ($suite)"
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
           grep -q "^## \[$suite\]" CHANGELOG.md || fail "CHANGELOG.md has no section for $suite"
-          grep -q "^## \[$router\]" router/CHANGELOG.md || fail "router/CHANGELOG.md has no section for $router"
-          grep -q "^## \[$telemetry\]" telemetry/CHANGELOG.md || fail "telemetry/CHANGELOG.md has no section for $telemetry"
+          grep -q "^## \[$router\]" modules/router/CHANGELOG.md || fail "modules/router/CHANGELOG.md has no section for $router"
+          grep -q "^## \[$telemetry\]" modules/telemetry/CHANGELOG.md || fail "modules/telemetry/CHANGELOG.md has no section for $telemetry"
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
           echo "router=$router" >> "$GITHUB_OUTPUT"
           echo "telemetry=$telemetry" >> "$GITHUB_OUTPUT"
 
       - name: Test router
-        working-directory: router
+        working-directory: modules/router
         run: |
           node --test tests/*.test.js
           node scripts/sync-tiers.js --check
 
       - name: Test telemetry (coverage gate)
-        working-directory: telemetry
+        working-directory: modules/telemetry
         run: python tests/check_coverage.py
 
       - name: Build telemetry sdist and wheel
-        working-directory: telemetry
+        working-directory: modules/telemetry
         run: |
           pip install build==1.6.1
-          python -m build --outdir ../dist
+          python -m build --outdir ../../dist
 
       - name: Build router archives (one per host)
-        working-directory: router
+        working-directory: modules/router
         env:
           VERSION: ${{ steps.v.outputs.router }}
           SUITE: ${{ steps.v.outputs.suite }}
@@ -82,20 +82,20 @@ jobs:
           cp .claude-plugin/plugin.json "$claude/.claude-plugin/"
           cp -r agents skills strategies "$claude/"
           cp calculation_details.md settings.json "$claude/"  # settings.json makes the router the default agent
-          zip -rq "../dist/$claude.zip" "$claude"
-          tar -czf "../dist/$claude.tar.gz" "$claude"
+          zip -rq "../../dist/$claude.zip" "$claude"
+          tar -czf "../../dist/$claude.tar.gz" "$claude"
 
           copilot="prompt-router-copilot-${VERSION}"
           mkdir "$copilot"
           cp plugin.json calculation_details.md "$copilot/"
           cp -r com.github.copilot skills strategies "$copilot/"
-          zip -rq "../dist/$copilot.zip" "$copilot"
-          tar -czf "../dist/$copilot.tar.gz" "$copilot"
+          zip -rq "../../dist/$copilot.zip" "$copilot"
+          tar -czf "../../dist/$copilot.tar.gz" "$copilot"
 
           bundle="prompt-suite-${SUITE}"
           mkdir -p "$RUNNER_TEMP/$bundle"
           cp -r "$claude" "$copilot" "$RUNNER_TEMP/$bundle/"
-          cp ../dist/prompt_telemetry-"${TELEMETRY}"* "$RUNNER_TEMP/$bundle/"
+          cp ../../dist/prompt_telemetry-"${TELEMETRY}"* "$RUNNER_TEMP/$bundle/"
           (cd "$RUNNER_TEMP" && zip -rq "$GITHUB_WORKSPACE/dist/$bundle.zip" "$bundle")
 
       - name: Write release notes
@@ -115,9 +115,9 @@ jobs:
             echo "| Prompt Telemetry | $TELEMETRY | \`prompt_telemetry-$TELEMETRY\` wheel and sdist |"
             echo
             echo "## Prompt Router $ROUTER"
-            section router/CHANGELOG.md "$ROUTER"
+            section modules/router/CHANGELOG.md "$ROUTER"
             echo "## Prompt Telemetry $TELEMETRY"
-            section telemetry/CHANGELOG.md "$TELEMETRY"
+            section modules/telemetry/CHANGELOG.md "$TELEMETRY"
           } > notes.md
           cat notes.md
           ls -l dist

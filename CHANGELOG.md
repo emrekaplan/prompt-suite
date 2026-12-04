@@ -1,10 +1,16 @@
 # Changelog
 
 Prompt Suite releases use one shared version for every feature and package;
-feature changes are recorded in [`router/CHANGELOG.md`](router/CHANGELOG.md) and
-[`telemetry/CHANGELOG.md`](telemetry/CHANGELOG.md). Versions follow
+feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md) and
+[`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md). Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `v<version>`
 (the version in [`VERSION`](VERSION)).
+
+## [Unreleased]
+
+### Changed
+
+- Modules moved under `modules/`: `router/` → `modules/router/`, `telemetry/` → `modules/telemetry/`. New modules go in `modules/<name>/`. Install paths from a checkout change accordingly: `uv tool install ./prompt_suite/modules/telemetry`, `copilot plugin install emrekaplan/prompt_suite:modules/router`, `--plugin-dir /path/to/prompt_suite/modules/router`. The Claude Code marketplace (`/plugin install prompt-router@prompt-suite`) and the release assets are unchanged.
 
 ## [1.0.1] - 2026-12-04
 

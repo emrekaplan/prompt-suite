@@ -4,8 +4,8 @@ Prompt Suite combines two features for cutting and measuring the token usage of 
 
 | Folder | What it is | Stack | Docs |
 |---|---|---|---|
-| [`router/`](router/) | **Prompt Router**: plugin that routes each prompt to an eco, balanced or smart model tier. | Markdown plugin, Node tests | [README](router/README.md) |
-| [`telemetry/`](telemetry/) | **Prompt Telemetry**: local per-prompt token and latency tracking in SQLite. | Python 3.11+, stdlib only | [README](telemetry/README.md) |
+| [`modules/router/`](modules/router/) | **Prompt Router**: plugin that routes each prompt to an eco, balanced or smart model tier. | Markdown plugin, Node tests | [README](modules/router/README.md) |
+| [`modules/telemetry/`](modules/telemetry/) | **Prompt Telemetry**: local per-prompt token and latency tracking in SQLite. | Python 3.11+, stdlib only | [README](modules/telemetry/README.md) |
 
 The router estimates savings. Telemetry measures real usage. They do not depend on each other.
 
@@ -19,7 +19,7 @@ Get Prompt Suite from the `prompt-suite-<version>.zip` asset of the latest [rele
 |---|---|---|
 | Claude Code | `/plugin marketplace add emrekaplan/prompt_suite`, then `/plugin install prompt-router@prompt-suite` | Automatic: the router becomes the default agent |
 | Claude Code (release zip) | Extract `prompt-suite-<version>.zip`, then `claude --plugin-dir <extracted folder>/prompt-router-claude-<version>` | Automatic (strategy fixed to `balanced`) |
-| Copilot CLI | `copilot plugin install emrekaplan/prompt_suite:router` (or use `--plugin-dir` with the `prompt-router-copilot-<version>` folder inside the suite zip) | `copilot --agent prompt-router`, or `/agent` |
+| Copilot CLI | `copilot plugin install emrekaplan/prompt_suite:modules/router` (or use `--plugin-dir` with the `prompt-router-copilot-<version>` folder inside the suite zip) | `copilot --agent prompt-router`, or `/agent` |
 | VS Code Copilot | Install as an agent plugin from this repository | Pick **prompt-router** in the agents dropdown |
 
 Optional, to stop the permission prompt on strategy files: add `"Read(~/.claude/plugins/**)"` to `permissions.allow` in `~/.claude/settings.json`.
@@ -31,7 +31,7 @@ Needs Python 3.11+ (with SQLite 3.25+, which any current Python has). Runs on Li
 ```sh
 uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl   # suite release wheel
 # or from source:
-git clone https://github.com/emrekaplan/prompt_suite.git && uv tool install ./prompt_suite/telemetry
+git clone https://github.com/emrekaplan/prompt_suite.git && uv tool install ./prompt_suite/modules/telemetry
 # pip works too: pip install <wheel or folder>
 
 prompt_telemetry init --apply   # database + Claude Code and Copilot CLI hooks
@@ -39,7 +39,7 @@ prompt_telemetry on             # start recording (off by default)
 prompt_telemetry doctor         # check the setup
 ```
 
-Copilot OTel export, VS Code, the status line and MCP need a few manual lines: see [Set up](telemetry/README.md#set-up).
+Copilot OTel export, VS Code, the status line and MCP need a few manual lines: see [Set up](modules/telemetry/README.md#set-up).
 
 ## Basic usage
 
@@ -66,7 +66,7 @@ The routing line's `saved ~<in>% in / ~<out>% out` compares token counts with se
 - **Measure, don't guess.** The figure is an estimate. `prompt_telemetry routing` shows the measured tokens per tier against your unrouted prompts. A negative result for `smart` is normal there, because hard tasks are bigger.
 - **Fewer tokens:** keep STE on, use the `eco` strategy, run known-simple tasks with `/prompt-router:eco <task>` (no router pass), or turn routing off with `/prompt-router:off`.
 
-Formulas and assumptions: [`router/calculation_details.md`](router/calculation_details.md).
+Formulas and assumptions: [`modules/router/calculation_details.md`](modules/router/calculation_details.md).
 
 ### Prompt Telemetry
 
@@ -79,7 +79,7 @@ prompt_telemetry dashboard          # local HTML dashboard
 prompt_telemetry pr-summary         # AI usage on this branch, for a PR description
 ```
 
-All commands: [telemetry README](telemetry/README.md#commands).
+All commands: [telemetry README](modules/telemetry/README.md#commands).
 
 ## Turning features on and off
 
@@ -93,11 +93,11 @@ All commands: [telemetry README](telemetry/README.md#commands).
 | Telemetry: auto summaries | Off | `prompt_telemetry summary --auto md,json` | `prompt_telemetry summary --auto off` |
 | Telemetry: budgets | None | `prompt_telemetry budget set --daily 2M` | `prompt_telemetry budget clear` (or `--daily 0` for one limit) |
 
-Details: [router: turning it off](router/README.md#turning-it-off), [STE](router/README.md#ste-style-writing), [telemetry: turning recording off](telemetry/README.md#turning-recording-off).
+Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE](modules/router/README.md#ste-style-writing), [telemetry: turning recording off](modules/telemetry/README.md#turning-recording-off).
 
 ## Releases
 
-- One release for the suite, **"Prompt Suite <version>"**. Versioning is unified: the release and all packaged components use the version in [`VERSION`](VERSION). Feature-specific changelogs are in [`router/CHANGELOG.md`](router/CHANGELOG.md) and [`telemetry/CHANGELOG.md`](telemetry/CHANGELOG.md).
+- One release for the suite, **"Prompt Suite <version>"**. Versioning is unified: the release and all packaged components use the version in [`VERSION`](VERSION). Feature-specific changelogs are in [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md) and [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md).
 - Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag and all package versions match `VERSION`, and that every changelog has a section for that version; then it runs both features' tests and publishes a common ZIP containing their install packages, alongside individual assets. Pull requests that touch the release files, and manual runs, do a dry run that uploads the assets as a workflow artifact.
 
   ```sh
@@ -107,9 +107,27 @@ Details: [router: turning it off](router/README.md#turning-it-off), [STE](router
 
 ## Repository layout
 
-- CI is split by path: `router-validate.yml` and `telemetry-ci.yml` run only when their folder changes.
-- Each feature has its own README, tests, docs and changelog; package versions match `VERSION`.
-- History of both original repositories is preserved under `router/` and `telemetry/`. PR numbers in old commit messages refer to the original repositories.
+```text
+prompt_suite/
+├── modules/                # every module of the suite lives here, one folder each
+│   ├── router/             # Prompt Router (Claude Code / Copilot plugin)
+│   └── telemetry/          # Prompt Telemetry (Python package)
+├── .claude-plugin/         # Claude Code marketplace (points at modules/router)
+├── .github/workflows/      # per-module CI + one suite release
+├── VERSION, CHANGELOG.md   # suite version and release notes
+└── README.md
+```
+
+- **All modules live in `modules/<name>/`.** A new module gets its own folder there, with its own README, CHANGELOG, tests and docs. See [Adding a module](#adding-a-module).
+- CI is split by path: `router-validate.yml` runs on `modules/router/**`, `telemetry-ci.yml` on `modules/telemetry/**`.
+- Each module's package version matches `VERSION`.
+- History of both original repositories is preserved under `modules/router/` and `modules/telemetry/` (before the move they were at the repository root). PR numbers in old commit messages refer to the original repositories.
+
+## Adding a module
+
+1. Create `modules/<name>/` with a `README.md`, a `CHANGELOG.md` (a section per suite version) and its tests.
+2. Add a CI workflow scoped to it: `paths: ['modules/<name>/**', ...]` and `working-directory: modules/<name>`.
+3. If it ships in the release, add its build, version check and changelog section to [`release.yml`](.github/workflows/release.yml), and a row to the table at the top of this README.
 
 ## License
 

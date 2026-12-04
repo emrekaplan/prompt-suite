@@ -3,9 +3,9 @@ name: Validate router plugin
 on:
   push:
     branches: [main]
-    paths: ['router/**', '.claude-plugin/**', '.github/workflows/router-validate.yml']
+    paths: ['modules/router/**', '.claude-plugin/**', '.github/workflows/router-validate.yml']
   pull_request:
-    paths: ['router/**', '.claude-plugin/**', '.github/workflows/router-validate.yml']
+    paths: ['modules/router/**', '.claude-plugin/**', '.github/workflows/router-validate.yml']
 
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: router
+        working-directory: modules/router
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

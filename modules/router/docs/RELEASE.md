@@ -33,7 +33,7 @@ node --test tests/*.test.js
 ```
 
 ```bash
-claude plugin validate --strict ..   # marketplace lives at the suite root
+claude plugin validate --strict ../..   # marketplace lives at the suite root
 ```
 
 ```bash
