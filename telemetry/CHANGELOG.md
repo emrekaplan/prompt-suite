@@ -3,6 +3,12 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [Unreleased]
+
+### Added
+
+- `doctor` shows the SQLite version and warns below 3.25, the oldest the queries run on (UPSERT needs 3.24, window functions 3.25).
+
 ## [2.0.1] - 2026-12-04
 
 ### Fixed

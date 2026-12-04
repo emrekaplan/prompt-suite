@@ -16,7 +16,7 @@ Python 3.11+, stdlib only. Nothing listens on a port and nothing leaves the mach
 
 ## Install
 
-Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python; without it, see [No SQLite](#no-sqlite).
+Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt_telemetry doctor` checks it); without the module, see [No SQLite](#no-sqlite).
 
 1. Get the package, either:
    - **Release:** download `prompt_telemetry-<version>-py3-none-any.whl` from [Releases](https://github.com/emrekaplan/prompt_suite/releases), or

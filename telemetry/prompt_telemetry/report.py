@@ -236,7 +236,12 @@ def doctor(conn_factory):
             "then run `prompt_telemetry import jsonl`")
         print(f"WARN storage: JSONL fallback {records_path()} (Claude Code only){hint}")
         return
-    print("ok   storage: SQLite")
+    import sqlite3
+    new_enough = sqlite3.sqlite_version_info >= db.MIN_SQLITE
+    hint = "" if new_enough else (
+        f": needs {'.'.join(map(str, db.MIN_SQLITE))}+ (upserts, window functions); "
+        "use a newer Python, e.g. `uv python install 3.13`, then reinstall prompt_telemetry with it")
+    print(f"{ok(new_enough)} storage: SQLite {sqlite3.sqlite_version}{hint}")
     from .jsonl_store import records_path
     if os.path.exists(records_path()):
         print(f"WARN {records_path()} exists: move it into SQLite with `prompt_telemetry import jsonl`")
