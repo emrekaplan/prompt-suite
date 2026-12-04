@@ -114,7 +114,7 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 
 ## Upgrade and uninstall
 
-- **Upgrade:** install the new version over the old one (`uv tool install --force <wheel or folder>`, or `pip install --upgrade ...`). The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`). Upgrading from 1.x to 2.0 drops the price table and the money columns (`cost_usd` and related), which needs SQLite 3.35 or newer (Python 3.11+ normally ships it); token counts are kept.
+- **Upgrade:** install the new version over the old one (`uv tool install --force <wheel or folder>`, or `pip install --upgrade ...`). The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`). Upgrading from 1.x to 2.0 drops the price table and the money columns (`cost_usd` and related); token counts are kept. SQLite 3.35+ drops the columns in place; older SQLite rebuilds those tables instead.
 - **Uninstall:** remove the prompt_telemetry hook entries from `~/.claude/settings.json`, delete `~/.copilot/hooks/prompt_telemetry.json`, the `statusLine` entry and the OTel settings, then run `uv tool uninstall prompt_telemetry` (or `pip uninstall prompt_telemetry`). Your data stays in `~/.local/share/prompt_telemetry` (or `$PROMPT_TELEMETRY_HOME`) until you delete that folder.
 
 ## Commands
@@ -294,6 +294,7 @@ monthly_tokens = 40_000_000
 
 - Periods are local calendar periods: today, this week (from Monday) and this month.
 - Usage is total tokens (input + output + cache reads + cache writes) over every client. Copilot AI units do not count against a budget.
+- Repository limits count prompts whose session knows its folder: Claude Code, and Copilot CLI prompts joined to their hook. Copilot traces with no hook (for example VS Code Copilot Chat) have no repository, so they count toward overall limits only.
 - `*_usd` keys from before 2.0.0 are reported as a problem and ignored; set token limits instead.
 - Warnings start at 80%:
   - The status line shows the budget closest to its limit, for example `⚠ daily 2.3M/2.0M tok` or `weekly budget 85%`. Repository limits apply to the folder Claude Code runs in.

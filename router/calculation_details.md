@@ -36,7 +36,7 @@ Inputs the router knows:
   `k = 1` when STE is off (the prompt is passed unchanged). When STE is on, `k`
   is the router's estimate of the rewritten prompt's size.
 - `f`: effort factor of the final answer's effort: `low` 0.6, `medium` 1.0,
-  `high` 1.6. A trivial or direct eco answer uses the router's effort.
+  `high` 1.6, `xhigh` 2.2, `max` 3.0. A trivial or direct eco answer uses the router's effort.
 - `s`: STE reply factor: 0.85 when STE is on, else 1.
 
 ```text
@@ -77,6 +77,8 @@ Output saved, `saved_out = 100 × (1 − f × s)`:
 | low | 40 | 49 |
 | medium | 0 | 15 |
 | high | -60 | -36 |
+| xhigh | -120 | -87 |
+| max | -200 | -155 |
 
 Input saved, `saved_in = −100 × T × k`:
 
@@ -109,7 +111,7 @@ Input saved, `saved_in = −100 × T × k`:
 | # | Assumption | Confidence |
 |---|---|---|
 | A1 | At the same effort, tiers write about the same number of tokens for the same answer. Smaller models may be wordier or terser in practice | Medium |
-| A2 | Effort factors (`low` 0.6, `medium` 1.0, `high` 1.6) are **my estimates.** Anthropic documents that effort changes thinking depth and token spend but publishes no fixed ratios | Low |
+| A2 | Effort factors (`low` 0.6, `medium` 1.0, `high` 1.6, `xhigh` 2.2, `max` 3.0) are **my estimates.** Anthropic documents that effort changes thinking depth and token spend but publishes no fixed ratios | Low |
 | A3 | STE shortens replies by 15% (`s` = 0.85) | Low |
 | A4 | `k` for STE is the router's own estimate of the rewritten size, not a measured token count | Low |
 | A5 | Only the user's prompt and the reply are compared. Fixed context that both paths share (system prompt, CLAUDE.md, tool definitions, conversation history) is excluded. The router's own system prompt (about 1.5K tokens) and each tier's system prompt are **not** counted either, so real input on short prompts is higher than shown | Medium |

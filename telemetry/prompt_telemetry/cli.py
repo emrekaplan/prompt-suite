@@ -30,6 +30,15 @@ _NO_SQLITE = ("this Python has no sqlite3 module, so prompts are recorded to {pa
               "then run `prompt_telemetry import jsonl`.")
 
 
+def _free_name(path: str) -> str:
+    """`path`, or `path.1`, `path.2`, ... so an earlier archive is never overwritten."""
+    n, candidate = 0, path
+    while os.path.exists(candidate):
+        n += 1
+        candidate = f"{path}.{n}"
+    return candidate
+
+
 def _init(args):
     from . import db, settings
     recording = settings.mark_new_install()
@@ -263,11 +272,21 @@ def main(argv=None):
         if args.cmd == "import" and args.source == "jsonl":
             from . import jsonl_store
             src = args.file or jsonl_store.records_path()
-            n = jsonl_store.import_into(conn, src)
-            print(f"imported {n} prompts from {src}")
-            if not args.file and os.path.exists(src):  # keep a copy, but stop doctor asking again
-                os.replace(src, src + ".imported")
-                print(f"moved it to {src}.imported")
+            if args.file:
+                n = jsonl_store.import_into(conn, src)
+                print(f"imported {n} prompts from {src}")
+            else:  # hold the hooks' lock so no record lands between the read and the move
+                with jsonl_store._locked():
+                    n = jsonl_store.import_into(conn, src)
+                    print(f"imported {n} prompts from {src}")
+                    if os.path.exists(src):  # keep a copy, but stop doctor asking again
+                        dest = _free_name(src + ".imported")
+                        os.replace(src, dest)
+                        print(f"moved it to {dest}")
+                    still_open = len(jsonl_store._load_state()["open"])
+                if still_open:
+                    print(f"{still_open} prompt(s) were still open, so not imported; they reach "
+                          f"{src} when they finish: run this import again then")
         elif args.cmd == "import":
             from . import copilot
             n = copilot.import_all(conn, [args.file] if args.file else None, retention=True)

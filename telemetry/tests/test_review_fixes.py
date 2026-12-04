@@ -10,7 +10,16 @@ from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
 
-from prompt_telemetry import __version__, claude, cli, copilot, db, mcp_server, report
+from prompt_telemetry import (
+    __version__,
+    budget,
+    claude,
+    cli,
+    copilot,
+    db,
+    mcp_server,
+    report,
+)
 
 
 class HomeTestCase(unittest.TestCase):
@@ -99,6 +108,20 @@ class CopilotOpenTraceTests(HomeTestCase):
         with db.tx(self.conn):
             copilot._handle_batch(self.conn, [json.dumps(root)], copilot.CLI, {"unknown": 0, "bad": 0})
         self.assertEqual(st(), "done")
+
+
+    def test_join_gives_an_otel_only_session_the_hook_repo(self):
+        t = db.now_iso()
+        db.upsert_session(self.conn, "hook-s", copilot.CLI, t, "/w/repo-a", "repo-a", "feat/x")
+        db.upsert_session(self.conn, "conv-1", copilot.CLI, t)
+        for pid, sid in (("cph:1", "hook-s"), ("cp:" + "a" * 32, "conv-1")):
+            self.conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, input_tokens) "
+                              "VALUES (?, ?, ?, ?, 500)", (pid, sid, copilot.CLI, t))
+        with db.tx(self.conn):
+            copilot.join_pending(self.conn)
+        self.assertEqual(self.conn.execute("SELECT repo, git_branch, cwd FROM sessions WHERE session_id='conv-1'")
+                         .fetchone(), ("repo-a", "feat/x", "/w/repo-a"))
+        self.assertEqual(budget._used_sqlite(self.conn, "2000-01-01", "repo-a"), 500)
 
 
 class CopilotHookConfigTests(HomeTestCase):

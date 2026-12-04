@@ -107,7 +107,7 @@ class EdgeCaseTests(unittest.TestCase):
             "SELECT status, ended_at FROM prompts WHERE prompt_id='newer'"
         ).fetchone()
         self.assertEqual(row[0], "open")
-        self.assertIsNotNone(row[1])
+        self.assertIsNone(row[1])  # a subagent stop with no calls must not invent an end time
 
     def test_transcript_retry_waits_for_a_late_file(self):
         clock = iter((0.0, 0.0, 0.3))

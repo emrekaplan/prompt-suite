@@ -141,7 +141,8 @@ it when routing is off. Details: `calculation_details.md`.
 - `T` = tier calls: 0 for a trivial or direct eco answer, 1 when you delegated,
   2 if you escalated.
 - `k` = size of sent prompt ÷ size of original prompt; 1 if STE is off.
-- `f` by the effort of the final answer: low 0.6, medium 1, high 1.6.
+- `f` by the effort of the final answer: low 0.6, medium 1, high 1.6, xhigh 2.2,
+  max 3.
   `s` = 0.85 if STE is on, else 1.
 - `in = −100 × T × k`: you read the prompt once, as the baseline does, and each
   tier call reads it again.
