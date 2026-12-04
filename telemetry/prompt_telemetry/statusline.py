@@ -90,7 +90,7 @@ def run(stdin=None, stdout=None):
     cwd = cwd if isinstance(cwd, str) else None
     try:
         from . import settings
-        from .db import db_path
+        from .db import db_path, sqlite_uri
         path = db_path()
         if not settings.enabled():
             out = "PT off"
@@ -98,7 +98,7 @@ def run(stdin=None, stdout=None):
             out = jsonl_line(sid if isinstance(sid, str) else None) + _budget_part(None, cwd)
         elif os.path.exists(path):
             import sqlite3
-            conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=0.5)
+            conn = sqlite3.connect(sqlite_uri(path), uri=True, timeout=0.5)
             try:
                 out = line(conn, sid if isinstance(sid, str) else None) + _budget_part(conn, cwd)
             finally:

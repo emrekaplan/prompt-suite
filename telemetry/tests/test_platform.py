@@ -1,0 +1,79 @@
+"""Cross-platform behavior: data folder, SQLite URIs, stdio encoding and doctor on Windows."""
+import io
+import os
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from prompt_telemetry import cli, db, report
+
+
+class DataFolderTests(unittest.TestCase):
+    def test_env_wins_everywhere(self):
+        with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": "/x/y"}):
+            self.assertEqual(db.home(), "/x/y")
+
+    def test_windows_uses_local_app_data(self):
+        env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_HOME"}
+        env["LOCALAPPDATA"] = os.path.join("C:", "Users", "me", "AppData", "Local")
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", True):
+            self.assertEqual(db.home(), os.path.join(env["LOCALAPPDATA"], "prompt_telemetry"))
+            del os.environ["LOCALAPPDATA"]  # falls back to the profile's AppData\Local
+            self.assertTrue(db.home().endswith("prompt_telemetry"))
+
+    def test_posix_uses_xdg_style_folder(self):
+        env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_HOME"}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", False):
+            self.assertEqual(db.home(), os.path.expanduser("~/.local/share/prompt_telemetry"))
+
+
+class SqliteUriTests(unittest.TestCase):
+    def test_uri_opens_read_only_even_with_spaces_and_relative_paths(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "with space" / "t.db"
+            path.parent.mkdir()
+            sqlite3.connect(path).close()
+            uri = db.sqlite_uri(str(path))
+            self.assertTrue(uri.startswith("file:") and uri.endswith("?mode=ro"))
+            conn = sqlite3.connect(uri, uri=True)
+            try:
+                with self.assertRaises(sqlite3.OperationalError):
+                    conn.execute("CREATE TABLE t (x)")
+            finally:
+                conn.close()
+            cwd = os.getcwd()
+            try:
+                os.chdir(path.parent)
+                self.assertEqual(db.sqlite_uri("t.db"), uri)
+            finally:
+                os.chdir(cwd)
+
+
+class StdioTests(unittest.TestCase):
+    def test_utf8_stdio_reconfigures_non_utf8_streams(self):
+        streams = [io.TextIOWrapper(io.BytesIO(), encoding="cp1252") for _ in range(3)]
+        utf8 = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with mock.patch.multiple("sys", stdin=streams[0], stdout=streams[1], stderr=utf8):
+            cli.utf8_stdio()
+        self.assertEqual([s.encoding for s in streams[:2]], ["utf-8", "utf-8"])
+        streams[1].write("⚠ ↳ ·")  # characters cp1252 cannot encode
+        self.assertEqual(utf8.encoding, "utf-8")
+
+
+class DoctorWindowsTests(unittest.TestCase):
+    def test_doctor_reports_acls_instead_of_modes(self):
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": d}), \
+                mock.patch.object(db, "WINDOWS", True):
+            db.connect().close()
+            out = io.StringIO()
+            with mock.patch("sys.stdout", out):
+                report.doctor(db.connect)
+        self.assertIn("Windows ACLs keep them private", out.getvalue())
+        self.assertNotIn(" mode ", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

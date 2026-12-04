@@ -16,8 +16,12 @@ from .redact import preview, sha256
 
 try:
     import fcntl
-except ImportError:  # pragma: no cover - Windows: hooks rarely overlap, so run without a lock
+except ImportError:  # pragma: no cover - Windows
     fcntl = None  # type: ignore[assignment]
+try:
+    import msvcrt
+except ImportError:  # Linux and macOS
+    msvcrt = None  # type: ignore[assignment]
 
 PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_at", "ended_at", "latency_ms",
                "model", "llm_call_count", "tool_call_count", "input_tokens", "output_tokens",
@@ -42,8 +46,19 @@ def _locked():
     try:
         if fcntl:
             fcntl.flock(fd, fcntl.LOCK_EX)
+        elif msvcrt:  # pragma: no cover - Windows: lock the first byte; LK_LOCK gives up after ~10 s
+            while True:
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:
+                    continue
         yield
     finally:
+        if msvcrt and not fcntl:  # pragma: no cover - Windows wants an explicit unlock
+            with contextlib.suppress(OSError):
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
         os.close(fd)  # closing releases the lock
 
 

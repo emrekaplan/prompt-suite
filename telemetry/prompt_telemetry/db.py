@@ -6,6 +6,7 @@ import os
 import re
 import time
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 sqlite3: Any
@@ -125,8 +126,19 @@ READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
 
 
+WINDOWS = os.name == "nt"
+
+
 def home() -> str:
-    return os.environ.get("PROMPT_TELEMETRY_HOME") or os.path.expanduser("~/.local/share/prompt_telemetry")
+    """Data directory: $PROMPT_TELEMETRY_HOME, else %LOCALAPPDATA%\\prompt_telemetry on Windows,
+    else ~/.local/share/prompt_telemetry (Linux and macOS)."""
+    env = os.environ.get("PROMPT_TELEMETRY_HOME")
+    if env:
+        return env
+    if WINDOWS:
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
+        return os.path.join(base, "prompt_telemetry")
+    return os.path.expanduser("~/.local/share/prompt_telemetry")
 
 
 def db_path() -> str:
@@ -147,9 +159,19 @@ def ensure_dirs():
         os.chmod(d, 0o700)
 
 
+# Binary on Windows so the C runtime never turns "\n" into "\r\n" under our byte offsets.
+_OPEN_FLAGS = getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_BINARY", 0)
+
+
 def private_open(path: str, flags: int, mode: int = 0o600) -> int:
-    """os.open that creates the file owner-only from the start, whatever the process umask."""
-    return os.open(path, flags | os.O_CLOEXEC if hasattr(os, "O_CLOEXEC") else flags, mode)
+    """os.open that creates the file owner-only from the start, whatever the process umask.
+    (On Windows the mode only sets read-only or not; the per-user profile folder's ACLs keep it private.)"""
+    return os.open(path, flags | _OPEN_FLAGS, mode)
+
+
+def sqlite_uri(path: str, mode: str = "ro") -> str:
+    """A SQLite URI that works for Windows paths (drive letters, backslashes) too."""
+    return f"{Path(os.path.abspath(path)).as_uri()}?mode={mode}"
 
 
 def log_error(msg: str):
@@ -307,7 +329,7 @@ def connect_readonly():
         raise FileNotFoundError(path)
     conn = connect()  # make sure the schema and views are current
     conn.close()
-    ro = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5, isolation_level=None)
+    ro = sqlite3.connect(sqlite_uri(path), uri=True, timeout=5, isolation_level=None)
     ro.execute("PRAGMA query_only=ON")
     allowed = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
     ro.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in allowed else sqlite3.SQLITE_DENY)

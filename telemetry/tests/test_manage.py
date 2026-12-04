@@ -13,6 +13,8 @@ import recording_on  # noqa: F401  (recording on for hook tests)
 
 from prompt_telemetry import cli, db, manage, statusline
 
+POSIX = os.name != "nt"
+
 
 class DataCase(unittest.TestCase):
     def setUp(self):
@@ -107,7 +109,8 @@ class ExportTests(DataCase):
         self.assertIn("exported 2 rows", err)
         data = json.loads(path.read_text())
         self.assertEqual({d["call_key"] for d in data}, {"k1", "k2"})
-        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
 
     def test_bad_arguments(self):
         with self.assertRaises(ValueError):

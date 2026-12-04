@@ -30,7 +30,7 @@ python -m unittest discover -s tests
 Feature ideas:
 
 - Quick wins: done in 1.4.0 (see Done). `stats --by tool` became the `tools` command; `prices update` (download) was dropped because the tool makes no network requests, and 2.0.0 removed prices altogether.
-- Medium: budget caps done in 1.6.0 (they warn; a blocking `UserPromptSubmit` hook is possible but would need a synchronous hook). Dashboard time-series, cache-hit ratio, cost per tool and the `StopFailure` hook are done in 1.7.0. Remaining: Windows support (`chmod`, `PATH`).
+- Medium: budget caps done in 1.6.0 (they warn; a blocking `UserPromptSubmit` hook is possible but would need a synchronous hook). Dashboard time-series, cache-hit ratio, cost per tool and the `StopFailure` hook are done in 1.7.0. Windows and macOS support: done in 2.2.0 (CI on all three).
 
 New feature ideas (brainstormed 2026-12-01; none verified against the available data yet; check that each needed signal exists in Claude transcripts / Copilot OTel exports before starting):
 

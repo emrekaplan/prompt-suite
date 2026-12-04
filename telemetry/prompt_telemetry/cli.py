@@ -143,8 +143,21 @@ def _factor(value):
     return value
 
 
+def utf8_stdio():
+    """Windows pipes default to the ANSI code page: hook payloads, the status line and MCP use UTF-8."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure and (getattr(stream, "encoding", "") or "").lower().replace("-", "") != "utf8":
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):  # pragma: no cover - stream already in use
+                pass
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if os.name == "nt":  # pragma: no cover - exercised on the Windows CI runner
+        utf8_stdio()
     if argv and argv[0] == "mcp":
         from . import settings
         if settings.store() == "jsonl":

@@ -26,7 +26,7 @@ Optional, to stop the permission prompt on strategy files: add `"Read(~/.claude/
 
 ### Prompt Telemetry
 
-Needs Python 3.11+ (with SQLite 3.25+, which any current Python has).
+Needs Python 3.11+ (with SQLite 3.25+, which any current Python has). Runs on Linux, macOS and Windows.
 
 ```sh
 uv tool install ./prompt_telemetry-<version>-py3-none-any.whl   # release wheel

@@ -3,9 +3,24 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
 
+## [2.2.0] - 2026-12-04
+
+Ships in Prompt Suite 1.0.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 below and `telemetry/CHANGELOG.md`).
+
+### Added
+
+- **Windows and macOS support**, tested in CI on Linux, macOS and Windows.
+  - Windows data folder: `%LOCALAPPDATA%\prompt_telemetry` (`PROMPT_TELEMETRY_HOME` still overrides it).
+  - The JSONL store locks with `msvcrt` on Windows (it ran unlocked before).
+  - Files open in binary mode, so Windows never rewrites line endings under the stored byte offsets.
+  - Hooks, the status line and MCP read and write UTF-8 on Windows pipes, which default to the ANSI code page.
+  - Read-only SQLite connections use a proper `file:` URI, which works with drive letters and spaces.
+  - `doctor` reports that Windows ACLs protect the data folder, instead of POSIX modes it can't apply there.
+- README: platform table (data folder, file privacy, `PATH`) and Windows commands for the Copilot OTel export.
+
 ## [2.1.0] - 2026-12-04
 
-Ships in Prompt Suite 1.0.0, the first release since 1.6.0: it also contains 1.7.0 through 2.0.1 (see `telemetry/CHANGELOG.md`). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
+First release since 1.6.0 (shipped in Prompt Suite 1.0.0 as 2.2.0); it also contains 1.7.0 through 2.0.1 (see `telemetry/CHANGELOG.md`). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
 
 ### Added
 
