@@ -39,7 +39,7 @@ SQLite version by Python source (typical versions; `prompt_telemetry doctor` pri
 - No `sqlite3` module at all (some pyenv builds): see [No SQLite](#no-sqlite).
 
 1. Get the package, either:
-   - **Release:** download `prompt_telemetry-<version>-py3-none-any.whl` from [Releases](https://github.com/emrekaplan/prompt_suite/releases), or
+   - **Release:** download `prompt_telemetry-<version>-py3-none-any.whl` from the [Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest), or
    - **Source:** `git clone https://github.com/emrekaplan/prompt_suite.git` and use its `telemetry/` folder.
 2. Install it as a command-line tool, with [uv](https://docs.astral.sh/uv/) (recommended) or pip:
 

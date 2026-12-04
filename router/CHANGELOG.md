@@ -5,7 +5,7 @@ All notable changes to this plugin are listed here. Versions follow
 
 ## [1.5.1] - 2026-12-04
 
-First tagged router release: it includes 1.5.0 below.
+Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (see `router/CHANGELOG.md`).
 
 ### Docs
 
@@ -13,6 +13,9 @@ First tagged router release: it includes 1.5.0 below.
   tokens per tier; telemetry 2.0.0 no longer computes cost.
 - The savings estimate defines effort factors for `xhigh` (2.2) and `max` (3.0),
   the other efforts `tiers.json` accepts. Like the others, they are estimates.
+- Install steps use `/plugin marketplace add` then `/plugin install
+  prompt-router@prompt-suite`, and release downloads point to the Prompt Suite
+  release.
 
 ### Fixed
 

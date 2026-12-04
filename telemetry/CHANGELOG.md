@@ -1,11 +1,11 @@
 # Changelog
 
 All notable changes to Prompt Telemetry are listed here. Versions follow
-[Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
+[Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
 
 ## [2.1.0] - 2026-12-04
 
-First tagged release since 1.6.0: it includes 1.7.0 through 2.0.1 below. **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
+Ships in Prompt Suite 1.0.0, the first release since 1.6.0: it also contains 1.7.0 through 2.0.1 (see `telemetry/CHANGELOG.md`). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
 
 ### Added
 

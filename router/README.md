@@ -99,7 +99,8 @@ Models and default efforts come from [`tiers.json`](tiers.json):
 In Claude Code 2.1.275 or later:
 
 ```text
-/plugin install prompt-router --marketplace emrekaplan/prompt_suite
+/plugin marketplace add emrekaplan/prompt_suite
+/plugin install prompt-router@prompt-suite
 ```
 
 From a local checkout:
@@ -108,7 +109,8 @@ From a local checkout:
 claude --plugin-dir /path/to/prompt_suite/router
 ```
 
-For a release download, use the `prompt-router-claude-<version>.zip` asset.
+For a release download, use the `prompt-router-claude-<version>.zip` asset of
+the [Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest).
 Extract it, then point `--plugin-dir` at its extracted directory.
 
 With `--plugin-dir`, the `strategy` setting can't be configured, so the router
@@ -240,7 +242,8 @@ copilot plugin install emrekaplan/prompt_suite:router
 copilot --plugin-dir /path/to/prompt_suite/router
 ```
 
-For a release download, use the `prompt-router-copilot-<version>.zip` asset.
+For a release download, use the `prompt-router-copilot-<version>.zip` asset of
+the [Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest).
 Extract it, then point `--plugin-dir` at its extracted directory.
 
 In VS Code, install it as an agent plugin from the same repository.
@@ -274,9 +277,9 @@ CI runs the same check on every push and pull request.
 
 Routing evals (100 labeled prompts, run with `claude plugin eval`) live in
 `evals/`; see `evals/README.md` for the command, metrics and gates. Release
-steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. Pushing a `router-v*` tag
-runs the `Release router` workflow. It publishes a GitHub Release with a zip and
-tar.gz of the runtime files only (no tests, evals or docs).
+steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. The router ships in
+the Prompt Suite release (a `v*` tag, see the [suite README](../README.md)): a zip
+and tar.gz per host with the runtime files only (no tests, evals or docs).
 
 ## License
 

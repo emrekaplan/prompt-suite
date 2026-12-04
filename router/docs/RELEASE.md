@@ -55,17 +55,19 @@ claude plugin validate --strict .claude-plugin/plugin.json
 - [ ] `CHANGELOG.md` has a section for the new version with today's date.
 - [ ] Bump `version` in both manifests (semantic versioning).
 - [ ] README and `docs/PLAN.md` describe the shipped behavior.
-- [ ] Merge to `main`, then tag `router-v<version>` on the merge commit.
+- [ ] Merge to `main`, then release the suite: bump the root `VERSION`, add a
+      root `CHANGELOG.md` section, merge, and tag `v<suite-version>`.
 
-Pushing the tag runs the `Release router` workflow. It publishes a GitHub Release
-titled "Prompt Suite · Router <version>" with separate `.zip` and
-`.tar.gz` archives for Claude Code and GitHub Copilot. Each archive contains
+The tag runs the `Release Prompt Suite` workflow. It publishes one GitHub
+Release, "Prompt Suite <version>", with the telemetry package and separate `.zip` and
+`.tar.gz` router archives for Claude Code and GitHub Copilot. Each archive contains
 only that host's install files, shared `skills/` and `strategies/`, and
 `calculation_details.md` (which the router references). Claude archives include
 `.claude-plugin/plugin.json`, `agents/` and `settings.json` (which makes the
 router the default agent); Copilot archives include
 `plugin.json` and `com.github.copilot/`. Neither includes tests, evals, docs or
-`.10x/`. The workflow fails if the tag does not match the manifest versions.
+`.10x/`. The workflow fails if the two manifests disagree or `CHANGELOG.md` has no
+section for the manifest version.
 
 Extract the matching archive and install its directory:
 

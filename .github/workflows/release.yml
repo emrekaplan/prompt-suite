@@ -1,0 +1,121 @@
+name: Release Prompt Suite
+
+# One release for the whole suite: push a `v<version>` tag matching VERSION.
+# Pull requests that touch the release files, and manual runs, do a dry run:
+# same checks and assets, uploaded as a workflow artifact instead of published.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['VERSION', 'CHANGELOG.md', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Read versions and check them against the tag and changelogs
+        id: v
+        run: |
+          suite=$(tr -d '[:space:]' < VERSION)
+          router=$(jq -r .version router/.claude-plugin/plugin.json)
+          telemetry=$(cd telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
+          fail() { echo "::error::$1"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "v$suite" ] || fail "tag $GITHUB_REF_NAME differs from VERSION ($suite)"
+          fi
+          [ "$(jq -r .version router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
+          grep -q "^## \[$suite\]" CHANGELOG.md || fail "CHANGELOG.md has no section for $suite"
+          grep -q "^## \[$router\]" router/CHANGELOG.md || fail "router/CHANGELOG.md has no section for $router"
+          grep -q "^## \[$telemetry\]" telemetry/CHANGELOG.md || fail "telemetry/CHANGELOG.md has no section for $telemetry"
+          echo "suite=$suite" >> "$GITHUB_OUTPUT"
+          echo "router=$router" >> "$GITHUB_OUTPUT"
+          echo "telemetry=$telemetry" >> "$GITHUB_OUTPUT"
+
+      - name: Test router
+        working-directory: router
+        run: |
+          node --test tests/*.test.js
+          node scripts/sync-tiers.js --check
+
+      - name: Test telemetry (coverage gate)
+        working-directory: telemetry
+        run: python tests/check_coverage.py
+
+      - name: Build telemetry sdist and wheel
+        working-directory: telemetry
+        run: |
+          pip install build==1.6.1
+          python -m build --outdir ../dist
+
+      - name: Build router archives (one per host)
+        working-directory: router
+        env:
+          VERSION: ${{ steps.v.outputs.router }}
+        run: |
+          claude="prompt-router-claude-${VERSION}"
+          mkdir -p "$claude/.claude-plugin"
+          cp .claude-plugin/plugin.json "$claude/.claude-plugin/"
+          cp -r agents skills strategies "$claude/"
+          cp calculation_details.md settings.json "$claude/"  # settings.json makes the router the default agent
+          zip -rq "../dist/$claude.zip" "$claude"
+          tar -czf "../dist/$claude.tar.gz" "$claude"
+
+          copilot="prompt-router-copilot-${VERSION}"
+          mkdir "$copilot"
+          cp plugin.json calculation_details.md "$copilot/"
+          cp -r com.github.copilot skills strategies "$copilot/"
+          zip -rq "../dist/$copilot.zip" "$copilot"
+          tar -czf "../dist/$copilot.tar.gz" "$copilot"
+
+      - name: Write release notes
+        env:
+          SUITE: ${{ steps.v.outputs.suite }}
+          ROUTER: ${{ steps.v.outputs.router }}
+          TELEMETRY: ${{ steps.v.outputs.telemetry }}
+        run: |
+          section() { awk -v v="$2" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' "$1"; }
+          {
+            section CHANGELOG.md "$SUITE"
+            echo
+            echo "| Component | Version | Assets |"
+            echo "|---|---|---|"
+            echo "| Prompt Router | $ROUTER | \`prompt-router-claude-$ROUTER\`, \`prompt-router-copilot-$ROUTER\` (.zip / .tar.gz) |"
+            echo "| Prompt Telemetry | $TELEMETRY | \`prompt_telemetry-$TELEMETRY\` wheel and sdist |"
+            echo
+            echo "## Prompt Router $ROUTER"
+            section router/CHANGELOG.md "$ROUTER"
+            echo "## Prompt Telemetry $TELEMETRY"
+            section telemetry/CHANGELOG.md "$TELEMETRY"
+          } > notes.md
+          cat notes.md
+          ls -l dist
+
+      - name: Keep the assets (manual runs)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prompt-suite-${{ steps.v.outputs.suite }}
+          path: |
+            dist/
+            notes.md
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Prompt Suite ${{ steps.v.outputs.suite }}" --notes-file notes.md
