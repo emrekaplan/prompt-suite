@@ -25,7 +25,7 @@ number. A different baseline changes every figure (see §8).
 ## 2. Reference values
 
 Anthropic first-party API prices, USD per 1M tokens (Claude model pricing
-table, cached 2026-10-06; check
+table, checked 2026-12-04; check
 <https://platform.claude.com/docs/en/about-claude/pricing> for current rates).
 
 | Model | Input | Output | Price ratio `r` vs baseline |
