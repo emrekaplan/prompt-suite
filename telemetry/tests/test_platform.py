@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_telemetry import cli, db, report
+from prompt_telemetry import cli, copilot, db, report
 
 
 class DataFolderTests(unittest.TestCase):
@@ -46,9 +46,20 @@ class SqliteUriTests(unittest.TestCase):
             cwd = os.getcwd()
             try:
                 os.chdir(path.parent)
-                self.assertEqual(db.sqlite_uri("t.db"), uri)
+                self.assertEqual(db.sqlite_uri("t.db"), db.sqlite_uri(os.path.join(os.getcwd(), "t.db")))
             finally:
                 os.chdir(cwd)
+
+
+class OtelFilesTests(unittest.TestCase):
+    def test_same_file_spelled_two_ways_is_listed_once(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": d}):
+            db.ensure_dirs()
+            f = os.path.join(db.otel_dir(), "copilot-cli.jsonl")
+            Path(f).write_text("{}\n")
+            other = db.otel_dir() + os.sep + "." + os.sep + "copilot-cli.jsonl"  # like `otel/` + name on Windows
+            with mock.patch.dict(os.environ, {"COPILOT_OTEL_FILE_EXPORTER_PATH": other}):
+                self.assertEqual(copilot.default_files(), [other])
 
 
 class StdioTests(unittest.TestCase):

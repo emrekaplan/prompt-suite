@@ -469,6 +469,7 @@ class DefaultOffTests(DataCase):
         self.addCleanup(patcher.stop)
 
     def test_new_install_is_off_until_turned_on(self):
+        self.conn.close()  # Windows can't delete a file that is still open
         os.remove(db.db_path())
         self.assertFalse(settings.enabled())
         rc, out, _ = self.cli(["init"])
@@ -482,6 +483,7 @@ class DefaultOffTests(DataCase):
         self.assertNotIn("Recording is off", self.cli(["init"])[1])
 
     def test_on_without_init_skips_earlier_history(self):
+        self.conn.close()
         os.remove(db.db_path())
         self.assertTrue(settings.set_enabled(True))
         self.assertEqual(settings.off_periods()[0][0], settings.EPOCH)

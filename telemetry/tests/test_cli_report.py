@@ -33,6 +33,7 @@ class CliReportTests(unittest.TestCase):
         self.addCleanup(self.mp.stop)
         self.mp.setenv("PROMPT_TELEMETRY_HOME", str(self.tmp_path / "home"))
         self.mp.setenv("HOME", str(self.tmp_path / "userhome"))
+        self.mp.setenv("USERPROFILE", str(self.tmp_path / "userhome"))  # what expanduser reads on Windows
         os.environ.pop("COPILOT_OTEL_FILE_EXPORTER_PATH", None)
 
     def seed_claude_prompt(self):
@@ -100,7 +101,7 @@ class CliReportTests(unittest.TestCase):
         rc, out = run_cli(["dashboard", "--days", "1", "--output", str(output)])
 
         self.assertEqual(rc, 0)
-        self.assertIn(str(output), out)
+        self.assertIn(str(output.resolve()), out)
         if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
             self.assertEqual(output.stat().st_mode & 0o077, 0)
         html = output.read_text()
