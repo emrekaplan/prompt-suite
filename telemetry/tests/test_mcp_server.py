@@ -17,8 +17,8 @@ class McpServerTests(unittest.TestCase):
         db.upsert_session(self.conn, "s1", "claude-code")
         self.conn.execute(
             """INSERT INTO prompts
-               (prompt_id, session_id, client, started_at, cost_basis)
-               VALUES ('p1','s1','claude-code',?,'api')""",
+               (prompt_id, session_id, client, started_at)
+               VALUES ('p1','s1','claude-code',?)""",
             (db.now_iso(),),
         )
 
@@ -35,7 +35,7 @@ class McpServerTests(unittest.TestCase):
         invalid = (
             ("turn_summary", {"limit": 999}),
             ("turn_summary", {"include_preview": "false"}),
-            ("daily_spend", {"days": 1.5}),
+            ("daily_usage", {"days": 1.5}),
             ("waste_report", {"days": 0}),
             ("record_feedback", {"prompt_id": "p1", "score": 3.9}),
             ("record_feedback", {"prompt_id": "p1", "score": True}),

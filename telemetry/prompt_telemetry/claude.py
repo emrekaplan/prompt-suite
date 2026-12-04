@@ -289,8 +289,8 @@ def _on_prompt(conn, p, sid):
                      "AND status='open' AND prompt_id<>?", (sid, CLIENT, pid))
         conn.execute(
             """INSERT INTO prompts (prompt_id, session_id, client, prompt_preview, prompt_sha256,
-                                    started_at, status, cost_basis)
-               VALUES (?,?,?,?,?,?,'open','api_list')
+                                    started_at, status)
+               VALUES (?,?,?,?,?,?,'open')
                ON CONFLICT(prompt_id) DO UPDATE SET
                  prompt_preview=excluded.prompt_preview, prompt_sha256=excluded.prompt_sha256""",
             (pid, sid, CLIENT, preview(text, db.capture_mode()), sha256(text), now))

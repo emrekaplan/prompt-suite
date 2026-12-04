@@ -134,8 +134,8 @@ def _ensure_trace(conn, trace, client, conv, ts_iso):
     sid = conv or f"cp-trace:{trace}"
     db.upsert_session(conn, sid, client, ts_iso)
     conn.execute(
-        """INSERT INTO prompts (prompt_id, session_id, client, trace_id, started_at, status, cost_basis)
-           VALUES (?,?,?,?,?,'open','copilot_aiu') ON CONFLICT(prompt_id) DO NOTHING""",
+        """INSERT INTO prompts (prompt_id, session_id, client, trace_id, started_at, status)
+           VALUES (?,?,?,?,?,'open') ON CONFLICT(prompt_id) DO NOTHING""",
         (pid, sid, client, trace, ts_iso))
     if conv:
         conn.execute("UPDATE prompts SET session_id=? WHERE prompt_id=? AND session_id<>?", (conv, pid, conv))
@@ -363,8 +363,8 @@ def handle_hook(payload: dict, event: str | None = None):
                 db.upsert_session(conn, sid, CLI, ts, cwd, repo, branch)
                 conn.execute(
                     """INSERT INTO prompts (prompt_id, session_id, client, prompt_preview, prompt_sha256,
-                                            started_at, status, cost_basis)
-                       VALUES (?,?,?,?,?,?,'open','copilot_aiu') ON CONFLICT(prompt_id) DO NOTHING""",
+                                            started_at, status)
+                       VALUES (?,?,?,?,?,?,'open') ON CONFLICT(prompt_id) DO NOTHING""",
                     (f"cph:{sid}:{raw_ts if raw_ts is not None else ts}", sid, CLI,
                      preview(text, db.capture_mode()), sha256(text), ts))
         elif ev == "sessionEnd":

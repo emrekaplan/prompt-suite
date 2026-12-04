@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import db, insights
+from .budget import tokens
 
 
 def _percentile(values, percentile):
@@ -19,18 +20,14 @@ def _percentile(values, percentile):
 def _groups(conn, since, expression, join=""):
     return conn.execute(
         f"""SELECT {expression} AS label, COUNT(*) AS prompts,
-                   COALESCE(SUM(p.cost_usd),0.0) AS cost_usd,
+                   SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens) AS tokens,
                    COALESCE(SUM(p.ai_units),0.0) AS ai_units,
-                   SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens) AS tokens
+                   SUM(p.output_tokens) AS output_tokens
             FROM prompts p {join}
             WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'
             GROUP BY label ORDER BY label""",
         (since,),
     ).fetchall()
-
-
-def _money(value):
-    return f"${value:.4f}" if value else "$0.0000"
 
 
 def _number(value):
@@ -41,7 +38,7 @@ def _duration(value):
     return "-" if value is None else f"{value / 1000:.1f}s"
 
 
-def _bars(rows, value_index, money=False):
+def _bars(rows, value_index, with_aiu=False):
     if not rows:
         return '<p class="empty">No telemetry in this period.</p>'
     values = [float(row[value_index] or 0) for row in rows]
@@ -49,8 +46,8 @@ def _bars(rows, value_index, money=False):
     items = []
     for row, value in zip(rows, values):
         label = html.escape(str(row[0] or "(unknown)"))
-        display = _money(value) if money else _number(value)
-        if money and float(row[3] or 0):
+        display = tokens(value) if with_aiu else _number(value)
+        if with_aiu and float(row[3] or 0):
             display += f" / {float(row[3]):.2f} AIU"
         width = 100 * value / largest
         items.append(
@@ -114,9 +111,8 @@ def _table(headers, rows):
 def _render(conn, days, generated_at):
     since = db.local_day_start(days)
     summary = conn.execute(
-        """SELECT COUNT(*), COALESCE(SUM(p.cost_usd),0.0), COALESCE(SUM(p.ai_units),0.0),
-                  SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens),
-                  SUM(p.cost_incomplete)
+        """SELECT COUNT(*), COALESCE(SUM(p.output_tokens),0), COALESCE(SUM(p.ai_units),0.0),
+                  SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens)
            FROM prompts p WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'""",
         (since,),
     ).fetchone()
@@ -139,33 +135,35 @@ def _render(conn, days, generated_at):
                   SUM(input_tokens + cache_read_tokens + cache_write_tokens)
            FROM prompts WHERE started_at>=? AND prompt_id NOT LIKE 'cph:%' GROUP BY 1""", (since,))}
     by_day = {row[0]: row for row in daily}
-    spend_points = [(d, float(by_day[d][2]) if d in by_day else 0.0) for d in _days(days)]
+    token_points = [(d, float(by_day[d][2] or 0) if d in by_day else 0.0) for d in _days(days)]
     hit_points = [(d, 100 * cache[d][0] / cache[d][1] if d in cache and cache[d][1] else 0.0) for d in _days(days)]
     read_total = sum(v[0] or 0 for v in cache.values())
     input_total = sum(v[1] or 0 for v in cache.values())
     hit_ratio = f"{100 * read_total / input_total:.0f}%" if input_total else "-"
     failed_turns = conn.execute(
-        """SELECT COALESCE(error_type, '(no type)'), COUNT(*), COALESCE(SUM(cost_usd), 0) FROM prompts
+        """SELECT COALESCE(error_type, '(no type)'), COUNT(*),
+                  COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) FROM prompts
            WHERE started_at>=? AND prompt_id NOT LIKE 'cph:%' AND status='error' GROUP BY 1 ORDER BY 2 DESC""",
         (since,)).fetchall()
-    tool_cost = conn.execute(
+    tool_tokens = conn.execute(
         """SELECT COALESCE(t.name, '(unnamed)'), COUNT(*), COUNT(*) FILTER (WHERE t.status='error'),
                   COUNT(*) FILTER (WHERE t.status IN ('ok','error')), COUNT(DISTINCT t.prompt_id),
-                  (SELECT COALESCE(SUM(p2.cost_usd), 0) FROM prompts p2 WHERE p2.prompt_id IN
+                  (SELECT COALESCE(SUM(p2.input_tokens + p2.output_tokens + p2.cache_read_tokens +
+                                       p2.cache_write_tokens), 0) FROM prompts p2 WHERE p2.prompt_id IN
                      (SELECT t2.prompt_id FROM tool_calls t2 WHERE COALESCE(t2.name, '(unnamed)') =
                       COALESCE(t.name, '(unnamed)')) AND p2.started_at>=?)
            FROM tool_calls t JOIN prompts p ON p.prompt_id=t.prompt_id
            WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'
            GROUP BY 1 ORDER BY 6 DESC, 2 DESC LIMIT 15""", (since, since)).fetchall()
     tool_rows = [[name, _number(calls), _number(fails), f"{100 * fails / known:.1f}%" if known else "-",
-                  _number(prompts), _money(spend)] for name, calls, fails, known, prompts, spend in tool_cost]
+                  _number(prompts), tokens(used)] for name, calls, fails, known, prompts, used in tool_tokens]
     waste = insights.find_waste(conn, days=days, limit=5)
     waste_rows = [[w["started_at"][:19], w["repo"], ", ".join(w["signals"]), _number(w["rebuilt_tokens"]),
-                   _money(w["est_waste_usd"]), _money(w["cost_usd"])] for w in waste["findings"]]
+                   _number(w["rebuilt_while_cache_live_tokens"]), _number(w["total_tokens"])] for w in waste["findings"]]
     anomalies = insights.find_anomalies(conn, days=days)
     alert_rows = [[a["started_at"][:19], a["client"], a["repo"], a["metric"], a["value"], a["baseline_p95"],
                    "-" if a["ratio"] is None else f"{a['ratio']}x"] for a in anomalies["alerts"][:10]]
-    failed_rows = [[kind, _number(n), _money(cost)] for kind, n, cost in failed_turns]
+    failed_rows = [[kind, _number(n), tokens(used)] for kind, n, used in failed_turns]
     repos = _groups(
         conn, since, "COALESCE(s.repo,'(unknown)')",
         "LEFT JOIN sessions s ON s.session_id=p.session_id",
@@ -173,7 +171,8 @@ def _render(conn, days, generated_at):
     models = _groups(conn, since, "COALESCE(p.model,'(none)')")
     recent = conn.execute(
         """SELECT substr(p.started_at,1,19), p.client, p.status, COALESCE(p.model,'(none)'),
-                  p.latency_ms, p.tool_call_count, p.cost_usd, p.ai_units
+                  p.latency_ms, p.tool_call_count,
+                  p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens, p.ai_units
            FROM prompts p
            WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'
            ORDER BY p.started_at DESC LIMIT 20""",
@@ -181,19 +180,19 @@ def _render(conn, days, generated_at):
     ).fetchall()
     recent_rows = [
         [row[0], row[1], row[2], row[3], _duration(row[4]), _number(row[5]),
-         _money(row[6]), "-" if row[7] is None else f"{row[7]:.2f}"]
+         _number(row[6]), "-" if row[7] is None else f"{row[7]:.2f}"]
         for row in recent
     ]
     p50, p95 = _percentile(latencies, .5), _percentile(latencies, .95)
     failed, known_tools, tools = failures
     failure_rate = f"{100 * failed / known_tools:.1f}%" if known_tools else "-"
     repo_table = [
-        [row[0] or "(unknown)", _number(row[1]), _money(row[2]), f"{row[3]:.2f}", _number(row[4])]
-        for row in sorted(repos, key=lambda row: row[2], reverse=True)
+        [row[0] or "(unknown)", _number(row[1]), _number(row[2]), _number(row[4]), f"{row[3]:.2f}"]
+        for row in sorted(repos, key=lambda row: row[2] or 0, reverse=True)
     ]
     model_table = [
-        [row[0] or "(none)", _number(row[1]), _money(row[2]), f"{row[3]:.2f}", _number(row[4])]
-        for row in sorted(models, key=lambda row: row[2], reverse=True)
+        [row[0] or "(none)", _number(row[1]), _number(row[2]), _number(row[4]), f"{row[3]:.2f}"]
+        for row in sorted(models, key=lambda row: row[2] or 0, reverse=True)
     ]
     generated = html.escape(generated_at)
     return f"""<!doctype html>
@@ -236,36 +235,36 @@ footer {{ color:var(--muted); font-size:12px; margin-top:18px }}
 <section class="cards">
   <div class="card"><div class="metric">Prompts</div><div class="value">{_number(summary[0])}</div></div>
   <div class="card"><div class="metric">Tokens</div><div class="value">{_number(summary[3])}</div></div>
-  <div class="card"><div class="metric">API-equivalent</div><div class="value">{_money(summary[1])}</div><div class="detail">{int(summary[4] or 0)} prompts with unpriced calls</div></div>
+  <div class="card"><div class="metric">Output tokens</div><div class="value">{_number(summary[1])}</div></div>
   <div class="card"><div class="metric">Copilot AI units</div><div class="value">{summary[2]:.2f}</div></div>
   <div class="card"><div class="metric">Latency p50</div><div class="value">{_duration(p50)}</div></div>
   <div class="card"><div class="metric">Latency p95</div><div class="value">{_duration(p95)}</div></div>
   <div class="card"><div class="metric">Tool failure rate</div><div class="value">{failure_rate}</div><div class="detail">{failed} of {known_tools} known outcomes; {tools - known_tools} unknown</div></div>
   <div class="card"><div class="metric">Cache hit ratio</div><div class="value">{hit_ratio}</div><div class="detail">cache reads / all input tokens</div></div>
-  <div class="card"><div class="metric">Est. cache waste</div><div class="value">{_money(waste["estimated_waste_usd"])}</div><div class="detail">{waste["flagged_prompts"]} prompts flagged (see <code>waste</code>)</div></div>
+  <div class="card"><div class="metric">Rebuilt cache tokens</div><div class="value">{tokens(waste["rebuilt_tokens"])}</div><div class="detail">{waste["flagged_prompts"]} prompts flagged (see <code>waste</code>)</div></div>
   <div class="card"><div class="metric">Anomaly alerts</div><div class="value">{len(anomalies["alerts"])}</div><div class="detail">above 3&times; your own p95 (see <code>alerts</code>)</div></div>
   <div class="card"><div class="metric">Failed turns</div><div class="value">{_number(sum(r[1] for r in failed_turns))}</div><div class="detail">ended on an API error</div></div>
 </section>
 <section class="grid">
-  <article class="card"><h2>Daily spend (API-equivalent USD)</h2>{_columns(spend_points, lambda v: f"${v:.2f}" if v >= 1 else f"${v:.4f}", "Daily spend in USD")}</article>
+  <article class="card"><h2>Daily tokens</h2>{_columns(token_points, tokens, "Daily tokens")}</article>
   <article class="card"><h2>Daily cache hit ratio (%)</h2>{_columns(hit_points, lambda v: f"{v:.0f}%", "Daily cache hit ratio", scale=100)}</article>
 </section>
 <section class="grid">
-  <article class="card"><h2>Spend by day</h2>{_bars(daily, 2, True)}</article>
-  <article class="card"><h2>Spend by repo</h2>{_bars(repos, 2, True)}</article>
-  <article class="card"><h2>Spend by model</h2>{_bars(models, 2, True)}</article>
+  <article class="card"><h2>Tokens by day</h2>{_bars(daily, 2, True)}</article>
+  <article class="card"><h2>Tokens by repo</h2>{_bars(repos, 2, True)}</article>
+  <article class="card"><h2>Tokens by model</h2>{_bars(models, 2, True)}</article>
   <article class="card"><h2>Prompts by model</h2>{_bars(models, 1)}</article>
 </section>
 <section class="grid">
-  <article class="card wide"><h2>Repository totals</h2>{_table(["Repository", "Prompts", "API equiv.", "AI units", "Tokens"], repo_table)}</article>
-  <article class="card wide"><h2>Model totals</h2>{_table(["Model", "Prompts", "API equiv.", "AI units", "Tokens"], model_table)}</article>
-  <article class="card wide"><h2>Cost per tool</h2><p class="detail">Spend is the total of the prompts that used the tool, so a prompt that used several tools counts under each.</p>{_table(["Tool", "Calls", "Failures", "Fail rate", "Prompts", "Spend of those prompts"], tool_rows)}</article>
-  <article class="card wide"><h2>Cache waste (top 5)</h2>{_table(["Started (UTC)", "Repository", "Signals", "Rebuilt tokens", "Est. waste", "Prompt cost"], waste_rows)}</article>
+  <article class="card wide"><h2>Repository totals</h2>{_table(["Repository", "Prompts", "Tokens", "Output tokens", "AI units"], repo_table)}</article>
+  <article class="card wide"><h2>Model totals</h2>{_table(["Model", "Prompts", "Tokens", "Output tokens", "AI units"], model_table)}</article>
+  <article class="card wide"><h2>Tokens per tool</h2><p class="detail">Tokens are the total of the prompts that used the tool, so a prompt that used several tools counts under each.</p>{_table(["Tool", "Calls", "Failures", "Fail rate", "Prompts", "Tokens of those prompts"], tool_rows)}</article>
+  <article class="card wide"><h2>Cache waste (top 5)</h2>{_table(["Started (UTC)", "Repository", "Signals", "Rebuilt tokens", "While cache live", "Prompt tokens"], waste_rows)}</article>
   <article class="card wide"><h2>Anomaly alerts</h2>{_table(["Started (UTC)", "Client", "Repository", "Metric", "Value", "Baseline p95", "Ratio"], alert_rows)}</article>
-  <article class="card wide"><h2>Failed turns by error type</h2>{_table(["Error type", "Turns", "Spend"], failed_rows)}</article>
-  <article class="card wide"><h2>Recent prompts</h2>{_table(["Started (UTC)", "Client", "Status", "Model", "Latency", "Tools", "API equiv.", "AI units"], recent_rows)}</article>
+  <article class="card wide"><h2>Failed turns by error type</h2>{_table(["Error type", "Turns", "Tokens"], failed_rows)}</article>
+  <article class="card wide"><h2>Recent prompts</h2>{_table(["Started (UTC)", "Client", "Status", "Model", "Latency", "Tools", "Tokens", "AI units"], recent_rows)}</article>
 </section>
-<footer>USD is API-equivalent, not your bill. Tool outcomes remain unknown until the assistant records a result.</footer>
+<footer>Tokens are input + output + cache reads + cache writes. Tool outcomes remain unknown until the assistant records a result.</footer>
 </main></body></html>
 """
 

@@ -9,23 +9,26 @@ import json
 import os
 import sys
 
+_TOTAL = "COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0)"
+
 
 def line(conn, session_id):
+    from .budget import tokens
     from .db import local_day_start
-    today_usd, today_aiu = conn.execute(
-        "SELECT COALESCE(SUM(cost_usd), 0), SUM(ai_units) FROM prompts "
+    today_tok, today_aiu = conn.execute(
+        f"SELECT {_TOTAL}, SUM(ai_units) FROM prompts "
         "WHERE started_at >= ? AND prompt_id NOT LIKE 'cph:%'", (local_day_start(1),)).fetchone()
-    parts = [f"today ${today_usd:.2f}" + (f" + {today_aiu:.1f} AIU" if today_aiu else "")]
+    parts = [f"today {tokens(today_tok)} tok" + (f" + {today_aiu:.1f} AIU" if today_aiu else "")]
     alerts = _alerts_today(conn)
     if alerts:
         parts.append(f"⚠ {alerts} alert{'s' if alerts > 1 else ''}")
     if session_id:
-        session_usd, route = conn.execute(
-            "SELECT COALESCE(SUM(cost_usd), 0), "
+        session_tok, route = conn.execute(
+            f"SELECT {_TOTAL}, "
             "(SELECT route_tier FROM prompts WHERE session_id=? AND route_tier IS NOT NULL "
             " ORDER BY started_at DESC LIMIT 1) FROM prompts WHERE session_id=?",
             (session_id, session_id)).fetchone()
-        parts.append(f"session ${session_usd:.2f}")
+        parts.append(f"session {tokens(session_tok)} tok")
         if route:
             parts.append(f"last tier {route}")
         last = conn.execute("SELECT status, error_type FROM prompts WHERE session_id=? "
@@ -44,15 +47,15 @@ def _alerts_today(conn) -> int:
 
 
 def jsonl_line(session_id):
+    from .budget import record_tokens, tokens
     from .db import local_day_start
     from .jsonl_store import read_records
     recs = read_records()
     start = local_day_start(1)
-    today = sum(r.get("cost_usd") or 0 for r in recs if r["started_at"] >= start)
-    parts = [f"today ${today:.2f}"]
+    parts = [f"today {tokens(sum(record_tokens(r) for r in recs if r['started_at'] >= start))} tok"]
     if session_id:
         mine = [r for r in recs if r.get("session_id") == session_id]
-        parts.append(f"session ${sum(r.get('cost_usd') or 0 for r in mine):.2f}")
+        parts.append(f"session {tokens(sum(record_tokens(r) for r in mine))} tok")
         tiers = [r["route_tier"] for r in mine if r.get("route_tier")]
         if tiers:
             parts.append(f"last tier {tiers[-1]}")

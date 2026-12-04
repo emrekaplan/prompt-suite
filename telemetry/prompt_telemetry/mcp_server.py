@@ -19,8 +19,8 @@ PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0]
 
 TOOLS = [
     {
-        "name": "daily_spend",
-        "description": "Summarize prompts, tokens, and estimated spend by day.",
+        "name": "daily_usage",
+        "description": "Summarize prompts and tokens (and Copilot AI units) by day.",
         "inputSchema": {
             "type": "object",
             "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 200}},
@@ -44,7 +44,7 @@ TOOLS = [
     },
     {
         "name": "waste_report",
-        "description": "Find prompts with avoidable cache rebuilds or write-heavy caching, with estimated cost.",
+        "description": "Find prompts with avoidable cache rebuilds or write-heavy caching, in tokens.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -55,7 +55,7 @@ TOOLS = [
     },
     {
         "name": "anomaly_alerts",
-        "description": "Flag recent prompts whose cost or tool/model-call counts far exceed the user's own p95.",
+        "description": "Flag recent prompts whose token or tool/model-call counts far exceed the user's own p95.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -67,31 +67,15 @@ TOOLS = [
     },
     {
         "name": "routing_savings",
-        "description": "Measured cost per Prompt Router strategy and tier against the same tokens at a "
-                       "baseline model's prices.",
+        "description": "Measured tokens per Prompt Router strategy and tier against unrouted Claude Code prompts.",
         "inputSchema": {
             "type": "object",
-            "properties": {
-                "days": {"type": "integer", "minimum": 1, "maximum": 200},
-                "baseline": {"type": "string", "maxLength": 100},
-            },
-        },
-    },
-    {
-        "name": "model_fit",
-        "description": "Small Claude Code turns run on a pricier model, re-priced at cheaper models (an estimate).",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "days": {"type": "integer", "minimum": 1, "maximum": 200},
-                "max_output": {"type": "integer", "minimum": 1, "maximum": 100000},
-                "max_tools": {"type": "integer", "minimum": 0, "maximum": 100},
-            },
+            "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 200}},
         },
     },
     {
         "name": "pr_summary",
-        "description": "AI usage recorded on a repository branch (counts, tokens, models, estimated cost) as "
+        "description": "AI usage recorded on a repository branch (counts, tokens, models) as "
                        "data plus Markdown for a pull request description and a git trailer line.",
         "inputSchema": {
             "type": "object",
@@ -171,7 +155,7 @@ def call_tool(conn, name, arguments=None):
         arguments = {}
     if not isinstance(arguments, dict):
         raise ValueError("arguments must be an object")
-    if name == "daily_spend":
+    if name == "daily_usage":
         days = _integer_arg(arguments, "days", 30, 1, 200)
         _sync(conn)
         # Same day boundaries and filters as `prompt_telemetry stats`.
@@ -180,9 +164,9 @@ def call_tool(conn, name, arguments=None):
             """SELECT date(started_at, 'localtime') AS day, COUNT(*) AS prompts,
                       COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens +
                                    cache_write_tokens), 0) AS tokens,
-                      ROUND(SUM(cost_usd), 6) AS cost_usd,
-                      ROUND(SUM(ai_units), 6) AS ai_units,
-                      COALESCE(SUM(cost_incomplete), 0) AS prompts_with_unpriced_calls
+                      COALESCE(SUM(input_tokens), 0) AS input_tokens,
+                      COALESCE(SUM(output_tokens), 0) AS output_tokens,
+                      ROUND(SUM(ai_units), 6) AS ai_units
                FROM prompts
                WHERE started_at >= ? AND prompt_id NOT LIKE 'cph:%'
                GROUP BY day ORDER BY day DESC""",
@@ -199,7 +183,7 @@ def call_tool(conn, name, arguments=None):
             conn,
             f"""SELECT p.prompt_id, p.started_at, p.client, p.status, p.model,
                        p.input_tokens, p.output_tokens, p.cache_read_tokens,
-                       p.cache_write_tokens, p.cost_usd, p.cost_incomplete, p.latency_ms,
+                       p.cache_write_tokens, p.ai_units, p.latency_ms,
                        {selected} p.llm_call_count, p.tool_call_count,
                        p.feedback_score, p.feedback_note, p.route_strategy, p.route_tier,
                        p.route_effort, p.route_escalated
@@ -228,17 +212,8 @@ def call_tool(conn, name, arguments=None):
         return insights.find_anomalies(conn, days, baseline, factor)
     if name == "routing_savings":
         days = _integer_arg(arguments, "days", 7, 1, 200)
-        baseline = arguments.get("baseline") or insights.baseline_model()
-        if not isinstance(baseline, str) or not baseline or len(baseline) > 100:
-            raise ValueError("baseline must be a model id")
         _sync(conn)
-        return insights.routing_savings(conn, days, baseline)
-    if name == "model_fit":
-        days = _integer_arg(arguments, "days", 30, 1, 200)
-        max_output = _integer_arg(arguments, "max_output", insights.FIT_MAX_OUTPUT, 1, 100000)
-        max_tools = _integer_arg(arguments, "max_tools", insights.FIT_MAX_TOOLS, 0, 100)
-        _sync(conn)
-        return insights.model_fit(conn, days, max_output, max_tools)
+        return insights.routing_savings(conn, days)
     if name == "pr_summary":
         repo, branch = arguments.get("repo"), arguments.get("branch")
         if not all(isinstance(v, str) and 0 < len(v) <= 200 for v in (repo, branch)):

@@ -28,9 +28,9 @@ class DataCase(unittest.TestCase):
     def prompt(self, pid, started, session="s1", client="claude-code", preview="hello", route=None, aiu=None):
         db.upsert_session(self.conn, session, client, started, repo="repo-a")
         self.conn.execute(
-            "INSERT INTO prompts (prompt_id, session_id, client, started_at, status, cost_basis, prompt_preview, "
-            "route_strategy, route_tier, route_effort, trace_id) VALUES (?,?,?,?,'done',?,?,?,?,?,?)",
-            (pid, session, client, started, "copilot_aiu" if aiu else "api_list", preview,
+            "INSERT INTO prompts (prompt_id, session_id, client, started_at, status, prompt_preview, "
+            "route_strategy, route_tier, route_effort, trace_id) VALUES (?,?,?,?,'done',?,?,?,?,?)",
+            (pid, session, client, started, preview,
              *(route or (None, None, None)), f"t-{pid}" if aiu else None))
         if aiu:
             self.conn.execute("INSERT INTO otel_roots (trace_id) VALUES (?)", (f"t-{pid}",))
@@ -63,10 +63,10 @@ class ShowTests(DataCase):
         self.call("cc:s1:111", "k2", db.now_iso(), model="mystery")
         d = manage.prompt_detail(self.conn, "cc:s1:1")
         self.assertEqual((d["prompt_id"], d["repo"], len(d["calls"]), d["tools"]), ("cc:s1:111", "repo-a", 2, {"ok": 1}))
-        self.assertEqual(d["cost_incomplete"], 1)
+        self.assertNotIn("cost_usd", d)
         rc, out, _ = self.cli(["show", "cc:s1:111"])
         self.assertEqual(rc, 0)
-        for text in ("route    balanced -> eco (medium)", "some calls unpriced", "mystery", "preview  hello"):
+        for text in ("route    balanced -> eco (medium)", "tokens   in 2,000", "mystery", "preview  hello"):
             self.assertIn(text, out)
         rc, out, _ = self.cli(["show", "cc:s1:111", "--json"])
         self.assertEqual(json.loads(out)["calls"][0]["call_key"], "k1")
@@ -148,21 +148,22 @@ class PruneTests(DataCase):
 class StatuslineTests(DataCase):
     def test_line_with_session_route_and_copilot_units(self):
         self.prompt("a", db.now_iso(), session="s1", route=("balanced", "smart", "high"))
-        self.call("a", "k1", db.now_iso(), inp=1_000_000)          # sonnet 5.5: $2 + 100 out
+        self.call("a", "k1", db.now_iso(), inp=1_000_000)          # 1,000,000 in + 100 out
         self.prompt("b", db.now_iso(), session="cp", client="copilot-cli", aiu=2.5)
         self.call("b", "k2", db.now_iso(), model="mystery", aiu=2.5)
         self.prompt("y", ago(3), session="s1")
         self.call("y", "k3", ago(3), inp=1_000_000)
         rc, out, _ = self.cli(["statusline"], stdin=json.dumps({"session_id": "s1", "cost": {}}))
         self.assertEqual(rc, 0)
-        self.assertEqual(out, "PT today $2.00 + 2.5 AIU · session $4.00 · last tier smart\n")
+        # today: 1,000,100 (a) + 1,100 (b); session s1: a + y (3 days ago)
+        self.assertEqual(out, "PT today 1.0M tok + 2.5 AIU · session 2.0M tok · last tier smart\n")
 
     def test_never_fails(self):
         for stdin in ("", "not json", "[]", json.dumps({"session_id": 5})):
             with self.subTest(stdin=stdin):
                 rc, out, err = self.cli(["statusline"], stdin=stdin)
                 self.assertEqual((rc, err), (0, ""))
-                self.assertTrue(out.startswith("PT today $0.00"))
+                self.assertTrue(out.startswith("PT today 0 tok"))
         with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(self.tmp / "none")}):
             self.assertEqual(self.cli(["statusline"], stdin="{}")[1], "\n")
         buf = io.StringIO()

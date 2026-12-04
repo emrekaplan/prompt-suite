@@ -3,6 +3,13 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Docs
+
+- README and `calculation_details.md` point to Prompt Telemetry for measured
+  tokens per tier; telemetry 2.0.0 no longer computes cost.
+
 ## [1.5.0] - 2026-12-04
 
 ### Changed

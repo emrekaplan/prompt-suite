@@ -178,8 +178,6 @@ def main(argv=None):
     p.add_argument("--client", choices=["claude-code", "copilot-cli", "copilot-vscode"],
                    help="with 'last': the latest prompt of this client")
     p.add_argument("--clear", action="store_true", help="remove the rating")
-    p = sub.add_parser("prices", help="show the price table, or the price used for one model")
-    p.add_argument("model", nargs="?", help="model id to look up, e.g. claude-sonnet-5-5")
     p = sub.add_parser("tail", help="last N prompts")
     p.add_argument("-n", type=_positive_int, default=20)
     p = sub.add_parser("dashboard", help="generate a local HTML usage dashboard")
@@ -189,27 +187,19 @@ def main(argv=None):
     p.add_argument("--days", type=_positive_int, default=7)
     p.add_argument("--limit", type=_positive_int, default=20)
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
-    p = sub.add_parser("alerts", help="flag prompts far above your own cost / tool-call baseline")
+    p = sub.add_parser("alerts", help="flag prompts far above your own token / tool-call baseline")
     p.add_argument("--days", type=_positive_int, default=1)
     p.add_argument("--baseline-days", type=_positive_int, default=30)
     p.add_argument("--factor", type=_factor, default=3.0, help="alert above FACTOR x baseline p95 (default 3)")
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p.add_argument("--exit-code", action="store_true", help="exit 1 when any alert fires (for scripts)")
-    p = sub.add_parser("model-fit", help="small turns on a pricier model, re-priced at cheaper models (estimate)")
-    p.add_argument("--days", type=_positive_int, default=30)
-    p.add_argument("--max-output", type=_positive_int, default=1500, help="output tokens per turn (default 1500)")
-    p.add_argument("--max-tools", type=int, default=2, help="tool calls per turn (default 2)")
-    p.add_argument("--to", help="comma-separated target models (default: newest priced Sonnet and Haiku)")
-    p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p = sub.add_parser("pr-summary", help="AI usage on the current branch, for a PR description or git trailer")
     p.add_argument("--repo", help="repository name (default: from the current directory)")
     p.add_argument("--branch", help="branch (default: the current branch)")
     p.add_argument("--days", type=_positive_int, help="only the last N days (default: all)")
     p.add_argument("--format", choices=("md", "trailer", "json"), default="md")
-    p = sub.add_parser("routing", help="measured cost per Prompt Router tier vs a single-model baseline")
+    p = sub.add_parser("routing", help="measured tokens per Prompt Router tier vs unrouted prompts")
     p.add_argument("--days", type=_positive_int, default=7)
-    p.add_argument("--baseline", help="model to compare with (default: config routing_baseline, else claude-opus-5-5)")
-    p.add_argument("--set-baseline", metavar="MODEL", help="save MODEL as the default baseline (\"\" restores claude-opus-5-5)")
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p = sub.add_parser("show", help="one prompt in detail, with its model calls")
     p.add_argument("prompt_id", help="prompt id or a unique prefix of one")
@@ -224,15 +214,16 @@ def main(argv=None):
     p.add_argument("--older-than", type=_positive_int, required=True, metavar="DAYS")
     p.add_argument("--yes", action="store_true", help="really delete")
     p.add_argument("--vacuum", action="store_true", help="compact the database file after deleting")
-    sub.add_parser("statusline", help="one-line spend summary for the Claude Code status bar (stdin JSON)")
+    sub.add_parser("statusline", help="one-line token summary for the Claude Code status bar (stdin JSON)")
     p = sub.add_parser("rescan", help="reset offsets and re-parse")
     p.add_argument("--all", action="store_true", required=True)
     sub.add_parser("doctor", help="check the setup")
-    p = sub.add_parser("budget", help="spend caps: show status, set or clear limits")
+    p = sub.add_parser("budget", help="token caps: show status, set or clear limits")
     p.add_argument("action", nargs="?", choices=["show", "set", "clear"], default="show")
     for period in ("daily", "weekly", "monthly"):
-        p.add_argument(f"--{period}", type=_non_negative_float, metavar="USD", help=f"{period} limit (0 removes it)")
-    p.add_argument("--repo", help="limit for one repository (its folder name) instead of all spend")
+        p.add_argument(f"--{period}", type=_token_count, metavar="TOKENS",
+                       help=f"{period} limit in tokens, e.g. 2000000 or 2M (0 removes it)")
+    p.add_argument("--repo", help="limit for one repository (its folder name) instead of all usage")
     p.add_argument("--json", action="store_true")
     p.add_argument("--exit-code", action="store_true", help="exit 1 if any budget is exceeded")
     p = sub.add_parser("sql", help="run a read-only SQL query (use the v_prompts, v_llm_calls, v_tool_calls "
@@ -252,7 +243,7 @@ def main(argv=None):
     if getattr(args, "since", None) and getattr(args, "until", None) and args.since > args.until:
         ap.error("--since is after --until")
 
-    from . import db, insights, report, settings
+    from . import db, report, settings
     if args.cmd in ("on", "off", "status", "summary"):
         return _settings_cmd(args)
     if args.cmd == "budget":
@@ -285,8 +276,6 @@ def main(argv=None):
             report.stats(conn, args.days, args.by, args.since, args.until)
         elif args.cmd == "tools":
             report.tools(conn, args.days, args.since, args.until, args.limit, args.json)
-        elif args.cmd == "prices":
-            report.prices(conn, args.model)
         elif args.cmd == "feedback":
             from . import manage
             try:
@@ -307,13 +296,6 @@ def main(argv=None):
         elif args.cmd == "alerts":
             found = report.alerts(conn, args.days, args.baseline_days, args.factor, args.json)
             status = 1 if (args.exit_code and found["alerts"]) else 0
-        elif args.cmd == "model-fit":
-            try:
-                targets = [t.strip() for t in args.to.split(",") if t.strip()] if args.to else None
-                report.model_fit(conn, args.days, args.max_output, max(args.max_tools, 0), targets, args.json)
-            except ValueError as e:
-                print(f"prompt_telemetry model-fit: {e}", file=sys.stderr)
-                status = 2
         elif args.cmd == "pr-summary":
             from .claude import git_info
             repo, branch = git_info(os.getcwd())
@@ -324,15 +306,7 @@ def main(argv=None):
             else:
                 report.pr_summary(conn, repo, branch, args.days, args.format)
         elif args.cmd == "routing":
-            try:
-                if args.set_baseline is not None:
-                    insights.set_baseline_model(conn, args.set_baseline)
-                    print(f"routing baseline: {insights.baseline_model()}")
-                else:
-                    report.routing(conn, args.days, args.baseline, args.json)
-            except ValueError as e:
-                print(f"prompt_telemetry routing: {e}", file=sys.stderr)
-                status = 2
+            report.routing(conn, args.days, args.json)
         elif args.cmd == "show":
             from . import manage
             try:
@@ -367,11 +341,17 @@ def main(argv=None):
     return status
 
 
-def _non_negative_float(value):
-    value = float(value)  # argparse turns the ValueError into a usage error
-    if not math.isfinite(value) or value < 0:
-        raise ValueError("must be a number of 0 or more")
-    return value
+_TOKEN_UNITS = {"": 1, "K": 1_000, "M": 1_000_000, "B": 1_000_000_000}
+
+
+def _token_count(value):
+    """A token count: 2000000, 2_000_000, 2M, 500K, 1.5B (0 removes a limit)."""
+    text = value.strip().upper().replace("_", "")
+    unit = text[-1] if text[-1:] in ("K", "M", "B") else ""
+    number = float(text[:-1] if unit else text)  # argparse turns the ValueError into a usage error
+    if not math.isfinite(number) or number < 0:
+        raise ValueError("must be a token count of 0 or more")
+    return int(number * _TOKEN_UNITS[unit])
 
 
 def _budget_cmd(args):
@@ -383,7 +363,7 @@ def _budget_cmd(args):
             return 2
         budget.set_limits(*values, repo=args.repo, clear=args.action == "clear")
         if args.action == "clear":
-            print(f"budget cleared for {args.repo or 'all spend'}")
+            print(f"budget cleared for {args.repo or 'all usage'}")
             return 0
     conn = db.connect() if settings.store() == "sqlite" else None
     try:
@@ -396,13 +376,14 @@ def _budget_cmd(args):
     if args.json:
         print(json.dumps(rows, indent=2))
     elif not rows:
-        print("no budgets set; e.g. `prompt_telemetry budget set --daily 5 --monthly 100`, "
+        print("no budgets set; e.g. `prompt_telemetry budget set --daily 2M --monthly 40M`, "
               f"or a [budget] table in {budget.REPO_FILE} at a repository root")
     else:
-        print(report._table(["scope", "period", "spent_usd", "limit_usd", "used", "state"],
-                            [[r["scope"], budget.PERIOD_LABELS[r["period"]], f"{r['spent']:.2f}", f"{r['limit']:.2f}",
-                              f"{r['pct']}%", r["state"].upper() if r["state"] != "ok" else "ok"] for r in rows]))
-        print("\nSpend is the API-equivalent USD estimate; budgets warn, they never block prompts.")
+        print(report._table(["scope", "period", "used_tokens", "limit_tokens", "used", "state"],
+                            [[r["scope"], budget.PERIOD_LABELS[r["period"]], budget.tokens(r["used"]),
+                              budget.tokens(r["limit"]), f"{r['pct']}%",
+                              r["state"].upper() if r["state"] != "ok" else "ok"] for r in rows]))
+        print("\nTokens are input + output + cache reads + cache writes; budgets warn, they never block prompts.")
     return 1 if args.exit_code and any(r["state"] == "over" for r in rows) else 0
 
 
@@ -491,16 +472,6 @@ def _jsonl_cmd(args):
         n = manage.write_export(cols, rows, args.format, args.output)
         if args.output:
             print(f"exported {n} rows to {args.output}", file=sys.stderr)
-    elif args.cmd == "prices":
-        from . import prices
-        rows = prices.file_rows()
-        if args.model:
-            r = prices.lookup(None, args.model, db.now_iso(), rows=rows)
-            print(f"{args.model}: " + ("no price" if r is None else f"row {r[1]}: in {r[4]}, out {r[5]}, "
-                                       f"cache write 5m {r[6]} / 1h {r[7]}, cache read {r[8]} USD per 1M tokens"))
-        else:
-            print(report._table(["prefix", "from", "min_prompt", "in", "out", "cw_5m", "cw_1h", "cache_rd"],
-                                [r[1:] for r in sorted(rows, key=lambda r: r[1:4])]))
     else:
         print(f"prompt_telemetry {args.cmd}: needs SQLite; "
               + _NO_SQLITE.format(path=jsonl_store.records_path()), file=sys.stderr)

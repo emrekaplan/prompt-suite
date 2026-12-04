@@ -9,7 +9,7 @@ from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
 
-from prompt_telemetry import copilot, db, prices
+from prompt_telemetry import copilot, db
 from prompt_telemetry.mcp_server import call_tool
 
 
@@ -21,8 +21,8 @@ def memory_db():
 
 
 def add_prompt(conn, pid, started=None):
-    conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis) "
-                 "VALUES (?, 's1', 'claude-code', ?, 'api_list')", (pid, started or db.now_iso()))
+    conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at) "
+                 "VALUES (?, 's1', 'claude-code', ?)", (pid, started or db.now_iso()))
 
 
 class BudgetedReadTests(unittest.TestCase):
@@ -161,7 +161,7 @@ class OversizedRecordTests(unittest.TestCase):
         self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
 
 
-class PartialCostTests(unittest.TestCase):
+class PromptTotalsTests(unittest.TestCase):
     def setUp(self):
         self.conn = memory_db()
         add_prompt(self.conn, "p1")
@@ -169,62 +169,50 @@ class PartialCostTests(unittest.TestCase):
     def tearDown(self):
         self.conn.close()
 
-    def call(self, key, model):
-        db.upsert_call(self.conn, {"call_key": key, "prompt_id": "p1", "client": "claude-code",
-                                   "model": model, "ts": db.now_iso(), "input_tokens": 1_000_000})
+    def call(self, key, model, aiu=None):
+        db.upsert_call(self.conn, {"call_key": key, "prompt_id": "p1", "client": "claude-code", "model": model,
+                                   "ts": db.now_iso(), "input_tokens": 1_000_000,
+                                   "nano_aiu": None if aiu is None else int(aiu * 1e9)})
         db.recompute_prompt(self.conn, "p1")
 
     def row(self):
-        return self.conn.execute("SELECT cost_usd, cost_incomplete FROM prompts WHERE prompt_id='p1'").fetchone()
+        return self.conn.execute("SELECT input_tokens, llm_call_count, ai_units FROM prompts "
+                                 "WHERE prompt_id='p1'").fetchone()
 
-    def test_known_cost_is_kept_when_another_call_is_unpriced(self):
+    def test_any_model_counts_tokens_no_price_needed(self):
         self.call("a", "claude-opus-5")
-        self.assertEqual(self.row(), (5.0, 0))
         self.call("b", "mystery-model")
-        self.assertEqual(self.row(), (5.0, 1))
+        self.assertEqual(self.row(), (2_000_000, 2, None))
 
-    def test_all_unpriced_is_null(self):
-        self.call("a", "mystery-model")
-        self.assertEqual(self.row(), (None, 1))
+    def test_ai_units_only_when_reported(self):
+        self.call("a", "gpt-x", aiu=1.5)
+        self.assertEqual(self.row(), (1_000_000, 1, 1.5))
 
-    def test_no_calls_is_complete_and_null(self):
+    def test_no_calls(self):
         db.recompute_prompt(self.conn, "p1")
-        self.assertEqual(self.row(), (None, 0))
+        self.assertEqual(self.row(), (0, 0, None))
+        db.recompute_prompt(self.conn, "missing")  # unknown prompt: nothing happens
 
-    def test_v2_database_is_recomputed_on_upgrade(self):
+    def test_old_database_is_recomputed_on_upgrade(self):
         self.call("a", "claude-opus-5")
-        self.call("b", "mystery-model")
-        self.conn.execute("UPDATE prompts SET cost_usd=NULL, cost_incomplete=0")  # what v2 stored
+        self.conn.execute("UPDATE prompts SET input_tokens=0")
         self.conn.execute("PRAGMA user_version=2")
         db.init_db(self.conn)
-        self.assertEqual(self.row(), (5.0, 1))
-
-
-class PriceCacheTests(unittest.TestCase):
-    def test_recycled_connection_id_does_not_serve_stale_rows(self):
-        a, b = memory_db(), sqlite3.connect(":memory:")
-        try:
-            self.assertIsNotNone(prices.lookup(a, "claude-opus-5", None))
-            b.executescript("CREATE TABLE prices (price_id, model_prefix, effective_from, min_prompt_tokens, "
-                            "in_per_m, out_per_m, cache_write_5m_per_m, cache_write_1h_per_m, cache_read_per_m)")
-            prices._cache[id(b)] = prices._cache[id(a)]  # simulate id(b) == id of a collected connection
-            self.assertIsNone(prices.lookup(b, "claude-opus-5", None))
-        finally:
-            a.close()
-            b.close()
+        self.assertEqual(self.row()[0], 1_000_000)
 
 
 class McpConsistencyTests(unittest.TestCase):
-    def test_pending_hook_rows_are_excluded_and_unpriced_flag_exposed(self):
+    def test_pending_hook_rows_are_excluded(self):
         conn = memory_db()
         try:
             add_prompt(conn, "p1")
             add_prompt(conn, "cph:s1:1")
             with mock.patch("prompt_telemetry.mcp_server._sync"):
                 self.assertEqual([r["prompt_id"] for r in call_tool(conn, "turn_summary")], ["p1"])
-                days = call_tool(conn, "daily_spend", {"days": 1})
+                days = call_tool(conn, "daily_usage", {"days": 1})
             self.assertEqual(days[0]["prompts"], 1)
-            self.assertIn("prompts_with_unpriced_calls", days[0])
+            self.assertIn("output_tokens", days[0])
+            self.assertNotIn("cost_usd", days[0])
         finally:
             conn.close()
 

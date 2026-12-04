@@ -3,8 +3,9 @@ import os
 import time
 
 from . import copilot, db, insights
+from .budget import tokens
 
-NOTE = "USD is API-equivalent (an estimate, not your bill). Copilot cost is shown in AI units first."
+NOTE = "Tokens are input + output + cache reads + cache writes. Copilot also reports its own AI units."
 
 
 def _table(headers, rows):
@@ -51,12 +52,14 @@ def stats(conn, days=7, by="day", since=None, until=None):
     expr, join = GROUPS[by]
     where, params = _where(*db.window(days, since, until))
     rows = conn.execute(
-        f"""SELECT {expr} AS g, COUNT(*), ROUND(SUM(p.cost_usd),2), ROUND(SUM(p.ai_units),2),
+        f"""SELECT {expr} AS g, COUNT(*), SUM(p.input_tokens), SUM(p.output_tokens), SUM(p.cache_read_tokens),
+                   SUM(p.cache_write_tokens),
                    SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens),
-                   ROUND(AVG(p.latency_ms)/1000.0,1), SUM(p.cost_incomplete)
+                   ROUND(SUM(p.ai_units),2), ROUND(AVG(p.latency_ms)/1000.0,1)
             FROM prompts p {join} WHERE {where}
             GROUP BY g ORDER BY {_ORDER.get(by, "g DESC")}""", params).fetchall()
-    print(_table([by, "prompts", "usd_api_equiv", "ai_units", "tokens", "avg_s", "unpriced"], rows))
+    print(_table([by, "prompts", "input", "output", "cache_read", "cache_write", "tokens", "ai_units", "avg_s"],
+                 rows))
     print(f"\n{NOTE}")
 
 
@@ -84,50 +87,34 @@ def tools(conn, days=7, since=None, until=None, limit=30, as_json=False):
           "show as (unnamed); `rescan --all` names them where the transcripts still exist.")
 
 
-def prices(conn, model=None):
-    from .prices import lookup, override_path
-    if model:
-        r = lookup(conn, model, db.now_iso())
-        print(f"{model}: " + ("no price (calls are flagged unpriced)" if r is None else
-                              f"row {r[1]} from {r[2]}: in {r[4]}, out {r[5]}, cache write 5m {r[6]} / "
-                              f"1h {r[7]}, cache read {r[8]} USD per 1M tokens"))
-        return
-    rows = conn.execute("""SELECT model_prefix, effective_from, min_prompt_tokens, in_per_m, out_per_m,
-                                  cache_write_5m_per_m, cache_write_1h_per_m, cache_read_per_m
-                           FROM prices ORDER BY model_prefix, effective_from, min_prompt_tokens""").fetchall()
-    print(_table(["prefix", "from", "min_prompt", "in", "out", "cw_5m", "cw_1h", "cache_rd"], rows))
-    path = override_path()
-    print(f"\nUSD per 1M tokens. Overrides: {path}" + ("" if os.path.exists(path) else " (none)"))
-
-
 def tail(conn, n=20):
     sync(conn)
     rows = conn.execute(
         """SELECT p.prompt_id, p.started_at, p.client, p.status, p.model, p.latency_ms,
-                  p.llm_call_count, p.tool_call_count, p.cost_usd, p.ai_units, p.prompt_preview
+                  p.llm_call_count, p.tool_call_count,
+                  p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens,
+                  p.ai_units, p.prompt_preview
            FROM prompts p WHERE p.prompt_id NOT LIKE 'cph:%'
            ORDER BY p.started_at DESC LIMIT ?""", (n,)).fetchall()
     print_tail([dict(zip(TAIL_KEYS, r)) for r in rows])
 
 
 TAIL_KEYS = ("prompt_id", "started_at", "client", "status", "model", "latency_ms", "llm_call_count",
-             "tool_call_count", "cost_usd", "ai_units", "prompt_preview")
+             "tool_call_count", "total_tokens", "ai_units", "prompt_preview")
 
 
 def print_tail(prompts):
     """Newest first. The id column is a prefix that `show` and `feedback` accept."""
     rows = [[(p["prompt_id"] or "")[:20], (p["started_at"] or "")[:19], p["client"], p["status"], p["model"],
              None if p["latency_ms"] is None else f"{p['latency_ms'] / 1000:.1f}", p["llm_call_count"],
-             p["tool_call_count"], None if p["cost_usd"] is None else f"{p['cost_usd']:.4f}",
+             p["tool_call_count"], None if p.get("total_tokens") is None else tokens(p["total_tokens"]),
              None if p["ai_units"] is None else f"{p['ai_units']:.2f}", (p["prompt_preview"] or "")[:50] or None]
             for p in prompts]
-    print(_table(["id", "started_utc", "client", "status", "model", "secs", "llm", "tools", "usd_est", "aiu",
+    print(_table(["id", "started_utc", "client", "status", "model", "secs", "llm", "tools", "tokens", "aiu",
                   "preview"], rows))
     print(f"\n{NOTE}")
 
 
-def _usd(v):
-    return None if v is None else f"{v:.4f}"
 
 
 def waste(conn, days=7, limit=20, as_json=False):
@@ -136,18 +123,18 @@ def waste(conn, days=7, limit=20, as_json=False):
     if as_json:
         print(json.dumps(data, indent=2))
         return data
-    share = f" ({100 * data['estimated_waste_usd'] / data['total_cost_usd']:.1f}% of spend)" \
-        if data["total_cost_usd"] else ""
-    print(f"Last {days} days: {data['flagged_prompts']} flagged prompts, estimated avoidable cache "
-          f"cost ${data['estimated_waste_usd']:.4f} of ${data['total_cost_usd']:.4f}{share}; "
-          f"{data['sessions_with_repeated_rebuilds']} sessions rebuilt the cache more than once.\n")
+    share = f" ({100 * data['rebuilt_tokens'] / data['total_tokens']:.1f}% of all tokens)" \
+        if data["total_tokens"] else ""
+    print(f"Last {days} days: {data['flagged_prompts']} flagged prompts, {tokens(data['rebuilt_tokens'])} "
+          f"rebuilt cache tokens{share}, {tokens(data['rebuilt_while_cache_live_tokens'])} of them while the cache "
+          f"was live; {data['sessions_with_repeated_rebuilds']} sessions rebuilt the cache more than once.\n")
     rows = [[f["started_at"][:19], f["client"], f["repo"], f["model"], ",".join(f["signals"]),
              f["rebuilds"], f["rebuilds_while_cache_live"], f["rebuilt_tokens"],
-             f"{f['longest_gap_s']:.0f}", _usd(f["est_waste_usd"]), _usd(f["cost_usd"]), f["prompt_id"]]
+             f["rebuilt_while_cache_live_tokens"], f"{f['longest_gap_s']:.0f}", f["total_tokens"], f["prompt_id"]]
             for f in data["findings"]]
     print(_table(["started_utc", "client", "repo", "model", "signals", "rebuilds", "while_live",
-                  "rebuilt_tok", "max_gap_s", "est_waste_usd", "cost_usd", "prompt_id"], rows))
-    print("\nest_waste_usd = cache-write premium over a cache hit for the rebuilt tokens (an estimate). "
+                  "rebuilt_tok", "live_rebuilt_tok", "max_gap_s", "tokens", "prompt_id"], rows))
+    print("\nRebuilt tokens were written to the cache again where a warm cache would have read them. "
           f"Rebuilds after an idle gap over {insights.CACHE_TTL_S}s ({insights.CACHE_TTL_1H_S}s for sessions "
           "using the 1-hour cache) are often unavoidable; "
           "'while_live' rebuilds happened inside the cache lifetime and are worth investigating.")
@@ -174,42 +161,26 @@ def alerts(conn, days=1, baseline_days=30, factor=3.0, as_json=False):
     return data
 
 
-def routing(conn, days=7, baseline=None, as_json=False):
+def routing(conn, days=7, as_json=False):
     sync(conn)
-    data = insights.routing_savings(conn, days, baseline)
+    data = insights.routing_savings(conn, days)
     if as_json:
         print(json.dumps(data, indent=2))
         return data
-    rows = [[g["strategy"], g["tier"], g["prompts"], g["escalated"], _usd(g["cost_usd"]),
-             _usd(g["baseline_usd"]), "" if g["saved_pct"] is None else f"{g['saved_pct']}%", g["unpriced_calls"]]
-            for g in data["groups"] + [data["total"]]]
-    print(_table(["strategy", "tier", "prompts", "escalated", "usd_actual", "usd_baseline", "saved",
-                  "unpriced_calls"], rows))
-    print(f"\nBaseline: the same calls' tokens priced as {baseline} (an estimate; another model would not use "
-          f"exactly the same tokens). {data['unrouted_claude_prompts']} Claude Code prompts in the window had "
-          "no Prompt Router routing line.")
-    return data
-
-
-def model_fit(conn, days=30, max_output=insights.FIT_MAX_OUTPUT, max_tools=insights.FIT_MAX_TOOLS, targets=None,
-              as_json=False):
-    sync(conn)
-    data = insights.model_fit(conn, days, max_output, max_tools, targets)
-    if as_json:
-        print(json.dumps(data, indent=2))
-        return data
-    rows = []
-    for g in data["groups"]:
-        for t, a in g["alternatives"].items():
-            if a["prompts"]:
-                rows.append([g["model"], g["prompts"], g["small_prompts"], t, a["prompts"], _usd(a["actual_usd"]),
-                             _usd(a["cost_usd"]), f"{a['saved_pct']}%"])
-    if not rows:
-        print(f"No small turns on a pricier model in the last {days} days (targets: {', '.join(data['targets'])}).")
-        return data
-    print(_table(["model", "turns", "small", "target", "small_on_target", "usd_actual", "usd_target", "saved"], rows))
-    print(f"\nSmall turn: at most {max_output} output tokens and {max_tools} tool calls, finished normally. "
-          + data["note"])
+    pct = lambda v: "" if v is None else f"{v}%"  # noqa: E731
+    rows = [[g["strategy"], g["tier"], g["prompts"], g["escalated"], g["avg_input_tokens"], g["avg_output_tokens"],
+             pct(g["saved_input_pct"]), pct(g["saved_output_pct"])]
+            for g in data["groups"] + ([data["total"]] if data["total"] else [])]
+    print(_table(["strategy", "tier", "prompts", "escalated", "avg_in_tok", "avg_out_tok", "saved_in", "saved_out"],
+                 rows))
+    base = data["unrouted"]
+    if base:
+        print(f"\nCompared with {base['prompts']} unrouted Claude Code prompts in the window (average "
+              f"{base['avg_input_tokens']} in / {base['avg_output_tokens']} out tokens). Routed and unrouted prompts "
+              "are different tasks, so treat the savings as indicative.")
+    else:
+        print(f"\nNo comparison: fewer than {data['min_unrouted_prompts']} unrouted Claude Code prompts "
+              f"({data['unrouted_claude_prompts']}) in the window.")
     return data
 
 
@@ -244,7 +215,6 @@ def rescan(conn):
         elif kind == "copilot_otel":
             copilot.import_file(conn, path)
     with db.tx(conn):
-        db.reprice_all(conn)
         copilot.join_pending(conn)
         for (pid,) in conn.execute("SELECT prompt_id FROM prompts").fetchall():
             db.recompute_prompt(conn, pid)
@@ -303,20 +273,14 @@ def doctor(conn_factory):
                                "AND status='aborted'").fetchone()[0]
         if aborted:
             print(f"WARN {aborted} Copilot hook prompts never matched an OTel trace (exporter off?)")
-        unpriced = conn.execute("SELECT model, COUNT(*) FROM llm_calls WHERE cost_usd IS NULL "
-                                "GROUP BY model").fetchall()
-        for m, n in unpriced:
-            print(f"WARN unpriced model {m!r}: {n} calls")
-        if not unpriced:
-            print("ok   all models priced")
         from . import budget
         rows, problems = budget.status(conn, os.getcwd())
         for msg in problems:
             print(f"WARN budget: {msg}")
         for r in rows:
             if r["state"] != "ok":
-                print(f"WARN budget {r['scope']} {budget.PERIOD_LABELS[r['period']]}: ${r['spent']:.2f} of "
-                      f"${r['limit']:g} ({r['pct']}%)")
+                print(f"WARN budget {r['scope']} {budget.PERIOD_LABELS[r['period']]}: {tokens(r['used'])} of "
+                      f"{tokens(r['limit'])} tokens ({r['pct']}%)")
         if rows and not any(r["state"] != "ok" for r in rows):
             print(f"ok   {len(rows)} budgets within limits")
     finally:

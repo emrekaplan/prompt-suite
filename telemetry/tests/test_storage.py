@@ -169,7 +169,7 @@ class JsonlStoreTests(JsonlCase):
         r = recs[0]
         self.assertEqual((r["status"], r["llm_call_count"], r["tool_call_count"]), ("done", 2, 2))
         self.assertEqual((r["repo"], r["git_branch"], r["input_tokens"]), ("repo-x", "main", 2000))
-        self.assertGreater(r["cost_usd"], 0)
+        self.assertNotIn("cost_usd", r)
         self.assertEqual(sorted(t["status"] for t in r["tools"]), ["error", "unknown"])
         self.assertEqual((r["route_strategy"], r["route_tier"], r["route_effort"]), ("balanced", "eco", "low"))
         self.assertEqual(os.stat(jsonl_store.records_path()).st_mode & 0o777, 0o600)
@@ -188,7 +188,7 @@ class JsonlStoreTests(JsonlCase):
         recs = jsonl_store.read_records()
         self.assertEqual([r["status"] for r in recs], ["aborted", "session_ended"])
         self.assertEqual(recs[1]["calls"][0]["is_subagent"], 1)
-        self.assertIsNone(recs[0]["cost_usd"])
+        self.assertEqual(recs[0]["input_tokens"], 0)
 
     def test_stop_waits_briefly_then_finishes_without_calls(self):
         self.fire("UserPromptSubmit", prompt="x")
@@ -262,7 +262,7 @@ class JsonlCliTests(JsonlCase):
         rc, out, _ = self.cli(["stats", "--by", "repo"])
         self.assertEqual(rc, 0)
         self.assertIn("repo-x", out)
-        self.assertIn("API-equivalent", out)
+        self.assertIn("Tokens are input + output", out)
         self.assertEqual(len([ln for ln in self.cli(["tail", "-n", "1"])[1].splitlines() if "cc:" in ln]), 1)
         pid = jsonl_store.read_records()[0]["prompt_id"]
         rc, out, _ = self.cli(["show", pid])
@@ -277,9 +277,6 @@ class JsonlCliTests(JsonlCase):
         rc, _, err = self.cli(["export", "--table", "calls", "--format", "json", "-o", str(target)])
         self.assertEqual((rc, len(json.loads(target.read_text()))), (0, 2))
         self.assertIn("exported 2 rows", err)
-        self.assertIn("claude-sonnet-5-5", self.cli(["prices"])[1])
-        self.assertIn("in 2.0", self.cli(["prices", "claude-sonnet-5-5"])[1])
-        self.assertIn("no price", self.cli(["prices", "nope"])[1])
 
     def test_sqlite_only_commands_explain(self):
         for argv in (["dashboard"], ["rescan", "--all"], ["feedback", "last", "3"], ["import", "copilot"]):
@@ -306,8 +303,8 @@ class JsonlCliTests(JsonlCase):
         out = io.StringIO()
         statusline.run(io.StringIO(json.dumps({"session_id": "s1"})), out)
         line = out.getvalue().strip()
-        self.assertTrue(line.startswith("PT today $"))
-        self.assertIn("session $", line)
+        self.assertTrue(line.startswith("PT today 1.1K tok"), line)
+        self.assertIn("session 1.1K tok", line)
         self.assertIn("last tier eco", line)
         settings.set_enabled(False)
         out = io.StringIO()
@@ -322,10 +319,10 @@ class JsonlCliTests(JsonlCase):
         self.assertEqual(rc, 0)
         self.assertIn("imported 1 prompts", out)
         self.assertTrue(os.path.exists(jsonl_store.records_path() + ".imported"))
-        row = self.conn.execute("SELECT llm_call_count, tool_call_count, cost_usd, latency_ms FROM prompts "
+        row = self.conn.execute("SELECT llm_call_count, tool_call_count, input_tokens, latency_ms FROM prompts "
                                 "WHERE prompt_id=?", (rec["prompt_id"],)).fetchone()
         self.assertEqual(row[:2], (2, 2))
-        self.assertAlmostEqual(row[2], rec["cost_usd"])
+        self.assertEqual(row[2], rec["input_tokens"])
         self.assertEqual(row[3], rec["latency_ms"])
         self.assertEqual(self.conn.execute("SELECT repo FROM sessions").fetchone()[0], "repo-x")
         self.assertEqual(self.conn.execute("SELECT route_tier FROM prompts").fetchone()[0], "eco")
@@ -349,31 +346,31 @@ class SummaryTests(DataCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.prompt("p1", ago(0.1), preview="secret text")
-        self.call("p1", "k1", ago(0.1))
+        self.call("p1", "k1", ago(0.1), inp=5000)  # the larger prompt
         self.prompt("p2", ago(0.2), session="s2", client="copilot-cli")
         self.call("p2", "k2", ago(0.2), model="unknown-model")
 
     def test_build_and_render(self):
         s = summary.build(7)
         self.assertEqual(s["totals"]["prompts"], 2)
-        self.assertEqual(s["totals"]["unpriced_prompts"], 1)
+        self.assertNotIn("unpriced_prompts", s["totals"])
         self.assertEqual({r["client"] for r in s["by_client"]}, {"claude-code", "copilot-cli"})
         self.assertEqual(s["top_prompts"][0]["prompt_id"], "p1")
         md = summary.render(s, "md")
         self.assertIn("# Prompt Telemetry summary", md)
         self.assertIn("## By model", md)
-        self.assertIn("with unpriced calls", md)
+        self.assertNotIn("$", md)
         self.assertNotIn("secret text", md + summary.render(s, "json"))
         self.assertEqual(json.loads(summary.render(s, "json"))["store"], "sqlite")
 
     def test_group_keys_and_empty(self):
-        ps = [{"started_at": "2026-01-01T10:00:00Z", "session_id": "a", "client": "c", "cost_usd": 1.0,
+        ps = [{"started_at": "2026-01-01T10:00:00Z", "session_id": "a", "client": "c", "input_tokens": 1000, "output_tokens": 50,
                "ai_units": 2.0, "latency_ms": 2000, "route_strategy": "balanced", "route_tier": "eco"},
               {"started_at": "", "session_id": "b", "client": "c"}]
         self.assertEqual(summary.group(ps, "tier")[0][0], "balanced -> eco")
         self.assertEqual({r[0] for r in summary.group(ps, "day")}, {"(none)", summary._local_day(ps[0]["started_at"])})
         row = [r for r in summary.group(ps, "session") if r[0].startswith("a")][0]
-        self.assertEqual(row[1:6], [1, 1.0, 2.0, 0, 2.0])
+        self.assertEqual(row[1:], [1, 1000, 50, 0, 0, 1050, 2.0, 2.0])
         self.assertIn("_No prompts._", summary.render_md(summary.build(None, date(2020, 1, 1), date(2020, 1, 2))))
         self.assertEqual(summary.md_table(["a"], [["x|y\nz"], [None]]).splitlines()[2:], ["| x\\|y z |", "|  |"])
 
@@ -410,7 +407,7 @@ class SummaryTests(DataCase):
 
     def test_summary_from_jsonl_store(self):
         write_lines(jsonl_store.records_path(), [{"prompt_id": "j1", "started_at": db.now_iso(), "client": "claude-code",
-                                                  "session_id": "s", "cost_usd": 0.5}])
+                                                  "session_id": "s", "input_tokens": 500}])
         with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_STORE": "jsonl"}):
             s = summary.build(1)
         self.assertEqual((s["store"], s["totals"]["prompts"]), ("jsonl", 1))
