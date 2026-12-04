@@ -9,6 +9,8 @@ from . import db
 
 _STORES = ("sqlite", "jsonl")
 SUMMARY_FORMATS = ("md", "json")
+DEFAULT_ENABLED = False  # new installs record nothing until `prompt_telemetry on`
+EPOCH = "1970-01-01T00:00:00Z"
 
 
 def config_path() -> str:
@@ -38,8 +40,31 @@ def save(data: dict):
 
 # ---- recording on / off -------------------------------------------------
 
+def _has_data() -> bool:
+    """True for an install from before 1.8.0 (a database or prompts.jsonl already exists)."""
+    return os.path.exists(db.db_path()) or os.path.exists(os.path.join(db.home(), "prompts.jsonl"))
+
+
 def enabled(cfg: dict | None = None) -> bool:
-    return (load() if cfg is None else cfg).get("enabled", True) is not False
+    """config.json `enabled`; when unset, DEFAULT_ENABLED, except that an existing install keeps
+    recording (before 1.8.0 recording was on by default and the key was only written by on/off)."""
+    value = (load() if cfg is None else cfg).get("enabled")
+    if isinstance(value, bool):
+        return value
+    return DEFAULT_ENABLED or _has_data()
+
+
+def mark_new_install() -> bool:
+    """Called by `init` before it creates any data: write the default state explicitly, so the
+    database init creates does not make the install look like an old one. Returns the state."""
+    cfg = load()
+    if isinstance(cfg.get("enabled"), bool) or _has_data():
+        return enabled(cfg)
+    cfg["enabled"] = DEFAULT_ENABLED
+    if not DEFAULT_ENABLED:
+        cfg["off_periods"] = [[EPOCH, None]]
+    save(cfg)
+    return DEFAULT_ENABLED
 
 
 def set_enabled(on: bool) -> bool:
@@ -55,6 +80,8 @@ def set_enabled(on: bool) -> bool:
     if on:
         if periods and periods[-1][1] is None:
             periods[-1][1] = now
+        else:  # off by default, never turned on: skip everything written before now
+            periods.append([EPOCH, now])
     else:
         periods.append([now, None])
     cfg["enabled"] = on

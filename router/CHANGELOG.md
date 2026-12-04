@@ -14,6 +14,8 @@ All notable changes to this plugin are listed here. Versions follow
   `saved ~<in>% in / ~<out>% out tokens (est.)`. Input is usually negative
   because the tier reads the prompt again. See `calculation_details.md` and
   ADR-006.
+- STE stays on by default (`ste` option `auto`, no strategy override);
+  the router instructions now say so instead of "opt-in".
 
 ### Added
 

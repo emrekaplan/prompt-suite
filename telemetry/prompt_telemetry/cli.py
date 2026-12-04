@@ -32,6 +32,7 @@ _NO_SQLITE = ("this Python has no sqlite3 module, so prompts are recorded to {pa
 
 def _init(args):
     from . import db, settings
+    recording = settings.mark_new_install()
     if settings.store() == "jsonl":
         from .jsonl_store import records_path
         db.ensure_dirs()
@@ -46,6 +47,8 @@ def _init(args):
         db.secure_files()
         conn.close()
         print(f"Database ready: {db.db_path()} (WAL, mode 0600)")
+    if not recording:
+        print("Recording is off (the default). Turn it on: prompt_telemetry on")
     both = not (args.claude or args.copilot)
     if args.apply:
         return _apply(args.claude or both, args.copilot or both)

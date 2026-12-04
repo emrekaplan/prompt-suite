@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import recording_on  # noqa: F401  (recording on for hook tests)
+
 from prompt_telemetry import claude, cli, db, insights, install, mcp_server
 
 ROUTE = "Done.\n\n↳ balanced → eco · Haiku 5.5 · medium · rename only · saved ~96% in / ~97% out (est.)"

@@ -37,7 +37,10 @@ Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has
 
 ```sh
 prompt_telemetry init --apply     # creates the DB and writes the Claude Code and Copilot CLI hook config
+prompt_telemetry on               # start recording (off by default)
 ```
+
+- **Recording is off by default.** A new install records nothing until `prompt_telemetry on`; anything written before that (for example earlier turns of the current session) is skipped. An install from before 1.8.0 (it already has data) keeps recording.
 
 - Use `init --claude --apply` or `init --copilot --apply` to set up one client only.
 - Plain `init` (no `--apply`) changes nothing: it creates the database and prints the snippets to paste yourself.
@@ -243,6 +246,8 @@ claude-sonnet-5-5,2026-01-01,0,1.80,9,2.25,3.60,0.09
 - Check the result with `prompt_telemetry prices <model>`. Prices are never downloaded: the tool makes no network requests.
 
 ## Turning recording off
+
+Recording is off until you first run `prompt_telemetry on` (see [Set up](#1-create-the-database-and-hooks)).
 
 ```sh
 prompt_telemetry off      # pause: hooks do nothing

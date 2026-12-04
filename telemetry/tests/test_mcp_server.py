@@ -4,6 +4,8 @@ import sqlite3
 import unittest
 from unittest import mock
 
+import recording_on  # noqa: F401  (recording on for hook tests)
+
 from prompt_telemetry import db, mcp_server
 from prompt_telemetry.mcp_server import call_tool, serve
 

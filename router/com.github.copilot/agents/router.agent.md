@@ -74,7 +74,7 @@ Built-in `balanced` rules:
    medium.
 4. No match → balanced, medium.
 
-## 4. STE style (opt-in)
+## 4. STE style (on by default)
 
 STE changes wording, never routing. Use the first setting that exists:
 1. Latest session marker.

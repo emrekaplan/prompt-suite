@@ -5,6 +5,7 @@ import os
 from datetime import date
 from unittest import mock
 
+import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase
 from test_storage import JsonlCase, write_lines
 
