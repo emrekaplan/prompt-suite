@@ -41,8 +41,12 @@ class StopFailureTests(DataCase):
         row = self.conn.execute("SELECT status, error_type, llm_call_count, ended_at FROM prompts").fetchone()
         self.assertEqual(row[:3], ("error", "rate_limit", 1))
         self.assertIsNotNone(row[3])
-        dump = "\n".join(str(r) for r in self.conn.execute("SELECT * FROM prompts"))
-        self.assertNotIn("429", dump)  # details and message text are never stored
+        # Details and message text are never stored. Check the stored text, not ids or hashes,
+        # whose random hex can contain "429" by chance.
+        dump = "\n".join(str(r) for r in self.conn.execute(
+            "SELECT status, error_type, prompt_preview, feedback_note, model FROM prompts"))
+        self.assertNotIn("429", dump)
+        self.assertNotIn("Too Many", dump)
         self.assertNotIn("secret", dump)
         self.assertEqual(self.conn.execute("SELECT error_type FROM v_prompts").fetchone()[0], "rate_limit")
         self.assertEqual(self.conn.execute("SELECT failed_prompts FROM v_daily").fetchone()[0], 1)
