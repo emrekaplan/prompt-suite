@@ -33,7 +33,7 @@ class ViewTests(DataCase):
         cols = lambda v: [r[1] for r in self.conn.execute(f"PRAGMA table_info({v})")]  # noqa: E731
         self.assertEqual(set(db.VIEWS), {"v_prompts", "v_llm_calls", "v_tool_calls", "v_daily"})
         self.assertNotIn("prompt_preview", cols("v_prompts"))
-        for c in ("prompt_id", "repo", "day", "total_tokens", "cost_usd", "route_tier", "feedback_score"):
+        for c in ("prompt_id", "repo", "day", "total_tokens", "ai_units", "route_tier", "feedback_score"):
             self.assertIn(c, cols("v_prompts"))
         self.assertEqual({r[0] for r in self.conn.execute("SELECT prompt_id FROM v_prompts")}, {"p1", "p2"})
         p1 = self.conn.execute("SELECT repo, day, total_tokens FROM v_prompts WHERE prompt_id='p1'").fetchone()
@@ -44,7 +44,8 @@ class ViewTests(DataCase):
         daily = {r[0]: r[1:] for r in self.conn.execute("SELECT client, prompts, ai_units FROM v_daily")}
         self.assertEqual(daily["claude-code"][0], 1)
         self.assertEqual(daily["copilot-cli"], (1, 1.5))
-        self.assertEqual(self.conn.execute("SELECT value FROM meta WHERE key='views_version'").fetchone()[0], "1")
+        self.assertEqual(self.conn.execute("SELECT value FROM meta WHERE key='views_version'").fetchone()[0], "2")
+        self.assertNotIn("cost_usd", cols("v_prompts") + cols("v_llm_calls") + cols("v_daily"))
 
     def test_views_are_recreated(self):
         self.conn.execute("DROP VIEW v_daily")
@@ -61,7 +62,7 @@ class ViewTests(DataCase):
         self.assertEqual(self.cli(["sql", "SELECT 1 AS x", "--format", "csv"])[1].split(), ["x", "1"])
 
     def test_sql_is_read_only(self):
-        for q in ("DELETE FROM prompts", "UPDATE prompts SET cost_usd=0", "DROP VIEW v_daily",
+        for q in ("DELETE FROM prompts", "UPDATE prompts SET input_tokens=0", "DROP VIEW v_daily",
                   f"ATTACH '{self.tmp / 'x.db'}' AS x", "PRAGMA user_version=1", "SELEC nonsense",
                   "SELECT 1; DELETE FROM prompts"):
             with self.subTest(q=q):
@@ -89,9 +90,10 @@ class BudgetLimitTests(DataCase):
     def test_set_and_clear(self):
         budget.set_limits(daily=5, monthly=100)
         budget.set_limits(weekly=20, repo="repo-a")
+        self.assertEqual(settings.load()["budget"], {"daily_tokens": 5, "monthly_tokens": 100})
         budget.set_limits(daily=0)  # 0 removes one limit
         lim, problems = budget.limits()
-        self.assertEqual((lim, problems), ({budget.ALL: {"monthly": 100.0}, "repo-a": {"weekly": 20.0}}, []))
+        self.assertEqual((lim, problems), ({budget.ALL: {"monthly": 100}, "repo-a": {"weekly": 20}}, []))
         budget.set_limits(repo="repo-a", clear=True)
         budget.set_limits(clear=True)
         self.assertEqual(budget.limits(), ({}, []))
@@ -102,23 +104,24 @@ class BudgetLimitTests(DataCase):
         root = self.tmp / "proj"
         (root / ".git").mkdir(parents=True)
         (root / "sub").mkdir()
-        (root / budget.REPO_FILE).write_text("[budget]\ndaily_usd = 2\nmonthly_usd = 30.5\n")
+        (root / budget.REPO_FILE).write_text("[budget]\ndaily_tokens = 2_000_000\nmonthly_tokens = 30_500_000\n")
         budget.set_limits(daily=9, repo="proj")
         lim, problems = budget.limits(str(root / "sub"))
-        self.assertEqual((lim["proj"], problems), ({"daily": 2.0, "monthly": 30.5}, []))
+        self.assertEqual((lim["proj"], problems), ({"daily": 2_000_000, "monthly": 30_500_000}, []))
         self.assertIsNone(budget.repo_root(str(self.tmp)))
         self.assertIsNone(budget.repo_root(None))
-        for text, msg in (("[budget]\nhourly_usd = 1\n", "unknown budget key"),
-                          ("[budget]\ndaily_usd = 0\n", "above 0"),
-                          ("[budget]\ndaily_usd = true\n", "above 0"),
+        for text, msg in (("[budget]\nhourly_tokens = 1\n", "unknown budget key"),
+                          ("[budget]\ndaily_usd = 1\n", "no longer supported; budgets are in tokens"),
+                          ("[budget]\ndaily_tokens = 0\n", "above 0"),
+                          ("[budget]\ndaily_tokens = true\n", "above 0"),
                           ("budget = 3\n", "must be a table"),
                           ("[budget\n", "prompt_telemetry.toml")):
             with self.subTest(text=text):
                 (root / budget.REPO_FILE).write_text(text)
                 lim, problems = budget.limits(str(root))
                 self.assertIn(msg, problems[0])
-                self.assertEqual(lim, {"proj": {"daily": 9.0}})
-        settings.save({"budget": {"daily_usd": "x"}, "repo_budgets": {"r": {"daily_usd": -1}, "empty": {}}})
+                self.assertEqual(lim, {"proj": {"daily": 9}})
+        settings.save({"budget": {"daily_tokens": "x"}, "repo_budgets": {"r": {"daily_tokens": -1}, "empty": {}}})
         lim, problems = budget.limits()
         self.assertEqual((lim, len(problems)), ({}, 2))
         settings.save({"repo_budgets": ["not", "a", "dict"]})
@@ -132,16 +135,29 @@ class BudgetStatusTests(DataCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.prompt("p1", db.now_iso())  # repo-a
-        self.call("p1", "k1", db.now_iso(), inp=1_000_000)  # $2 at Sonnet 5.5 input prices + output
+        self.call("p1", "k1", db.now_iso(), inp=1_000_000)  # 1,000,100 tokens with output
         self.prompt("p2", db.now_iso(), session="s2")
         db.upsert_session(self.conn, "s2", "claude-code", db.now_iso(), repo="repo-b")
         self.call("p2", "k2", db.now_iso(), inp=100_000)
-        self.spent = self.conn.execute("SELECT SUM(cost_usd) FROM prompts").fetchone()[0]
-        self.spent_a = self.conn.execute("SELECT cost_usd FROM prompts WHERE prompt_id='p1'").fetchone()[0]
+        total = "input_tokens + output_tokens + cache_read_tokens + cache_write_tokens"
+        self.spent = self.conn.execute(f"SELECT SUM({total}) FROM prompts").fetchone()[0]
+        self.spent_a = self.conn.execute(f"SELECT {total} FROM prompts WHERE prompt_id='p1'").fetchone()[0]
+        self.assertEqual((self.spent, self.spent_a), (1_100_200, 1_000_100))
+
+    def test_token_count_argument(self):
+        from prompt_telemetry import cli
+        for text, n in (("2000000", 2_000_000), ("2_000_000", 2_000_000), ("2M", 2_000_000), ("500k", 500_000),
+                        ("1.5B", 1_500_000_000), (" 0 ", 0)):
+            self.assertEqual(cli._token_count(text), n)
+        for bad in ("", "M", "-1", "nan", "inf", "2X"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                cli._token_count(bad)
+        self.assertEqual(self.cli(["budget", "set", "--weekly", "3M"])[0], 0)
+        self.assertEqual(settings.load()["budget"], {"weekly_tokens": 3_000_000})
 
     def test_states_and_worst(self):
-        budget.set_limits(daily=self.spent * 2, monthly=self.spent / 0.9)
-        budget.set_limits(weekly=self.spent_a / 2, repo="repo-a")
+        budget.set_limits(daily=self.spent * 2, monthly=round(self.spent / 0.9))
+        budget.set_limits(weekly=self.spent_a // 2, repo="repo-a")
         rows, _ = budget.status(self.conn)
         by = {(r["scope"], r["period"]): r for r in rows}
         self.assertEqual(by[(budget.ALL, "daily")]["state"], "ok")
@@ -150,14 +166,14 @@ class BudgetStatusTests(DataCase):
         self.assertEqual(by[("repo-a", "weekly")]["pct"], 200)
         w = budget.worst(rows)
         self.assertEqual(w["scope"], "repo-a")
-        self.assertTrue(budget.short(w).startswith("⚠ repo-a weekly $"))
+        self.assertTrue(budget.short(w).startswith("⚠ repo-a weekly 1.0M/500.1K tok"))
         self.assertEqual(budget.short(by[(budget.ALL, "monthly")]), "monthly budget 90%")
         self.assertIsNone(budget.worst([by[(budget.ALL, "daily")]]))
         self.assertEqual(budget.status(self.conn, cfg={}), ([], []))
 
     def test_cli(self):
         self.assertIn("no budgets set", self.cli(["budget"])[1])
-        rc, out, _ = self.cli(["budget", "set", "--daily", "0.01"])
+        rc, out, _ = self.cli(["budget", "set", "--daily", "10"])
         self.assertEqual(rc, 0)
         self.assertIn("OVER", out)
         self.assertEqual(self.cli(["budget", "--exit-code"])[0], 1)
@@ -168,14 +184,14 @@ class BudgetStatusTests(DataCase):
             self.cli(["budget", "set", "--daily", "-1"])
         settings.save({**settings.load(), "repo_budgets": {"bad": {"x": 1}}})
         self.assertIn("unknown budget key", self.cli(["budget"])[2])
-        self.assertIn("cleared for all spend", self.cli(["budget", "clear"])[1])
+        self.assertIn("cleared for all usage", self.cli(["budget", "clear"])[1])
         self.assertIn("cleared for bad", self.cli(["budget", "clear", "--repo", "bad"])[1])
         self.assertEqual(self.cli(["budget", "--exit-code"])[0], 0)
 
     def test_doctor_and_summary(self):
-        budget.set_limits(daily=1000)
+        budget.set_limits(daily=10_000_000)
         self.assertIn("1 budgets within limits", self.cli(["doctor"])[1])
-        budget.set_limits(daily=0.01)
+        budget.set_limits(daily=10)
         settings.save({**settings.load(), "repo_budgets": {"bad": {"x": 1}}})
         out = self.cli(["doctor"])[1]
         self.assertIn("WARN budget (all) today", out)
@@ -187,14 +203,14 @@ class BudgetStatusTests(DataCase):
     def test_statusline_segment(self):
         root = self.tmp / "repo-a"
         (root / ".git").mkdir(parents=True)
-        (root / budget.REPO_FILE).write_text(f"[budget]\ndaily_usd = {self.spent_a / 2}\n")
+        (root / budget.REPO_FILE).write_text(f"[budget]\ndaily_tokens = {self.spent_a // 2}\n")
 
         def run(payload):
             out = io.StringIO()
             statusline.run(io.StringIO(json.dumps(payload)), out)
             return out.getvalue().strip()
         self.assertNotIn("⚠", run({"session_id": "s1"}))
-        self.assertIn("· ⚠ repo-a daily $", run({"session_id": "s1", "workspace": {"current_dir": str(root)}}))
+        self.assertIn("· ⚠ repo-a daily 1.0M/500.1K tok", run({"session_id": "s1", "workspace": {"current_dir": str(root)}}))
         self.assertIn("⚠ repo-a", run({"cwd": str(root)}))
         (root / budget.REPO_FILE).write_text("[budget\n")  # broken file: line still shows, no segment
         self.assertTrue(run({"cwd": str(root)}).startswith("PT today"))
@@ -205,17 +221,17 @@ class BudgetStatusTests(DataCase):
 class JsonlBudgetTests(JsonlCase):
     def test_budget_from_records(self):
         write_lines(jsonl_store.records_path(), [
-            {"prompt_id": "a", "started_at": db.now_iso(), "repo": "r1", "cost_usd": 3.0},
-            {"prompt_id": "b", "started_at": db.now_iso(), "repo": "r2", "cost_usd": 1.0},
-            {"prompt_id": "c", "started_at": "2020-01-01T00:00:00Z", "repo": "r1", "cost_usd": 50.0}])
-        budget.set_limits(daily=5)
-        budget.set_limits(daily=2, repo="r1")
+            {"prompt_id": "a", "started_at": db.now_iso(), "repo": "r1", "input_tokens": 3000, "output_tokens": 0},
+            {"prompt_id": "b", "started_at": db.now_iso(), "repo": "r2", "input_tokens": 600, "cache_read_tokens": 400},
+            {"prompt_id": "c", "started_at": "2020-01-01T00:00:00Z", "repo": "r1", "input_tokens": 50_000}])
+        budget.set_limits(daily=5000)
+        budget.set_limits(daily=2000, repo="r1")
         rows, _ = budget.status(None)
-        self.assertEqual({(r["scope"], r["spent"], r["state"]) for r in rows},
-                         {(budget.ALL, 4.0, "warn"), ("r1", 3.0, "over")})
+        self.assertEqual({(r["scope"], r["used"], r["state"]) for r in rows},
+                         {(budget.ALL, 4000, "warn"), ("r1", 3000, "over")})
         self.assertIn("OVER", self.cli(["budget"])[1])
         out = io.StringIO()
         statusline.run(io.StringIO("{}"), out)
-        self.assertIn("⚠ r1 daily $3.00/$2", out.getvalue())
+        self.assertIn("⚠ r1 daily 3.0K/2.0K tok", out.getvalue())
         self.assertEqual(summary.build(1)["budgets"][0]["scope"], budget.ALL)
         self.assertEqual(self.cli(["sql", "SELECT 1"])[0], 2)  # needs SQLite

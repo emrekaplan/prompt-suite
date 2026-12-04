@@ -10,7 +10,6 @@ from unittest import mock
 import recording_on  # noqa: F401  (recording on for hook tests)
 
 from prompt_telemetry import claude, copilot, db, hook, redact, report
-from prompt_telemetry.prices import lookup, price_call
 
 
 class Patcher:
@@ -65,20 +64,7 @@ def wjsonl(path, rows, mode="w"):
             f.write((r if isinstance(r, str) else json.dumps(r)) + "\n")
 
 
-# ---- prices / redaction -------------------------------------------------
-
-@case
-def price_lookup_prefix_and_tiers(conn, tmp_path, monkeypatch):
-    assert lookup(conn, "claude-opus-5-5-20261101", "2026-12-01")[1] == "claude-opus-5-5"
-    assert lookup(conn, "claude-opus-5-20261101", "2026-12-01")[1] == "claude-opus-5"
-    assert lookup(conn, "claude-opus-50", "2026-12-01") is None
-    assert lookup(conn, "claude-sonnet-4.5", "2026-12-01")[1] == "claude-sonnet-4"
-    assert lookup(conn, "claude-haiku-5-5", "2026-12-01", 50_000)[3] == 0
-    assert lookup(conn, "claude-haiku-5-5", "2026-12-01", 150_000)[3] == 100001
-    cost, _ = price_call(conn, "claude-opus-5", "2026-12-01", 1_000_000, 0, 0, 0)
-    assert approx(cost, 5.0)
-    assert price_call(conn, "mystery-model", None, 1, 1, 0, 0)[0] is None
-
+# ---- redaction -------------------------------------------------
 
 def redaction(self=None):
     s = "key sk-ant-abc123456789xyz ghp_" + "a" * 30 + " password=hunter2 postgres://u:p@h/db Bearer abc.def"
@@ -119,9 +105,8 @@ def claude_flow(conn, tmp_path, monkeypatch):
         f.write(json.dumps(claude_entry("m2", "r2", t0, 5)))  # half-written line, no newline
     run_hook(monkeypatch, ["claude"], {**base, "hook_event_name": "Stop", "prompt_id": "p2"})
     row = conn.execute("SELECT status, llm_call_count, tool_call_count, input_tokens, output_tokens, "
-                       "cache_read_tokens, cache_write_tokens, cost_usd FROM prompts WHERE prompt_id='p2'").fetchone()
-    assert row[:7] == ("done", 1, 2, 100, 20, 1000, 50)
-    assert approx(row[7], (100 * 5 + 20 * 25 + 50 * 6.25 + 1000 * 0.5) / 1e6)
+                       "cache_read_tokens, cache_write_tokens FROM prompts WHERE prompt_id='p2'").fetchone()
+    assert row == ("done", 1, 2, 100, 20, 1000, 50)
     # The partial line is picked up once completed, and re-running adds nothing twice.
     with open(tp, "a") as f:
         f.write("\n")
@@ -137,7 +122,7 @@ def claude_flow(conn, tmp_path, monkeypatch):
     assert conn.execute("SELECT ended_at FROM sessions WHERE session_id='s1'").fetchone()[0]
 
     def totals():
-        return conn.execute("SELECT SUM(input_tokens),SUM(output_tokens),SUM(cost_usd),SUM(llm_call_count) "
+        return conn.execute("SELECT SUM(input_tokens),SUM(output_tokens),SUM(cache_read_tokens),SUM(llm_call_count) "
                             "FROM prompts").fetchone()
     before = totals()
     report.rescan(conn)
@@ -214,12 +199,11 @@ def copilot_import_shapes_and_idempotency(conn, tmp_path, monkeypatch):
            + [{"resourceMetrics": []}, "{broken"])
     copilot.import_all(conn, [str(f)])
     rows = conn.execute("SELECT prompt_id, status, llm_call_count, tool_call_count, input_tokens, output_tokens, "
-                        "cache_read_tokens, ai_units, cost_usd, latency_ms, session_id, model FROM prompts "
+                        "cache_read_tokens, ai_units, latency_ms, session_id, model FROM prompts "
                         "ORDER BY started_at").fetchall()
     assert len(rows) == 2
     for r in rows:
-        assert r[1:] == ("done", 2, 1, 600, 120, 1600, 5.0, r[8], 2000, "conv1", "claude-sonnet-4.5")
-    assert rows[0][8] is not None
+        assert r[1:] == ("done", 2, 1, 600, 120, 1600, 5.0, 2000, "conv1", "claude-sonnet-4.5")
     assert not os.path.exists(db.error_log_path()) or "mismatch" not in Path(db.error_log_path()).read_text()
 
     def snapshot():
@@ -243,8 +227,8 @@ def copilot_unknown_model_and_missing_root(conn, tmp_path, monkeypatch):
         "github.copilot.nano_aiu": 1_000_000_000})
     wjsonl(f, [as_otlp([s])])
     copilot.import_all(conn, [str(f)])
-    r = conn.execute("SELECT status, client, cost_usd, ai_units, session_id FROM prompts").fetchone()
-    assert r == ("incomplete", "copilot-vscode", None, 1.0, "cp-trace:" + "c" * 32)
+    r = conn.execute("SELECT status, client, ai_units, session_id FROM prompts").fetchone()
+    assert r == ("incomplete", "copilot-vscode", 1.0, "cp-trace:" + "c" * 32)
 
 
 def hook_payload(sid, ts_ms, prompt=None):
@@ -294,8 +278,8 @@ def claude_same_millisecond_prompts_attribute_to_latest(conn, tmp_path, monkeypa
     for pid in ("a", "b", "c"):
         conn.execute("INSERT INTO sessions (session_id, client, started_at) VALUES ('s9','claude-code',?) "
                      "ON CONFLICT DO NOTHING", (ts,))
-        conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis) "
-                     "VALUES (?, 's9', 'claude-code', ?, 'api_list')", (pid, ts))
+        conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at) "
+                     "VALUES (?, 's9', 'claude-code', ?)", (pid, ts))
     assert claude.prompt_for_ts(conn, "s9", ts) == "c"
 
 
@@ -314,31 +298,48 @@ def git_branch_keeps_slashes(conn, tmp_path, monkeypatch):
 
 
 @case
-def old_database_is_upgraded_and_reprices(conn, tmp_path, monkeypatch):
+def old_database_is_upgraded_and_loses_money_columns(conn, tmp_path, monkeypatch):
+    conn.execute("INSERT INTO sessions (session_id, client, started_at) VALUES ('s1', 'claude-code', '2026-12-01')")
+    conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, status) "
+                 "VALUES ('p1', 's1', 'claude-code', '2026-12-01', 'done')")
+    db.upsert_call(conn, {"call_key": "k1", "prompt_id": "p1", "client": "claude-code", "model": "m",
+                          "ts": "2026-12-01", "input_tokens": 7, "output_tokens": 3})
+    db.recompute_prompt(conn, "p1")
     conn.close()
     path = db.db_path()
     import sqlite3
     raw = sqlite3.connect(path)
+    # Rebuild a 1.x (schema 8) layout: money columns, the price table and its digest.
     raw.executescript("""
         DROP VIEW v_daily; DROP VIEW v_tool_calls; DROP VIEW v_llm_calls; DROP VIEW v_prompts;
         ALTER TABLE prompts DROP COLUMN feedback_score;
         ALTER TABLE prompts DROP COLUMN feedback_note;
-        DROP TABLE meta;
-        DELETE FROM prices;
-        PRAGMA user_version=0;""")
+        ALTER TABLE prompts ADD COLUMN cost_usd REAL;
+        ALTER TABLE prompts ADD COLUMN cost_incomplete INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE prompts ADD COLUMN cost_basis TEXT NOT NULL DEFAULT 'api_list';
+        CREATE TABLE prices (price_id INTEGER PRIMARY KEY, model_prefix TEXT);
+        ALTER TABLE llm_calls ADD COLUMN cost_usd REAL;
+        ALTER TABLE llm_calls ADD COLUMN price_id INTEGER REFERENCES prices(price_id);
+        INSERT INTO meta (key, value) VALUES ('prices_sha256', 'x');
+        CREATE VIEW v_prompts AS SELECT prompt_id, cost_usd FROM prompts;
+        PRAGMA user_version=8;""")
     raw.close()
     conn = db.connect()
     try:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(prompts)")}
         assert {"feedback_score", "feedback_note"} <= cols
+        assert not cols & {"cost_usd", "cost_incomplete", "cost_basis"}
+        assert not {r[1] for r in conn.execute("PRAGMA table_info(llm_calls)")} & {"cost_usd", "price_id"}
+        assert conn.execute("SELECT name FROM sqlite_master WHERE name='prices'").fetchone() is None
+        assert conn.execute("SELECT COUNT(*) FROM meta WHERE key='prices_sha256'").fetchone()[0] == 0
         assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
-        assert conn.execute("SELECT COUNT(*) FROM prices").fetchone()[0] > 0
+        assert conn.execute("SELECT input_tokens, output_tokens FROM v_prompts").fetchone() == (7, 3)
+        assert "cost_usd" not in [d[0] for d in conn.execute("SELECT * FROM v_prompts").description]
     finally:
         conn.close()
 
 
 class PromptTelemetryTests(unittest.TestCase):
-    test_price_lookup_prefix_and_tiers = price_lookup_prefix_and_tiers
     test_redaction = redaction
     test_iso_timestamps_round_trip_exactly = iso_timestamps_round_trip_exactly
     test_claude_flow = claude_flow
@@ -351,7 +352,7 @@ class PromptTelemetryTests(unittest.TestCase):
     test_copilot_unmatched_hook_aborts = copilot_unmatched_hook_aborts
     test_claude_same_millisecond_prompts_attribute_to_latest = claude_same_millisecond_prompts_attribute_to_latest
     test_git_branch_keeps_slashes = git_branch_keeps_slashes
-    test_old_database_is_upgraded_and_reprices = old_database_is_upgraded_and_reprices
+    test_old_database_is_upgraded_and_loses_money_columns = old_database_is_upgraded_and_loses_money_columns
 
 
 if __name__ == "__main__":

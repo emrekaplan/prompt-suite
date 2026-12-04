@@ -7,8 +7,6 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from .prices import current_digest, price_call, reload_prices
-
 sqlite3: Any
 try:  # Missing from some hand-built Pythons; settings.store() then falls back to prompts.jsonl.
     import sqlite3
@@ -42,10 +40,7 @@ CREATE TABLE IF NOT EXISTS prompts (
   output_tokens  INTEGER NOT NULL DEFAULT 0,
   cache_read_tokens  INTEGER NOT NULL DEFAULT 0,
   cache_write_tokens INTEGER NOT NULL DEFAULT 0,
-  cost_usd       REAL,
-  cost_incomplete INTEGER NOT NULL DEFAULT 0,
   ai_units       REAL,
-  cost_basis     TEXT NOT NULL,
   feedback_score INTEGER,
   feedback_note TEXT,
   route_strategy TEXT, route_tier TEXT, route_effort TEXT,
@@ -56,13 +51,6 @@ CREATE INDEX IF NOT EXISTS ix_prompts_session ON prompts(session_id, started_at)
 CREATE INDEX IF NOT EXISTS ix_prompts_started ON prompts(started_at);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_prompts_trace ON prompts(trace_id) WHERE trace_id IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS prices (
-  price_id INTEGER PRIMARY KEY, model_prefix TEXT NOT NULL, effective_from TEXT NOT NULL,
-  min_prompt_tokens INTEGER NOT NULL DEFAULT 0,
-  in_per_m REAL NOT NULL, out_per_m REAL NOT NULL,
-  cache_write_5m_per_m REAL NOT NULL, cache_write_1h_per_m REAL NOT NULL, cache_read_per_m REAL NOT NULL,
-  UNIQUE (model_prefix, effective_from, min_prompt_tokens)
-);
 CREATE TABLE IF NOT EXISTS llm_calls (
   call_key   TEXT PRIMARY KEY,
   prompt_id  TEXT NOT NULL REFERENCES prompts(prompt_id),
@@ -73,8 +61,7 @@ CREATE TABLE IF NOT EXISTS llm_calls (
   cache_read_tokens INTEGER NOT NULL DEFAULT 0, cache_write_tokens INTEGER NOT NULL DEFAULT 0,
   cache_write_1h_tokens INTEGER NOT NULL DEFAULT 0,
   tool_uses  INTEGER NOT NULL DEFAULT 0,
-  nano_aiu   INTEGER,
-  cost_usd   REAL, price_id INTEGER REFERENCES prices(price_id)
+  nano_aiu   INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_calls_prompt ON llm_calls(prompt_id);
 CREATE TABLE IF NOT EXISTS file_offsets (
@@ -95,9 +82,9 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
 # Stable, versioned views for external tools (sqlite3 CLI, notebooks, BI tools) and `prompt_telemetry sql`.
-# Contract: within a version, columns are only ever added, never renamed or removed; a breaking change
-# gets new view names (v2_*). Prompt previews are left out; `day` is the local calendar date.
-VIEWS_VERSION = 1
+# Contract: within a views_version, columns are only ever added, never renamed or removed. A removal
+# happens only in a major release and bumps VIEWS_VERSION (2.0.0 removed every money column). Prompt previews are left out; `day` is the local calendar date.
+VIEWS_VERSION = 2
 VIEWS = {
     "v_prompts": """
 SELECT p.prompt_id, p.session_id, p.client, s.repo, s.git_branch, p.started_at, p.ended_at,
@@ -105,7 +92,7 @@ SELECT p.prompt_id, p.session_id, p.client, s.repo, s.git_branch, p.started_at, 
        p.llm_call_count, p.tool_call_count, p.input_tokens, p.output_tokens,
        p.cache_read_tokens, p.cache_write_tokens,
        p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens AS total_tokens,
-       p.cost_usd, p.cost_incomplete, p.ai_units, p.cost_basis,
+       p.ai_units,
        p.route_strategy, p.route_tier, p.route_effort, p.route_escalated, p.feedback_score, p.feedback_note,
        p.error_type
 FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id
@@ -113,7 +100,7 @@ WHERE p.prompt_id NOT LIKE 'cph:%'""",
     "v_llm_calls": """
 SELECT c.call_key, c.prompt_id, c.client, s.repo, c.model, c.ts, date(c.ts, 'localtime') AS day,
        c.duration_ms, c.is_subagent, c.input_tokens, c.output_tokens, c.cache_read_tokens,
-       c.cache_write_tokens, c.cache_write_1h_tokens, c.tool_uses, c.nano_aiu / 1e9 AS ai_units, c.cost_usd
+       c.cache_write_tokens, c.cache_write_1h_tokens, c.tool_uses, c.nano_aiu / 1e9 AS ai_units
 FROM llm_calls c JOIN prompts p ON p.prompt_id = c.prompt_id
 LEFT JOIN sessions s ON s.session_id = p.session_id""",
     "v_tool_calls": """
@@ -122,16 +109,17 @@ SELECT t.call_key, t.prompt_id, p.client, s.repo, t.name, t.status, p.started_at
 FROM tool_calls t JOIN prompts p ON p.prompt_id = t.prompt_id
 LEFT JOIN sessions s ON s.session_id = p.session_id""",
     "v_daily": """
-SELECT day, client, COUNT(*) AS prompts, ROUND(SUM(cost_usd), 6) AS cost_usd, SUM(ai_units) AS ai_units,
-       SUM(total_tokens) AS total_tokens, SUM(cost_incomplete) AS unpriced_prompts,
+SELECT day, client, COUNT(*) AS prompts, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
+       SUM(cache_read_tokens) AS cache_read_tokens, SUM(cache_write_tokens) AS cache_write_tokens,
+       SUM(total_tokens) AS total_tokens, SUM(ai_units) AS ai_units,
        ROUND(AVG(latency_ms) / 1000.0, 1) AS avg_latency_s,
        SUM(status = 'error') AS failed_prompts
 FROM v_prompts GROUP BY day, client""",
 }
 
 # Bump when SCHEMA, VIEWS or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 8
-PROMPT_TOTALS_SCHEMA_VERSION = 3
+SCHEMA_VERSION = 9
+PROMPT_TOTALS_SCHEMA_VERSION = 4
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
 
@@ -223,10 +211,9 @@ def _add_column(conn, table, column, ddl):
 
 
 def init_db(conn):
-    """Create or upgrade the schema and sync the shipped price table. Safe to run repeatedly."""
+    """Create or upgrade the schema. Safe to run repeatedly."""
     previous = conn.execute("PRAGMA user_version").fetchone()[0]
     conn.executescript(SCHEMA)
-    _add_column(conn, "prompts", "cost_incomplete", "INTEGER NOT NULL DEFAULT 0")
     _add_column(conn, "prompts", "feedback_score", "INTEGER")
     _add_column(conn, "prompts", "feedback_note", "TEXT")
     for col in ("route_strategy", "route_tier", "route_effort"):
@@ -238,20 +225,32 @@ def init_db(conn):
     _add_column(conn, "file_offsets", "discarding_line", "INTEGER NOT NULL DEFAULT 0")
     conn.execute("PRAGMA journal_mode=WAL")
     with tx(conn):
+        for name in reversed(VIEWS):  # views may still name the money columns dropped below
+            conn.execute(f"DROP VIEW IF EXISTS {name}")
+        _drop_money(conn)
         create_views(conn)
-        digest = current_digest()
-        stored = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
-        prices_changed = stored is None or stored[0] != digest
-        if prices_changed:
-            reload_prices(conn)
-            reprice_all(conn)
-        if prices_changed or previous < PROMPT_TOTALS_SCHEMA_VERSION:
+        if previous < PROMPT_TOTALS_SCHEMA_VERSION:
             for (pid,) in conn.execute("SELECT prompt_id FROM prompts").fetchall():
                 recompute_prompt(conn, pid)
-        if prices_changed:
-            conn.execute("INSERT INTO meta (key, value) VALUES ('prices_sha256', ?) "
-                         "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (digest,))
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+
+# Removed in 2.0.0 (schema 9): telemetry measures tokens only, never money.
+_MONEY_COLUMNS = {"llm_calls": ("cost_usd", "price_id"), "prompts": ("cost_usd", "cost_incomplete", "cost_basis")}
+
+
+def _columns(conn, table) -> set:
+    return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _drop_money(conn):
+    """Drop the price table and money columns of a database from before 2.0.0 (needs SQLite 3.35+)."""
+    for table, cols in _MONEY_COLUMNS.items():
+        for col in cols:
+            if col in _columns(conn, table):
+                conn.execute(f"ALTER TABLE {table} DROP COLUMN {col}")
+    conn.execute("DROP TABLE IF EXISTS prices")
+    conn.execute("DELETE FROM meta WHERE key='prices_sha256'")
 
 
 def create_views(conn):
@@ -279,13 +278,7 @@ def connect_readonly():
 
 
 def _needs_init(conn) -> bool:
-    if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
-        return True
-    try:
-        row = conn.execute("SELECT value FROM meta WHERE key='prices_sha256'").fetchone()
-    except sqlite3.OperationalError:
-        return True
-    return row is None or row[0] != current_digest()
+    return conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION
 
 
 def connect(create: bool = True) -> sqlite3.Connection:
@@ -423,7 +416,7 @@ def upsert_session(conn, session_id, client, started_at=None, cwd=None, repo=Non
 
 CALL_COLS = ("call_key", "prompt_id", "client", "model", "ts", "duration_ms", "is_subagent",
              "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens",
-             "cache_write_1h_tokens", "tool_uses", "nano_aiu", "cost_usd", "price_id")
+             "cache_write_1h_tokens", "tool_uses", "nano_aiu")
 _UPSERT_CALL = (
     f"INSERT INTO llm_calls ({', '.join(CALL_COLS)}) VALUES ({', '.join('?' * len(CALL_COLS))}) "
     "ON CONFLICT(call_key) DO UPDATE SET "
@@ -435,45 +428,25 @@ def upsert_call(conn, d: dict):
     d = {"duration_ms": None, "is_subagent": 0, "input_tokens": 0, "output_tokens": 0,
          "cache_read_tokens": 0, "cache_write_tokens": 0, "cache_write_1h_tokens": 0,
          "tool_uses": 0, "nano_aiu": None, "model": None, "ts": None, **d}
-    d["cost_usd"], d["price_id"] = price_call(
-        conn, d["model"], d["ts"], d["input_tokens"], d["output_tokens"],
-        d["cache_read_tokens"], d["cache_write_tokens"], d["cache_write_1h_tokens"])
     conn.execute(_UPSERT_CALL, tuple(d[c] for c in CALL_COLS))
 
 
-def reprice_all(conn):
-    rows = conn.execute(
-        "SELECT call_key, model, ts, input_tokens, output_tokens, cache_read_tokens, "
-        "cache_write_tokens, cache_write_1h_tokens FROM llm_calls").fetchall()
-    for key, *args in rows:
-        cost, pid = price_call(conn, *args)
-        conn.execute("UPDATE llm_calls SET cost_usd=?, price_id=? WHERE call_key=?", (cost, pid, key))
-
-
 def recompute_prompt(conn, prompt_id: str):
-    """Prompt totals are always derived from llm_calls / tool_calls.
-
-    cost_usd is the sum over priced calls (NULL when none is priced); cost_incomplete flags prompts
-    that also contain unpriced calls, so the known part of the cost is not thrown away."""
-    n, i, o, cr, cw, unpriced, usd, ncount, aiu = conn.execute(
+    """Prompt totals are always derived from llm_calls / tool_calls. ai_units (Copilot's own usage
+    unit) is set only when calls report it."""
+    n, i, o, cr, cw, ncount, aiu = conn.execute(
         """SELECT COUNT(*), COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0),
                   COALESCE(SUM(cache_read_tokens),0), COALESCE(SUM(cache_write_tokens),0),
-                  COALESCE(SUM(cost_usd IS NULL),0), COALESCE(SUM(cost_usd),0.0),
                   COUNT(nano_aiu), COALESCE(SUM(nano_aiu),0)
            FROM llm_calls WHERE prompt_id=?""", (prompt_id,)).fetchone()
     tools = conn.execute("SELECT COUNT(*) FROM tool_calls WHERE prompt_id=?", (prompt_id,)).fetchone()[0]
     top = conn.execute(
         """SELECT model FROM llm_calls WHERE prompt_id=? AND model IS NOT NULL
            GROUP BY model ORDER BY SUM(output_tokens) DESC LIMIT 1""", (prompt_id,)).fetchone()
-    basis = conn.execute("SELECT cost_basis FROM prompts WHERE prompt_id=?", (prompt_id,)).fetchone()
-    if basis is None:
-        return
-    ai_units = (aiu / 1e9) if (basis[0] == "copilot_aiu" and ncount) else None
     conn.execute(
         """UPDATE prompts SET llm_call_count=?, tool_call_count=?, input_tokens=?, output_tokens=?,
-             cache_read_tokens=?, cache_write_tokens=?, cost_usd=?, cost_incomplete=?, ai_units=?, model=? WHERE prompt_id=?""",
-        (n, tools, i, o, cr, cw, usd if n > unpriced else None, int(unpriced > 0), ai_units,
-         top[0] if top else None, prompt_id))
+             cache_read_tokens=?, cache_write_tokens=?, ai_units=?, model=? WHERE prompt_id=?""",
+        (n, tools, i, o, cr, cw, (aiu / 1e9) if ncount else None, top[0] if top else None, prompt_id))
 
 
 # ---- incremental file reads --------------------------------------------

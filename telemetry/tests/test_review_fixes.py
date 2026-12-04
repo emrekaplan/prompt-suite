@@ -122,13 +122,13 @@ class CopilotHookConfigTests(HomeTestCase):
 
 
 class McpTests(HomeTestCase):
-    def test_daily_spend_includes_ai_units(self):
+    def test_daily_usage_includes_ai_units(self):
         with mock.patch.object(mcp_server, "_sync"):
             self.conn.execute("INSERT INTO sessions (session_id, client, started_at) VALUES ('s','copilot-cli',?)",
                               (db.now_iso(),))
-            self.conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis, ai_units) "
-                              "VALUES ('cp:x','s','copilot-cli',?,'copilot_aiu',2.5)", (db.now_iso(),))
-            rows = mcp_server.call_tool(self.conn, "daily_spend", {"days": 1})
+            self.conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, ai_units) "
+                              "VALUES ('cp:x','s','copilot-cli',?,2.5)", (db.now_iso(),))
+            rows = mcp_server.call_tool(self.conn, "daily_usage", {"days": 1})
         self.assertEqual(rows[0]["ai_units"], 2.5)
 
     def test_server_version_matches_package(self):

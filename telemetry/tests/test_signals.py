@@ -107,16 +107,16 @@ class DashboardTests(DataCase):
 
     def test_render_has_time_series_and_signals(self):
         html = dashboard._render(self.conn, 7, db.now_iso())
-        for text in ("Daily spend (API-equivalent USD)", "Daily cache hit ratio (%)", "Cost per tool",
+        for text in ("Daily tokens", "Daily cache hit ratio (%)", "Tokens per tool",
                      "Cache waste (top 5)", "Anomaly alerts", "Failed turns by error type", "rate_limit",
-                     "<svg class=\"chart\"", "Est. cache waste"):
+                     "<svg class=\"chart\"", "Rebuilt cache tokens"):
             self.assertIn(text, html)
-        self.assertEqual(html.count('<path d="M'), 3 + 2)  # 3 spend columns, 2 non-zero cache-hit columns
-        self.assertIn(f"<title>{date.today().isoformat()}: $", html)
+        self.assertEqual(html.count('<path d="M'), 3 + 2)  # 3 token columns, 2 non-zero cache-hit columns
+        self.assertIn(f"<title>{date.today().isoformat()}: 1.1K</title>", html)  # 1000 in + 100 out
         # cache reads / all input tokens: (0 + 3000 + 9000) / (1000 + 4000 + 10000)
         self.assertIn("80%</div>", html)
-        self.assertIn(": $0.0030</title>", html)  # small amounts keep 4 decimals
-        self.assertIn("<td>Bash</td><td>3</td><td>1</td><td>33.3%</td><td>3</td>", html)
+        self.assertIn("<td>Bash</td><td>3</td><td>1</td><td>33.3%</td><td>3</td><td>15.3K</td>", html)
+        self.assertNotIn("$", html.split("</style>")[1])
 
     def test_columns_helper(self):
         self.assertIn("No telemetry", dashboard._columns([], str, "t"))
@@ -138,17 +138,17 @@ class StatuslineSignalTests(DataCase):
     def test_alerts_today_and_failed_last_turn(self):
         for i in range(25):  # baseline: 5 days ago
             self.prompt(f"b{i}", ago(5 + i / 1000), session="base")
-            self.conn.execute("UPDATE prompts SET cost_usd=0.1 WHERE prompt_id=?", (f"b{i}",))
+            self.conn.execute("UPDATE prompts SET input_tokens=100_000 WHERE prompt_id=?", (f"b{i}",))
         self.assertNotIn("alert", self.run_line())
         self.prompt("big", db.now_iso(), session="s9")
-        self.conn.execute("UPDATE prompts SET cost_usd=5, status='error', error_type='server_error' "
+        self.conn.execute("UPDATE prompts SET input_tokens=5_000_000, status='error', error_type='server_error' "
                           "WHERE prompt_id='big'")
         line = self.run_line({"session_id": "s9"})
         self.assertIn("⚠ 1 alert", line)
         self.assertNotIn("alerts", line)
         self.assertTrue(line.endswith("last turn failed: server_error"))
         self.prompt("big2", db.now_iso(), session="s9")
-        self.conn.execute("UPDATE prompts SET cost_usd=6 WHERE prompt_id='big2'")
+        self.conn.execute("UPDATE prompts SET input_tokens=6_000_000 WHERE prompt_id='big2'")
         line = self.run_line({"session_id": "s9"})
         self.assertIn("⚠ 2 alerts", line)
         self.assertNotIn("failed", line)
@@ -161,23 +161,7 @@ class StatuslineSignalTests(DataCase):
         self.assertIn("1 failed turns", summary.render_md(s))
 
 
-class RoutingBaselineTests(DataCase):
-    def test_default_config_and_override(self):
-        from prompt_telemetry import insights, settings
-        self.assertEqual(insights.baseline_model({}), "claude-opus-5-5")
-        self.assertEqual(insights.baseline_model({"routing_baseline": " "}), "claude-opus-5-5")
-        self.assertEqual(insights.routing_savings(self.conn, 7)["baseline_model"], "claude-opus-5-5")
-        self.assertIn("claude-sonnet-5-5", self.cli(["routing", "--set-baseline", "claude-sonnet-5-5"])[1])
-        self.assertEqual(settings.load()["routing_baseline"], "claude-sonnet-5-5")
-        self.assertEqual(insights.routing_savings(self.conn, 7)["baseline_model"], "claude-sonnet-5-5")
-        self.assertEqual(insights.routing_savings(self.conn, 7, "claude-haiku-5-5")["baseline_model"],
-                         "claude-haiku-5-5")
-        with self.assertRaises(ValueError):
-            insights.set_baseline_model(self.conn, "no-such-model")
-        self.assertEqual(self.cli(["routing", "--set-baseline", "no-such-model"])[0], 2)
-        self.cli(["routing", "--set-baseline", ""])
-        self.assertNotIn("routing_baseline", settings.load())
-
+class RouteLineTests(DataCase):
     def test_route_line_accepts_any_effort_word_and_alias_names(self):
         self.assertEqual(claude.parse_route("↳ balanced → eco · Haiku · low · rename · saved ~-100% in / ~40% out "
                                             "tokens (est.)"), ("balanced", "eco", "low", 0))

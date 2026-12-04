@@ -27,8 +27,8 @@ class InsightTestCase(unittest.TestCase):
 
     def prompt(self, pid, started, session="s1", client="claude-code"):
         db.upsert_session(self.conn, session, client)
-        self.conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis) "
-                          "VALUES (?,?,?,?,'api_list')", (pid, session, client, started))
+        self.conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at) "
+                          "VALUES (?,?,?,?)", (pid, session, client, started))
 
     def call(self, pid, key, ts, cr=0, cw=0, inp=100, out=10, sub=0, cw1h=0, model="claude-opus-5"):
         db.upsert_call(self.conn, {"call_key": key, "prompt_id": pid, "client": "claude-code",
@@ -39,7 +39,7 @@ class InsightTestCase(unittest.TestCase):
 
 
 class WasteTests(InsightTestCase):
-    def test_rebuild_after_idle_gap_is_flagged_with_cost_estimate(self):
+    def test_rebuild_after_idle_gap_is_flagged_in_tokens(self):
         self.prompt("p1", iso_ago(4000))
         self.call("p1", "a", iso_ago(4000), cr=0, cw=60_000)            # first call: necessarily cold
         self.call("p1", "b", iso_ago(3900), cr=60_000, cw=1_000)        # healthy turn
@@ -50,9 +50,10 @@ class WasteTests(InsightTestCase):
         f = out["findings"][0]
         self.assertEqual(f["signals"], ["cache_rebuild"])
         self.assertEqual((f["rebuilds"], f["rebuilt_tokens"], f["rebuilds_after_idle"]), (1, 50_000, 1))
-        # claude-opus-5: 5m write $6.25/M vs read $0.50/M
-        self.assertAlmostEqual(f["est_waste_usd"], 50_000 * (6.25 - 0.5) / 1e6, places=6)
-        self.assertAlmostEqual(out["estimated_waste_usd"], f["est_waste_usd"], places=6)
+        self.assertEqual(f["rebuilt_while_cache_live_tokens"], 0)  # after the 5-minute cache expired
+        self.assertEqual((out["rebuilt_tokens"], out["rebuilt_while_cache_live_tokens"]), (50_000, 0))
+        self.assertEqual(f["total_tokens"], 2_000 + 50_000 + 100 + 10)
+        self.assertNotIn("est_waste_usd", f)
 
     def test_rebuild_inside_cache_lifetime_is_reported_separately(self):
         self.prompt("p1", iso_ago(2000))
@@ -60,13 +61,14 @@ class WasteTests(InsightTestCase):
         self.call("p1", "b", iso_ago(1990), cr=0, cw=60_000)            # 10 s later, cache lost
         f = insights.find_waste(self.conn, days=1)["findings"][0]
         self.assertEqual((f["rebuilds"], f["rebuilds_while_cache_live"], f["rebuilds_after_idle"]), (1, 1, 0))
+        self.assertEqual(f["rebuilt_while_cache_live_tokens"], 60_000)
 
-    def test_one_hour_cache_writes_are_priced_at_the_one_hour_rate(self):
+    def test_one_hour_cache_session_counts_a_17_minute_gap_as_live(self):
         self.prompt("p1", iso_ago(2000))
         self.call("p1", "a", iso_ago(2000), cw=60_000)
         self.call("p1", "b", iso_ago(1000), cw=40_000, cw1h=40_000)
         f = insights.find_waste(self.conn, days=1)["findings"][0]
-        self.assertAlmostEqual(f["est_waste_usd"], 40_000 * (10 - 0.5) / 1e6, places=6)  # opus-5 1h write $10/M
+        self.assertEqual((f["rebuilt_tokens"], f["rebuilt_while_cache_live_tokens"]), (40_000, 40_000))
 
     def test_normal_turns_small_writes_and_subagents_are_ignored(self):
         self.prompt("p1", iso_ago(2000))
@@ -93,71 +95,71 @@ class WasteTests(InsightTestCase):
         self.assertEqual(insights.find_waste(self.conn, days=7)["findings"], [])
         self.assertEqual(len(insights.find_waste(self.conn, days=60)["findings"]), 1)
 
-    def test_unpriced_model_still_reports_tokens_without_dollars(self):
+    def test_any_model_reports_tokens(self):
         self.prompt("p1", iso_ago(2000))
         self.call("p1", "a", iso_ago(2000), cw=60_000, model="mystery")
         self.call("p1", "b", iso_ago(1000), cw=60_000, model="mystery")
         f = insights.find_waste(self.conn, days=1)["findings"][0]
-        self.assertIsNone(f["est_waste_usd"])
         self.assertEqual(f["rebuilt_tokens"], 60_000)
 
 
 class AnomalyTests(InsightTestCase):
-    def seed_baseline(self, n=25, client="claude-code", cost=0.10, tools=4):
+    # `size` is in units of 10M tokens, so the ratios of the old cost-based tests still hold.
+    def seed_baseline(self, n=25, client="claude-code", size=0.10, tools=4):
         for i in range(n):
             pid = f"b{client}{i}"
             self.prompt(pid, iso_ago(5 * 86400 + i * 60), client=client, session=f"bs{client}")
-            self.conn.execute("UPDATE prompts SET cost_usd=?, tool_call_count=?, llm_call_count=? "
-                              "WHERE prompt_id=?", (cost, tools, tools, pid))
+            self.conn.execute("UPDATE prompts SET input_tokens=?, tool_call_count=?, llm_call_count=? "
+                              "WHERE prompt_id=?", (int(size * 1e7), tools, tools, pid))
 
-    def recent(self, pid, cost, tools=3, client="claude-code"):
+    def recent(self, pid, size, tools=3, client="claude-code"):
         self.prompt(pid, iso_ago(600), client=client, session=f"rs{client}")
-        self.conn.execute("UPDATE prompts SET cost_usd=?, tool_call_count=?, llm_call_count=? "
-                          "WHERE prompt_id=?", (cost, tools, tools, pid))
+        self.conn.execute("UPDATE prompts SET input_tokens=?, tool_call_count=?, llm_call_count=? "
+                          "WHERE prompt_id=?", (int(size * 1e7), tools, tools, pid))
 
     def alerts(self, **kw):
         return insights.find_anomalies(self.conn, **kw)
 
-    def test_cost_outlier_is_flagged_and_normal_prompt_is_not(self):
+    def test_token_outlier_is_flagged_and_normal_prompt_is_not(self):
         self.seed_baseline()
-        self.recent("big", cost=1.50)
-        self.recent("ok", cost=0.20)
+        self.recent("big", size=1.50)
+        self.recent("ok", size=0.20)
         out = self.alerts()
-        self.assertEqual([(a["prompt_id"], a["metric"]) for a in out["alerts"]], [("big", "cost_usd")])
+        self.assertEqual([(a["prompt_id"], a["metric"]) for a in out["alerts"]], [("big", "total_tokens")])
         self.assertAlmostEqual(out["alerts"][0]["ratio"], 15.0)
         self.assertEqual(out["alerts"][0]["repo"], "(unknown)")
 
     def test_tool_call_runaway_is_flagged(self):
         self.seed_baseline()
-        self.recent("loop", cost=0.10, tools=120)
+        self.recent("loop", size=0.10, tools=120)
         metrics = {a["metric"] for a in self.alerts()["alerts"]}
         self.assertEqual(metrics, {"tool_call_count", "llm_call_count"})
 
     def test_floor_suppresses_noise_on_tiny_baselines(self):
-        self.seed_baseline(cost=0.001, tools=1)
-        self.recent("small", cost=0.05, tools=10)   # 50x the baseline but below every floor
+        self.seed_baseline(size=0.001, tools=1)
+        self.recent("small", size=0.05, tools=10)   # 50x the baseline but below every floor
         self.assertEqual(self.alerts()["alerts"], [])
 
     def test_too_little_history_skips_instead_of_guessing(self):
         self.seed_baseline(n=5)
-        self.recent("big", cost=5.0)
+        self.recent("big", size=5.0)
         out = self.alerts()
         self.assertEqual(out["alerts"], [])
-        self.assertIn("claude-code:cost_usd", out["insufficient_baseline"])
+        self.assertIn("claude-code:total_tokens", out["insufficient_baseline"])
 
     def test_baselines_are_per_client_and_exclude_the_window(self):
-        self.seed_baseline(client="claude-code", cost=0.10)
-        self.seed_baseline(client="copilot-cli", cost=2.00)
-        self.recent("cc", cost=1.00, client="claude-code")      # 10x its own baseline
-        self.recent("cp", cost=1.00, client="copilot-cli")      # below its own baseline
+        self.seed_baseline(client="claude-code", size=0.10)
+        self.seed_baseline(client="copilot-cli", size=2.00)
+        self.recent("cc", size=1.00, client="claude-code")      # 10x its own baseline
+        self.recent("cp", size=1.00, client="copilot-cli")      # below its own baseline
         self.assertEqual([a["prompt_id"] for a in self.alerts()["alerts"]], ["cc"])
         # a spike inside the window must not raise its own baseline
-        self.recent("spike2", cost=1.00)
+        self.recent("spike2", size=1.00)
         self.assertEqual({a["prompt_id"] for a in self.alerts()["alerts"]}, {"cc", "spike2"})
 
     def test_factor_controls_sensitivity(self):
         self.seed_baseline()
-        self.recent("mid", cost=0.40)                            # 4x
+        self.recent("mid", size=0.40)                            # 4x
         self.assertEqual(len(self.alerts(factor=3.0)["alerts"]), 1)
         self.assertEqual(len(self.alerts(factor=5.0)["alerts"]), 0)
 
@@ -194,10 +196,10 @@ class SurfaceTests(unittest.TestCase):
         conn = db.connect()
         db.upsert_session(conn, "s", "claude-code")
         for i in range(25):
-            conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis, cost_usd) "
-                         "VALUES (?, 's', 'claude-code', ?, 'api_list', 0.1)", (f"b{i}", iso_ago(3 * 86400 + i)))
-        conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis, cost_usd) "
-                     "VALUES ('big', 's', 'claude-code', ?, 'api_list', 3.0)", (iso_ago(60),))
+            conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, input_tokens) "
+                         "VALUES (?, 's', 'claude-code', ?, 100000)", (f"b{i}", iso_ago(3 * 86400 + i)))
+        conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, input_tokens) "
+                     "VALUES ('big', 's', 'claude-code', ?, 3000000)", (iso_ago(60),))
         conn.close()
         rc, out = self.run_cli("alerts", "--exit-code")
         self.assertEqual(rc, 1)

@@ -12,7 +12,8 @@ from . import db, settings
 
 AUTO_DAYS = 7
 AUTO_MIN_INTERVAL_S = 600
-STATS_HEADERS = ["prompts", "usd_api_equiv", "ai_units", "tokens", "avg_s", "unpriced"]
+STATS_HEADERS = ["prompts", "input", "output", "cache_read", "cache_write", "tokens", "ai_units", "avg_s"]
+_TOKEN_KEYS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
 _GROUP_KEYS = {
     "day": lambda p: _local_day(p["started_at"]),
     "repo": lambda p: p.get("repo") or "(unknown)",
@@ -54,27 +55,26 @@ def load_prompts(start: str | None, end: str | None) -> list:
 
 
 def group(prompts: list, by: str) -> list:
-    """Rows like `stats`: [key, prompts, usd, ai_units, tokens, avg_s, unpriced]."""
+    """Rows like `stats`: [key, prompts, input, output, cache_read, cache_write, tokens, ai_units, avg_s]."""
     key = _GROUP_KEYS[by]
     acc: dict = {}
     for p in prompts:
-        g = acc.setdefault(key(p), {"n": 0, "usd": None, "aiu": None, "tok": 0, "lat": [], "unpriced": 0,
-                                    "first": p["started_at"]})
+        g = acc.setdefault(key(p), {"n": 0, "tok": [0, 0, 0, 0], "aiu": None, "lat": [], "first": p["started_at"]})
         g["n"] += 1
-        if p.get("cost_usd") is not None:
-            g["usd"] = (g["usd"] or 0) + p["cost_usd"]
+        for i, k in enumerate(_TOKEN_KEYS):
+            g["tok"][i] += int(p.get(k) or 0)
         if p.get("ai_units") is not None:
             g["aiu"] = (g["aiu"] or 0) + p["ai_units"]
-        g["tok"] += sum(int(p.get(k) or 0) for k in
-                        ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"))
         if p.get("latency_ms") is not None:
             g["lat"].append(p["latency_ms"])
-        g["unpriced"] += int(p.get("cost_incomplete") or 0)
     order = sorted(acc, key=lambda k: acc[k]["first"] if by == "session" else str(k), reverse=True)
-    return [[k, acc[k]["n"], None if acc[k]["usd"] is None else round(acc[k]["usd"], 2),
-             None if acc[k]["aiu"] is None else round(acc[k]["aiu"], 2), acc[k]["tok"],
-             round(sum(acc[k]["lat"]) / len(acc[k]["lat"]) / 1000, 1) if acc[k]["lat"] else None,
-             acc[k]["unpriced"]] for k in order]
+    return [[k, acc[k]["n"], *acc[k]["tok"], sum(acc[k]["tok"]),
+             None if acc[k]["aiu"] is None else round(acc[k]["aiu"], 2),
+             round(sum(acc[k]["lat"]) / len(acc[k]["lat"]) / 1000, 1) if acc[k]["lat"] else None] for k in order]
+
+
+def _total(p: dict) -> int:
+    return sum(int(p.get(k) or 0) for k in _TOKEN_KEYS)
 
 
 def md_table(headers, rows) -> str:
@@ -89,23 +89,21 @@ def build(days=AUTO_DAYS, since=None, until=None) -> dict:
     start, end = db.window(days, since, until)
     prompts = load_prompts(start, end)
     budgets = _budgets()
-    usd = [p["cost_usd"] for p in prompts if p.get("cost_usd") is not None]
     aiu = [p["ai_units"] for p in prompts if p.get("ai_units") is not None]
-    top = sorted((p for p in prompts if p.get("cost_usd") is not None), key=lambda p: -p["cost_usd"])[:10]
+    top = sorted(prompts, key=lambda p: -_total(p))[:10]
     return {
         "generated_at": db.now_iso(), "store": settings.store(), "from": start, "until": end,
         "recording": "on" if settings.enabled() else "off",
-        "totals": {"prompts": len(prompts), "usd_api_equiv": round(sum(usd), 2) if usd else None,
-                   "ai_units": round(sum(aiu), 2) if aiu else None,
-                   "tokens": sum(int(p.get(k) or 0) for p in prompts for k in
-                                 ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")),
-                   "unpriced_prompts": sum(int(p.get("cost_incomplete") or 0) for p in prompts),
+        "totals": {"prompts": len(prompts), "ai_units": round(sum(aiu), 2) if aiu else None,
+                   **{k: sum(int(p.get(k) or 0) for p in prompts) for k in _TOKEN_KEYS},
+                   "tokens": sum(_total(p) for p in prompts),
                    "failed_prompts": sum(p.get("status") == "error" for p in prompts)},
         **{f"by_{by}": [dict(zip([by] + STATS_HEADERS, r)) for r in group(prompts, by)]
            for by in ("day", "model", "client", "repo")},
         "budgets": budgets,
-        "top_prompts": [{k: p.get(k) for k in ("prompt_id", "started_at", "client", "model", "cost_usd",
-                                               "llm_call_count", "tool_call_count", "route_tier")} for p in top],
+        "top_prompts": [{**{k: p.get(k) for k in ("prompt_id", "started_at", "client", "model")},
+                         "tokens": _total(p), "output_tokens": p.get("output_tokens"),
+                         **{k: p.get(k) for k in ("llm_call_count", "tool_call_count", "route_tier")}} for p in top],
     }
 
 
@@ -126,22 +124,21 @@ def render_md(s: dict) -> str:
     span = f"{s['from'] or 'the beginning'} to {s['until'] or 'now'}"
     out = ["# Prompt Telemetry summary", "",
            f"Generated {s['generated_at']} · {span} (UTC) · storage: {s['store']} · recording: {s['recording']}", "",
-           f"**{t['prompts']} prompts** · ${t['usd_api_equiv'] or 0:.2f} API-equivalent"
+           f"**{t['prompts']} prompts** · {t['tokens']:,} tokens ({t['input_tokens']:,} in, "
+           f"{t['output_tokens']:,} out, {t['cache_read_tokens']:,} cache reads, {t['cache_write_tokens']:,} cache writes)"
            + (f" · {t['ai_units']} Copilot AI units" if t["ai_units"] else "")
-           + f" · {t['tokens']:,} tokens" + (f" · {t['unpriced_prompts']} with unpriced calls"
-                                               if t["unpriced_prompts"] else "")
            + (f" · {t['failed_prompts']} failed turns" if t["failed_prompts"] else "")]
     for by in ("day", "model", "client", "repo"):
         rows = [list(r.values()) for r in s[f"by_{by}"]]
         out += ["", f"## By {by}", "", md_table([by] + STATS_HEADERS, rows) if rows else "_No prompts._"]
     if s.get("budgets"):
-        out += ["", "## Budgets", "", md_table(["scope", "period", "spent_usd", "limit_usd", "used", "state"],
-                                               [[b["scope"], b["period"], f"{b['spent']:.2f}", f"{b['limit']:g}",
+        out += ["", "## Budgets", "", md_table(["scope", "period", "used_tokens", "limit_tokens", "used", "state"],
+                                               [[b["scope"], b["period"], b["used"], b["limit"],
                                                  f"{b['pct']}%", b["state"]] for b in s["budgets"]])]
     if s["top_prompts"]:
         cols = list(s["top_prompts"][0])
-        out += ["", "## Most expensive prompts", "", md_table(cols, [list(p.values()) for p in s["top_prompts"]])]
-    out += ["", "USD is API-equivalent (an estimate, not your bill). Copilot cost is in AI units.", ""]
+        out += ["", "## Largest prompts (tokens)", "", md_table(cols, [list(p.values()) for p in s["top_prompts"]])]
+    out += ["", "Tokens are input + output + cache reads + cache writes. Copilot also reports AI units.", ""]
     return "\n".join(out)
 
 

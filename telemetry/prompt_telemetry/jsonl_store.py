@@ -10,7 +10,7 @@ import json
 import os
 import time
 
-from . import db, prices, settings
+from . import db, settings
 from .claude import CLIENT, assistant_call, error_type, git_info, parse_route
 from .redact import preview, sha256
 
@@ -21,8 +21,8 @@ except ImportError:  # pragma: no cover - Windows: hooks rarely overlap, so run 
 
 PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_at", "ended_at", "latency_ms",
                "model", "llm_call_count", "tool_call_count", "input_tokens", "output_tokens",
-               "cache_read_tokens", "cache_write_tokens", "cost_usd", "cost_incomplete", "ai_units",
-               "cost_basis", "route_strategy", "route_tier", "route_effort", "route_escalated",
+               "cache_read_tokens", "cache_write_tokens", "ai_units",
+               "route_strategy", "route_tier", "route_effort", "route_escalated",
                "feedback_score", "feedback_note", "error_type", "prompt_preview", "repo", "git_branch")
 _TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens")
 
@@ -166,18 +166,7 @@ def _ingest(state: dict, cur: dict, path: str, sub: bool) -> bool:
 
 def _finish(state: dict, sid: str, status: str, error: str | None = None):
     cur = state["open"].pop(sid)
-    rows = prices.file_rows()
     calls = sorted(cur["calls"].values(), key=lambda c: (c["ts"] or "", c["call_key"]))
-    usd, unpriced = 0.0, 0
-    for c in calls:
-        cost, _ = prices.price_call(None, c["model"], c["ts"], c["input_tokens"], c["output_tokens"],
-                                    c["cache_read_tokens"], c["cache_write_tokens"], c["cache_write_1h_tokens"],
-                                    rows=rows)
-        c["cost_usd"] = cost
-        if cost is None:
-            unpriced += 1
-        else:
-            usd += cost
     last = max((c["ts"] for c in calls if c["ts"]), default=None)
     ended = last if last and last >= cur["started_at"] else db.now_iso()
     main_models = [c["model"] for c in calls if not c["is_subagent"]] or [c["model"] for c in calls]
@@ -188,8 +177,7 @@ def _finish(state: dict, sid: str, status: str, error: str | None = None):
         "model": main_models[-1] if main_models else None, "llm_call_count": len(calls),
         "tool_call_count": len(cur["tools"]),
         **{k: sum(c[k] for c in calls) for k in _TOKENS[:4]},
-        "cost_usd": round(usd, 6) if len(calls) > unpriced else None, "cost_incomplete": int(unpriced > 0),
-        "ai_units": None, "cost_basis": "api_list",
+        "ai_units": None,
         "route_strategy": route[0], "route_tier": route[1], "route_effort": route[2], "route_escalated": route[3],
         "feedback_score": None, "feedback_note": None, "error_type": error,
         "prompt_preview": cur["prompt_preview"], "prompt_sha256": cur["prompt_sha256"],
@@ -252,11 +240,11 @@ def import_into(conn, path: str | None = None) -> int:
             db.upsert_session(conn, sid, r.get("client") or CLIENT, r["started_at"], None,
                               r.get("repo"), r.get("git_branch"))
             conn.execute(
-                """INSERT INTO prompts (prompt_id, session_id, client, started_at, status, cost_basis,
+                """INSERT INTO prompts (prompt_id, session_id, client, started_at, status,
                                         prompt_preview, prompt_sha256)
-                   VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(prompt_id) DO NOTHING""",
+                   VALUES (?,?,?,?,?,?,?) ON CONFLICT(prompt_id) DO NOTHING""",
                 (pid, sid, r.get("client") or CLIENT, r["started_at"], r.get("status") or "done",
-                 r.get("cost_basis") or "api_list", r.get("prompt_preview"), r.get("prompt_sha256")))
+                 r.get("prompt_preview"), r.get("prompt_sha256")))
             for c in r.get("calls") or []:
                 db.upsert_call(conn, {"call_key": c["call_key"], "prompt_id": pid, "client": r.get("client") or CLIENT,
                                       "model": c.get("model"), "ts": c.get("ts"),

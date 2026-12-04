@@ -62,8 +62,10 @@ class EdgeCaseTests(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     db.connect(create=False)
 
-        with mock.patch.object(db, "current_digest", return_value="changed"):
-            self.assertTrue(db._needs_init(self.conn))
+        self.assertFalse(db._needs_init(self.conn))
+        self.conn.execute("PRAGMA user_version=1")
+        self.assertTrue(db._needs_init(self.conn))
+        db.init_db(self.conn)
         self.assertIsNone(claude._current_prompt(self.conn, "missing"))
         claude.finalize(self.conn, "missing")
 
@@ -87,9 +89,9 @@ class EdgeCaseTests(unittest.TestCase):
             ("newer", "2026-01-02T00:00:00.000Z"),
         ):
             self.conn.execute(
-                "INSERT INTO prompts(prompt_id,session_id,client,started_at,cost_basis) "
-                "VALUES(?,?,?,?,?)",
-                (prompt_id, "s", claude.CLIENT, started, "api_list"),
+                "INSERT INTO prompts(prompt_id,session_id,client,started_at) "
+                "VALUES(?,?,?,?)",
+                (prompt_id, "s", claude.CLIENT, started),
             )
         self.assertEqual(
             claude.prompt_for_ts(self.conn, "s", "2025-12-31T00:00:00.000Z"),

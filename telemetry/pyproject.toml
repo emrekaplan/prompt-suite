@@ -19,9 +19,6 @@ packages = ["prompt_telemetry"]
 [tool.setuptools.dynamic]
 version = { attr = "prompt_telemetry.__version__" }
 
-[tool.setuptools.package-data]
-prompt_telemetry = ["prices.csv"]
-
 [project.optional-dependencies]
 dev = ["ruff>=0.6", "mypy>=1.10"]
 

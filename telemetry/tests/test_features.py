@@ -180,51 +180,70 @@ class RouteIngestTests(SandboxCase):
         self.assertIsNone(self.conn.execute("SELECT prompt_preview FROM prompts WHERE prompt_preview LIKE '%↳%'")
                           .fetchone())
 
-    def test_savings_against_baseline(self):
+    def unrouted(self, n=5, inp=200_000, out=1000, start=0):
+        """Finished unrouted Claude Code prompts, the comparison group."""
+        for i in range(start, start + n):
+            self.conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, status, llm_call_count, "
+                              "input_tokens, output_tokens) VALUES (?, 's1', 'claude-code', ?, 'done', 1, ?, ?)",
+                              (f"u{i}", db.now_iso(), inp, out))
+
+    def test_token_savings_against_unrouted_prompts(self):
         eco = self.prompt("rename")
-        self.append(assistant("m1", db.now_iso(), ROUTE, inp=50_000))                # haiku: $0.005 (under 100K tier)
+        self.append(assistant("m1", db.now_iso(), ROUTE, inp=50_000))
         claude.ingest_transcript(self.conn, str(self.tp))
         smart = self.prompt("design")
         self.append(assistant("m2", db.now_iso(), "↳ balanced → smart · Opus 5.5 · medium · design",
-                              model="claude-opus-5-5"),                               # opus 5.5: $4.00
-                    assistant("m3", db.now_iso(), "partial", model="mystery-model"))  # unpriced
+                              model="claude-opus-5-5"),
+                    assistant("m3", db.now_iso(), "partial", model="mystery-model"))  # any model counts
         claude.ingest_transcript(self.conn, str(self.tp))
-        self.prompt("unrouted")
+        self.prompt("unrouted")  # still open, no calls: not in the comparison group
+        self.unrouted(n=4)
         data = insights.routing_savings(self.conn, days=1)
         groups = {(g["strategy"], g["tier"]): g for g in data["groups"]}
-        self.assertAlmostEqual(groups[("balanced", "eco")]["cost_usd"], 0.005)
-        self.assertAlmostEqual(groups[("balanced", "eco")]["baseline_usd"], 0.2)  # opus 5.5: $4/M
-        self.assertEqual(groups[("balanced", "eco")]["saved_pct"], 97.5)
-        self.assertEqual(groups[("balanced", "smart")]["saved_pct"], 0.0)
-        self.assertEqual(groups[("balanced", "smart")]["unpriced_calls"], 1)
-        self.assertEqual(data["total"]["prompts"], 2)
-        self.assertAlmostEqual(data["total"]["saved_pct"], round(100 * (1 - 4.005 / 4.2), 1))
-        self.assertEqual(data["unrouted_claude_prompts"], 1)
+        self.assertEqual(groups[("balanced", "eco")]["avg_input_tokens"], 50_000)
+        self.assertEqual(groups[("balanced", "smart")]["avg_input_tokens"], 2_000_000)
+        self.assertIsNone(data["unrouted"])  # 4 < MIN_UNROUTED_PROMPTS: no comparison
+        self.assertIsNone(groups[("balanced", "eco")]["saved_input_pct"])
+        self.assertEqual((data["unrouted_claude_prompts"], data["min_unrouted_prompts"]), (4, 5))
+        self.unrouted(n=1, start=4)
+        data = insights.routing_savings(self.conn, days=1)
+        groups = {(g["strategy"], g["tier"]): g for g in data["groups"]}
+        self.assertEqual(data["unrouted"], {"prompts": 5, "avg_input_tokens": 200_000, "avg_output_tokens": 1000})
+        self.assertEqual((groups[("balanced", "eco")]["saved_input_pct"],
+                          groups[("balanced", "eco")]["saved_output_pct"]), (75.0, 100.0))
+        self.assertEqual(groups[("balanced", "smart")]["saved_input_pct"], -900.0)  # a bigger tier costs more
+        self.assertEqual((data["total"]["prompts"], data["total"]["avg_input_tokens"]), (2, 1_025_000))
+        self.assertEqual(data["total"]["saved_input_pct"], -412.5)
         self.assertEqual({eco, smart}, {r[0] for r in self.conn.execute(
             "SELECT prompt_id FROM prompts WHERE route_tier IS NOT NULL")})
-        with self.assertRaises(ValueError):
-            insights.routing_savings(self.conn, baseline="no-such-model")
+        self.assertNotIn("usd", json.dumps(data))
 
     def test_cli_and_mcp_surfaces(self):
-        self.prompt()
+        pid = self.prompt()
         self.append(assistant("m1", db.now_iso(), ROUTE, inp=50_000))
         claude.ingest_transcript(self.conn, str(self.tp))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(cli.main(["routing", "--days", "1"]), 0)
+        self.assertIn("No comparison: fewer than 5 unrouted", out.getvalue())
+        self.unrouted()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["routing", "--days", "1"]), 0)
+            self.assertEqual(cli.main(["routing", "--days", "1", "--json"]), 0)
             cli.main(["stats", "--days", "1", "--by", "tier"])
-        self.assertIn("97.5%", out.getvalue())
+        self.assertIn("75.0%", out.getvalue())
+        self.assertIn("Compared with 5 unrouted Claude Code prompts", out.getvalue())
+        self.assertIn('"saved_input_pct": 75.0', out.getvalue())
         self.assertIn("balanced -> eco", out.getvalue())
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            self.assertEqual(cli.main(["routing", "--baseline", "nope"]), 2)
-        self.assertIn("no price for baseline", err.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.main(["routing", "--baseline", "claude-opus-5-5"])  # option removed in 2.0.0
         with mock.patch.object(mcp_server, "_sync"):
             data = mcp_server.call_tool(self.conn, "routing_savings", {"days": 1})
-            turns = mcp_server.call_tool(self.conn, "turn_summary", {"limit": 1})
+            turns = [t for t in mcp_server.call_tool(self.conn, "turn_summary", {}) if t["prompt_id"] == pid]
             with self.assertRaises(ValueError):
-                mcp_server.call_tool(self.conn, "routing_savings", {"baseline": 5})
-        self.assertEqual(data["total"]["saved_pct"], 97.5)
+                mcp_server.call_tool(self.conn, "routing_savings", {"days": 0})
+        self.assertEqual(data["total"]["saved_input_pct"], 75.0)
         self.assertEqual(turns[0]["route_tier"], "eco")
 
 

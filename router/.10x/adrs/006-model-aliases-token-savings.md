@@ -15,7 +15,7 @@
 ## Decision
 1. **`router/tiers.json` is the single source** of each tier's Claude model, Copilot model and default effort. `scripts/sync-tiers.js` rewrites every generated spot; `--check` reports drift and a unit test fails on it.
 2. **Claude tiers use aliases** (`haiku`, `sonnet`, `opus`). A full `claude-*` ID is still accepted to pin a version. The routing line shows the family (`Sonnet`), or the version for a pinned ID (`Opus 5.5`).
-3. **Savings are token counts, not prices.** `in = −100 × T × k`, `out = 100 × (1 − f × s)`. A cheaper model is no longer counted as a saving; measured cost comes from Prompt Telemetry.
+3. **Savings are token counts, not prices.** `in = −100 × T × k`, `out = 100 × (1 − f × s)`. A cheaper model is no longer counted as a saving; measured tokens come from Prompt Telemetry (2.0.0 dropped its cost figures too).
 4. Copilot names stay explicit (Copilot has no aliases); they are edited in `tiers.json` only.
 
 ## Alternatives Considered

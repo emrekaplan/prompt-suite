@@ -1,11 +1,11 @@
 # Prompt Suite
 
-Two small tools for cutting and measuring the cost of AI coding assistants. Both support Claude Code and GitHub Copilot.
+Two small tools for cutting and measuring the token usage of AI coding assistants. Both support Claude Code and GitHub Copilot.
 
 | Folder | What it is | Stack | Docs |
 |---|---|---|---|
 | [`router/`](router/) | **Prompt Router**: plugin that routes each prompt to an eco, balanced or smart model tier. | Markdown plugin, Node tests | [README](router/README.md) |
-| [`telemetry/`](telemetry/) | **Prompt Telemetry**: local per-prompt token, cost and latency tracking in SQLite. | Python 3.11+, stdlib only | [README](telemetry/README.md) |
+| [`telemetry/`](telemetry/) | **Prompt Telemetry**: local per-prompt token and latency tracking in SQLite. | Python 3.11+, stdlib only | [README](telemetry/README.md) |
 
 The router estimates savings. Telemetry measures real usage. They do not depend on each other.
 

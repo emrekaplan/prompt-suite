@@ -4,7 +4,7 @@ Last updated: 2026-12-04
 
 ## Introduction
 
-Prompt Telemetry is a local-first Python 3.11+ tool for measuring per-prompt usage from Claude Code and GitHub Copilot. It records token usage, estimated cost, latency, model, and tool-call counts in SQLite so users can inspect their AI coding-assistant usage without sending telemetry to a hosted service.
+Prompt Telemetry is a local-first Python 3.11+ tool for measuring per-prompt usage from Claude Code and GitHub Copilot. It records token usage (and Copilot AI units), latency, model, and tool-call counts in SQLite so users can inspect their AI coding-assistant usage without sending telemetry to a hosted service.
 
 The CLI is the main entry point (`prompt_telemetry`). Claude Code hooks create prompt/session records and parse the local transcript JSONL files for model-call details. Copilot CLI and VS Code Chat export OpenTelemetry JSONL files, which the importer reads incrementally; optional Copilot CLI hooks add redacted prompt previews. Both sources feed a shared SQLite model. Stable call keys and persisted file offsets make re-imports incremental and idempotent.
 
@@ -19,7 +19,6 @@ python -m unittest discover -s tests
 ## To Do
 
 - [ ] Verify on a real Copilot export fixture that `gen_ai.usage.input_tokens` includes cached tokens before relying on the current normalization.
-- [x] Verify the shipped model price rows against the official pricing page (checked 2026-12-04: all rows correct; missing Fable 5.1/5, Mythos 5.x and Opus 4.x rows added in 1.3.1). `effective_from` dates are still placeholders; batch, fast mode, US-only inference and partner-cloud prices are not modelled.
 - [ ] Tune the waste/anomaly thresholds (`insights.py` constants) on a real multi-week database. Sessions with 1-hour cache writes now use a 1-hour lifetime (1.1.0).
 - [ ] Push a release tag (none exist yet; e.g. `telemetry-v1.6.0` on the 1.6.0 merge commit, `telemetry-v1.5.0` on 3b9e64f) and check the first `Release telemetry` run and its assets. Pushing tags is blocked from cloud sessions, so the maintainer does it.
 - [ ] Check `ROUTE_RE` against real Prompt Router replies in a live Claude Code transcript (tests use hand-written lines that follow `router/agents/router.md`).
@@ -30,29 +29,27 @@ python -m unittest discover -s tests
 
 Feature ideas:
 
-- Quick wins: done in 1.4.0 (see Done). `stats --by tool` became the `tools` command; `prices update` (download) was dropped because the tool makes no network requests, and `prices.override.csv` covers local rates.
+- Quick wins: done in 1.4.0 (see Done). `stats --by tool` became the `tools` command; `prices update` (download) was dropped because the tool makes no network requests, and 2.0.0 removed prices altogether.
 - Medium: budget caps done in 1.6.0 (they warn; a blocking `UserPromptSubmit` hook is possible but would need a synchronous hook). Dashboard time-series, cache-hit ratio, cost per tool and the `StopFailure` hook are done in 1.7.0. Remaining: Windows support (`chmod`, `PATH`).
 
 New feature ideas (brainstormed 2026-12-01; none verified against the available data yet; check that each needed signal exists in Claude transcripts / Copilot OTel exports before starting):
 
-- Cost and efficiency insights:
-  - Cost per outcome: link prompts to git commits/PRs made during the session and show spend per merged change.
-  - Model-fit advisor: done in 1.9.0 (`model-fit`).
-  - What-if pricing: re-price history under another model or price table.
+- Token efficiency insights (2.0.0 dropped all money figures; ideas are token-only):
+  - Tokens per outcome: link prompts to git commits/PRs made during the session and show tokens per merged change.
 - Quality and feedback:
   - Retry detector: a near-duplicate prompt soon after a failed or low-rated turn, matched with the keyed hash (no stored text).
   - Auto-ratings inferred from tool failures, interrupts and retries; label them "inferred" and keep manual ratings as ground truth.
-  - Rating vs cost view.
-  - Prompt A/B tagging (`--tag`) to compare cost, latency and rating across experiments.
+  - Rating vs tokens view.
+  - Prompt A/B tagging (`--tag`) to compare tokens, latency and rating across experiments.
 - Workflow integration:
   - Per-repo budgets: done in 1.6.0 (`.prompt_telemetry.toml`, `budget`).
   - AI-usage summary for PR descriptions or git trailers: done in 1.9.0 (`pr-summary`).
   - Weekly digest report: mostly covered by `summary --auto md` (1.5.0, rolling 7 days in the data directory).
 - Observability depth:
   - Per-session timeline (prompts, model calls, tool calls) to see where latency goes.
-  - Tool leaderboard by failure rate, latency and downstream token cost.
+  - Tool leaderboard by failure rate, latency and downstream tokens.
   - Cache health score for 5-minute vs 1-hour cache windows.
-  - Claude Code vs Copilot comparison per repo and period (note the unit difference: USD estimate vs AI units).
+  - Claude Code vs Copilot comparison per repo and period (note the unit difference: tokens vs AI units).
 - Platform and data:
   - Versioned SQL views: done in 1.6.0 (`v_prompts`, `v_llm_calls`, `v_tool_calls`, `v_daily`, plus `sql`).
   - Parquet/DuckDB export for heavy analysis without touching the live DB.
@@ -79,6 +76,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 2.0.0 (2026-12-04): tokens only. Removed `prices.csv`, the override file, `prices`, `model-fit`, the routing baseline and every money column (schema 9 drops them; views version 2). Budgets are token caps (`*_tokens`); MCP `daily_usage`; `routing` compares measured tokens with unrouted Claude Code prompts; waste/alerts/dashboard/status line/summary/`pr-summary` in tokens. Tests updated across the suite; `test_prices.py` and the model-fit tests removed.
 - 1.9.0 (2026-12-04): `model-fit` advisor, `pr-summary` (Markdown, trailer, JSON; MCP tools too), redaction corpus + fuzz tests and five new redaction patterns, bounded URL-credential regex. Tests: `tests/test_fit_pr.py`, `tests/test_redaction_corpus.py`.
 - 1.8.0 (2026-12-04): recording off by default for new installs (`settings.DEFAULT_ENABLED`, `init` writes it; older installs with data keep recording; tests opt in via `tests/recording_on.py`); configurable `routing_baseline` (`routing --set-baseline`), routing-line parser accepts any effort word and alias model names (router 1.5 `tiers.json`). Tests: `tests/test_signals.py` `RoutingBaselineTests`.
 - 1.7.0 (2026-12-04): `StopFailure` hook (schema 8, `prompts.error_type`, only the documented type is stored); dashboard daily spend and cache-hit charts (inline SVG), cache-hit/waste/alerts/failed-turn cards, cost per tool, waste, alerts and failed-turn tables; status line alert count and failed last turn. Tests: `tests/test_signals.py`.
@@ -93,8 +91,8 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 - Telemetry CI lint fix (2026-12-03): addressed Ruff I001 import-order errors in `tests/check_coverage.py` and `tests/test_mcp_server.py`, reported in Actions run 47196434824. Local Ruff verification was unavailable because Ruff is not installed and installing an external executable was not approved.
 - Claude Code hook ingestion, transcript parsing, and subagent-call attribution.
 - Copilot OpenTelemetry file import for CLI and VS Code Chat, including optional prompt-preview hooks.
-- Shared SQLite storage for sessions, prompts, model calls, prices, file offsets, tool calls, and Copilot span cross-checks.
-- Incremental and idempotent imports, prompt total recomputation, pricing, and token/cost reporting.
+- Shared SQLite storage for sessions, prompts, model calls, file offsets, tool calls, and Copilot span cross-checks.
+- Incremental and idempotent imports, prompt total recomputation, and token reporting (money figures removed in 2.0.0).
 - Privacy controls for redacted previews, capture-off mode, local-only storage, and restrictive file permissions.
 - CLI commands for setup, hooks, Copilot import, stats, tail, rescan, and diagnostics.
 - Stdio MCP server with daily spend, turn summary, tool statistics, and feedback tools.

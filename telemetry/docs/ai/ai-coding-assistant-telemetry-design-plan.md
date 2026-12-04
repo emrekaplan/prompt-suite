@@ -1,5 +1,7 @@
 # AI Coding Assistant Telemetry — Design Plan
 
+> Historical design plan. Since 2.0.0 the tool tracks tokens only: the price table and every cost figure described below were removed.
+
 Nov 26, 2026 · @Emre
 
 ## Progress tracking

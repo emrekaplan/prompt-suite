@@ -3,6 +3,27 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [2.0.0] - 2026-12-04
+
+Tokens are now the only usage metric. Every money figure, the price table and price-based estimates are gone.
+
+### Removed (breaking)
+
+- `prices.csv`, `prices.override.csv` and the `prices` command. The tool no longer knows any model price.
+- Money columns: `prompts.cost_usd`, `cost_incomplete`, `cost_basis`, `llm_calls.cost_usd`, `price_id`, and the `prices` table. The upgrade (schema 9) drops them; token counts are kept. It needs SQLite 3.35+ (`ALTER TABLE DROP COLUMN`).
+- `model-fit` (CLI and MCP `model_fit`): it re-priced turns, so it has no token-only meaning.
+- `routing --baseline` / `--set-baseline` and the `routing_baseline` setting.
+- `doctor`'s unpriced-models check; `rescan --all` no longer re-prices.
+
+### Changed (breaking)
+
+- **Budgets are token caps.** `budget set --daily/--weekly/--monthly` take token counts (`2M`, `500K`, `1.5B`, `2_000_000`); config and `.prompt_telemetry.toml` keys are `daily_tokens`, `weekly_tokens`, `monthly_tokens`. Old `*_usd` keys are reported as a problem and ignored. Usage is total tokens (input + output + cache reads + cache writes); Copilot AI units do not count.
+- SQL views version 2: `v_prompts`, `v_llm_calls` and `v_daily` lose their cost columns; `v_daily` now has input, output, cache and total tokens. Removals only happen in a major release.
+- MCP `daily_spend` is now `daily_usage` (prompts, tokens, input and output tokens, AI units per day); `turn_summary` returns AI units instead of cost; `routing_savings` takes only `days`.
+- `routing` compares measured tokens per prompt for each Prompt Router tier (input including cache, and output) with the average unrouted Claude Code prompt in the window (at least 5 needed). Indicative only: routed and unrouted prompts are different tasks.
+- `waste` reports rebuilt cache tokens (and rebuilt while the cache was live) instead of an estimated cost; `alerts` uses `total_tokens` (floor 1M) instead of `cost_usd`.
+- `stats`, `summary`, `tail`, `show`, the dashboard, the status line (`PT today 4.2M tok + 2.5 AIU · session 1.1M tok`) and `pr-summary` (`AI-Usage: 23 prompts, 4.2M tokens, model`) show tokens only. Copilot AI units stay as a raw count.
+
 ## [1.9.0] - 2026-12-04
 
 ### Added

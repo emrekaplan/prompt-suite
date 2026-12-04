@@ -70,7 +70,8 @@ class CliReportTests(unittest.TestCase):
             rc, out = run_cli(["stats", "--days", "1", "--by", by])
             self.assertEqual(rc, 0)
             self.assertIn(by, out.splitlines()[0])
-            self.assertIn("USD is API-equivalent", out)
+            self.assertIn("Tokens are input + output", out)
+            self.assertNotIn("usd", out.lower())
         self.assertIn("claude-code", run_cli(["stats", "--by", "client"])[1])
 
     def test_tail_lists_prompt(self):
@@ -99,8 +100,9 @@ class CliReportTests(unittest.TestCase):
         self.assertIn(str(output), out)
         self.assertEqual(output.stat().st_mode & 0o077, 0)
         html = output.read_text()
-        for text in ("Prompt Telemetry Dashboard", "Spend by day", "Spend by repo",
-                     "Spend by model", "Latency p95", "Tool failure rate", "100.0%",
+        self.assertNotIn("$", html.split("</style>")[1])
+        for text in ("Prompt Telemetry Dashboard", "Tokens by day", "Tokens by repo",
+                     "Tokens by model", "Latency p95", "Tool failure rate", "100.0%",
                      "claude-code"):
             self.assertIn(text, html)
         self.assertNotIn("<script", html)
@@ -175,8 +177,8 @@ class CliReportTests(unittest.TestCase):
         conn = db.connect()
         conn.execute("INSERT INTO sessions(session_id, client, started_at) VALUES ('s','copilot-cli',?)",
                      (db.now_iso(),))
-        conn.execute("INSERT INTO prompts(prompt_id, session_id, client, started_at, status, cost_basis) "
-                     "VALUES ('cph:1','s','copilot-cli',?, 'aborted', 'none')", (db.now_iso(),))
+        conn.execute("INSERT INTO prompts(prompt_id, session_id, client, started_at, status) "
+                     "VALUES ('cph:1','s','copilot-cli',?, 'aborted')", (db.now_iso(),))
         conn.commit()
         conn.close()
         self.mp.setenv("COPILOT_OTEL_FILE_EXPORTER_PATH", f"{otel}/copilot-cli.jsonl")
@@ -186,19 +188,19 @@ class CliReportTests(unittest.TestCase):
         self.assertIn("never matched an OTel trace", out)
         self.assertIn("last error:", out)
 
-    def test_doctor_flags_unpriced_models_and_missing_otel(self):
+    def test_doctor_flags_missing_otel_and_hooks(self):
         run_cli(["init"])
         conn = db.connect()
         conn.execute("INSERT INTO sessions(session_id, client, started_at) VALUES ('s','claude-code',?)",
                      (db.now_iso(),))
-        conn.execute("INSERT INTO prompts(prompt_id, session_id, client, started_at, status, cost_basis) "
-                     "VALUES ('p9','s','claude-code',?, 'done', 'none')", (db.now_iso(),))
+        conn.execute("INSERT INTO prompts(prompt_id, session_id, client, started_at, status) "
+                     "VALUES ('p9','s','claude-code',?, 'done')", (db.now_iso(),))
         conn.execute("INSERT INTO llm_calls(call_key, prompt_id, client, model, ts) "
                      "VALUES ('c9','p9','claude-code','mystery-model',?)", (db.now_iso(),))
         conn.commit()
         conn.close()
         _, out = run_cli(["doctor"])
-        self.assertIn("unpriced model 'mystery-model'", out)
+        self.assertNotIn("price", out)
         self.assertIn("no Copilot OTel files found", out)
         self.assertIn("WARN Claude hooks", out)
 

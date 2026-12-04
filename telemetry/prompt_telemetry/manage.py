@@ -10,12 +10,10 @@ from . import db
 
 _PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_at", "ended_at", "latency_ms",
                 "model", "llm_call_count", "tool_call_count", "input_tokens", "output_tokens",
-                "cache_read_tokens", "cache_write_tokens", "cost_usd", "cost_incomplete", "ai_units",
-                "cost_basis", "route_strategy", "route_tier", "route_effort", "route_escalated",
+                "cache_read_tokens", "cache_write_tokens", "ai_units", "route_strategy", "route_tier", "route_effort", "route_escalated",
                 "feedback_score", "feedback_note", "error_type", "prompt_preview")
 _CALL_COLS = ("call_key", "ts", "model", "is_subagent", "duration_ms", "input_tokens", "output_tokens",
-              "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens", "tool_uses", "nano_aiu",
-              "cost_usd")
+              "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens", "tool_uses", "nano_aiu")
 
 
 def resolve_prompt(conn, ref: str) -> str:
@@ -49,9 +47,6 @@ def prompt_detail(conn, ref: str) -> dict:
 def format_detail(d: dict) -> str:
     from .report import _table
 
-    def usd(v):
-        return "-" if v is None else f"${v:.4f}"
-
     lines = [f"prompt   {d['prompt_id']}",
              f"session  {d['session_id']}  ({d['client']}, repo {d['repo'] or '-'}, branch {d['git_branch'] or '-'})",
              f"started  {d['started_at']}  status {d['status']}  latency "
@@ -59,8 +54,7 @@ def format_detail(d: dict) -> str:
              f"model    {d['model'] or '-'}  calls {d['llm_call_count']}  tools {d['tool_call_count']} "
              + (f"({', '.join(f'{k} {v}' for k, v in d['tools'].items())})" if d["tools"] else ""),
              f"tokens   in {d['input_tokens']:,}  out {d['output_tokens']:,}  cache read "
-             f"{d['cache_read_tokens']:,}  cache write {d['cache_write_tokens']:,}",
-             f"cost     {usd(d['cost_usd'])}" + (" (some calls unpriced)" if d["cost_incomplete"] else "")
+             f"{d['cache_read_tokens']:,}  cache write {d['cache_write_tokens']:,}"
              + ("" if d["ai_units"] is None else f"  AI units {d['ai_units']:.2f}")]
     if d["route_tier"]:
         lines.append(f"route    {d['route_strategy']} -> {d['route_tier']} ({d['route_effort']})"
@@ -73,8 +67,8 @@ def format_detail(d: dict) -> str:
         lines.append(f"preview  {d['prompt_preview']}")
     rows = [[c["ts"] and c["ts"][11:23], c["model"], "sub" if c["is_subagent"] else "main",
              c["input_tokens"], c["output_tokens"], c["cache_read_tokens"], c["cache_write_tokens"],
-             c["tool_uses"], usd(c["cost_usd"])] for c in d["calls"]]
-    lines += ["", _table(["time_utc", "model", "thread", "in", "out", "cache_rd", "cache_wr", "tools", "usd"], rows)]
+             c["tool_uses"]] for c in d["calls"]]
+    lines += ["", _table(["time_utc", "model", "thread", "in", "out", "cache_rd", "cache_wr", "tools"], rows)]
     return "\n".join(lines)
 
 

@@ -1,16 +1,16 @@
-"""Spend caps: daily, weekly and monthly USD limits, overall and per repository.
+"""Token caps: daily, weekly and monthly token limits, overall and per repository.
 
 Limits come from `config.json` (`budget set`) and, per repository, from a `.prompt_telemetry.toml`
 in the repository root, which wins over the config for that repository:
 
     [budget]
-    daily_usd = 5
-    weekly_usd = 20
-    monthly_usd = 60
+    daily_tokens = 2_000_000
+    weekly_tokens = 10_000_000
+    monthly_tokens = 40_000_000
 
-Periods are calendar based in local time: today, this week (from Monday) and this month. Spend is
-the API-equivalent USD estimate (Copilot prompts count only where they have a USD price). Budgets
-warn (status line, `budget`, `doctor`, `summary`); they never block a prompt.
+Periods are calendar based in local time: today, this week (from Monday) and this month. Usage is
+total tokens (input + output + cache reads + cache writes) over every client. Budgets warn (status
+line, `budget`, `doctor`, `summary`); they never block a prompt.
 """
 import os
 import tomllib
@@ -35,17 +35,20 @@ def period_start(period: str, today: date | None = None) -> str:
 
 
 def _clean(raw, where: str) -> dict:
-    """{period: limit} from a {"daily_usd": 5, ...} mapping; bad values raise ValueError."""
+    """{period: limit} from a {"daily_tokens": 2000000, ...} mapping; bad values raise ValueError."""
     if not isinstance(raw, dict):
-        raise ValueError(f"{where}: budget must be a table of daily_usd / weekly_usd / monthly_usd")
+        raise ValueError(f"{where}: budget must be a table of daily_tokens / weekly_tokens / monthly_tokens")
     out = {}
     for key, value in raw.items():
-        period = key.removesuffix("_usd")
-        if period not in PERIODS:
-            raise ValueError(f"{where}: unknown budget key {key!r} (use daily_usd, weekly_usd, monthly_usd)")
+        period = key.removesuffix("_tokens")
+        if key.endswith("_usd"):
+            raise ValueError(f"{where}: {key} is no longer supported; budgets are in tokens since 2.0.0 "
+                             "(daily_tokens, weekly_tokens, monthly_tokens)")
+        if period not in PERIODS or period == key:
+            raise ValueError(f"{where}: unknown budget key {key!r} (use daily_tokens, weekly_tokens, monthly_tokens)")
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
             raise ValueError(f"{where}: {key} must be a number above 0")
-        out[period] = float(value)
+        out[period] = int(value)
     return out
 
 
@@ -109,16 +112,16 @@ def set_limits(daily=None, weekly=None, monthly=None, repo: str | None = None, c
     cfg = settings.load()
     repos: dict = cfg["repo_budgets"] if isinstance(cfg.get("repo_budgets"), dict) else {}
     old = repos.get(repo) if repo else cfg.get("budget")
-    cur: dict = {} if clear or not isinstance(old, dict) else dict(old)
+    cur: dict = {} if clear or not isinstance(old, dict) else {k: v for k, v in old.items() if k.endswith("_tokens")}
     for period, value in (("daily", daily), ("weekly", weekly), ("monthly", monthly)):
         if value is None:
             continue
         if value < 0:
             raise ValueError("a budget cannot be negative")
         if value == 0:
-            cur.pop(f"{period}_usd", None)
+            cur.pop(f"{period}_tokens", None)
         else:
-            cur[f"{period}_usd"] = value
+            cur[f"{period}_tokens"] = int(value)
     if repo:
         if cur:
             repos[repo] = cur
@@ -130,23 +133,30 @@ def set_limits(daily=None, weekly=None, monthly=None, repo: str | None = None, c
     settings.save(cfg)
 
 
-def _spend_sqlite(conn, start: str, repo: str | None) -> float:
-    sql = ("SELECT COALESCE(SUM(p.cost_usd), 0) FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id "
+_TOTAL = "p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens"
+
+
+def _used_sqlite(conn, start: str, repo: str | None) -> int:
+    sql = (f"SELECT COALESCE(SUM({_TOTAL}), 0) FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id "
            "WHERE p.started_at >= ? AND p.prompt_id NOT LIKE 'cph:%'")
     params: list = [start]
     if repo is not None:
         sql += " AND s.repo = ?"
         params.append(repo)
-    return float(conn.execute(sql, params).fetchone()[0])
+    return int(conn.execute(sql, params).fetchone()[0])
 
 
-def _spend_records(records: list, start: str, repo: str | None) -> float:
-    return float(sum(r.get("cost_usd") or 0 for r in records
-                     if r["started_at"] >= start and (repo is None or r.get("repo") == repo)))
+def record_tokens(r: dict) -> int:
+    return sum(int(r.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"))
+
+
+def _used_records(records: list, start: str, repo: str | None) -> int:
+    return sum(record_tokens(r) for r in records
+               if r["started_at"] >= start and (repo is None or r.get("repo") == repo))
 
 
 def status(conn=None, cwd: str | None = None, cfg: dict | None = None, today: date | None = None) -> tuple:
-    """([row], [problems]); a row is {scope, period, limit, spent, pct, state} with state ok, warn or over.
+    """([row], [problems]); a row is {scope, period, limit, used, pct, state} with state ok, warn or over.
     `conn` is a SQLite connection, or None to read prompts.jsonl."""
     lim, problems = limits(cwd, cfg)
     if not lim:
@@ -162,10 +172,10 @@ def status(conn=None, cwd: str | None = None, cfg: dict | None = None, today: da
         for period in PERIODS:
             if period not in periods:
                 continue
-            spent = (_spend_records(records, starts[period], repo) if records is not None
-                     else _spend_sqlite(conn, starts[period], repo))
-            pct = spent / periods[period]
-            rows.append({"scope": scope, "period": period, "limit": periods[period], "spent": round(spent, 2),
+            used = (_used_records(records, starts[period], repo) if records is not None
+                    else _used_sqlite(conn, starts[period], repo))
+            pct = used / periods[period]
+            rows.append({"scope": scope, "period": period, "limit": periods[period], "used": used,
                          "pct": round(pct * 100), "state": "over" if pct >= 1 else "warn" if pct >= WARN_AT else "ok"})
     return rows, problems
 
@@ -176,9 +186,17 @@ def worst(rows: list) -> dict | None:
     return max(flagged, key=lambda r: r["pct"]) if flagged else None
 
 
+def tokens(n: float) -> str:
+    """Compact token count: 950, 12.3K, 4.5M, 1.2B."""
+    for size, unit in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if abs(n) >= size:
+            return f"{n / size:.1f}{unit}"
+    return str(int(n))
+
+
 def short(row: dict) -> str:
-    """Status-line text, e.g. '⚠ daily $5.20/$5' or 'weekly 85%'."""
+    """Status-line text, e.g. '⚠ daily 2.3M/2.0M tok' or 'weekly budget 85%'."""
     scope = "" if row["scope"] == ALL else f"{row['scope']} "
     if row["state"] == "over":
-        return f"⚠ {scope}{row['period']} ${row['spent']:.2f}/${row['limit']:g}"
+        return f"⚠ {scope}{row['period']} {tokens(row['used'])}/{tokens(row['limit'])} tok"
     return f"{scope}{row['period']} budget {row['pct']}%"

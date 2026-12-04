@@ -31,11 +31,11 @@ class LocalDayStartTests(unittest.TestCase):
         since = db.local_day_start(2)
         db.upsert_session(conn, "s", "claude-code")
         for pid, ts in (("in", since), ("out", db.add_seconds(since, -1))):
-            conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis) "
-                         "VALUES (?,?,?,?,'api_list')", (pid, "s", "claude-code", ts))
+            conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at) "
+                         "VALUES (?,?,?,?)", (pid, "s", "claude-code", ts))
         mcp_server._last_sync = float("inf")  # skip the Copilot import
         self.addCleanup(setattr, mcp_server, "_last_sync", 0.0)
-        rows = mcp_server.call_tool(conn, "daily_spend", {"days": 2})
+        rows = mcp_server.call_tool(conn, "daily_usage", {"days": 2})
         self.assertEqual(sum(r["prompts"] for r in rows), 1)
         self.assertEqual(len(rows), 1)  # exactly one whole local day, no partial oldest day
 
@@ -67,8 +67,8 @@ class HourCacheTtlTests(unittest.TestCase):
     def rebuild_after_gap(self, session, cw1h):
         db.upsert_session(self.conn, session, "claude-code")
         pid = f"p-{session}"
-        self.conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, cost_basis) "
-                          "VALUES (?,?,?,?,'api_list')", (pid, session, "claude-code", iso_ago(3000)))
+        self.conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at) "
+                          "VALUES (?,?,?,?)", (pid, session, "claude-code", iso_ago(3000)))
         for key, ts in (("a", iso_ago(3000)), ("b", iso_ago(2000))):  # 1000 s apart: > 5 min, < 1 h
             db.upsert_call(self.conn, {"call_key": f"{session}{key}", "prompt_id": pid, "client": "claude-code",
                                        "model": "claude-opus-5", "ts": ts, "cache_write_tokens": 60_000,

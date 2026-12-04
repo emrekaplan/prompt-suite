@@ -1,6 +1,5 @@
-"""Tests for 1.4.0: feedback, stats --by session, --since/--until, tools, price overrides."""
+"""Tests for 1.4.0: feedback, stats --by session, --since/--until, tools."""
 import json
-import os
 import sqlite3
 from datetime import date, timedelta
 from unittest import mock
@@ -8,7 +7,7 @@ from unittest import mock
 import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase, ago
 
-from prompt_telemetry import claude, copilot, db, prices, report
+from prompt_telemetry import claude, copilot, db, report
 
 
 class FeedbackTests(DataCase):
@@ -128,44 +127,3 @@ class ToolNameTests(DataCase):
         db.init_db(conn)
         self.assertEqual(conn.execute("SELECT name, status FROM tool_calls").fetchone(), (None, "unknown"))
         conn.close()
-
-
-class PriceOverrideTests(DataCase):
-    def write_override(self, text):
-        path = prices.override_path()
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:
-            f.write(text)
-
-    def reconnect(self):
-        self.conn.close()
-        self.conn = db.connect()
-        self.addCleanup(self.conn.close)
-
-    def test_override_wins_reprices_and_can_be_removed(self):
-        self.prompt("p", db.now_iso())
-        self.call("p", "k", db.now_iso(), inp=1_000_000, model="my-local-model")
-        self.assertIsNone(self.conn.execute("SELECT cost_usd FROM llm_calls").fetchone()[0])
-        header = "model_prefix,effective_from,min_prompt_tokens,in_per_m,out_per_m," \
-                 "cache_write_5m_per_m,cache_write_1h_per_m,cache_read_per_m\n"
-        self.write_override(header + "my-local-model,2020-01-01,0,1,2,0,0,0\n"
-                            "claude-sonnet-5-5,2026-01-01,0,9,10,2.5,4,0.1\n")
-        self.reconnect()
-        self.assertAlmostEqual(self.conn.execute("SELECT cost_usd FROM llm_calls").fetchone()[0], 1.0002)
-        self.assertEqual(prices.lookup(self.conn, "claude-sonnet-5-5", db.now_iso())[4], 9)
-        rc, out, _ = self.cli(["prices", "claude-sonnet-5-5"])
-        self.assertIn("in 9.0", out)
-        self.assertIn("prices.override.csv", self.cli(["prices"])[1])
-        os.remove(prices.override_path())
-        self.reconnect()
-        self.assertEqual(prices.lookup(self.conn, "claude-sonnet-5-5", db.now_iso())[4], 2)
-        self.assertIsNone(prices.lookup(self.conn, "my-local-model", db.now_iso()))
-        self.assertIn("(none)", self.cli(["prices"])[1])
-        self.assertIn("no price", self.cli(["prices", "nope"])[1])
-
-    def test_broken_override_is_logged_and_ignored(self):
-        self.write_override("model_prefix,effective_from\nclaude-x,2026-01-01\n")
-        with mock.patch.object(db, "log_error") as log:
-            self.reconnect()
-        self.assertIn("prices.override.csv", log.call_args[0][0])
-        self.assertEqual(prices.lookup(self.conn, "claude-sonnet-5-5", db.now_iso())[4], 2)

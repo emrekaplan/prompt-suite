@@ -9,8 +9,8 @@ Every routed reply can end with an estimated savings segment:
 The numbers are **estimates of token counts, not measurements and not cost**.
 The plugin is markdown-only and cannot read real token counts (see
 `docs/PLAN.md` §1, non-goals). The router computes the figures from the
-formulas below. For measured cost per tier, use [Prompt Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/telemetry):
-`prompt_telemetry routing` re-prices the same calls at a baseline model.
+formulas below. For measured tokens per tier, use [Prompt Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/telemetry):
+`prompt_telemetry routing` compares each tier's measured tokens per prompt with unrouted prompts.
 
 Read it as: "compared with sending this prompt straight to a model, routing
 used ~100% more input tokens and ~40% fewer output tokens."
@@ -115,7 +115,7 @@ Input saved, `saved_in = −100 × T × k`:
 | A5 | Only the user's prompt and the reply are compared. Fixed context that both paths share (system prompt, CLAUDE.md, tool definitions, conversation history) is excluded. The router's own system prompt (about 1.5K tokens) and each tier's system prompt are **not** counted either, so real input on short prompts is higher than shown | Medium |
 | A6 | Thinking tokens are part of output and are covered by `f` | Medium |
 | A7 | Quality is assumed equal across the routed tier and the baseline. The figures say nothing about answer quality | By design |
-| A8 | Price is ignored by design: a cheaper tier lowers cost without lowering tokens. Measured cost comes from Prompt Telemetry | By design |
+| A8 | Price is ignored by design: a cheaper tier lowers the bill without lowering tokens. Measured tokens come from Prompt Telemetry | By design |
 | A9 | The `off` command routes everything to balanced and makes no routing decision, so no savings segment is shown | By design |
 
 ## 7. Known limits
