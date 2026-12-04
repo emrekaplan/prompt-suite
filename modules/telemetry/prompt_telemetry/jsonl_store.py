@@ -31,6 +31,11 @@ PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_a
 _TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens")
 
 
+# Hooks run with a 5 s timeout; give up before the host kills the hook. POSIX flock needs no limit:
+# the kernel releases it when the holder exits.
+LOCK_TIMEOUT_S = 3.0
+
+
 def records_path() -> str:
     return os.path.join(db.home(), "prompts.jsonl")
 
@@ -46,13 +51,17 @@ def _locked():
     try:
         if fcntl:
             fcntl.flock(fd, fcntl.LOCK_EX)
-        elif msvcrt:  # pragma: no cover - Windows: lock the first byte; LK_LOCK gives up after ~10 s
+        elif msvcrt:  # Windows: lock the first byte, retrying for a bounded time
+            deadline = time.monotonic() + LOCK_TIMEOUT_S
             while True:
                 try:
-                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
                     break
                 except OSError:
-                    continue
+                    if time.monotonic() >= deadline:
+                        db.log_error(f"jsonl.lock still held after {LOCK_TIMEOUT_S}s; giving up")
+                        raise TimeoutError("jsonl.lock is held by another process") from None
+                    time.sleep(0.05)
         yield
     finally:
         if msvcrt and not fcntl:  # pragma: no cover - Windows wants an explicit unlock

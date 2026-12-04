@@ -459,6 +459,39 @@ class MarkdownExportTests(DataCase):
         self.assertEqual(target.read_text().splitlines()[-1], "| 1 |")
 
 
+class WindowsLockTests(DataCase):
+    """The msvcrt lock path, driven by a stand-in module so it runs on every OS."""
+
+    def fake_msvcrt(self, fail_times):
+        calls = {"lock": 0}
+
+        def locking(fd, mode, n):
+            if mode == fake.LK_NBLCK:
+                calls["lock"] += 1
+                if calls["lock"] <= fail_times:
+                    raise OSError("locked")
+
+        fake = mock.Mock(LK_NBLCK=2, LK_UNLCK=0, locking=locking)
+        return fake, calls
+
+    def test_waits_then_locks(self):
+        fake, calls = self.fake_msvcrt(fail_times=2)
+        with mock.patch.object(jsonl_store, "fcntl", None), mock.patch.object(jsonl_store, "msvcrt", fake):
+            with jsonl_store._locked():
+                pass
+        self.assertEqual(calls["lock"], 3)
+
+    def test_gives_up_after_timeout(self):
+        fake, _ = self.fake_msvcrt(fail_times=10**9)
+        with mock.patch.object(jsonl_store, "fcntl", None), mock.patch.object(jsonl_store, "msvcrt", fake), \
+                mock.patch.object(jsonl_store, "LOCK_TIMEOUT_S", 0.1):
+            with self.assertRaises(TimeoutError):
+                with jsonl_store._locked():
+                    self.fail("must not enter the block without the lock")
+        with open(db.error_log_path(), encoding="utf-8") as f:
+            self.assertIn("jsonl.lock still held", f.read())
+
+
 class DefaultOffTests(DataCase):
     """1.8.0: a new install records nothing until `prompt_telemetry on`; an older install keeps recording."""
 
