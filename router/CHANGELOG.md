@@ -13,6 +13,9 @@ Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (s
   tokens per tier; telemetry 2.0.0 no longer computes cost.
 - The savings estimate defines effort factors for `xhigh` (2.2) and `max` (3.0),
   the other efforts `tiers.json` accepts. Like the others, they are estimates.
+- Install steps use `/plugin marketplace add` then `/plugin install
+  prompt-router@prompt-suite`, and release downloads point to the Prompt Suite
+  release.
 
 ### Fixed
 

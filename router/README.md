@@ -99,7 +99,8 @@ Models and default efforts come from [`tiers.json`](tiers.json):
 In Claude Code 2.1.275 or later:
 
 ```text
-/plugin install prompt-router --marketplace emrekaplan/prompt_suite
+/plugin marketplace add emrekaplan/prompt_suite
+/plugin install prompt-router@prompt-suite
 ```
 
 From a local checkout:
@@ -108,7 +109,8 @@ From a local checkout:
 claude --plugin-dir /path/to/prompt_suite/router
 ```
 
-For a release download, use the `prompt-router-claude-<version>.zip` asset.
+For a release download, use the `prompt-router-claude-<version>.zip` asset of
+the [Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest).
 Extract it, then point `--plugin-dir` at its extracted directory.
 
 With `--plugin-dir`, the `strategy` setting can't be configured, so the router
@@ -240,7 +242,8 @@ copilot plugin install emrekaplan/prompt_suite:router
 copilot --plugin-dir /path/to/prompt_suite/router
 ```
 
-For a release download, use the `prompt-router-copilot-<version>.zip` asset.
+For a release download, use the `prompt-router-copilot-<version>.zip` asset of
+the [Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest).
 Extract it, then point `--plugin-dir` at its extracted directory.
 
 In VS Code, install it as an agent plugin from the same repository.
