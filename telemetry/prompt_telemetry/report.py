@@ -174,7 +174,7 @@ def alerts(conn, days=1, baseline_days=30, factor=3.0, as_json=False):
     return data
 
 
-def routing(conn, days=7, baseline=insights.DEFAULT_BASELINE, as_json=False):
+def routing(conn, days=7, baseline=None, as_json=False):
     sync(conn)
     data = insights.routing_savings(conn, days, baseline)
     if as_json:

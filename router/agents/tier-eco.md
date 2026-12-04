@@ -1,7 +1,7 @@
 ---
 name: tier-eco
 description: Prompt Router eco tier. Handles simple, well-scoped tasks cheaply.
-model: claude-haiku-5-5
+model: haiku
 effort: medium
 ---
 

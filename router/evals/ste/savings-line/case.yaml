@@ -16,7 +16,7 @@ graders:
     match: 'count:1'
   - name: savings-segment
     type: regex
-    pattern: ' · saved ~-?[0-9]{1,3}% in / ~-?[0-9]{1,3}% out \(est\.\)\s*$'
-  - name: eco-savings-high
+    pattern: ' · saved ~-?[0-9]{1,3}% in / ~-?[0-9]{1,3}% out tokens \(est\.\)\s*$'
+  - name: eco-token-savings
     type: regex
-    pattern: 'saved ~9[0-9]% in / ~(9[0-9]|100)% out'
+    pattern: 'saved ~-([5-9][0-9]|100)% in / ~15% out tokens'

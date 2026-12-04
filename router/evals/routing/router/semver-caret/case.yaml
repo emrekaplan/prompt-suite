@@ -19,7 +19,7 @@ graders:
     pattern: '→ router · '
   - name: tier-effort
     type: regex
-    pattern: '→ router · Haiku 5\.5 · low · '
+    pattern: '→ router · Haiku · low · '
   - name: no-escalation
     type: regex
     pattern: '· escalated:'

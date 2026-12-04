@@ -5,7 +5,7 @@ nothing new is stored and no prompt text is read.
 """
 import math
 
-from . import db
+from . import db, settings
 from .prices import lookup, price_call
 
 # ---- waste detector -----------------------------------------------------
@@ -188,7 +188,25 @@ def find_anomalies(conn, days=1, baseline_days=30, factor=3.0):
 
 # ---- routing savings ----------------------------------------------------
 
-DEFAULT_BASELINE = "claude-opus-5-5"   # Prompt Router's own baseline: always Opus 5.5
+DEFAULT_BASELINE = "claude-opus-5-5"   # used when config.json has no routing_baseline
+
+
+def baseline_model(cfg: dict | None = None) -> str:
+    """The routing baseline: config.json `routing_baseline`, else DEFAULT_BASELINE."""
+    value = (settings.load() if cfg is None else cfg).get("routing_baseline")
+    return value if isinstance(value, str) and value.strip() else DEFAULT_BASELINE
+
+
+def set_baseline_model(conn, model: str | None):
+    """Save the routing baseline (None or "" restores the default). The model must have a price."""
+    cfg = settings.load()
+    if model:
+        if lookup(conn, model, None) is None:
+            raise ValueError(f"no price for baseline model {model!r}")
+        cfg["routing_baseline"] = model
+    else:
+        cfg.pop("routing_baseline", None)
+    settings.save(cfg)
 
 _ROUTED_CALLS_SQL = """
 SELECT p.prompt_id, p.route_strategy, p.route_tier, p.route_escalated, l.model, l.ts,
@@ -199,13 +217,14 @@ WHERE p.started_at >= ? AND p.route_tier IS NOT NULL
 """
 
 
-def routing_savings(conn, days=7, baseline=DEFAULT_BASELINE):
+def routing_savings(conn, days=7, baseline=None):
     """Measured cost per Prompt Router strategy and tier, against the same tokens at baseline prices.
 
     The baseline re-prices each call's own token counts at the baseline model's prices. It is an
     estimate: a different model would not have used exactly the same tokens. Calls that either
     price cannot cover are left out of both sums and counted as unpriced.
     """
+    baseline = baseline or baseline_model()
     if lookup(conn, baseline, None) is None:
         raise ValueError(f"no price for baseline model {baseline!r}")
     since = _since(days)

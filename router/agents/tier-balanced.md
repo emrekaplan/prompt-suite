@@ -1,7 +1,7 @@
 ---
 name: tier-balanced
 description: Prompt Router balanced tier. Handles normal, well-scoped coding work.
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

@@ -32,6 +32,7 @@ _NO_SQLITE = ("this Python has no sqlite3 module, so prompts are recorded to {pa
 
 def _init(args):
     from . import db, settings
+    recording = settings.mark_new_install()
     if settings.store() == "jsonl":
         from .jsonl_store import records_path
         db.ensure_dirs()
@@ -46,6 +47,8 @@ def _init(args):
         db.secure_files()
         conn.close()
         print(f"Database ready: {db.db_path()} (WAL, mode 0600)")
+    if not recording:
+        print("Recording is off (the default). Turn it on: prompt_telemetry on")
     both = not (args.claude or args.copilot)
     if args.apply:
         return _apply(args.claude or both, args.copilot or both)
@@ -194,7 +197,8 @@ def main(argv=None):
     p.add_argument("--exit-code", action="store_true", help="exit 1 when any alert fires (for scripts)")
     p = sub.add_parser("routing", help="measured cost per Prompt Router tier vs a single-model baseline")
     p.add_argument("--days", type=_positive_int, default=7)
-    p.add_argument("--baseline", default="claude-opus-5-5", help="model to compare with (default claude-opus-5-5)")
+    p.add_argument("--baseline", help="model to compare with (default: config routing_baseline, else claude-opus-5-5)")
+    p.add_argument("--set-baseline", metavar="MODEL", help="save MODEL as the default baseline (\"\" restores claude-opus-5-5)")
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p = sub.add_parser("show", help="one prompt in detail, with its model calls")
     p.add_argument("prompt_id", help="prompt id or a unique prefix of one")
@@ -237,7 +241,7 @@ def main(argv=None):
     if getattr(args, "since", None) and getattr(args, "until", None) and args.since > args.until:
         ap.error("--since is after --until")
 
-    from . import db, report, settings
+    from . import db, insights, report, settings
     if args.cmd in ("on", "off", "status", "summary"):
         return _settings_cmd(args)
     if args.cmd == "budget":
@@ -294,7 +298,11 @@ def main(argv=None):
             status = 1 if (args.exit_code and found["alerts"]) else 0
         elif args.cmd == "routing":
             try:
-                report.routing(conn, args.days, args.baseline, args.json)
+                if args.set_baseline is not None:
+                    insights.set_baseline_model(conn, args.set_baseline)
+                    print(f"routing baseline: {insights.baseline_model()}")
+                else:
+                    report.routing(conn, args.days, args.baseline, args.json)
             except ValueError as e:
                 print(f"prompt_telemetry routing: {e}", file=sys.stderr)
                 status = 2

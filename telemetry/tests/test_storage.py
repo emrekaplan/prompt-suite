@@ -6,6 +6,7 @@ import time
 from datetime import date
 from unittest import mock
 
+import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase, ago
 
 from prompt_telemetry import (
@@ -427,3 +428,40 @@ class MarkdownExportTests(DataCase):
         target = self.tmp / "e.md"
         self.assertEqual(manage.write_export(["a"], [[1]], "md", str(target)), 1)
         self.assertEqual(target.read_text().splitlines()[-1], "| 1 |")
+
+
+class DefaultOffTests(DataCase):
+    """1.8.0: a new install records nothing until `prompt_telemetry on`; an older install keeps recording."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(settings, "DEFAULT_ENABLED", False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_new_install_is_off_until_turned_on(self):
+        os.remove(db.db_path())
+        self.assertFalse(settings.enabled())
+        rc, out, _ = self.cli(["init"])
+        self.assertIn("Recording is off (the default)", out)
+        self.assertEqual(settings.load()["enabled"], False)
+        self.assertFalse(settings.enabled())  # the new database does not make it look like an old install
+        self.assertFalse(settings.recording_at(db.now_iso()))
+        self.assertTrue(settings.set_enabled(True))
+        self.assertFalse(settings.recording_at(db.add_seconds(db.now_iso(), -60)))  # before "on": skipped
+        self.assertTrue(settings.recording_at(db.add_seconds(db.now_iso(), 60)))
+        self.assertNotIn("Recording is off", self.cli(["init"])[1])
+
+    def test_on_without_init_skips_earlier_history(self):
+        os.remove(db.db_path())
+        self.assertTrue(settings.set_enabled(True))
+        self.assertEqual(settings.off_periods()[0][0], settings.EPOCH)
+        self.assertFalse(settings.recording_at(db.add_seconds(db.now_iso(), -60)))
+
+    def test_existing_install_keeps_recording(self):
+        self.assertTrue(os.path.exists(db.db_path()))
+        self.assertTrue(settings.enabled())
+        self.assertTrue(settings.mark_new_install())
+        self.assertNotIn("enabled", settings.load())
+        settings.save({"enabled": False})
+        self.assertFalse(settings.enabled())

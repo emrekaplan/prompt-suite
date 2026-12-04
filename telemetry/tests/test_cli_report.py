@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import recording_on  # noqa: F401  (recording on for hook tests)
 from test_prompt_telemetry import Patcher, claude_entry, run_hook, wjsonl
 
 from prompt_telemetry import claude, cli, db, report

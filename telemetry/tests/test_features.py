@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import recording_on  # noqa: F401  (recording on for hook tests)
+
 from prompt_telemetry import claude, cli, db, insights, install, mcp_server
 
 ROUTE = "Done.\n\n↳ balanced → eco · Haiku 5.5 · medium · rename only · saved ~96% in / ~97% out (est.)"
@@ -136,7 +138,7 @@ class ParseRouteTests(unittest.TestCase):
                 self.assertEqual(claude.parse_route(text), want)
 
     def test_non_routing_text(self):
-        for text in (None, "", "no arrow here", "↳ just an arrow", "↳ a → b · model · speedy · x"):
+        for text in (None, "", "no arrow here", "↳ just an arrow", "↳ a → b · model · Speedy · x", "↳ a → b · model · x"):
             with self.subTest(text=text):
                 self.assertIsNone(claude.parse_route(text))
 

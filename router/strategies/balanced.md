@@ -42,6 +42,6 @@ End every routed reply with exactly one line:
 ↳ <strategy> → <tier> · <model> · <effort> · <reason>
 ```
 
-- `<model>`: the model used (for example `Sonnet 5.5` or `GPT-6.1 Terra`).
+- `<model>`: the model used, as named in the router's tier table (for example `Sonnet` or `GPT-6.1 Terra`).
 - If the host could not apply the effort, write `<effort> (agent default)`.
 - Prefix the reason with `escalated:` or `fallback:` when that path was taken.

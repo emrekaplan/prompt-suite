@@ -5,6 +5,7 @@ import sqlite3
 from datetime import date, timedelta
 from unittest import mock
 
+import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase, ago
 
 from prompt_telemetry import claude, copilot, db, prices, report

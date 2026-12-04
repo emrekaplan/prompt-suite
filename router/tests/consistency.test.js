@@ -59,24 +59,69 @@ test('eval grader regexes compile', () => {
   }
 });
 
+const sync = require('../scripts/sync-tiers.js');
+
 const routers = [
-  ['agents/router.md', 'agents', '.md', 'model'],
-  ['com.github.copilot/agents/router.agent.md', 'com.github.copilot/agents', '.agent.md', 'model'],
+  ['agents/router.md', 'agents', '.md', 'claude'],
+  ['com.github.copilot/agents/router.agent.md', 'com.github.copilot/agents', '.agent.md', 'copilot'],
 ];
 
-for (const [router, dir, ext] of routers) {
-  test(`${router}: routing-line table matches tier models`, () => {
+test('every generated file matches tiers.json (run node scripts/sync-tiers.js)', () => {
+  const drift = Object.entries(sync.plan()).filter(([, [cur, want]]) => cur !== want).map(([f]) => f);
+  assert.deepEqual(drift, []);
+});
+
+test('tiers.json is validated', () => {
+  const fs2 = require('node:fs');
+  const os = require('node:os');
+  const tmp = fs2.mkdtempSync(path.join(os.tmpdir(), 'tiers-'));
+  const good = JSON.parse(read('tiers.json'));
+  const bad = [
+    [(c) => delete c.tiers.smart, /missing tier smart/],
+    [(c) => (c.tiers.eco.effort = 'turbo'), /eco.effort/],
+    [(c) => (c.tiers.eco.claude = 'gpt-6'), /eco.claude/],
+    [(c) => (c.tiers.eco.copilot = 'A | B'), /eco.copilot/],
+  ];
+  for (const [mutate, msg] of bad) {
+    const c = structuredClone(good);
+    mutate(c);
+    const f = path.join(tmp, 'tiers.json');
+    fs2.writeFileSync(f, JSON.stringify(c));
+    assert.throws(() => sync.load(f), msg);
+  }
+  const pinned = structuredClone(good);
+  pinned.tiers.smart.claude = 'claude-opus-5-5';
+  fs2.writeFileSync(path.join(tmp, 'p.json'), JSON.stringify(pinned));
+  assert.equal(sync.load(path.join(tmp, 'p.json')).smart.claude, 'claude-opus-5-5');
+});
+
+test('Claude display names: alias shows the family, a full ID shows the version', () => {
+  assert.equal(sync.claudeDisplay('haiku'), 'Haiku');
+  assert.equal(sync.claudeDisplay('fable'), 'Fable');
+  assert.equal(sync.claudeDisplay('claude-opus-5-5'), 'Opus 5.5');
+  assert.equal(sync.claudeDisplay('claude-sonnet-5'), 'Sonnet 5');
+});
+
+test('no hard-coded model versions in the router instructions', () => {
+  for (const [router] of routers) {
+    const body = read(router).split(/\n---\n/).slice(1).join('\n---\n');
+    const prose = body.replace(/^\| .*\|$/gm, '');  // the generated table may name models
+    assert.doesNotMatch(prose, /(Haiku|Sonnet|Opus|Fable) \d|GPT-\d/, router);
+  }
+});
+
+for (const [router, dir, ext, host] of routers) {
+  test(`${router}: routing-line table matches tier agents`, () => {
     const text = read(router);
-    for (const tier of ['eco', 'balanced', 'smart']) {
-      const model = read(`${dir}/tier-${tier}${ext}`).match(/^model: (.+)$/m)[1];
-      const row = text.match(new RegExp(`^\\| ${tier} \\| (.+) \\|$`, 'm'));
+    const cfg = sync.load();
+    for (const tier of sync.TIERS) {
+      const file = tier === 'router' ? router : `${dir}/tier-${tier}${ext}`;
+      const fm = read(file);
+      assert.equal(fm.match(/^model: (.+)$/m)[1], cfg[tier][host], file);
+      const row = text.match(new RegExp(`^\\| ${tier} \\| (.+) \\| (\\w+) \\|$`, 'm'));
       assert.ok(row, `${tier} row`);
-      if (dir === 'agents') {
-        // Claude ids look like claude-haiku-5-5; table shows "Haiku 5.5".
-        const m = model.match(/^claude-(\w+)-(\d+)-(\d+)$/);
-        assert.ok(m, model);
-        assert.equal(row[1].toLowerCase(), `${m[1]} ${m[2]}.${m[3]}`);
-      }
+      const want = host === 'claude' ? sync.claudeDisplay(cfg[tier].claude) : cfg[tier].copilot;
+      assert.deepEqual([row[1], row[2]], [want, cfg[tier].effort]);
     }
   });
 

@@ -31,6 +31,8 @@ jobs:
           for f in plugin.json settings.json .claude-plugin/*.json; do
             jq empty "$f" || { echo "::error file=$f::invalid JSON"; exit 1; }
           done
+      - name: Generated files match tiers.json
+        run: node scripts/sync-tiers.js --check
       - name: Unit tests
         run: node --test tests/*.test.js
       - name: Manifest versions match

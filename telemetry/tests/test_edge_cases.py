@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import recording_on  # noqa: F401  (recording on for hook tests)
+
 from prompt_telemetry import claude, copilot, db
 
 

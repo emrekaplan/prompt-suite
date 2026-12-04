@@ -68,17 +68,18 @@ Every routed reply ends with exactly one line stating what was applied:
 Example:
 
 ```text
-↳ balanced → smart · Opus 5.5 · medium · multi-file refactor
+↳ balanced → smart · Opus · medium · multi-file refactor
 ```
 
-- `<model>` is the provider model actually used (for example `Sonnet 5.5` or
-  `GPT-6.1 Terra`).
+- `<model>` is the tier's model as named in the router's tier table, from
+  `tiers.json` (for example `Sonnet` or `GPT-6.1 Terra`). Claude Code tiers use
+  model aliases, so only the family is shown.
 - If the host could not apply the rule's effort and the agent's default was
   used instead, write `<effort> (agent default)`.
 - Prefix the reason with `escalated:` or `fallback:` when that path was taken.
 - The router adds an estimated savings segment after the reason (not part of
   the strategy, and not configurable):
-  `↳ balanced → eco · Haiku 5.5 · medium · rename · saved ~95% in / ~98% out (est.)`.
+  `↳ balanced → eco · Haiku · medium · rename · saved ~-100% in / ~0% out tokens (est.)`.
   See `calculation_details.md`.
 
 ## Optional section
@@ -97,7 +98,7 @@ writing (short active sentences, one instruction each):
 - Values: `on` or `off`. Without the section, the setting is off.
 - A session command (`/prompt-router:ste`) and the `ste` plugin option override it.
 - When STE is on, the routing line has ` · STE` before the reason:
-  `↳ balanced → smart · Opus 5.5 · medium · STE · multi-file refactor`
+  `↳ balanced → smart · Opus · medium · STE · multi-file refactor`
 
 ## Adding a strategy
 

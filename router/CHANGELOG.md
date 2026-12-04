@@ -3,6 +3,25 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-04
+
+### Changed
+
+- Claude Code tiers use model aliases (`haiku`, `sonnet`, `opus`), so new
+  models apply without a plugin update. The routing line shows the family,
+  for example `Sonnet`. A full model ID can still pin a version.
+- The savings estimate counts tokens only, no prices:
+  `saved ~<in>% in / ~<out>% out tokens (est.)`. Input is usually negative
+  because the tier reads the prompt again. See `calculation_details.md` and
+  ADR-006.
+- STE stays on by default (`ste` option `auto`, no strategy override);
+  the router instructions now say so instead of "opt-in".
+
+### Added
+
+- `tiers.json`: one place for each tier's models and default effort.
+  `node scripts/sync-tiers.js` applies it; `--check` reports drift (run in CI).
+
 ## [1.4.0] - 2026-11-26
 
 ### Changed

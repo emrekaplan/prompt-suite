@@ -122,6 +122,7 @@ Runs that ended on an API error have no grader results; they are counted in
 ## Savings case
 
 `evals/ste/savings-line` (tags `ste`, `savings`) checks that the routing line
-ends with ` · saved ~<in>% in / ~<out>% out (est.)` and that an eco rename shows
-about 95% input and 98% output savings (`calculation_details.md`). It checks the
-format and the range, not the exact arithmetic.
+ends with ` · saved ~<in>% in / ~<out>% out tokens (est.)` and that an eco rename
+(one tier call, medium effort, STE on by default) shows about -50% to -100% input
+and 15% output token savings (`calculation_details.md`). It checks the format and
+the range, not the exact arithmetic.

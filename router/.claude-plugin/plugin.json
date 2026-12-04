@@ -1,7 +1,7 @@
 {
   "name": "prompt-router",
   "displayName": "Prompt Router",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy.",
   "author": { "name": "Emre Kaplan" },
   "repository": "https://github.com/emrekaplan/prompt_suite",

@@ -5,6 +5,7 @@ import os
 from datetime import date, timedelta
 from unittest import mock
 
+import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase, ago
 from test_storage import JsonlCase, assistant, write_lines
 
@@ -158,3 +159,28 @@ class StatuslineSignalTests(DataCase):
         s = summary.build(1)
         self.assertEqual(s["totals"]["failed_prompts"], 1)
         self.assertIn("1 failed turns", summary.render_md(s))
+
+
+class RoutingBaselineTests(DataCase):
+    def test_default_config_and_override(self):
+        from prompt_telemetry import insights, settings
+        self.assertEqual(insights.baseline_model({}), "claude-opus-5-5")
+        self.assertEqual(insights.baseline_model({"routing_baseline": " "}), "claude-opus-5-5")
+        self.assertEqual(insights.routing_savings(self.conn, 7)["baseline_model"], "claude-opus-5-5")
+        self.assertIn("claude-sonnet-5-5", self.cli(["routing", "--set-baseline", "claude-sonnet-5-5"])[1])
+        self.assertEqual(settings.load()["routing_baseline"], "claude-sonnet-5-5")
+        self.assertEqual(insights.routing_savings(self.conn, 7)["baseline_model"], "claude-sonnet-5-5")
+        self.assertEqual(insights.routing_savings(self.conn, 7, "claude-haiku-5-5")["baseline_model"],
+                         "claude-haiku-5-5")
+        with self.assertRaises(ValueError):
+            insights.set_baseline_model(self.conn, "no-such-model")
+        self.assertEqual(self.cli(["routing", "--set-baseline", "no-such-model"])[0], 2)
+        self.cli(["routing", "--set-baseline", ""])
+        self.assertNotIn("routing_baseline", settings.load())
+
+    def test_route_line_accepts_any_effort_word_and_alias_names(self):
+        self.assertEqual(claude.parse_route("↳ balanced → eco · Haiku · low · rename · saved ~-100% in / ~40% out "
+                                            "tokens (est.)"), ("balanced", "eco", "low", 0))
+        self.assertEqual(claude.parse_route("↳ smart → smart · Opus 6 · ultra · design"),
+                         ("smart", "smart", "ultra", 0))
+        self.assertIsNone(claude.parse_route("↳ smart → smart · Opus · High · design"))
