@@ -52,6 +52,10 @@ Supported and tested on Python 3.11, 3.12 and 3.13.
 | `prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose cost or tool/model-call count is far above your own p95 |
 | `prompt_telemetry routing [--days 7] [--baseline claude-opus-5-5] [--json]` | Measured cost per Prompt Router strategy and tier, against the same tokens at the baseline model's prices |
 | `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard |
+| `prompt_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
+| `prompt_telemetry export [--table prompts\|calls] [--format csv\|json] [--days N] [--include-preview] [-o file]` | Export to CSV or JSON. Previews are left out unless asked for; `-o` files are created `0600` |
+| `prompt_telemetry prune --older-than DAYS [--yes] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes` |
+| `prompt_telemetry statusline` | One status-bar line: today's spend, this session's spend, last routed tier (see below) |
 | `prompt_telemetry rescan --all` | Reset offsets, re-parse, reprice |
 | `prompt_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, permissions, unpriced models |
 | `prompt_telemetry mcp` | MCP server over stdio (see [MCP server](#mcp-server)) |
@@ -81,6 +85,20 @@ Supported and tested on Python 3.11, 3.12 and 3.13.
 | `record_feedback` (`prompt_id`, `score` 1-5, `note`) | The only write: stores a rating on a prompt |
 
 Query results are capped at 200 rows, and `daily_spend` uses the same local-time days and window as `stats`. Before answering, the read tools import any new Copilot telemetry (at most every 5 seconds, with a 1 second budget and a 2 MiB read cap per export file). If a bounded read ends inside a JSONL record, that record is skipped through its next newline across later syncs and logged so following records can import. Invalid arguments come back as tool errors (`isError`) so the client can correct them.
+
+## Status line (Claude Code)
+
+Add this to `~/.claude/settings.json` (`init --apply` does not change your status line):
+
+```json
+{ "statusLine": { "type": "command", "command": "prompt_telemetry statusline" } }
+```
+
+It prints, for example, `PT today $3.41 + 2.5 AIU · session $0.88 · last tier eco`. Today's spend covers every recorded session and client (Copilot in AI units), unlike Claude Code's own per-session cost. Figures update when a turn's `Stop` hook has imported it, so the running turn is not counted yet. The command opens the database read-only, takes about 30 ms, and prints an empty line instead of an error.
+
+## Retention
+
+`prune --older-than DAYS` is the only command that deletes telemetry. It does not touch the source files: `rescan --all` would import pruned prompts again from Claude transcripts and Copilot exports that are still on disk.
 
 ## Prompt Router tiers
 

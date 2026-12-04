@@ -3,6 +3,15 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [1.3.0] - 2026-12-03
+
+### Added
+
+- `show <prompt_id>`: one prompt in detail with every model call; a unique id prefix is enough.
+- `export`: prompts or model calls as CSV or JSON; previews only with `--include-preview`; `-o` files are `0600`.
+- `prune --older-than DAYS`: age-based retention (dry run unless `--yes`; `--vacuum` compacts the file).
+- `statusline`: a Claude Code status-bar segment with today's and this session's spend and the last routed tier.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added

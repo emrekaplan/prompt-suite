@@ -102,6 +102,9 @@ def main(argv=None):
     if argv and argv[0] == "hook":
         from .hook import run
         return run(argv[1:])
+    if argv and argv[0] == "statusline":  # fast path: no argparse, never fails
+        from .statusline import run as statusline
+        return statusline()
 
     import argparse
     ap = argparse.ArgumentParser(prog="prompt_telemetry", description="Per-prompt telemetry for Claude Code and Copilot")
@@ -138,6 +141,20 @@ def main(argv=None):
     p.add_argument("--days", type=_positive_int, default=7)
     p.add_argument("--baseline", default="claude-opus-5-5", help="model to compare with (default claude-opus-5-5)")
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    p = sub.add_parser("show", help="one prompt in detail, with its model calls")
+    p.add_argument("prompt_id", help="prompt id or a unique prefix of one")
+    p.add_argument("--json", action="store_true", help="print JSON instead of text")
+    p = sub.add_parser("export", help="export prompts or model calls as CSV or JSON")
+    p.add_argument("--table", choices=["prompts", "calls"], default="prompts")
+    p.add_argument("--format", choices=["csv", "json"], default="csv")
+    p.add_argument("--days", type=_positive_int, help="only the last N local days (default: everything)")
+    p.add_argument("--include-preview", action="store_true", help="include redacted prompt previews")
+    p.add_argument("-o", "--output", help="write to this file (mode 0600) instead of stdout")
+    p = sub.add_parser("prune", help="delete prompts older than N days (dry run unless --yes)")
+    p.add_argument("--older-than", type=_positive_int, required=True, metavar="DAYS")
+    p.add_argument("--yes", action="store_true", help="really delete")
+    p.add_argument("--vacuum", action="store_true", help="compact the database file after deleting")
+    sub.add_parser("statusline", help="one-line spend summary for the Claude Code status bar (stdin JSON)")
     p = sub.add_parser("rescan", help="reset offsets and re-parse")
     p.add_argument("--all", action="store_true", required=True)
     sub.add_parser("doctor", help="check the setup")
@@ -173,6 +190,31 @@ def main(argv=None):
             except ValueError as e:
                 print(f"prompt_telemetry routing: {e}", file=sys.stderr)
                 status = 2
+        elif args.cmd == "show":
+            from . import manage
+            try:
+                d = manage.prompt_detail(conn, args.prompt_id)
+            except ValueError as e:
+                print(f"prompt_telemetry show: {e}", file=sys.stderr)
+                return 2
+            print(json.dumps(d, indent=2) if args.json else manage.format_detail(d))
+        elif args.cmd == "export":
+            from . import manage
+            n = manage.export(conn, args.table, args.format, args.days, args.include_preview, args.output)
+            if args.output:
+                print(f"exported {n} rows to {args.output}", file=sys.stderr)
+        elif args.cmd == "prune":
+            from . import manage
+            r = manage.prune(conn, args.older_than, apply=args.yes)
+            counts = r["deleted" if args.yes else "would_delete"]
+            summary = ", ".join(f"{v} {k}" for k, v in counts.items())
+            if args.yes:
+                print(f"deleted {summary} (started before {r['cutoff']})")
+                if args.vacuum:
+                    conn.execute("VACUUM")
+                    print("database compacted")
+            else:
+                print(f"would delete {summary} (started before {r['cutoff']}); re-run with --yes to delete")
         elif args.cmd == "rescan":
             report.rescan(conn)
             print("rescan complete")
