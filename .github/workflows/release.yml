@@ -7,7 +7,15 @@ on:
   push:
     tags: ['v*']
   pull_request:
-    paths: ['VERSION', 'CHANGELOG.md', '.github/workflows/release.yml']
+    paths:
+      - 'VERSION'
+      - 'CHANGELOG.md'
+      - 'router/CHANGELOG.md'
+      - 'router/plugin.json'
+      - 'router/.claude-plugin/plugin.json'
+      - 'telemetry/CHANGELOG.md'
+      - 'telemetry/prompt_telemetry/__init__.py'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +45,8 @@ jobs:
             [ "$GITHUB_REF_NAME" = "v$suite" ] || fail "tag $GITHUB_REF_NAME differs from VERSION ($suite)"
           fi
           [ "$(jq -r .version router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
+          [ "$router" = "$suite" ] || fail "router version ($router) differs from suite version ($suite)"
+          [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
           grep -q "^## \[$suite\]" CHANGELOG.md || fail "CHANGELOG.md has no section for $suite"
           grep -q "^## \[$router\]" router/CHANGELOG.md || fail "router/CHANGELOG.md has no section for $router"
           grep -q "^## \[$telemetry\]" telemetry/CHANGELOG.md || fail "telemetry/CHANGELOG.md has no section for $telemetry"
@@ -64,6 +74,8 @@ jobs:
         working-directory: router
         env:
           VERSION: ${{ steps.v.outputs.router }}
+          SUITE: ${{ steps.v.outputs.suite }}
+          TELEMETRY: ${{ steps.v.outputs.telemetry }}
         run: |
           claude="prompt-router-claude-${VERSION}"
           mkdir -p "$claude/.claude-plugin"
@@ -80,6 +92,18 @@ jobs:
           zip -rq "../dist/$copilot.zip" "$copilot"
           tar -czf "../dist/$copilot.tar.gz" "$copilot"
 
+          bundle="prompt-suite-${SUITE}"
+          mkdir -p "../dist/$bundle/$claude/.claude-plugin"
+          cp .claude-plugin/plugin.json "../dist/$bundle/$claude/.claude-plugin/"
+          cp -r agents skills strategies "../dist/$bundle/$claude/"
+          cp calculation_details.md settings.json "../dist/$bundle/$claude/"
+
+          mkdir -p "../dist/$bundle/$copilot"
+          cp plugin.json calculation_details.md "../dist/$bundle/$copilot/"
+          cp -r com.github.copilot skills strategies "../dist/$bundle/$copilot/"
+          cp ../dist/prompt_telemetry-"${TELEMETRY}"* "../dist/$bundle/"
+          (cd ../dist && zip -rq "$bundle.zip" "$bundle")
+
       - name: Write release notes
         env:
           SUITE: ${{ steps.v.outputs.suite }}
@@ -92,6 +116,7 @@ jobs:
             echo
             echo "| Component | Version | Assets |"
             echo "|---|---|---|"
+            echo "| Prompt Suite | $SUITE | \`prompt-suite-$SUITE.zip\` (both tools) |"
             echo "| Prompt Router | $ROUTER | \`prompt-router-claude-$ROUTER\`, \`prompt-router-copilot-$ROUTER\` (.zip / .tar.gz) |"
             echo "| Prompt Telemetry | $TELEMETRY | \`prompt_telemetry-$TELEMETRY\` wheel and sdist |"
             echo

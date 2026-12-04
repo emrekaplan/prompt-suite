@@ -1,6 +1,6 @@
 # Prompt Suite
 
-Two small tools for cutting and measuring the token usage of AI coding assistants. Both support Claude Code and GitHub Copilot.
+Prompt Suite combines two features for cutting and measuring the token usage of AI coding assistants. Both support Claude Code and GitHub Copilot.
 
 | Folder | What it is | Stack | Docs |
 |---|---|---|---|
@@ -11,15 +11,15 @@ The router estimates savings. Telemetry measures real usage. They do not depend 
 
 ## Install
 
-Get both tools from the latest [Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest) (assets: `prompt-router-claude-*.zip`, `prompt-router-copilot-*.zip`, `prompt_telemetry-*.whl`), or from the repository.
+Get Prompt Suite from the `prompt-suite-<version>.zip` asset of the latest [release](https://github.com/emrekaplan/prompt_suite/releases/latest). The suite ZIP includes both features; individual install assets are also available.
 
 ### Prompt Router
 
 | Host | Install | Turn routing on |
 |---|---|---|
 | Claude Code | `/plugin marketplace add emrekaplan/prompt_suite`, then `/plugin install prompt-router@prompt-suite` | Automatic: the router becomes the default agent |
-| Claude Code (release zip) | Extract `prompt-router-claude-<version>.zip`, then `claude --plugin-dir <extracted folder>` | Automatic (strategy fixed to `balanced`) |
-| Copilot CLI | `copilot plugin install emrekaplan/prompt_suite:router` (or `--plugin-dir` with the Copilot zip) | `copilot --agent prompt-router`, or `/agent` |
+| Claude Code (release zip) | Extract `prompt-suite-<version>.zip`, then `claude --plugin-dir <extracted folder>/prompt-router-claude-<version>` | Automatic (strategy fixed to `balanced`) |
+| Copilot CLI | `copilot plugin install emrekaplan/prompt_suite:router` (or use `--plugin-dir` with the `prompt-router-copilot-<version>` folder inside the suite zip) | `copilot --agent prompt-router`, or `/agent` |
 | VS Code Copilot | Install as an agent plugin from this repository | Pick **prompt-router** in the agents dropdown |
 
 Optional, to stop the permission prompt on strategy files: add `"Read(~/.claude/plugins/**)"` to `permissions.allow` in `~/.claude/settings.json`.
@@ -29,7 +29,7 @@ Optional, to stop the permission prompt on strategy files: add `"Read(~/.claude/
 Needs Python 3.11+ (with SQLite 3.25+, which any current Python has). Runs on Linux, macOS and Windows.
 
 ```sh
-uv tool install ./prompt_telemetry-<version>-py3-none-any.whl   # release wheel
+uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl   # suite release wheel
 # or from source:
 git clone https://github.com/emrekaplan/prompt_suite.git && uv tool install ./prompt_suite/telemetry
 # pip works too: pip install <wheel or folder>
@@ -97,18 +97,18 @@ Details: [router: turning it off](router/README.md#turning-it-off), [STE](router
 
 ## Releases
 
-- One release for the suite, **"Prompt Suite <version>"**, with both tools. Versions: suite in [`VERSION`](VERSION) and [`CHANGELOG.md`](CHANGELOG.md); each tool keeps its own version and changelog ([router](router/CHANGELOG.md), [telemetry](telemetry/CHANGELOG.md)).
-- Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag matches `VERSION` and every changelog has a section for its current version, runs both tools' tests, and publishes the release with the router archives (Claude Code and Copilot) and the telemetry wheel and sdist. Pull requests that touch the release files, and manual runs, do a dry run that uploads the assets as a workflow artifact.
+- One release for the suite, **"Prompt Suite <version>"**. Versioning is unified: the release and all packaged components use the version in [`VERSION`](VERSION). Feature-specific changelogs are in [`router/CHANGELOG.md`](router/CHANGELOG.md) and [`telemetry/CHANGELOG.md`](telemetry/CHANGELOG.md).
+- Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag and all package versions match `VERSION`, and that every changelog has a section for that version; then it runs both features' tests and publishes a common ZIP containing their install packages, alongside individual assets. Pull requests that touch the release files, and manual runs, do a dry run that uploads the assets as a workflow artifact.
 
   ```sh
-  # bump VERSION and add a CHANGELOG.md section (plus any tool versions), merge, then:
+  # bump VERSION, align package metadata, and add changelog sections, merge, then:
   git tag v<version> <merge-commit> && git push origin v<version>
   ```
 
 ## Repository layout
 
 - CI is split by path: `router-validate.yml` and `telemetry-ci.yml` run only when their folder changes.
-- Each tool keeps its own README, tests, docs, version and changelog.
+- Each feature has its own README, tests, docs and changelog; package versions match `VERSION`.
 - History of both original repositories is preserved under `router/` and `telemetry/`. PR numbers in old commit messages refer to the original repositories.
 
 ## License

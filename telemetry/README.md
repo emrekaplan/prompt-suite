@@ -4,7 +4,7 @@ Python 3.11+, stdlib only. Nothing listens on a port and nothing leaves the mach
 
 ## About
 
-**Prompt Telemetry** (CLI: `prompt_telemetry`) is a local-first telemetry tool for AI coding assistants. It records usage for each prompt you send to Claude Code or GitHub Copilot (CLI and VS Code Chat) in a single SQLite database. This lets you see where tokens and time go without a hosted service. Tokens are the only usage metric: there are no prices or money estimates.
+**Prompt Telemetry** (CLI: `prompt_telemetry`) is Prompt Suite's local-first usage-tracking feature for AI coding assistants. It records usage for each prompt you send to Claude Code or GitHub Copilot (CLI and VS Code Chat) in a single SQLite database. This lets you see where tokens and time go without a hosted service. Tokens are the only usage metric: there are no prices or money estimates.
 
 - **Collection:** Claude Code hooks and Copilot OpenTelemetry file exports feed one shared schema.
 - **Per-prompt metrics:** tokens (input, output, cache reads and writes), Copilot AI units, latency, model, repo, and tool-call count.
@@ -31,7 +31,7 @@ Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 
 SQLite version by Python source (typical versions; `prompt_telemetry doctor` prints yours):
 
-| Python 3.11+ from | Python | SQLite linked | Works | 1.x → 2.0 upgrade |
+| Python 3.11+ from | Python | SQLite linked | Works | Database upgrade |
 |---|---|---|---|---|
 | uv (`uv python install`) | 3.11 – 3.13 | 3.53 (own copy) | ✅ | in place |
 | python.org installer (macOS, Windows) | 3.11 – 3.13 | own copy, 3.39+ | ✅ | in place |
@@ -45,17 +45,17 @@ SQLite version by Python source (typical versions; `prompt_telemetry doctor` pri
 | A build linking SQLite older than 3.25 | any | < 3.25 | ❌ `doctor` warns | — |
 
 - **Minimum: SQLite 3.25** (UPSERT needs 3.24, window functions 3.25).
-- **3.35+** drops the old money columns in place when upgrading from 1.x; older versions rebuild those two tables instead (same result).
+- **3.35+** drops legacy money columns in place; older SQLite versions rebuild those two tables instead (same result).
 - Distro Pythons link the system SQLite, so a distro row shows that release's SQLite. uv and python.org Pythons ship their own.
 - No `sqlite3` module at all (some pyenv builds): see [No SQLite](#no-sqlite).
 
 1. Get the package, either:
-   - **Release:** download `prompt_telemetry-<version>-py3-none-any.whl` from the [Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest), or
+   - **Release:** download `prompt_telemetry-<suite-version>-py3-none-any.whl` from the [Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest), or
    - **Source:** `git clone https://github.com/emrekaplan/prompt_suite.git` and use its `telemetry/` folder.
 2. Install it as a command-line tool, with [uv](https://docs.astral.sh/uv/) (recommended) or pip:
 
    ```sh
-   uv tool install ./prompt_telemetry-<version>-py3-none-any.whl   # release wheel
+   uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl   # release wheel
    uv tool install ./prompt_suite/telemetry                        # or from source
    pip install ./prompt_suite/telemetry                            # or with pip
    ```
@@ -71,7 +71,7 @@ prompt_telemetry init --apply     # creates the DB and writes the Claude Code an
 prompt_telemetry on               # start recording (off by default)
 ```
 
-- **Recording is off by default.** A new install records nothing until `prompt_telemetry on`; anything written before that (for example earlier turns of the current session) is skipped. An install from before 1.8.0 (it already has data) keeps recording.
+- **Recording is off by default.** A new install records nothing until `prompt_telemetry on`; anything written before that (for example earlier turns of the current session) is skipped. An existing installation with recorded data keeps recording.
 
 - Use `init --claude --apply` or `init --copilot --apply` to set up one client only.
 - Plain `init` (no `--apply`) changes nothing: it creates the database and prints the snippets to paste yourself.
@@ -153,7 +153,7 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 
 ## Upgrade and uninstall
 
-- **Upgrade:** install the new version over the old one (`uv tool install --force <wheel or folder>`, or `pip install --upgrade ...`). The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`). Upgrading from 1.x to 2.0 drops the price table and the money columns (`cost_usd` and related); token counts are kept. SQLite 3.35+ drops the columns in place; older SQLite rebuilds those tables instead.
+- **Upgrade:** install the current Prompt Suite release over the existing installation (`uv tool install --force <wheel or folder>`, or `pip install --upgrade ...`). The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`). The upgrade removes the price table and legacy money columns (`cost_usd` and related); token counts are kept. SQLite 3.35+ drops the columns in place; older SQLite rebuilds those tables instead.
 - **Uninstall:** remove the prompt_telemetry hook entries from `~/.claude/settings.json`, delete `~/.copilot/hooks/prompt_telemetry.json`, the `statusLine` entry and the OTel settings, then run `uv tool uninstall prompt_telemetry` (or `pip uninstall prompt_telemetry`). Your data stays in the data folder (`~/.local/share/prompt_telemetry`, `%LOCALAPPDATA%\prompt_telemetry` on Windows, or `$PROMPT_TELEMETRY_HOME`) until you delete that folder.
 
 ## Commands
@@ -169,7 +169,7 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `prompt_telemetry off` / `on` / `status` | Pause and resume recording, and show the state (see [Turning recording off](#turning-recording-off)) |
 | `prompt_telemetry summary [--days 7] [--since DATE] [--until DATE] [--format md\|json] [-o file] [--auto md,json\|off]` | Readable Markdown or JSON summary (see [Summaries](#summaries)) |
 | `prompt_telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|tier\|session]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first |
-| `prompt_telemetry tools [--days 7] [--since DATE] [--until DATE] [--limit 30] [--json]` | Tool calls per tool and client: calls, failures, failure rate, prompts. Names are recorded from 1.4.0 on |
+| `prompt_telemetry tools [--days 7] [--since DATE] [--until DATE] [--limit 30] [--json]` | Tool calls per tool and client: calls, failures, failure rate, prompts. Older records may not include tool names |
 | `prompt_telemetry feedback <prompt_id\|last> <1-5> [--note TEXT] [--client C]` | Rate a prompt (`--clear` removes the rating). `last` is the latest prompt, of client `C` if given. Ratings show in `show`, `export` and the MCP tools |
 | `prompt_telemetry tail [-n 20]` | Last prompts, with an id prefix to pass to `show` or `feedback` |
 | `prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with the tokens rebuilt |
@@ -221,7 +221,7 @@ prompt_telemetry tools                          # calls, failures, failure rate 
 prompt_telemetry tools --days 30 --limit 10 --json
 ```
 
-`fail_pct` counts only calls whose outcome was recorded. Tool names are stored from 1.4.0 on; older calls show as `(unnamed)` until `rescan --all` re-reads transcripts that still exist.
+`fail_pct` counts only calls whose outcome was recorded. Older calls without tool names show as `(unnamed)` until `rescan --all` re-reads transcripts that still exist.
 
 **Export and clean-up**
 
@@ -334,7 +334,7 @@ monthly_tokens = 40_000_000
 - Periods are local calendar periods: today, this week (from Monday) and this month.
 - Usage is total tokens (input + output + cache reads + cache writes) over every client. Copilot AI units do not count against a budget.
 - Repository limits count prompts whose session knows its folder: Claude Code, and Copilot CLI prompts joined to their hook. Copilot traces with no hook (for example VS Code Copilot Chat) have no repository, so they count toward overall limits only.
-- `*_usd` keys from before 2.0.0 are reported as a problem and ignored; set token limits instead.
+- Legacy `*_usd` keys are reported as a problem and ignored; set token limits instead.
 - Warnings start at 80%:
   - The status line shows the budget closest to its limit, for example `⚠ daily 2.3M/2.0M tok` or `weekly budget 85%`. Repository limits apply to the folder Claude Code runs in.
   - `doctor` and `summary` list budgets too.
@@ -358,7 +358,7 @@ prompt_telemetry sql "SELECT repo, SUM(total_tokens) AS tokens FROM v_prompts WH
 prompt_telemetry sql "SELECT * FROM v_daily ORDER BY day DESC LIMIT 14" --format md
 ```
 
-- Views version 2 (2.0.0 removed the money columns). Within a major release, columns are only ever added, never renamed or removed; removals happen only in a major release. Query the views, not the tables, whose layout can change between releases.
+- Views version 2 omits the legacy money columns. Within a major release, columns are only ever added, never renamed or removed; removals happen only in a major release. Query the views, not the tables, whose layout can change between releases.
 - Prompt previews are not in the views.
 - `sql` opens the database read-only and refuses writes, `ATTACH` and `PRAGMA`.
 
@@ -371,7 +371,7 @@ prompt_telemetry sql "SELECT * FROM v_daily ORDER BY day DESC LIMIT 14" --format
 If you use [Prompt Router](../router/), telemetry reads its routing line (`↳ <strategy> → <tier> · <model> · <effort> · <reason>`) from the final reply in the Claude Code transcript. It stores only the strategy, tier, effort and whether the prompt escalated, never the reply text. `routing` then shows the measured tokens per prompt for each tier (input including cache reads and writes, and output) and compares them with the average unrouted Claude Code prompt in the same window (finished prompts with at least one model call; at least 5 are needed). The router prints its own token estimate per reply; this adds measured tokens. The comparison is indicative only: routed and unrouted prompts are different tasks, so a negative saving for the `smart` tier is normal.
 
 - Claude Code only: Copilot OTel exports carry no reply text while content capture is off.
-- Prompts recorded before 1.2.0 have no tier. `prompt_telemetry rescan --all` re-reads the transcripts and fills it in where they still exist.
+- Older prompts may have no tier. `prompt_telemetry rescan --all` re-reads the transcripts and fills it in where they still exist.
 
 ## Notes
 

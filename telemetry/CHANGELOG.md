@@ -3,6 +3,10 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
 
+## [1.0.0] - 2026-12-04
+
+First Prompt Suite release; the telemetry feature uses the shared suite version.
+
 ## [2.2.0] - 2026-12-04
 
 Ships in Prompt Suite 1.0.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 below and `telemetry/CHANGELOG.md`).
@@ -194,6 +198,6 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 - The MCP server no longer truncates Copilot export files.
 - `serverInfo.version` follows the package version.
 
-## [1.0.0]
+## Monorepo import
 
-Version imported into the Prompt Suite monorepo. It was never published as a GitHub Release.
+The original telemetry package version was imported into the Prompt Suite monorepo and was never published as a GitHub Release.
