@@ -52,13 +52,15 @@ def _locked():
         if fcntl:
             fcntl.flock(fd, fcntl.LOCK_EX)
         elif msvcrt:  # Windows: lock the first byte, retrying for a bounded time
-            deadline = time.monotonic() + LOCK_TIMEOUT_S
+            deadline = None  # read the clock only when the lock is busy
             while True:
                 try:
                     msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
                     break
                 except OSError:
-                    if time.monotonic() >= deadline:
+                    now = time.monotonic()
+                    deadline = deadline or now + LOCK_TIMEOUT_S
+                    if now >= deadline:
                         db.log_error(f"jsonl.lock still held after {LOCK_TIMEOUT_S}s; giving up")
                         raise TimeoutError("jsonl.lock is held by another process") from None
                     time.sleep(0.05)
