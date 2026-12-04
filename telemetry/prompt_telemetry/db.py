@@ -1,11 +1,19 @@
+from __future__ import annotations
+
 import contextlib
 import json
 import os
-import sqlite3
 import time
 from datetime import date, datetime, timedelta, timezone
+from typing import Any
 
 from .prices import current_digest, price_call, reload_prices
+
+sqlite3: Any
+try:  # Missing from some hand-built Pythons; settings.store() then falls back to prompts.jsonl.
+    import sqlite3
+except ImportError:  # pragma: no cover - exercised by forcing PROMPT_TELEMETRY_STORE=jsonl
+    sqlite3 = None
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (

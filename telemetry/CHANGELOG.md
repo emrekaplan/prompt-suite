@@ -3,6 +3,20 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [1.5.0] - 2026-12-04
+
+### Added
+
+- `off`, `on` and `status`: pause recording. While off, hooks do nothing, and Claude transcript entries and Copilot OTel spans timestamped in an off period are skipped when read later. The status line shows `PT off`.
+- No-SQLite fallback: if this Python has no `sqlite3` module (or `PROMPT_TELEMETRY_STORE=jsonl`), Claude Code prompts are recorded to `prompts.jsonl` in the data directory. `stats`, `tail`, `show`, `export`, `summary`, `prices`, `statusline` and `doctor` work from it; other commands explain how to fix the Python install. Nothing is downloaded. `import jsonl` moves the records into SQLite later.
+- `summary [--format md|json] [-o FILE]`: a readable Markdown or JSON summary (totals, by day/model/client/repo, most expensive prompts), never with previews. `summary --auto md,json` keeps `summary.md` / `summary.json` in the data directory fresh after each turn (at most every 10 minutes).
+- `export --format md`: Markdown tables.
+
+### Changed
+
+- `tail` shows the first 20 characters of each prompt id, so you can pass it to `show` and `feedback`.
+- `doctor` reports whether recording is on and which storage is in use.
+
 ## [1.4.0] - 2026-12-04
 
 ### Added

@@ -79,6 +79,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 1.5.0 (2026-12-04): `off`/`on`/`status` with timestamped off periods (`settings.py`, `config.json`); `prompts.jsonl` fallback store when there is no sqlite3 module (`jsonl_store.py`, Claude Code only; `import jsonl`); `summary` md/json with `--auto` refresh (`summary.py`); `export --format md`; `tail` shows ids. Tests: `tests/test_storage.py`.
 - 1.4.0 (2026-12-04): `feedback`, `stats --by session`, `--since/--until` (stats, tools, export), `tools`, `prices` and `prices.override.csv`; schema 6 stores tool names. Tests: `tests/test_quick_wins.py`.
 - 1.3.1 (2026-12-04): price table verified against the official pricing page; 10 missing models added. Tests: `tests/test_prices.py`.
 - 1.3.0 (2026-12-03): `show`, `export`, `prune` (`prompt_telemetry/manage.py`) and `statusline` (`prompt_telemetry/statusline.py`, read-only, ~30 ms, never fails). Tests: `tests/test_manage.py`.

@@ -3,7 +3,7 @@ import os
 import re
 import time
 
-from . import db
+from . import db, settings
 from .redact import preview, sha256
 
 CLIENT = "claude-code"
@@ -73,11 +73,43 @@ def prompt_for_ts(conn, session_id, ts):
     return row[0] if row else None
 
 
+def assistant_call(e: dict):
+    """Usage of one assistant transcript entry, or None. Pure: no database, so the SQLite-free
+    store can use it too. Streamed copies of a message share `key`; the last copy wins."""
+    msg = e.get("message")
+    if e.get("type") != "assistant" or not isinstance(msg, dict) or not isinstance(msg.get("usage"), dict):
+        return None
+    model = msg.get("model")
+    if model == "<synthetic>":
+        return None
+    mid = msg.get("id") or e.get("uuid")
+    if not mid:
+        return None
+    key = f"{mid}:{e['requestId']}" if e.get("requestId") else mid
+    u = msg["usage"]
+    cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
+    cw1h = int(cc.get("ephemeral_1h_input_tokens") or 0)
+    cw = int(u.get("cache_creation_input_tokens") or 0) or (
+        cw1h + int(cc.get("ephemeral_5m_input_tokens") or 0))
+    tools, texts = [], []
+    for i, b in enumerate(msg.get("content") or []):
+        if isinstance(b, dict) and b.get("type") == "tool_use":
+            tools.append((b.get("id") or f"{key}#{i}",
+                          b["name"][:200] if isinstance(b.get("name"), str) else None))
+        elif isinstance(b, dict) and b.get("type") == "text":
+            texts.append(b.get("text"))
+    return {"key": key, "model": model, "ts": db.norm_ts(e.get("timestamp")),
+            "input_tokens": int(u.get("input_tokens") or 0), "output_tokens": int(u.get("output_tokens") or 0),
+            "cache_read_tokens": int(u.get("cache_read_input_tokens") or 0),
+            "cache_write_tokens": cw, "cache_write_1h_tokens": min(cw1h, cw), "tools": tools, "texts": texts}
+
+
 def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
     calls: dict[str, dict] = {}
     tool_results: dict[str, tuple[str, str]] = {}
     tool_names: dict[str, str] = {}
     routes: dict[str, tuple] = {}
+    periods = settings.off_periods()
     for line in lines:
         line = line.strip()
         if not line:
@@ -94,6 +126,8 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
             continue
         if e.get("type") == "user":
             ts = db.norm_ts(e.get("timestamp"))
+            if not settings.recording_at(ts, periods):
+                continue
             pid = (forced_prompt if forced_sub else None) or prompt_for_ts(
                 conn, forced_session or e.get("sessionId"), ts) or forced_prompt
             if pid:
@@ -105,47 +139,32 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
                         failed = str(block.get("is_error")).lower() in ("true", "1")
                         tool_results[str(tool_id)] = (pid, "error" if failed else "ok")
             continue
-        if e.get("type") != "assistant" or not isinstance(msg.get("usage"), dict):
+        c = assistant_call(e)
+        if c is None or not settings.recording_at(c["ts"], periods):
             continue
-        model = msg.get("model")
-        if model == "<synthetic>":
-            continue
-        mid = msg.get("id") or e.get("uuid")
-        if not mid:
-            continue
-        key = f"{mid}:{e['requestId']}" if e.get("requestId") else mid
-        u = msg["usage"]
-        cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
-        cw1h = int(cc.get("ephemeral_1h_input_tokens") or 0)
-        cw = int(u.get("cache_creation_input_tokens") or 0) or (
-            cw1h + int(cc.get("ephemeral_5m_input_tokens") or 0))
-        ts = db.norm_ts(e.get("timestamp"))
-        # Subagent files are credited to the parent prompt; main transcripts are attributed by
-        # timestamp so an aborted prompt keeps its own tokens.
         pid = (forced_prompt if forced_sub else None) or prompt_for_ts(
-            conn, forced_session or e.get("sessionId"), ts) or forced_prompt
+            conn, forced_session or e.get("sessionId"), c["ts"]) or forced_prompt
         if not pid:
             continue
         tool_ids = []
         main_thread = not (forced_sub or e.get("isSidechain"))
-        for i, b in enumerate(msg.get("content") or []):
-            if isinstance(b, dict) and b.get("type") == "tool_use":
-                tid = b.get("id") or f"{key}#{i}"
-                tool_ids.append(tid)
-                if isinstance(b.get("name"), str):
-                    tool_names[tid] = b["name"][:200]
-            elif main_thread and isinstance(b, dict) and b.get("type") == "text":
-                route = parse_route(b.get("text"))
+        for tid, name in c["tools"]:
+            tool_ids.append(tid)
+            if name:
+                tool_names[tid] = name
+        if main_thread:
+            for text in c["texts"]:
+                route = parse_route(text)
                 if route:
                     routes[pid] = route
+        key = c["key"]
         prev = calls.get(key)
         calls[key] = {  # last copy wins: streamed chunks repeat the usage
-            "call_key": key, "prompt_id": pid, "client": CLIENT, "model": model, "ts": ts,
+            "call_key": key, "prompt_id": pid, "client": CLIENT, "model": c["model"], "ts": c["ts"],
             "is_subagent": int(bool(forced_sub or e.get("isSidechain"))),
-            "input_tokens": int(u.get("input_tokens") or 0),
-            "output_tokens": int(u.get("output_tokens") or 0),
-            "cache_read_tokens": int(u.get("cache_read_input_tokens") or 0),
-            "cache_write_tokens": cw, "cache_write_1h_tokens": min(cw1h, cw),
+            "input_tokens": c["input_tokens"], "output_tokens": c["output_tokens"],
+            "cache_read_tokens": c["cache_read_tokens"], "cache_write_tokens": c["cache_write_tokens"],
+            "cache_write_1h_tokens": c["cache_write_1h_tokens"],
             "_tools": (prev["_tools"] if prev else []) + tool_ids,
         }
     touched = set()
