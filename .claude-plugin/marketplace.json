@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "prompt-router",
-      "source": "./router",
+      "source": "./modules/router",
       "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy."
     }
   ]

@@ -56,8 +56,8 @@ SQLite version by Python source (typical versions; `prompt_telemetry doctor` pri
 
    ```sh
    uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl   # release wheel
-   uv tool install ./prompt_suite/telemetry                        # or from source
-   pip install ./prompt_suite/telemetry                            # or with pip
+   uv tool install ./prompt_suite/modules/telemetry                        # or from source
+   pip install ./prompt_suite/modules/telemetry                            # or with pip
    ```
 
 3. Check that it is on your `PATH`: `prompt_telemetry --help`. Hooks and the status line call it by name, so it must resolve in the environment your editor or terminal starts.
