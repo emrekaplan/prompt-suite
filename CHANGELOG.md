@@ -6,6 +6,11 @@ feature changes are recorded in [`router/CHANGELOG.md`](router/CHANGELOG.md) and
 [Semantic Versioning](https://semver.org/). Releases are tagged `v<version>`
 (the version in [`VERSION`](VERSION)).
 
+## [1.0.1] - 2026-12-04
+
+Release both Prompt Suite features together in a common ZIP, with matching
+suite and package versions.
+
 ## [1.0.0] - 2026-12-04
 
 First Prompt Suite release: one GitHub Release with both features, using the
