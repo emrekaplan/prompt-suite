@@ -3,11 +3,17 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
-## [Unreleased]
+## [2.1.0] - 2026-12-04
+
+First tagged release since 1.6.0: it includes 1.7.0 through 2.0.1 below. **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
 
 ### Added
 
 - `doctor` shows the SQLite version and warns below 3.25, the oldest the queries run on (UPSERT needs 3.24, window functions 3.25).
+
+### Docs
+
+- README table of the SQLite version each common Python source links, and whether the 1.x upgrade runs in place or rebuilds tables.
 
 ## [2.0.1] - 2026-12-04
 

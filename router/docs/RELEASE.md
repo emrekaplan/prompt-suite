@@ -15,10 +15,10 @@ names a command.
 - [ ] Both routers have the same steps 1–8 and the same "STE style" section;
       only host-specific wording differs.
 - [ ] `.claude-plugin/plugin.json` and `plugin.json` have the same `version`.
-- [ ] On a new model release: tier agents keep full model IDs, not aliases
-      (ADR-005). Update the `model:` values, both routing-line tables, the
-      README tier table and the reference prices in `calculation_details.md`
-      together.
+- [ ] Models and efforts come from `tiers.json` (Claude Code tiers use
+      aliases such as `sonnet`, ADR-006). After editing it, run
+      `node scripts/sync-tiers.js` and check `node scripts/sync-tiers.js --check`
+      passes.
 
 Quick check of the `model:` values:
 
@@ -62,7 +62,8 @@ titled "Prompt Suite · Router <version>" with separate `.zip` and
 `.tar.gz` archives for Claude Code and GitHub Copilot. Each archive contains
 only that host's install files, shared `skills/` and `strategies/`, and
 `calculation_details.md` (which the router references). Claude archives include
-`.claude-plugin/plugin.json` and `agents/`; Copilot archives include
+`.claude-plugin/plugin.json`, `agents/` and `settings.json` (which makes the
+router the default agent); Copilot archives include
 `plugin.json` and `com.github.copilot/`. Neither includes tests, evals, docs or
 `.10x/`. The workflow fails if the tag does not match the manifest versions.
 

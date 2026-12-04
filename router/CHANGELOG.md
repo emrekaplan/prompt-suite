@@ -3,7 +3,9 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.5.1] - 2026-12-04
+
+First tagged router release: it includes 1.5.0 below.
 
 ### Docs
 
