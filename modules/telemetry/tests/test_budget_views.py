@@ -112,8 +112,11 @@ class BudgetLimitTests(DataCase):
         self.assertIsNone(budget.repo_root(None))
         for text, msg in (("[budget]\nhourly_tokens = 1\n", "unknown budget key"),
                           ("[budget]\ndaily_usd = 1\n", "no longer supported; budgets are in tokens"),
-                          ("[budget]\ndaily_tokens = 0\n", "above 0"),
-                          ("[budget]\ndaily_tokens = true\n", "above 0"),
+                          ("[budget]\ndaily_tokens = 0\n", "at least 1"),
+                          ("[budget]\ndaily_tokens = true\n", "at least 1"),
+                          ("[budget]\ndaily_tokens = 0.5\n", "at least 1"),
+                          ("[budget]\ndaily_tokens = inf\n", "at least 1"),
+                          ("[budget]\ndaily_tokens = nan\n", "at least 1"),
                           ("budget = 3\n", "must be a table"),
                           ("[budget\n", "prompt_telemetry.toml")):
             with self.subTest(text=text):

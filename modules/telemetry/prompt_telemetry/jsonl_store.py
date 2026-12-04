@@ -263,7 +263,8 @@ def find(ref: str) -> dict:
 # ---- move into SQLite ---------------------------------------------------
 
 def import_into(conn, path: str | None = None) -> int:
-    """Copy prompts.jsonl into the database once SQLite is available. Safe to re-run."""
+    """Copy prompts.jsonl into the database once SQLite is available. Returns the number of prompts
+    added; prompts already in the database are left unchanged, so it is safe to re-run."""
     n = 0
     old = read_records(path=path)
     for r in old:
@@ -273,12 +274,14 @@ def import_into(conn, path: str | None = None) -> int:
         with db.tx(conn):
             db.upsert_session(conn, sid, r.get("client") or CLIENT, r["started_at"], None,
                               r.get("repo"), r.get("git_branch"))
-            conn.execute(
+            cur = conn.execute(
                 """INSERT INTO prompts (prompt_id, session_id, client, started_at, status,
                                         prompt_preview, prompt_sha256)
                    VALUES (?,?,?,?,?,?,?) ON CONFLICT(prompt_id) DO NOTHING""",
                 (pid, sid, r.get("client") or CLIENT, r["started_at"], r.get("status") or "done",
                  r.get("prompt_preview"), r.get("prompt_sha256")))
+            if cur.rowcount == 0:  # already in the database: keep its row as it is
+                continue
             for c in r.get("calls") or []:
                 db.upsert_call(conn, {"call_key": c["call_key"], "prompt_id": pid, "client": r.get("client") or CLIENT,
                                       "model": c.get("model"), "ts": c.get("ts"),

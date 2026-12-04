@@ -17,6 +17,13 @@ feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/C
 - README: "Manual install (no marketplace)" section covering the release zip and a clone, with `--plugin-dir`, wheel install, and update notes.
 - README: how to run the telemetry dashboard and keep its data up to date (regenerate, `import`, `rescan`, scheduled refresh).
 
+### Fixed
+
+- Telemetry: recording no longer turns itself on when a command other than `init` (`stats`, `tail`, `doctor`, `budget`, ...) creates the database on a new install. It stays off until `prompt_telemetry on`.
+- Telemetry: a budget limit below 1 token (`daily_tokens = 0.5`), `inf` or `nan` is rejected instead of crashing `budget` and `summary` with a division by zero.
+- Telemetry: `import jsonl` counts only the prompts it added, and leaves prompts already in the database unchanged instead of overwriting their status, route and timing.
+- README: upgrading from the old per-feature releases (telemetry 2.x, router 1.5.1) needs a forced reinstall, because the suite numbering restarted at 1.0.0.
+
 ## [1.0.1] - 2026-12-04
 
 Release both Prompt Suite features together in a common ZIP, with matching

@@ -350,7 +350,7 @@ class JsonlCliTests(JsonlCase):
         # re-running from an explicit file is safe, and bad rows are skipped
         src = jsonl_store.records_path() + ".imported"
         write_lines(src, [{"started_at": "2026-01-01T00:00:00Z"}], "a")
-        self.assertIn("imported 1 prompts", self.cli(["import", "jsonl", src])[1])
+        self.assertIn("imported 0 prompts", self.cli(["import", "jsonl", src])[1])  # all already there
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0], 2)
         self.assertTrue(os.path.exists(src))
         # a second import keeps the first archive, and open prompts are reported, not lost
@@ -467,6 +467,18 @@ class DefaultOffTests(DataCase):
         patcher = mock.patch.object(settings, "DEFAULT_ENABLED", False)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # The fixture's database was created with recording on; start from a config without the key.
+        if os.path.exists(settings.config_path()):
+            os.remove(settings.config_path())
+
+    def test_other_commands_do_not_turn_recording_on(self):
+        self.conn.close()
+        os.remove(db.db_path())
+        for args in (["stats"], ["tail"], ["off"]):
+            with self.subTest(args=args):
+                self.assertEqual(self.cli(args)[0], 0)
+                self.assertFalse(settings.enabled())  # a database created by a report is not an old install
+        self.assertTrue(os.path.exists(db.db_path()))
 
     def test_new_install_is_off_until_turned_on(self):
         self.conn.close()  # Windows can't delete a file that is still open

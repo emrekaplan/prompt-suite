@@ -347,6 +347,10 @@ def connect(create: bool = True) -> sqlite3.Connection:
         if not create:
             raise FileNotFoundError(path)
         ensure_dirs()
+        # Pin recording to the default (off) before the file exists; otherwise settings would
+        # read the new database as a pre-1.8.0 install and start recording on its own.
+        from . import settings
+        settings.mark_new_install()
     if fresh:  # create owner-only before SQLite opens it; -wal/-shm inherit the main file's mode
         os.close(private_open(path, os.O_WRONLY | os.O_CREAT))
     conn = sqlite3.connect(path, timeout=5, isolation_level=None)

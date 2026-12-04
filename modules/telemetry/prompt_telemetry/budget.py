@@ -12,6 +12,7 @@ Periods are calendar based in local time: today, this week (from Monday) and thi
 total tokens (input + output + cache reads + cache writes) over every client. Budgets warn (status
 line, `budget`, `doctor`, `summary`); they never block a prompt.
 """
+import math
 import os
 import tomllib
 from datetime import date, timedelta
@@ -46,8 +47,8 @@ def _clean(raw, where: str) -> dict:
                              "(daily_tokens, weekly_tokens, monthly_tokens)")
         if period not in PERIODS or period == key:
             raise ValueError(f"{where}: unknown budget key {key!r} (use daily_tokens, weekly_tokens, monthly_tokens)")
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
-            raise ValueError(f"{where}: {key} must be a number above 0")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or int(value) < 1:
+            raise ValueError(f"{where}: {key} must be a whole number of tokens, at least 1")
         out[period] = int(value)
     return out
 
