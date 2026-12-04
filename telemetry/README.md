@@ -16,34 +16,105 @@ Python 3.11+, stdlib only. Nothing listens on a port and nothing leaves the mach
 
 ## Install
 
-From a [release](https://github.com/emrekaplan/prompt_suite/releases) (download the `prompt_telemetry-<version>-py3-none-any.whl` asset), or from a checkout of this folder:
+Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies.
+
+1. Get the package, either:
+   - **Release:** download `prompt_telemetry-<version>-py3-none-any.whl` from [Releases](https://github.com/emrekaplan/prompt_suite/releases), or
+   - **Source:** `git clone https://github.com/emrekaplan/prompt_suite.git` and use its `telemetry/` folder.
+2. Install it as a command-line tool, with [uv](https://docs.astral.sh/uv/) (recommended) or pip:
+
+   ```sh
+   uv tool install ./prompt_telemetry-<version>-py3-none-any.whl   # release wheel
+   uv tool install ./prompt_suite/telemetry                        # or from source
+   pip install ./prompt_suite/telemetry                            # or with pip
+   ```
+
+3. Check that it is on your `PATH`: `prompt_telemetry --help`. Hooks and the status line call it by name, so it must resolve in the environment your editor or terminal starts.
+
+## Set up
+
+### 1. Create the database and hooks
 
 ```sh
-uv tool install ./prompt_telemetry-<version>-py3-none-any.whl   # or, from this folder: uv tool install .  (or pip install .)
-prompt_telemetry init             # creates the DB (WAL, 0600) and prints the config snippets
+prompt_telemetry init --apply     # creates the DB and writes the Claude Code and Copilot CLI hook config
 ```
 
-`init` only prints the snippets. `init --apply` writes the hook config for you:
+- Use `init --claude --apply` or `init --copilot --apply` to set up one client only.
+- Plain `init` (no `--apply`) changes nothing: it creates the database and prints the snippets to paste yourself.
 
-- **Claude Code:** merges the four hooks into `settings.json` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`). Existing settings and hooks are kept; entries already present are not added twice.
-- **Copilot CLI:** writes `hooks/prompt_telemetry.json` in `$COPILOT_HOME` (default `~/.copilot`).
+What `--apply` writes:
+
+- **Claude Code:** merges the four hooks into `settings.json` in `$CLAUDE_CONFIG_DIR` (default `~/.claude`), at user level, not in a repo. Existing settings and hooks are kept; entries already present are not added twice.
+- **Copilot CLI:** writes `hooks/prompt_telemetry.json` in `$COPILOT_HOME` (default `~/.copilot`). These hooks add prompt previews and trigger imports; the token and cost data comes from the OTel export below.
 - Before changing a file it saves a copy next to it (`*.bak-<time>`). It refuses to touch a file that is not valid JSON or whose `hooks` has an unexpected shape, and tells you to add the snippet by hand.
-- It never edits your shell profile or VS Code settings (which allow comments, so they cannot be rewritten safely); it prints those lines instead.
+- It never edits your shell profile or VS Code settings (which allow comments, so they cannot be rewritten safely). Do steps 2 and 3 yourself.
 
-**Upgrading:** existing databases are upgraded automatically the next time any command or hook runs. The schema is versioned (`PRAGMA user_version`), and a change to the shipped `prices.csv` reloads the price table and re-prices stored calls, so no manual step is needed.
+### 2. Copilot CLI: turn on the OTel file export
 
-- **Claude Code:** add the hooks to `~/.claude/settings.json` (user level, not the repo's).
-- **Copilot CLI:** `export COPILOT_OTEL_FILE_EXPORTER_PATH=~/.local/share/prompt_telemetry/otel/copilot-cli.jsonl`; optionally add `~/.copilot/hooks/prompt_telemetry.json` for prompt previews.
-- **VS Code Copilot Chat:** set `github.copilot.chat.otel.{enabled,exporterType,outfile}`.
-- Keep OTel content capture off.
+Add to your shell profile (`~/.bashrc`, `~/.zshrc`, ...), then open a new terminal:
 
-Supported and tested on Python 3.11, 3.12 and 3.13.
+```sh
+export COPILOT_OTEL_FILE_EXPORTER_PATH="$HOME/.local/share/prompt_telemetry/otel/copilot-cli.jsonl"
+```
+
+Leave `COPILOT_OTEL_CAPTURE_CONTENT` unset or off. If you set `PROMPT_TELEMETRY_HOME`, use its `otel/` folder instead (`init --copilot` prints the exact path).
+
+### 3. VS Code Copilot Chat: turn on the OTel file export
+
+Add to your VS Code user `settings.json`, with the path `init --copilot` prints:
+
+```json
+{
+  "github.copilot.chat.otel.enabled": true,
+  "github.copilot.chat.otel.exporterType": "file",
+  "github.copilot.chat.otel.outfile": "/home/<you>/.local/share/prompt_telemetry/otel/vscode.jsonl"
+}
+```
+
+### 4. Optional: status line (Claude Code)
+
+Add to `~/.claude/settings.json`:
+
+```json
+{ "statusLine": { "type": "command", "command": "prompt_telemetry statusline" } }
+```
+
+It prints, for example, `PT today $3.41 + 2.5 AIU · session $0.88 · last tier eco`.
+
+- Today's spend covers every recorded session and client (Copilot in AI units), unlike Claude Code's own per-session cost.
+- Figures update when a turn's `Stop` hook has imported it, so the running turn is not counted yet.
+- It opens the database read-only, takes about 30 ms, and prints an empty line instead of an error. A blank line usually means `prompt_telemetry` is not on the `PATH` Claude Code sees: use the full path from `which prompt_telemetry`.
+- A settings file holds one `statusLine`. To keep an existing one, call both from a small script and point `command` at it; each command's output becomes its own line:
+
+  ```sh
+  #!/bin/sh
+  input=$(cat)
+  printf '%s' "$input" | your-existing-statusline
+  printf '%s' "$input" | prompt_telemetry statusline
+  ```
+
+### 5. Optional: MCP server
+
+Register `prompt_telemetry mcp` in your MCP client to query the data from a chat (see [MCP server](#mcp-server)).
+
+### 6. Check the setup
+
+```sh
+prompt_telemetry doctor     # hooks, OTel files, file permissions, unpriced models
+```
+
+Send one prompt in each client, then run `prompt_telemetry tail` to see it recorded.
+
+## Upgrade and uninstall
+
+- **Upgrade:** install the new version over the old one (`uv tool install --force <wheel or folder>`, or `pip install --upgrade ...`). The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`), and a changed `prices.csv` reloads the price table and re-prices stored calls.
+- **Uninstall:** remove the prompt_telemetry hook entries from `~/.claude/settings.json`, delete `~/.copilot/hooks/prompt_telemetry.json`, the `statusLine` entry and the OTel settings, then run `uv tool uninstall prompt_telemetry` (or `pip uninstall prompt_telemetry`). Your data stays in `~/.local/share/prompt_telemetry` (or `$PROMPT_TELEMETRY_HOME`) until you delete that folder.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `prompt_telemetry init [--claude] [--copilot] [--apply]` | Create DB, load `prices.csv`, print config; `--apply` writes the hook config (see above) |
+| `prompt_telemetry init [--claude] [--copilot] [--apply]` | Create DB, load `prices.csv`, print config; `--apply` writes the hook config (see [Set up](#1-create-the-database-and-hooks)) |
 | `prompt_telemetry hook claude\|copilot [event]` | Hook entry points (stdin JSON; silent, always exit 0). The Copilot hooks pass the event name; without it, it is inferred from the payload. |
 | `prompt_telemetry import copilot [file]` | Import new OTel lines |
 | `prompt_telemetry stats [--days 7] [--by day\|repo\|model\|client\|tier]` | Totals over whole local days (`--days 1` = today); `tier` groups by Prompt Router strategy and tier |
@@ -55,7 +126,7 @@ Supported and tested on Python 3.11, 3.12 and 3.13.
 | `prompt_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
 | `prompt_telemetry export [--table prompts\|calls] [--format csv\|json] [--days N] [--include-preview] [-o file]` | Export to CSV or JSON. Previews are left out unless asked for; `-o` files are created `0600` |
 | `prompt_telemetry prune --older-than DAYS [--yes] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes` |
-| `prompt_telemetry statusline` | One status-bar line: today's spend, this session's spend, last routed tier (see below) |
+| `prompt_telemetry statusline` | One status-bar line: today's spend, this session's spend, last routed tier (see [Set up](#4-optional-status-line-claude-code)) |
 | `prompt_telemetry rescan --all` | Reset offsets, re-parse, reprice |
 | `prompt_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, permissions, unpriced models |
 | `prompt_telemetry mcp` | MCP server over stdio (see [MCP server](#mcp-server)) |
@@ -85,16 +156,6 @@ Supported and tested on Python 3.11, 3.12 and 3.13.
 | `record_feedback` (`prompt_id`, `score` 1-5, `note`) | The only write: stores a rating on a prompt |
 
 Query results are capped at 200 rows, and `daily_spend` uses the same local-time days and window as `stats`. Before answering, the read tools import any new Copilot telemetry (at most every 5 seconds, with a 1 second budget and a 2 MiB read cap per export file). If a bounded read ends inside a JSONL record, that record is skipped through its next newline across later syncs and logged so following records can import. Invalid arguments come back as tool errors (`isError`) so the client can correct them.
-
-## Status line (Claude Code)
-
-Add this to `~/.claude/settings.json` (`init --apply` does not change your status line):
-
-```json
-{ "statusLine": { "type": "command", "command": "prompt_telemetry statusline" } }
-```
-
-It prints, for example, `PT today $3.41 + 2.5 AIU · session $0.88 · last tier eco`. Today's spend covers every recorded session and client (Copilot in AI units), unlike Claude Code's own per-session cost. Figures update when a turn's `Stop` hook has imported it, so the running turn is not counted yet. The command opens the database read-only, takes about 30 ms, and prints an empty line instead of an error.
 
 ## Retention
 
