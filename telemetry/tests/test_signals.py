@@ -142,17 +142,17 @@ class StatuslineSignalTests(DataCase):
     def test_alerts_today_and_failed_last_turn(self):
         for i in range(25):  # baseline: 5 days ago
             self.prompt(f"b{i}", ago(5 + i / 1000), session="base")
-            self.conn.execute("UPDATE prompts SET input_tokens=100_000 WHERE prompt_id=?", (f"b{i}",))
+            self.conn.execute("UPDATE prompts SET input_tokens=? WHERE prompt_id=?", (100_000, f"b{i}"))
         self.assertNotIn("alert", self.run_line())
         self.prompt("big", db.now_iso(), session="s9")
-        self.conn.execute("UPDATE prompts SET input_tokens=5_000_000, status='error', error_type='server_error' "
-                          "WHERE prompt_id='big'")
+        self.conn.execute("UPDATE prompts SET input_tokens=?, status='error', error_type='server_error' "
+                          "WHERE prompt_id='big'", (5_000_000,))
         line = self.run_line({"session_id": "s9"})
         self.assertIn("⚠ 1 alert", line)
         self.assertNotIn("alerts", line)
         self.assertTrue(line.endswith("last turn failed: server_error"))
         self.prompt("big2", db.now_iso(), session="s9")
-        self.conn.execute("UPDATE prompts SET input_tokens=6_000_000 WHERE prompt_id='big2'")
+        self.conn.execute("UPDATE prompts SET input_tokens=? WHERE prompt_id='big2'", (6_000_000,))
         line = self.run_line({"session_id": "s9"})
         self.assertIn("⚠ 2 alerts", line)
         self.assertNotIn("failed", line)

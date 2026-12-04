@@ -3,6 +3,10 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
 
+## [1.0.1] - 2026-12-04
+
+Package telemetry with Prompt Suite 1.0.1.
+
 ## [1.0.0] - 2026-12-04
 
 First Prompt Suite release; the telemetry feature uses the shared suite version.

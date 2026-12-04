@@ -93,16 +93,10 @@ jobs:
           tar -czf "../dist/$copilot.tar.gz" "$copilot"
 
           bundle="prompt-suite-${SUITE}"
-          mkdir -p "../dist/$bundle/$claude/.claude-plugin"
-          cp .claude-plugin/plugin.json "../dist/$bundle/$claude/.claude-plugin/"
-          cp -r agents skills strategies "../dist/$bundle/$claude/"
-          cp calculation_details.md settings.json "../dist/$bundle/$claude/"
-
-          mkdir -p "../dist/$bundle/$copilot"
-          cp plugin.json calculation_details.md "../dist/$bundle/$copilot/"
-          cp -r com.github.copilot skills strategies "../dist/$bundle/$copilot/"
-          cp ../dist/prompt_telemetry-"${TELEMETRY}"* "../dist/$bundle/"
-          (cd ../dist && zip -rq "$bundle.zip" "$bundle")
+          mkdir -p "$RUNNER_TEMP/$bundle"
+          cp -r "$claude" "$copilot" "$RUNNER_TEMP/$bundle/"
+          cp ../dist/prompt_telemetry-"${TELEMETRY}"* "$RUNNER_TEMP/$bundle/"
+          (cd "$RUNNER_TEMP" && zip -rq "$GITHUB_WORKSPACE/dist/$bundle.zip" "$bundle")
 
       - name: Write release notes
         env:
@@ -110,7 +104,7 @@ jobs:
           ROUTER: ${{ steps.v.outputs.router }}
           TELEMETRY: ${{ steps.v.outputs.telemetry }}
         run: |
-          section() { awk -v v="$2" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' "$1"; }
+          section() { awk -v v="$2" 'on && /^## \[/ {exit} index($0, "## [" v "]") == 1 {on=1; next} on' "$1"; }
           {
             section CHANGELOG.md "$SUITE"
             echo

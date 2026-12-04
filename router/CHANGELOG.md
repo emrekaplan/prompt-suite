@@ -3,6 +3,10 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-04
+
+Package the router with Prompt Suite 1.0.1 for both supported hosts.
+
 ## [1.0.0] - 2026-12-04
 
 First Prompt Suite release; the router feature uses the shared suite version.
