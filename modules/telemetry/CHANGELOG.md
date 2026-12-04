@@ -13,7 +13,7 @@ First Prompt Suite release; the telemetry feature uses the shared suite version.
 
 ## [2.2.0] - 2026-12-04
 
-Ships in Prompt Suite 1.0.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 below and `telemetry/CHANGELOG.md`).
+Ships in Prompt Suite 1.0.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 and the older sections below).
 
 ### Added
 
@@ -28,7 +28,7 @@ Ships in Prompt Suite 1.0.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 be
 
 ## [2.1.0] - 2026-12-04
 
-First release since 1.6.0 (shipped in Prompt Suite 1.0.0 as 2.2.0); it also contains 1.7.0 through 2.0.1 (see `telemetry/CHANGELOG.md`). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
+First release since 1.6.0 (shipped in Prompt Suite 1.0.0 as 2.2.0); it also contains 1.7.0 through 2.0.1 (see their sections below). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
 
 ### Added
 

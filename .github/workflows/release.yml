@@ -122,7 +122,7 @@ jobs:
           cat notes.md
           ls -l dist
 
-      - name: Keep the assets (manual runs)
+      - name: Keep the assets (dry run on pull requests and manual runs)
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:

@@ -140,6 +140,9 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
 ## Releases
 
 - One release for the suite, **"Prompt Suite <version>"**. Versioning is unified: the release and all packaged components use the version in [`VERSION`](VERSION). Feature-specific changelogs are in [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md) and [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md).
+- **Upgrading from the old per-feature releases.** Before the suite, the features had their own versions (telemetry up to 2.x, router 1.5.1). The suite restarted at 1.0.0, so package managers see the suite release as *older* and may skip it. Reinstall instead of upgrading, once:
+  - Telemetry: `uv tool install --force <suite wheel>` or `pip install --force-reinstall <suite wheel>`. Your data and config are kept.
+  - Router (Claude Code): if `/plugin update` finds nothing, run `/plugin uninstall prompt-router@prompt-suite`, then `/plugin install prompt-router@prompt-suite`. With `--plugin-dir`, just point it at the new folder.
 - Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag and all package versions match `VERSION`, and that every changelog has a section for that version; then it runs both features' tests and publishes a common ZIP containing their install packages, alongside individual assets. Pull requests that touch the release files, and manual runs, do a dry run that uploads the assets as a workflow artifact.
 
   ```sh

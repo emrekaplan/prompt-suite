@@ -153,7 +153,7 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 
 ## Upgrade and uninstall
 
-- **Upgrade:** install the current Prompt Suite release over the existing installation (`uv tool install --force <wheel or folder>`, or `pip install --upgrade ...`). The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`). The upgrade removes the price table and legacy money columns (`cost_usd` and related); token counts are kept. SQLite 3.35+ drops the columns in place; older SQLite rebuilds those tables instead.
+- **Upgrade:** install the current Prompt Suite release over the existing installation (`uv tool install --force <wheel or folder>`, or `pip install --force-reinstall <wheel>`). Use the forced form when coming from telemetry 1.x/2.x: the suite numbering restarted at 1.0.0, so a plain upgrade sees the suite release as older and skips it. The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`). The upgrade removes the price table and legacy money columns (`cost_usd` and related); token counts are kept. SQLite 3.35+ drops the columns in place; older SQLite rebuilds those tables instead.
 - **Uninstall:** remove the prompt_telemetry hook entries from `~/.claude/settings.json`, delete `~/.copilot/hooks/prompt_telemetry.json`, the `statusLine` entry and the OTel settings, then run `uv tool uninstall prompt_telemetry` (or `pip uninstall prompt_telemetry`). Your data stays in the data folder (`~/.local/share/prompt_telemetry`, `%LOCALAPPDATA%\prompt_telemetry` on Windows, or `$PROMPT_TELEMETRY_HOME`) until you delete that folder.
 
 ## Commands

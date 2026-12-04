@@ -31,6 +31,11 @@ PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_a
 _TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens")
 
 
+# Hooks run with a 5 s timeout; give up before the host kills the hook. POSIX flock needs no limit:
+# the kernel releases it when the holder exits.
+LOCK_TIMEOUT_S = 3.0
+
+
 def records_path() -> str:
     return os.path.join(db.home(), "prompts.jsonl")
 
@@ -46,13 +51,19 @@ def _locked():
     try:
         if fcntl:
             fcntl.flock(fd, fcntl.LOCK_EX)
-        elif msvcrt:  # pragma: no cover - Windows: lock the first byte; LK_LOCK gives up after ~10 s
+        elif msvcrt:  # Windows: lock the first byte, retrying for a bounded time
+            deadline = None  # read the clock only when the lock is busy
             while True:
                 try:
-                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
                     break
                 except OSError:
-                    continue
+                    now = time.monotonic()
+                    deadline = deadline or now + LOCK_TIMEOUT_S
+                    if now >= deadline:
+                        db.log_error(f"jsonl.lock still held after {LOCK_TIMEOUT_S}s; giving up")
+                        raise TimeoutError("jsonl.lock is held by another process") from None
+                    time.sleep(0.05)
         yield
     finally:
         if msvcrt and not fcntl:  # pragma: no cover - Windows wants an explicit unlock
@@ -263,7 +274,8 @@ def find(ref: str) -> dict:
 # ---- move into SQLite ---------------------------------------------------
 
 def import_into(conn, path: str | None = None) -> int:
-    """Copy prompts.jsonl into the database once SQLite is available. Safe to re-run."""
+    """Copy prompts.jsonl into the database once SQLite is available. Returns the number of prompts
+    added; prompts already in the database are left unchanged, so it is safe to re-run."""
     n = 0
     old = read_records(path=path)
     for r in old:
@@ -273,12 +285,14 @@ def import_into(conn, path: str | None = None) -> int:
         with db.tx(conn):
             db.upsert_session(conn, sid, r.get("client") or CLIENT, r["started_at"], None,
                               r.get("repo"), r.get("git_branch"))
-            conn.execute(
+            cur = conn.execute(
                 """INSERT INTO prompts (prompt_id, session_id, client, started_at, status,
                                         prompt_preview, prompt_sha256)
                    VALUES (?,?,?,?,?,?,?) ON CONFLICT(prompt_id) DO NOTHING""",
                 (pid, sid, r.get("client") or CLIENT, r["started_at"], r.get("status") or "done",
                  r.get("prompt_preview"), r.get("prompt_sha256")))
+            if cur.rowcount == 0:  # already in the database: keep its row as it is
+                continue
             for c in r.get("calls") or []:
                 db.upsert_call(conn, {"call_key": c["call_key"], "prompt_id": pid, "client": r.get("client") or CLIENT,
                                       "model": c.get("model"), "ts": c.get("ts"),
