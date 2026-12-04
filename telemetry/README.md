@@ -117,14 +117,17 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `prompt_telemetry init [--claude] [--copilot] [--apply]` | Create DB, load `prices.csv`, print config; `--apply` writes the hook config (see [Set up](#1-create-the-database-and-hooks)) |
 | `prompt_telemetry hook claude\|copilot [event]` | Hook entry points (stdin JSON; silent, always exit 0). The Copilot hooks pass the event name; without it, it is inferred from the payload. |
 | `prompt_telemetry import copilot [file]` | Import new OTel lines |
-| `prompt_telemetry stats [--days 7] [--by day\|repo\|model\|client\|tier]` | Totals over whole local days (`--days 1` = today); `tier` groups by Prompt Router strategy and tier |
+| `prompt_telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|tier\|session]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first |
+| `prompt_telemetry tools [--days 7] [--since DATE] [--until DATE] [--limit 30] [--json]` | Tool calls per tool and client: calls, failures, failure rate, prompts. Names are recorded from 1.4.0 on |
+| `prompt_telemetry feedback <prompt_id\|last> <1-5> [--note TEXT] [--client C]` | Rate a prompt (`--clear` removes the rating). `last` is the latest prompt, of client `C` if given. Ratings show in `show`, `export` and the MCP tools |
+| `prompt_telemetry prices [model]` | The price table in use, or the row and rates one model gets (see [Custom prices](#custom-prices)) |
 | `prompt_telemetry tail [-n 20]` | Last prompts |
 | `prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with estimated cost |
 | `prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose cost or tool/model-call count is far above your own p95 |
 | `prompt_telemetry routing [--days 7] [--baseline claude-opus-5-5] [--json]` | Measured cost per Prompt Router strategy and tier, against the same tokens at the baseline model's prices |
 | `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard |
 | `prompt_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
-| `prompt_telemetry export [--table prompts\|calls] [--format csv\|json] [--days N] [--include-preview] [-o file]` | Export to CSV or JSON. Previews are left out unless asked for; `-o` files are created `0600` |
+| `prompt_telemetry export [--table prompts\|calls] [--format csv\|json] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV or JSON. Previews are left out unless asked for; `-o` files are created `0600` |
 | `prompt_telemetry prune --older-than DAYS [--yes] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes` |
 | `prompt_telemetry statusline` | One status-bar line: today's spend, this session's spend, last routed tier (see [Set up](#4-optional-status-line-claude-code)) |
 | `prompt_telemetry rescan --all` | Reset offsets, re-parse, reprice |
@@ -156,6 +159,20 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `record_feedback` (`prompt_id`, `score` 1-5, `note`) | The only write: stores a rating on a prompt |
 
 Query results are capped at 200 rows, and `daily_spend` uses the same local-time days and window as `stats`. Before answering, the read tools import any new Copilot telemetry (at most every 5 seconds, with a 1 second budget and a 2 MiB read cap per export file). If a bounded read ends inside a JSONL record, that record is skipped through its next newline across later syncs and logged so following records can import. Invalid arguments come back as tool errors (`isError`) so the client can correct them.
+
+## Custom prices
+
+To price a model the shipped table lacks, or to use your own negotiated rates, create `prices.override.csv` in the data directory (`~/.local/share/prompt_telemetry`, or `$PROMPT_TELEMETRY_HOME`) with the same columns as [`prices.csv`](prompt_telemetry/prices.csv):
+
+```csv
+model_prefix,effective_from,min_prompt_tokens,in_per_m,out_per_m,cache_write_5m_per_m,cache_write_1h_per_m,cache_read_per_m
+claude-sonnet-5-5,2026-01-01,0,1.80,9,2.25,3.60,0.09
+```
+
+- A row with the same `model_prefix`, `effective_from` and `min_prompt_tokens` as a shipped row replaces it; other rows are added.
+- The next command or hook notices the change and re-prices every stored call. Deleting the file restores the shipped prices.
+- A file that cannot be parsed is ignored (shipped prices stay in use) and the reason is written to `errors.log`.
+- Check the result with `prompt_telemetry prices <model>`. Prices are never downloaded: the tool makes no network requests.
 
 ## Retention
 

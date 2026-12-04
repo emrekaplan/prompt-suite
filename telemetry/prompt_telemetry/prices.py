@@ -13,9 +13,45 @@ def csv_path() -> str:
     return os.path.join(os.path.dirname(__file__), "prices.csv")
 
 
+def override_path() -> str:
+    """Optional user prices in the data directory; rows win over the shipped table."""
+    home = os.environ.get("PROMPT_TELEMETRY_HOME") or os.path.expanduser("~/.local/share/prompt_telemetry")
+    return os.path.join(home, "prices.override.csv")
+
+
 def csv_digest(path: str | None = None) -> str:
     with open(path or csv_path(), "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
+
+
+def current_digest() -> str:
+    """Digest of the shipped table plus the override file, so editing either reprices stored calls."""
+    digest = csv_digest()
+    try:
+        return digest + ":" + csv_digest(override_path())
+    except FileNotFoundError:
+        return digest
+
+
+def reload_prices(conn) -> int:
+    """Replace the price table with the shipped rows, then the override rows. A bad override file is
+    logged and skipped, so a typo cannot leave every call unpriced."""
+    conn.execute("UPDATE llm_calls SET price_id=NULL WHERE price_id IS NOT NULL")
+    conn.execute("DELETE FROM prices")
+    n = load_prices(conn)
+    path = override_path()
+    if os.path.exists(path):
+        conn.execute("SAVEPOINT override")
+        try:
+            n += load_prices(conn, path)
+            conn.execute("RELEASE override")
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            conn.execute("ROLLBACK TO override")
+            conn.execute("RELEASE override")
+            _cache.pop(id(conn), None)
+            from .db import log_error
+            log_error(f"ignored {path}: {e!r}")
+    return n
 
 
 def load_prices(conn, path: str | None = None) -> int:

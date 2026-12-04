@@ -30,7 +30,7 @@ python -m unittest discover -s tests
 
 Feature ideas:
 
-- Quick wins: `feedback` CLI command; `stats --by session|tool` and `--since/--until`; `prices update` plus a user override CSV in the data home.
+- Quick wins: done in 1.4.0 (see Done). `stats --by tool` became the `tools` command; `prices update` (download) was dropped because the tool makes no network requests, and `prices.override.csv` covers local rates.
 - Medium: budget thresholds (anomaly alerts exist; absolute spend caps do not); dashboard time-series, cache-hit ratio and cost per tool; Claude `StopFailure` hook; Windows support (`chmod`, `PATH`).
 
 New feature ideas (brainstormed 2026-12-01; none verified against the available data yet; check that each needed signal exists in Claude transcripts / Copilot OTel exports before starting):
@@ -79,6 +79,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 1.4.0 (2026-12-04): `feedback`, `stats --by session`, `--since/--until` (stats, tools, export), `tools`, `prices` and `prices.override.csv`; schema 6 stores tool names. Tests: `tests/test_quick_wins.py`.
 - 1.3.1 (2026-12-04): price table verified against the official pricing page; 10 missing models added. Tests: `tests/test_prices.py`.
 - 1.3.0 (2026-12-03): `show`, `export`, `prune` (`prompt_telemetry/manage.py`) and `statusline` (`prompt_telemetry/statusline.py`, read-only, ~30 ms, never fails). Tests: `tests/test_manage.py`.
 - 1.2.0 (2026-12-03): `init --apply` (`prompt_telemetry/install.py`: safe merge with backup, atomic write, `CLAUDE_CONFIG_DIR` / `COPILOT_HOME`); JSON-validating `doctor`; Prompt Router tier tracking (`claude.ROUTE_RE`, schema v5 route columns, `insights.routing_savings`, `routing` CLI, `stats --by tier`, MCP `routing_savings`); unique fallback Claude prompt ids (fixes a flaky test). Tests: `tests/test_features.py`.

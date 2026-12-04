@@ -60,7 +60,7 @@ class EdgeCaseTests(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     db.connect(create=False)
 
-        with mock.patch.object(db, "csv_digest", return_value="changed"):
+        with mock.patch.object(db, "current_digest", return_value="changed"):
             self.assertTrue(db._needs_init(self.conn))
         self.assertIsNone(claude._current_prompt(self.conn, "missing"))
         claude.finalize(self.conn, "missing")

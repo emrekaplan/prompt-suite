@@ -86,6 +86,28 @@ def _positive_int(value):
     return value
 
 
+def _local_date(value):
+    from datetime import date
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise ValueError("must be a date like 2026-12-01") from None
+
+
+def _score(value):
+    value = int(value)
+    if not 1 <= value <= 5:
+        raise ValueError("must be from 1 to 5")
+    return value
+
+
+def _add_window(p, default_days):
+    p.add_argument("--days", type=_positive_int, default=default_days,
+                   help="last N local days, today included" + (f" (default {default_days})" if default_days else ""))
+    p.add_argument("--since", type=_local_date, metavar="YYYY-MM-DD", help="from this local date (overrides --days)")
+    p.add_argument("--until", type=_local_date, metavar="YYYY-MM-DD", help="up to and including this local date")
+
+
 def _factor(value):
     value = float(value)
     if not math.isfinite(value) or value <= 1:
@@ -120,8 +142,21 @@ def main(argv=None):
     p.add_argument("source", choices=["copilot"])
     p.add_argument("file", nargs="?")
     p = sub.add_parser("stats", help="totals")
-    p.add_argument("--days", type=_positive_int, default=7)
-    p.add_argument("--by", choices=["day", "repo", "model", "client", "tier"], default="day")
+    _add_window(p, 7)
+    p.add_argument("--by", choices=["day", "repo", "model", "client", "tier", "session"], default="day")
+    p = sub.add_parser("tools", help="tool calls per tool: count, failures, prompts")
+    _add_window(p, 7)
+    p.add_argument("--limit", type=_positive_int, default=30)
+    p.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    p = sub.add_parser("feedback", help="rate a prompt 1-5 (shown by show, export and the MCP tools)")
+    p.add_argument("prompt_id", help="prompt id, a unique prefix of one, or 'last' for the latest prompt")
+    p.add_argument("score", type=_score, nargs="?", help="1 (bad) to 5 (good); leave out with --clear")
+    p.add_argument("--note", help="short note, at most 1000 characters")
+    p.add_argument("--client", choices=["claude-code", "copilot-cli", "copilot-vscode"],
+                   help="with 'last': the latest prompt of this client")
+    p.add_argument("--clear", action="store_true", help="remove the rating")
+    p = sub.add_parser("prices", help="show the price table, or the price used for one model")
+    p.add_argument("model", nargs="?", help="model id to look up, e.g. claude-sonnet-5-5")
     p = sub.add_parser("tail", help="last N prompts")
     p.add_argument("-n", type=_positive_int, default=20)
     p = sub.add_parser("dashboard", help="generate a local HTML usage dashboard")
@@ -147,7 +182,7 @@ def main(argv=None):
     p = sub.add_parser("export", help="export prompts or model calls as CSV or JSON")
     p.add_argument("--table", choices=["prompts", "calls"], default="prompts")
     p.add_argument("--format", choices=["csv", "json"], default="csv")
-    p.add_argument("--days", type=_positive_int, help="only the last N local days (default: everything)")
+    _add_window(p, None)
     p.add_argument("--include-preview", action="store_true", help="include redacted prompt previews")
     p.add_argument("-o", "--output", help="write to this file (mode 0600) instead of stdout")
     p = sub.add_parser("prune", help="delete prompts older than N days (dry run unless --yes)")
@@ -159,6 +194,8 @@ def main(argv=None):
     p.add_argument("--all", action="store_true", required=True)
     sub.add_parser("doctor", help="check the setup")
     args = ap.parse_args(argv)
+    if getattr(args, "since", None) and getattr(args, "until", None) and args.since > args.until:
+        ap.error("--since is after --until")
 
     from . import db, report
     if args.cmd == "init":
@@ -174,7 +211,22 @@ def main(argv=None):
             n = copilot.import_all(conn, [args.file] if args.file else None, retention=True)
             print(f"imported {n} new lines")
         elif args.cmd == "stats":
-            report.stats(conn, args.days, args.by)
+            report.stats(conn, args.days, args.by, args.since, args.until)
+        elif args.cmd == "tools":
+            report.tools(conn, args.days, args.since, args.until, args.limit, args.json)
+        elif args.cmd == "prices":
+            report.prices(conn, args.model)
+        elif args.cmd == "feedback":
+            from . import manage
+            try:
+                if args.clear == (args.score is not None):
+                    raise ValueError("give a score from 1 to 5, or --clear")
+                ref = manage.last_prompt(conn, args.client) if args.prompt_id == "last" else args.prompt_id
+                pid = manage.set_feedback(conn, ref, args.score, args.note)
+            except ValueError as e:
+                print(f"prompt_telemetry feedback: {e}", file=sys.stderr)
+                return 2
+            print(f"cleared rating on {pid}" if args.clear else f"rated {pid}: {args.score}/5")
         elif args.cmd == "tail":
             report.tail(conn, args.n)
         elif args.cmd == "dashboard":
@@ -200,7 +252,8 @@ def main(argv=None):
             print(json.dumps(d, indent=2) if args.json else manage.format_detail(d))
         elif args.cmd == "export":
             from . import manage
-            n = manage.export(conn, args.table, args.format, args.days, args.include_preview, args.output)
+            n = manage.export(conn, args.table, args.format, args.days, args.include_preview, args.output,
+                              args.since, args.until)
             if args.output:
                 print(f"exported {n} rows to {args.output}", file=sys.stderr)
         elif args.cmd == "prune":

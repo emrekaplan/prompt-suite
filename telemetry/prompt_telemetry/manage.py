@@ -76,18 +76,48 @@ def format_detail(d: dict) -> str:
     return "\n".join(lines)
 
 
+# ---- feedback -----------------------------------------------------------
+
+def set_feedback(conn, ref: str, score: int | None, note: str | None = None) -> str:
+    """Rate a prompt 1-5 (score None clears the rating). Returns the full prompt id."""
+    if score is not None and not 1 <= score <= 5:
+        raise ValueError("score must be from 1 to 5")
+    if note is not None and len(note) > 1000:
+        raise ValueError("note must be at most 1000 characters")
+    pid = resolve_prompt(conn, ref)
+    conn.execute("UPDATE prompts SET feedback_score=?, feedback_note=? WHERE prompt_id=?",
+                 (score, None if score is None else note, pid))
+    return pid
+
+
+def last_prompt(conn, client: str | None = None) -> str:
+    sql = "SELECT prompt_id FROM prompts WHERE prompt_id NOT LIKE 'cph:%'"
+    params = []
+    if client:
+        sql += " AND client=?"
+        params.append(client)
+    row = conn.execute(sql + " ORDER BY started_at DESC, rowid DESC LIMIT 1", params).fetchone()
+    if not row:
+        raise ValueError("no prompts recorded yet")
+    return row[0]
+
+
 # ---- export -------------------------------------------------------------
 
 EXPORT_PROMPT_COLS = tuple(c for c in _PROMPT_COLS if c != "prompt_preview")
 EXPORT_CALL_COLS = ("prompt_id", "client") + _CALL_COLS
 
 
-def export_rows(conn, table="prompts", days=None, include_preview=False):
+def export_rows(conn, table="prompts", days=None, include_preview=False, since=None, until=None):
     """(columns, rows) for the export; Copilot hook placeholders are left out."""
     where, params = "p.prompt_id NOT LIKE 'cph:%'", []
-    if days is not None:
+    start, end = db.window(days, since, until)
+    if start:
         where += " AND p.started_at >= ?"
-        params.append(db.local_day_start(days))
+        params.append(start)
+    if end:
+        where += " AND p.started_at < ?"
+        params.append(end)
     if table == "prompts":
         cols = EXPORT_PROMPT_COLS + (("prompt_preview",) if include_preview else ())
         select = ", ".join("p." + c for c in cols) + ", s.repo, s.git_branch"
@@ -103,8 +133,9 @@ def export_rows(conn, table="prompts", days=None, include_preview=False):
     return list(cols), conn.execute(sql, params).fetchall()
 
 
-def export(conn, table="prompts", fmt="csv", days=None, include_preview=False, output=None) -> int:
-    cols, rows = export_rows(conn, table, days, include_preview)
+def export(conn, table="prompts", fmt="csv", days=None, include_preview=False, output=None,
+           since=None, until=None) -> int:
+    cols, rows = export_rows(conn, table, days, include_preview, since, until)
     buf = io.StringIO()
     if fmt == "csv":
         w = csv.writer(buf, lineterminator="\n")
