@@ -99,7 +99,8 @@ def build(days=AUTO_DAYS, since=None, until=None) -> dict:
                    "ai_units": round(sum(aiu), 2) if aiu else None,
                    "tokens": sum(int(p.get(k) or 0) for p in prompts for k in
                                  ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")),
-                   "unpriced_prompts": sum(int(p.get("cost_incomplete") or 0) for p in prompts)},
+                   "unpriced_prompts": sum(int(p.get("cost_incomplete") or 0) for p in prompts),
+                   "failed_prompts": sum(p.get("status") == "error" for p in prompts)},
         **{f"by_{by}": [dict(zip([by] + STATS_HEADERS, r)) for r in group(prompts, by)]
            for by in ("day", "model", "client", "repo")},
         "budgets": budgets,
@@ -128,7 +129,8 @@ def render_md(s: dict) -> str:
            f"**{t['prompts']} prompts** · ${t['usd_api_equiv'] or 0:.2f} API-equivalent"
            + (f" · {t['ai_units']} Copilot AI units" if t["ai_units"] else "")
            + f" · {t['tokens']:,} tokens" + (f" · {t['unpriced_prompts']} with unpriced calls"
-                                               if t["unpriced_prompts"] else "")]
+                                               if t["unpriced_prompts"] else "")
+           + (f" · {t['failed_prompts']} failed turns" if t["failed_prompts"] else "")]
     for by in ("day", "model", "client", "repo"):
         rows = [list(r.values()) for r in s[f"by_{by}"]]
         out += ["", f"## By {by}", "", md_table([by] + STATS_HEADERS, rows) if rows else "_No prompts._"]
