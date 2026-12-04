@@ -191,6 +191,40 @@ def routing(conn, days=7, baseline=None, as_json=False):
     return data
 
 
+def model_fit(conn, days=30, max_output=insights.FIT_MAX_OUTPUT, max_tools=insights.FIT_MAX_TOOLS, targets=None,
+              as_json=False):
+    sync(conn)
+    data = insights.model_fit(conn, days, max_output, max_tools, targets)
+    if as_json:
+        print(json.dumps(data, indent=2))
+        return data
+    rows = []
+    for g in data["groups"]:
+        for t, a in g["alternatives"].items():
+            if a["prompts"]:
+                rows.append([g["model"], g["prompts"], g["small_prompts"], t, a["prompts"], _usd(a["actual_usd"]),
+                             _usd(a["cost_usd"]), f"{a['saved_pct']}%"])
+    if not rows:
+        print(f"No small turns on a pricier model in the last {days} days (targets: {', '.join(data['targets'])}).")
+        return data
+    print(_table(["model", "turns", "small", "target", "small_on_target", "usd_actual", "usd_target", "saved"], rows))
+    print(f"\nSmall turn: at most {max_output} output tokens and {max_tools} tool calls, finished normally. "
+          + data["note"])
+    return data
+
+
+def pr_summary(conn, repo, branch, days=None, fmt="md"):
+    sync(conn)
+    data = insights.pr_usage(conn, repo, branch, days)
+    if fmt == "json":
+        print(json.dumps(data, indent=2))
+    elif fmt == "trailer":
+        print(insights.pr_trailer(data))
+    else:
+        print(insights.pr_markdown(data), end="")
+    return data
+
+
 def dashboard(conn, days=7, output=None):
     from .dashboard import write
     sync(conn)

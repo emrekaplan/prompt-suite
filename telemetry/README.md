@@ -136,6 +136,8 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `prompt_telemetry tail [-n 20]` | Last prompts, with an id prefix to pass to `show` or `feedback` |
 | `prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with estimated cost |
 | `prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose cost or tool/model-call count is far above your own p95 |
+| `prompt_telemetry model-fit [--days 30] [--max-output 1500] [--max-tools 2] [--to MODELS] [--json]` | Small Claude Code turns run on a pricier model, re-priced at the newest Sonnet and Haiku (see [Model-fit advisor](#model-fit-advisor)) |
+| `prompt_telemetry pr-summary [--repo R] [--branch B] [--days N] [--format md\|trailer\|json]` | AI usage on the current branch for a PR description or git trailer (see [PR usage summary](#pr-usage-summary)) |
 | `prompt_telemetry routing [--days 7] [--baseline MODEL] [--json]` | Measured cost per Prompt Router strategy and tier, against the same tokens at the baseline model's prices |
 | `prompt_telemetry routing --set-baseline MODEL` | Save the default baseline in `config.json` (`""` restores `claude-opus-5-5`) |
 | `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard: totals, daily spend and cache-hit charts, cost per tool, cache waste, anomaly alerts and failed turns |
@@ -211,6 +213,35 @@ The dashboard shows both: the estimated waste and alert count as cards, the top 
 - `alerts` compares recent prompts with your own history: the p95 of `cost_usd`, `tool_call_count` and `llm_call_count` per client over the `--baseline-days` before the window (the window itself is excluded). A prompt alerts when it exceeds `--factor` x p95 and an absolute floor (USD 0.25, 25 calls). Metrics with fewer than 20 baseline prompts are skipped and listed, not guessed. `--exit-code` exits 1 when anything fires.
 - Both use only stored token counts, timestamps and prices; no prompt text is read. They are heuristics, so treat the dollar figures as estimates.
 
+## Model-fit advisor
+
+`model-fit` finds small turns that ran on a pricier model and shows what the same tokens would have cost on a cheaper one.
+
+```sh
+prompt_telemetry model-fit                         # last 30 days, targets: newest priced Sonnet and Haiku
+prompt_telemetry model-fit --to claude-sonnet-5-5  # one target
+```
+
+- A **small turn** finished normally (`done`) with at most `--max-output` output tokens (default 1500, all its calls) and `--max-tools` tool calls (default 2). Claude Code only, and only fully priced turns.
+- A target counts only for turns whose model has a higher output price. Calls already at or below the target's price (for example a Haiku subagent) keep their own cost.
+- The default targets are the newest Sonnet and Haiku in `prices.csv`, so no model id is hard-coded.
+- **It is an estimate.** Each call's own tokens are re-priced; a smaller model may use more or fewer tokens and may not answer as well. Use it to find candidates (for example a Prompt Router strategy that sends more to eco), then check quality.
+
+## PR usage summary
+
+`pr-summary` reports the AI usage recorded on a repository branch, ready to paste into a pull request:
+
+```sh
+prompt_telemetry pr-summary                     # current repo and branch, Markdown
+prompt_telemetry pr-summary --format trailer    # AI-Usage: 23 prompts, $3.41 est., claude-sonnet-5-5 +1
+gh pr create --body "$(prompt_telemetry pr-summary)"
+```
+
+- It counts prompts, sessions, models, tokens, tool calls, failed turns, Prompt Router tiers and the estimated cost (USD for Claude Code, AI units for Copilot). **No prompt text or preview is included.**
+- Sessions are matched by the repository folder name and the branch they **started** on. A branch switched to mid-session is not seen; pass `--repo`/`--branch` to pick another, and `--days` to limit the window.
+- `--format trailer` prints one `AI-Usage:` line for a commit message (`git commit --trailer "$(prompt_telemetry pr-summary --format trailer)"` with git 2.32+).
+- Sharing is your choice: nothing is sent anywhere by the tool.
+
 ## MCP server
 
 `prompt_telemetry mcp` speaks MCP over stdio and reads the same local database. Register it in your MCP client as a command server, for example:
@@ -227,6 +258,8 @@ The dashboard shows both: the estimated waste and alert count as cards, the top 
 | `waste_report` (`days`, `limit`) | Same data as `prompt_telemetry waste` |
 | `anomaly_alerts` (`days`, `baseline_days`, `factor`) | Same data as `prompt_telemetry alerts` |
 | `routing_savings` (`days`, `baseline`) | Same data as `prompt_telemetry routing` |
+| `model_fit` (`days`, `max_output`, `max_tools`) | Same data as `prompt_telemetry model-fit` |
+| `pr_summary` (`repo`, `branch`, `days`) | Same data as `pr-summary`, plus its Markdown and trailer text |
 | `record_feedback` (`prompt_id`, `score` 1-5, `note`) | The only write: stores a rating on a prompt |
 
 Query results are capped at 200 rows, and `daily_spend` uses the same local-time days and window as `stats`. Before answering, the read tools import any new Copilot telemetry (at most every 5 seconds, with a 1 second budget and a 2 MiB read cap per export file). If a bounded read ends inside a JSONL record, that record is skipped through its next newline across later syncs and logged so following records can import. Invalid arguments come back as tool errors (`isError`) so the client can correct them.
@@ -343,7 +376,7 @@ If you use [Prompt Router](../router/), telemetry reads its routing line (`↳ <
 ## Notes
 
 - Data dir: `$PROMPT_TELEMETRY_HOME` or `~/.local/share/prompt_telemetry`. Set `PROMPT_TELEMETRY_CAPTURE=off` (or `{"capture": "off"}` in `config.json`) to store only a prompt hash (HMAC-SHA256 keyed by a random per-install `hash_salt` file, so short prompts can't be confirmed by dictionary attack).
-- Prompt previews are 200 chars, redacted before truncation. Redaction covers common API keys and tokens (Anthropic, OpenAI-style, GitHub, AWS, Google, Slack, npm, Stripe, GitLab), JWTs, bearer tokens, private keys, credentials in URLs, and `password`/`token`/`secret`/`api_key` assignments including quoted values. Answer text is never stored.
+- Prompt previews are 200 chars, redacted before truncation. Redaction covers common API keys and tokens (Anthropic, OpenAI-style, GitHub, AWS, Google API keys and OAuth tokens, Slack tokens and webhooks, Hugging Face, npm, Stripe, GitLab), JWTs, bearer and basic `Authorization` headers, private keys, credentials in URLs, and `password`/`token`/`secret`/`api_key` assignments including quoted values. Answer text is never stored.
 - The database, `errors.log` and `hash_salt` are created owner-only (`0600`) and the data directories `0700`, independent of your umask. `doctor` checks the database file modes.
 - USD is API-equivalent (an estimate, not your bill). Copilot's primary cost is AI units (`github.copilot.nano_aiu`).
 - A prompt's `cost_usd` sums its priced calls. If some calls use a model missing from `prices.csv`, the known part is kept and the prompt is flagged `cost_incomplete`; `stats`, the dashboard and the MCP tools report how many such prompts there are, and `doctor` names the unpriced models. A `prices.csv` shipped with an upgrade (or `rescan --all`) re-prices stored calls.
@@ -363,5 +396,7 @@ python tests/check_coverage.py           # tests (stdlib unittest) and >90% pack
 ruff check .
 mypy
 ```
+
+Redaction is guarded by a corpus and fuzz test (`tests/redaction/corpus.json`, `tests/test_redaction_corpus.py`): every secret kind, generated at test time, in every context, must not survive `redact`, the 200-char preview, or a hook run into SQLite and `prompts.jsonl`; `keep` lines must pass unchanged, and large adversarial inputs must stay fast. Add a case there when a leak or a false positive is found. `REDACTION_FUZZ_SEED` and `REDACTION_FUZZ_ROUNDS` change the fuzz run.
 
 GitHub Actions (`.github/workflows/telemetry-ci.yml`) runs the tests on Python 3.11, 3.12 and 3.13, plus `ruff` and `mypy`, on every pull request. Project context and the working backlog for contributors and AI agents are in `docs/ai/progress.md`. Release steps are in [`docs/RELEASE.md`](docs/RELEASE.md); changes are in [`CHANGELOG.md`](CHANGELOG.md).

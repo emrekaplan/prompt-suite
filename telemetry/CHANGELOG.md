@@ -3,6 +3,19 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [1.9.0] - 2026-12-04
+
+### Added
+
+- `model-fit` (CLI and MCP `model_fit`): small Claude Code turns run on a pricier model, re-priced at the newest priced Sonnet and Haiku (or `--to`). Thresholds `--max-output` (1500) and `--max-tools` (2). An estimate: same tokens, no quality check.
+- `pr-summary` (CLI and MCP `pr_summary`): AI usage on the current repository branch as Markdown for a PR description, a `AI-Usage:` git trailer, or JSON. Prompts, sessions, models, tokens, tool calls, failed turns, router tiers, estimated cost; never prompt text.
+- Redaction corpus and fuzz tests (`tests/redaction/`): every secret kind in every context, preview cuts, and end-to-end into SQLite and `prompts.jsonl`; false-positive lines; large adversarial inputs.
+
+### Fixed
+
+- Redaction now covers Google OAuth access tokens (`ya29.`), Slack app tokens (`xapp-`) and incoming webhooks, Hugging Face tokens (`hf_`) and `Authorization: Basic` headers. The corpus found all five leaking.
+- The URL-credentials pattern was quadratic on long dotted text (about 18 s on 100 KB); its repeats are now bounded.
+
 ## [1.8.0] - 2026-12-04
 
 ### Changed

@@ -1,0 +1,206 @@
+{
+  "$comment": "Redaction corpus. Secrets are generated at test time from `prefix` + `length` random chars of `alphabet` (so no real-looking token is committed and push protection is not triggered). `context` wraps each secret; {s} is the secret. `keep` lines must pass through unchanged (false-positive guard). Add a case here when a leak or a false positive is found. Known, accepted over-redaction (safer than a leak): `Bearer <word>` and `token: <word>` are redacted even in prose.",
+  "alphabets": {
+    "alnum": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+    "upper_digits": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+    "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-",
+    "b64url": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+  },
+  "secrets": [
+    {
+      "name": "anthropic key",
+      "prefix": "sk-ant-api03-",
+      "alphabet": "token",
+      "length": 40
+    },
+    {
+      "name": "openai key",
+      "prefix": "sk-",
+      "alphabet": "token",
+      "length": 40
+    },
+    {
+      "name": "openai project key",
+      "prefix": "sk-proj-",
+      "alphabet": "token",
+      "length": 48
+    },
+    {
+      "name": "github classic pat",
+      "prefix": "ghp_",
+      "alphabet": "alnum",
+      "length": 36
+    },
+    {
+      "name": "github oauth",
+      "prefix": "gho_",
+      "alphabet": "alnum",
+      "length": 36
+    },
+    {
+      "name": "github app server",
+      "prefix": "ghs_",
+      "alphabet": "alnum",
+      "length": 36
+    },
+    {
+      "name": "github fine-grained pat",
+      "prefix": "github_pat_",
+      "alphabet": "alnum",
+      "length": 60
+    },
+    {
+      "name": "aws access key",
+      "prefix": "AKIA",
+      "alphabet": "upper_digits",
+      "length": 16
+    },
+    {
+      "name": "aws temp key",
+      "prefix": "ASIA",
+      "alphabet": "upper_digits",
+      "length": 16
+    },
+    {
+      "name": "google api key",
+      "prefix": "AIza",
+      "alphabet": "token",
+      "length": 35
+    },
+    {
+      "name": "google oauth access token",
+      "prefix": "ya29.",
+      "alphabet": "token",
+      "length": 60
+    },
+    {
+      "name": "slack bot token",
+      "prefix": "xoxb-",
+      "alphabet": "alnum",
+      "length": 40
+    },
+    {
+      "name": "slack app token",
+      "prefix": "xapp-1-",
+      "alphabet": "alnum",
+      "length": 40
+    },
+    {
+      "name": "slack webhook",
+      "prefix": "https://hooks.slack.com/services/T",
+      "alphabet": "alnum",
+      "length": 40
+    },
+    {
+      "name": "npm token",
+      "prefix": "npm_",
+      "alphabet": "alnum",
+      "length": 36
+    },
+    {
+      "name": "stripe live key",
+      "prefix": "sk_live_",
+      "alphabet": "alnum",
+      "length": 24
+    },
+    {
+      "name": "stripe restricted key",
+      "prefix": "rk_test_",
+      "alphabet": "alnum",
+      "length": 24
+    },
+    {
+      "name": "gitlab pat",
+      "prefix": "glpat-",
+      "alphabet": "token",
+      "length": 20
+    },
+    {
+      "name": "hugging face token",
+      "prefix": "hf_",
+      "alphabet": "alnum",
+      "length": 34
+    },
+    {
+      "name": "jwt",
+      "prefix": "eyJhbGciOiJIUzI1NiJ9.eyJ",
+      "alphabet": "b64url",
+      "length": 30,
+      "suffix_alphabet": "b64url",
+      "suffix": ".",
+      "suffix_length": 43
+    },
+    {
+      "name": "bearer header",
+      "prefix": "Authorization: Bearer ",
+      "alphabet": "alnum",
+      "length": 32
+    },
+    {
+      "name": "basic auth header",
+      "prefix": "Authorization: Basic ",
+      "alphabet": "alnum",
+      "length": 28
+    },
+    {
+      "name": "url credentials",
+      "prefix": "postgres://admin:",
+      "alphabet": "alnum",
+      "length": 16,
+      "suffix": "@db.internal:5432/app"
+    },
+    {
+      "name": "password assignment",
+      "prefix": "password=",
+      "alphabet": "alnum",
+      "length": 18
+    },
+    {
+      "name": "api key assignment",
+      "prefix": "API_KEY: ",
+      "alphabet": "alnum",
+      "length": 24
+    },
+    {
+      "name": "quoted secret",
+      "prefix": "secret = \"",
+      "alphabet": "alnum",
+      "length": 12,
+      "suffix": " with spaces\""
+    },
+    {
+      "name": "private key block",
+      "prefix": "-----BEGIN RSA PRIVATE KEY-----\n",
+      "alphabet": "alnum",
+      "length": 64,
+      "suffix": "\n-----END RSA PRIVATE KEY-----"
+    }
+  ],
+  "contexts": [
+    "{s}",
+    "use {s} now",
+    "export TOKEN_VALUE={s}",
+    "curl -H '{s}' https://api.example.com",
+    "config:\n  value: {s}\n  other: 1",
+    "(\"{s}\")",
+    "{s}.",
+    "émoji ✨ then {s} — done",
+    "line one\n\t{s}\nline three"
+  ],
+  "keep": [
+    "fix the token counter in report.py",
+    "rename password_reset() to reset_password() in auth.py",
+    "the secret sauce is caching",
+    "sk-learn is not a thing, it is scikit-learn",
+    "ghp is short for something",
+    "see https://example.com/docs and http://localhost:8080/api",
+    "AKIA is the prefix AWS uses for access keys",
+    "the basic idea is simple",
+    "a JWT starts with eyJ",
+    "commit 3f2a9c1d4e5b6a7f8091a2b3c4d5e6f708192a3b fixed it",
+    "uuid 550e8400-e29b-41d4-a716-446655440000 in the logs",
+    "hf_hub_download is a function",
+    "Basic configuration steps are in the README",
+    "use basic authentication for the demo"
+  ]
+}

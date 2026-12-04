@@ -10,15 +10,21 @@ _PATTERNS = [
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
     re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
     re.compile(r"\beyJ[A-Za-z0-9_\-]{5,}\.eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*"),
+    re.compile(r"(?i)\bAuthorization\s*:\s*Basic\s+[A-Za-z0-9+/=._\-]+"),
     re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/\-]+=*"),
     re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
     re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}"),
+    re.compile(r"\bxapp-[A-Za-z0-9\-]{10,}"),
+    re.compile(r"https://hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]+"),
+    re.compile(r"\bya29\.[A-Za-z0-9_\-]{20,}"),
+    re.compile(r"\bhf_[A-Za-z0-9]{30,}"),
     re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"),
     re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"),
     re.compile(r"\bglpat-[A-Za-z0-9_\-]{20,}"),
     # Quoted values may contain spaces; an unterminated quote redacts to the end of the line.
     re.compile(r"""(?i)\b(?:password|passwd|pwd|token|secret|api[_-]?key)\s*[=:]\s*(?:"[^"\n]*"?|'[^'\n]*'?|\S+)"""),
-    re.compile(r"(?i)\b[a-z][a-z0-9+.\-]*://[^\s/:@]+:[^\s/@]+@"),
+    # Bounded repeats: an unbounded scheme made long dotted text (a.a.a...) quadratic.
+    re.compile(r"(?i)\b[a-z][a-z0-9+.\-]{0,31}://[^\s/:@]{1,256}:[^\s/@]{1,256}@"),
 ]
 
 PREVIEW_LEN = 200
