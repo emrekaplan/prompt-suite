@@ -12,6 +12,10 @@ feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/C
 
 - Modules moved under `modules/`: `router/` → `modules/router/`, `telemetry/` → `modules/telemetry/`. New modules go in `modules/<name>/`. Install paths from a checkout change accordingly: `uv tool install ./prompt_suite/modules/telemetry`, `copilot plugin install emrekaplan/prompt_suite:modules/router`, `--plugin-dir /path/to/prompt_suite/modules/router`. The Claude Code marketplace (`/plugin install prompt-router@prompt-suite`) and the release assets are unchanged.
 
+### Added
+
+- README: "Manual install (no marketplace)" section covering the release zip and a clone, with `--plugin-dir`, wheel install, and update notes.
+
 ## [1.0.1] - 2026-12-04
 
 Release both Prompt Suite features together in a common ZIP, with matching

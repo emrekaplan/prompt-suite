@@ -41,6 +41,46 @@ prompt_telemetry doctor         # check the setup
 
 Copilot OTel export, VS Code, the status line and MCP need a few manual lines: see [Set up](modules/telemetry/README.md#set-up).
 
+### Manual install (no marketplace)
+
+Use the release zip, or a clone of this repository, without any plugin marketplace.
+
+**From the release zip.** Extract `prompt-suite-<version>.zip` from the [latest release](https://github.com/emrekaplan/prompt_suite/releases/latest):
+
+```text
+prompt-suite-<version>/
+├── prompt-router-claude-<version>/     # Claude Code plugin
+├── prompt-router-copilot-<version>/    # Copilot CLI plugin
+└── prompt_telemetry-<version>-py3-none-any.whl (+ .tar.gz)
+```
+
+```sh
+# Router
+claude  --plugin-dir <extracted>/prompt-router-claude-<version>
+copilot --plugin-dir <extracted>/prompt-router-copilot-<version>   # then: copilot --agent prompt-router
+
+# Telemetry
+uv tool install <extracted>/prompt_telemetry-<version>-py3-none-any.whl   # or: pip install <the .whl>
+prompt_telemetry init --apply && prompt_telemetry on && prompt_telemetry doctor
+```
+
+**From a clone.**
+
+```sh
+git clone https://github.com/emrekaplan/prompt_suite.git
+claude  --plugin-dir ./prompt_suite/modules/router
+copilot --plugin-dir ./prompt_suite/modules/router
+uv tool install ./prompt_suite/modules/telemetry
+```
+
+Notes:
+
+- `--plugin-dir` loads the router for that session only. To always load it, use a shell alias, for example `alias claude='claude --plugin-dir /path/to/prompt-router-claude-<version>'`.
+- Without the marketplace, the default strategy is fixed to `balanced`. You can still switch per session with `/prompt-router:strategy <name>`.
+- To stop the strategy-file permission prompt, add a `Read(<plugin folder>/**)` rule to `permissions.allow` in `~/.claude/settings.json`.
+- On Windows, run `uv tool update-shell` once so `prompt_telemetry` is on `PATH`.
+- To update, extract the new zip and point `--plugin-dir` at the new folder. For telemetry, run `uv tool install --force <new .whl>`; the database upgrades itself.
+
 ## Basic usage
 
 ### Prompt Router (Claude Code)
