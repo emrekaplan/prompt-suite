@@ -3,7 +3,7 @@ import json
 import os
 import time
 
-from . import db
+from . import db, settings
 from .redact import preview, sha256
 
 CLI = "copilot-cli"
@@ -156,12 +156,15 @@ def _handle_batch(conn, lines, client, counters):
             continue
         spans.extend(iter_spans(obj, counters))
     touched, roots = set(), {}
+    periods = settings.off_periods()
     for s in spans:
         op = _op(s)
         if op not in ("invoke_agent", "chat", "execute_tool"):
             continue
         a = s["attrs"]
         start = db.ns_to_iso(s["start"]) if s["start"] is not None else db.now_iso()
+        if not settings.recording_at(start, periods):
+            continue  # written while recording was turned off
         conv = a.get("gen_ai.conversation.id")
         conv = str(conv) if conv else None
         pid = _ensure_trace(conn, s["trace"], client, conv, start)

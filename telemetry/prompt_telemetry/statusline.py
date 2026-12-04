@@ -2,11 +2,11 @@
 
 Claude Code runs it after each assistant message with session JSON on stdin. It must be fast and
 never fail: it opens the database read-only with a short lock wait, imports nothing, and prints
-an empty line on any problem.
+an empty line on any problem. It shows "PT off" while recording is off, and reads prompts.jsonl
+when there is no SQLite.
 """
 import json
 import os
-import sqlite3
 import sys
 
 
@@ -28,6 +28,22 @@ def line(conn, session_id):
     return "PT " + " · ".join(parts)
 
 
+def jsonl_line(session_id):
+    from .db import local_day_start
+    from .jsonl_store import read_records
+    recs = read_records()
+    start = local_day_start(1)
+    today = sum(r.get("cost_usd") or 0 for r in recs if r["started_at"] >= start)
+    parts = [f"today ${today:.2f}"]
+    if session_id:
+        mine = [r for r in recs if r.get("session_id") == session_id]
+        parts.append(f"session ${sum(r.get('cost_usd') or 0 for r in mine):.2f}")
+        tiers = [r["route_tier"] for r in mine if r.get("route_tier")]
+        if tiers:
+            parts.append(f"last tier {tiers[-1]}")
+    return "PT " + " · ".join(parts)
+
+
 def run(stdin=None, stdout=None):
     stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
     out = ""
@@ -39,9 +55,15 @@ def run(stdin=None, stdout=None):
     except Exception:  # noqa: BLE001
         sid = None
     try:
+        from . import settings
         from .db import db_path
         path = db_path()
-        if os.path.exists(path):
+        if not settings.enabled():
+            out = "PT off"
+        elif settings.store() == "jsonl":
+            out = jsonl_line(sid if isinstance(sid, str) else None)
+        elif os.path.exists(path):
+            import sqlite3
             conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=0.5)
             try:
                 out = line(conn, sid if isinstance(sid, str) else None)

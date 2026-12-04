@@ -1,5 +1,6 @@
 import json
 import math
+import os
 import sys
 from typing import Any
 
@@ -22,14 +23,28 @@ COPILOT_HOOKS: dict[str, Any] = {
 }
 
 
+_NO_SQLITE = ("this Python has no sqlite3 module, so prompts are recorded to {path} "
+              "(Claude Code only). Fix: install a Python built with SQLite, e.g. `brew install python`, "
+              "or for pyenv install libsqlite3-dev (Debian/Ubuntu) or sqlite-devel (Fedora) and reinstall; "
+              "then run `prompt_telemetry import jsonl`.")
+
+
 def _init(args):
-    from . import db
-    conn = db.connect()
-    db.init_db(conn)
-    db.ensure_dirs()
-    db.secure_files()
-    conn.close()
-    print(f"Database ready: {db.db_path()} (WAL, mode 0600)")
+    from . import db, settings
+    if settings.store() == "jsonl":
+        from .jsonl_store import records_path
+        db.ensure_dirs()
+        if settings.sqlite_available():
+            print(f"Storage: JSONL ({records_path()}), as set by PROMPT_TELEMETRY_STORE (Claude Code only)")
+        else:
+            print("Storage: " + _NO_SQLITE.format(path=records_path()))
+    else:
+        conn = db.connect()
+        db.init_db(conn)
+        db.ensure_dirs()
+        db.secure_files()
+        conn.close()
+        print(f"Database ready: {db.db_path()} (WAL, mode 0600)")
     both = not (args.claude or args.copilot)
     if args.apply:
         return _apply(args.claude or both, args.copilot or both)
@@ -118,6 +133,10 @@ def _factor(value):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "mcp":
+        from . import settings
+        if settings.store() == "jsonl":
+            print("prompt_telemetry mcp: needs SQLite; run `prompt_telemetry doctor` for the fix", file=sys.stderr)
+            return 2
         from .mcp_server import serve
         serve()
         return 0
@@ -138,8 +157,8 @@ def main(argv=None):
                    help="merge the hooks into your Claude Code / Copilot CLI settings (with a backup)")
     p = sub.add_parser("hook", help="hook entry point (reads stdin JSON)")
     p.add_argument("client", choices=["claude", "copilot"])
-    p = sub.add_parser("import", help="import new telemetry")
-    p.add_argument("source", choices=["copilot"])
+    p = sub.add_parser("import", help="import Copilot telemetry, or move prompts.jsonl into SQLite")
+    p.add_argument("source", choices=["copilot", "jsonl"])
     p.add_argument("file", nargs="?")
     p = sub.add_parser("stats", help="totals")
     _add_window(p, 7)
@@ -181,7 +200,7 @@ def main(argv=None):
     p.add_argument("--json", action="store_true", help="print JSON instead of text")
     p = sub.add_parser("export", help="export prompts or model calls as CSV or JSON")
     p.add_argument("--table", choices=["prompts", "calls"], default="prompts")
-    p.add_argument("--format", choices=["csv", "json"], default="csv")
+    p.add_argument("--format", choices=["csv", "json", "md"], default="csv")
     _add_window(p, None)
     p.add_argument("--include-preview", action="store_true", help="include redacted prompt previews")
     p.add_argument("-o", "--output", help="write to this file (mode 0600) instead of stdout")
@@ -193,20 +212,41 @@ def main(argv=None):
     p = sub.add_parser("rescan", help="reset offsets and re-parse")
     p.add_argument("--all", action="store_true", required=True)
     sub.add_parser("doctor", help="check the setup")
+    sub.add_parser("on", help="turn recording on")
+    sub.add_parser("off", help="turn recording off: hooks do nothing and data written meanwhile is skipped")
+    sub.add_parser("status", help="show whether recording is on and which storage is used")
+    p = sub.add_parser("summary", help="readable summary in Markdown or JSON (no SQLite tools needed)")
+    _add_window(p, 7)
+    p.add_argument("--format", choices=["md", "json"], default="md")
+    p.add_argument("-o", "--output", help="write to this file (mode 0600) instead of stdout")
+    p.add_argument("--auto", metavar="FORMATS", help="keep summary.md / summary.json in the data directory "
+                   "up to date after each turn: md, json, md,json or off")
     args = ap.parse_args(argv)
     if getattr(args, "since", None) and getattr(args, "until", None) and args.since > args.until:
         ap.error("--since is after --until")
 
-    from . import db, report
+    from . import db, report, settings
+    if args.cmd in ("on", "off", "status", "summary"):
+        return _settings_cmd(args)
     if args.cmd == "init":
         return _init(args) or 0
     if args.cmd == "doctor":
         report.doctor(db.connect)
         return 0
+    if settings.store() == "jsonl":
+        return _jsonl_cmd(args)
     conn = db.connect()
     status = 0
     try:
-        if args.cmd == "import":
+        if args.cmd == "import" and args.source == "jsonl":
+            from . import jsonl_store
+            src = args.file or jsonl_store.records_path()
+            n = jsonl_store.import_into(conn, src)
+            print(f"imported {n} prompts from {src}")
+            if not args.file and os.path.exists(src):  # keep a copy, but stop doctor asking again
+                os.replace(src, src + ".imported")
+                print(f"moved it to {src}.imported")
+        elif args.cmd == "import":
             from . import copilot
             n = copilot.import_all(conn, [args.file] if args.file else None, retention=True)
             print(f"imported {n} new lines")
@@ -274,6 +314,85 @@ def main(argv=None):
     finally:
         conn.close()
     return status
+
+
+def _settings_cmd(args):
+    from . import settings, summary
+    if args.cmd in ("on", "off"):
+        changed = settings.set_enabled(args.cmd == "on")
+        print(f"recording is {args.cmd}" + ("" if changed else " (no change)"))
+        if args.cmd == "off":
+            print("hooks now do nothing; Claude transcripts and Copilot OTel data from this period are "
+                  "skipped when read later. Turn back on with `prompt_telemetry on`.")
+        return 0
+    if args.cmd == "status":
+        cfg = settings.load()
+        print(f"recording: {'on' if settings.enabled(cfg) else 'off'}")
+        print(f"storage:   {settings.store()}" + ("" if settings.sqlite_available() else " (no sqlite3 module)"))
+        print(f"summary:   {', '.join(settings.summary_formats(cfg)) or 'off'}")
+        return 0
+    if args.auto is not None:  # summary --auto
+        formats = [] if args.auto.strip() == "off" else [f.strip() for f in args.auto.split(",") if f.strip()]
+        bad = [f for f in formats if f not in settings.SUMMARY_FORMATS]
+        if bad:
+            print(f"prompt_telemetry summary: unknown format {bad[0]!r} (use md, json or off)", file=sys.stderr)
+            return 2
+        settings.set_summary_formats(formats)
+        for path in summary.refresh_auto(force=True):
+            print(f"written {path}")
+        print(f"automatic summary: {', '.join(formats) or 'off'}")
+        return 0
+    text = summary.render(summary.build(args.days, args.since, args.until), args.format)
+    if args.output:
+        summary.write(text, args.output)
+        print(f"summary written to {args.output}", file=sys.stderr)
+    else:
+        print(text, end="")
+    return 0
+
+
+def _jsonl_cmd(args):
+    """Commands that work from prompts.jsonl when there is no SQLite."""
+    from . import db, jsonl_store, manage, report, summary
+    start, end = (db.window(args.days, args.since, args.until) if hasattr(args, "since") else (None, None))
+    if args.cmd == "stats":
+        prompts = jsonl_store.read_records(start, end)
+        print(report._table([args.by] + summary.STATS_HEADERS, summary.group(prompts, args.by)))
+        print(f"\n{report.NOTE}")
+    elif args.cmd == "tail":
+        report.print_tail(list(reversed(jsonl_store.read_records()))[:args.n])
+    elif args.cmd == "show":
+        try:
+            d = dict(jsonl_store.find(args.prompt_id))
+        except ValueError as e:
+            print(f"prompt_telemetry show: {e}", file=sys.stderr)
+            return 2
+        counts: dict = {}
+        for t in d.get("tools") or []:
+            counts[t.get("status") or "unknown"] = counts.get(t.get("status") or "unknown", 0) + 1
+        d["tools"] = counts
+        d["calls"] = [{**c, "tool_uses": None} for c in d.get("calls") or []]
+        print(json.dumps(d, indent=2) if args.json else manage.format_detail(d))
+    elif args.cmd == "export":
+        cols, rows = jsonl_store.export_rows(args.table, start, end, args.include_preview)
+        n = manage.write_export(cols, rows, args.format, args.output)
+        if args.output:
+            print(f"exported {n} rows to {args.output}", file=sys.stderr)
+    elif args.cmd == "prices":
+        from . import prices
+        rows = prices.file_rows()
+        if args.model:
+            r = prices.lookup(None, args.model, db.now_iso(), rows=rows)
+            print(f"{args.model}: " + ("no price" if r is None else f"row {r[1]}: in {r[4]}, out {r[5]}, "
+                                       f"cache write 5m {r[6]} / 1h {r[7]}, cache read {r[8]} USD per 1M tokens"))
+        else:
+            print(report._table(["prefix", "from", "min_prompt", "in", "out", "cw_5m", "cw_1h", "cache_rd"],
+                                [r[1:] for r in sorted(rows, key=lambda r: r[1:4])]))
+    else:
+        print(f"prompt_telemetry {args.cmd}: needs SQLite; "
+              + _NO_SQLITE.format(path=jsonl_store.records_path()), file=sys.stderr)
+        return 2
+    return 0
 
 
 if __name__ == "__main__":

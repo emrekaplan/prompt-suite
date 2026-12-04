@@ -136,6 +136,10 @@ def export_rows(conn, table="prompts", days=None, include_preview=False, since=N
 def export(conn, table="prompts", fmt="csv", days=None, include_preview=False, output=None,
            since=None, until=None) -> int:
     cols, rows = export_rows(conn, table, days, include_preview, since, until)
+    return write_export(cols, rows, fmt, output)
+
+
+def write_export(cols, rows, fmt="csv", output=None) -> int:
     buf = io.StringIO()
     if fmt == "csv":
         w = csv.writer(buf, lineterminator="\n")
@@ -144,6 +148,9 @@ def export(conn, table="prompts", fmt="csv", days=None, include_preview=False, o
     elif fmt == "json":
         json.dump([dict(zip(cols, r)) for r in rows], buf, indent=2)
         buf.write("\n")
+    elif fmt == "md":
+        from .summary import md_table
+        buf.write(md_table(cols, rows) + "\n")
     else:
         raise ValueError(f"unknown format {fmt!r}")
     if output:

@@ -16,7 +16,7 @@ Python 3.11+, stdlib only. Nothing listens on a port and nothing leaves the mach
 
 ## Install
 
-Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies.
+Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python; without it, see [No SQLite](#no-sqlite).
 
 1. Get the package, either:
    - **Release:** download `prompt_telemetry-<version>-py3-none-any.whl` from [Releases](https://github.com/emrekaplan/prompt_suite/releases), or
@@ -117,17 +117,20 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `prompt_telemetry init [--claude] [--copilot] [--apply]` | Create DB, load `prices.csv`, print config; `--apply` writes the hook config (see [Set up](#1-create-the-database-and-hooks)) |
 | `prompt_telemetry hook claude\|copilot [event]` | Hook entry points (stdin JSON; silent, always exit 0). The Copilot hooks pass the event name; without it, it is inferred from the payload. |
 | `prompt_telemetry import copilot [file]` | Import new OTel lines |
+| `prompt_telemetry import jsonl [file]` | Move prompts recorded without SQLite into the database (see [No SQLite](#no-sqlite)); safe to re-run |
+| `prompt_telemetry off` / `on` / `status` | Pause and resume recording, and show the state (see [Turning recording off](#turning-recording-off)) |
+| `prompt_telemetry summary [--days 7] [--since DATE] [--until DATE] [--format md\|json] [-o file] [--auto md,json\|off]` | Readable Markdown or JSON summary (see [Summaries](#summaries)) |
 | `prompt_telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|tier\|session]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first |
 | `prompt_telemetry tools [--days 7] [--since DATE] [--until DATE] [--limit 30] [--json]` | Tool calls per tool and client: calls, failures, failure rate, prompts. Names are recorded from 1.4.0 on |
 | `prompt_telemetry feedback <prompt_id\|last> <1-5> [--note TEXT] [--client C]` | Rate a prompt (`--clear` removes the rating). `last` is the latest prompt, of client `C` if given. Ratings show in `show`, `export` and the MCP tools |
 | `prompt_telemetry prices [model]` | The price table in use, or the row and rates one model gets (see [Custom prices](#custom-prices)) |
-| `prompt_telemetry tail [-n 20]` | Last prompts |
+| `prompt_telemetry tail [-n 20]` | Last prompts, with an id prefix to pass to `show` or `feedback` |
 | `prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with estimated cost |
 | `prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose cost or tool/model-call count is far above your own p95 |
 | `prompt_telemetry routing [--days 7] [--baseline claude-opus-5-5] [--json]` | Measured cost per Prompt Router strategy and tier, against the same tokens at the baseline model's prices |
 | `prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard |
 | `prompt_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
-| `prompt_telemetry export [--table prompts\|calls] [--format csv\|json] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV or JSON. Previews are left out unless asked for; `-o` files are created `0600` |
+| `prompt_telemetry export [--table prompts\|calls] [--format csv\|json\|md] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV, JSON or Markdown tables. Previews are left out unless asked for; `-o` files are created `0600` |
 | `prompt_telemetry prune --older-than DAYS [--yes] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes` |
 | `prompt_telemetry statusline` | One status-bar line: today's spend, this session's spend, last routed tier (see [Set up](#4-optional-status-line-claude-code)) |
 | `prompt_telemetry rescan --all` | Reset offsets, re-parse, reprice |
@@ -229,6 +232,40 @@ claude-sonnet-5-5,2026-01-01,0,1.80,9,2.25,3.60,0.09
 - The next command or hook notices the change and re-prices every stored call. Deleting the file restores the shipped prices.
 - A file that cannot be parsed is ignored (shipped prices stay in use) and the reason is written to `errors.log`.
 - Check the result with `prompt_telemetry prices <model>`. Prices are never downloaded: the tool makes no network requests.
+
+## Turning recording off
+
+```sh
+prompt_telemetry off      # pause: hooks do nothing
+prompt_telemetry status   # recording: off · storage: sqlite · summary: off
+prompt_telemetry on       # resume
+```
+
+- The off period is saved in `config.json` in the data directory. Claude transcript entries and Copilot OTel spans timestamped inside it are skipped when those files are read later, so turning back on does not import what happened while off.
+- Hooks stay installed; nothing else changes. The status line shows `PT off`.
+
+## No SQLite
+
+Some hand-built Pythons (for example pyenv without the SQLite headers) have no `sqlite3` module. The tool then records Claude Code prompts to `prompts.jsonl` in the data directory instead of failing. Nothing is downloaded or installed for you, because the tool makes no network requests.
+
+- Works: `stats`, `tail`, `show`, `export`, `summary`, `prices`, `statusline`, `doctor`, `on`/`off`/`status`.
+- Needs SQLite: Copilot telemetry (its OTel traces are joined in the database), `dashboard`, `waste`, `alerts`, `routing`, `tools`, `feedback`, `prune`, `rescan` and `mcp`. They exit with a message that says how to fix it.
+- Fix: install a Python built with SQLite (`brew install python`, the python.org installer, or for pyenv install `libsqlite3-dev` / `sqlite-devel` and reinstall the version), reinstall the tool with it, then run `prompt_telemetry import jsonl`. The file is renamed to `prompts.jsonl.imported` afterwards.
+- To use the JSONL store on purpose, set `PROMPT_TELEMETRY_STORE=jsonl` where hooks and commands run.
+
+## Summaries
+
+```sh
+prompt_telemetry summary                      # Markdown, last 7 days, to stdout
+prompt_telemetry summary --format json -o week.json
+prompt_telemetry summary --auto md,json       # keep summary.md / summary.json up to date
+prompt_telemetry summary --auto off
+prompt_telemetry export --format md > prompts.md
+```
+
+- A summary has totals, tables by day, model, client and repo, and the 10 most expensive prompts. It never includes prompt previews.
+- With `--auto`, the Stop hooks (Claude Code `Stop`, Copilot `agentStop`) rewrite the files at most every 10 minutes, covering the last 7 days. They are created `0600`.
+- Works with either storage, so it is the easiest way to read the numbers without SQLite tools.
 
 ## Retention
 

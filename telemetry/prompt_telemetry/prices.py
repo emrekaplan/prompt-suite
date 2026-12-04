@@ -90,15 +90,40 @@ def _rows(conn):
     return rows
 
 
-def lookup(conn, model: str | None, date: str | None, prompt_tokens: int = 0):
-    """Longest matching prefix, then latest effective_from <= date, then highest tier reached."""
+_COLS = ("model_prefix", "effective_from", "min_prompt_tokens", "in_per_m", "out_per_m",
+         "cache_write_5m_per_m", "cache_write_1h_per_m", "cache_read_per_m")
+
+
+def file_rows() -> list:
+    """Price rows straight from the CSV files (shipped, then overrides), shaped like the DB rows.
+    Used when there is no SQLite. Later rows with the same key win; a bad override is skipped."""
+    rows: dict = {}
+    for path in (csv_path(), override_path()):
+        if not os.path.exists(path):
+            continue
+        try:
+            with open(path, newline="", encoding="utf-8") as f:
+                parsed = [(r["model_prefix"].strip(), r["effective_from"].strip(), int(r["min_prompt_tokens"]),
+                           *(float(r[c]) for c in _COLS[3:])) for r in csv.DictReader(f)]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            if path == csv_path():
+                raise
+            continue
+        for r in parsed:
+            rows[r[:3]] = r
+    return [(i, *r) for i, r in enumerate(rows.values(), 1)]
+
+
+def lookup(conn, model: str | None, date: str | None, prompt_tokens: int = 0, rows=None):
+    """Longest matching prefix, then latest effective_from <= date, then highest tier reached.
+    `rows` (from file_rows) replaces the database table when given."""
     if not model:
         return None
     # Copilot reports ids like claude-sonnet-4.5; prices use dashes.
     m = model.lower().replace(".", "-")
     date = (date or "9999")[:10]
     best = None
-    for r in _rows(conn):
+    for r in (_rows(conn) if rows is None else rows):
         prefix = r[1]
         if not m.startswith(prefix) or m[len(prefix):len(prefix) + 1] not in _TERMINATORS:
             continue
@@ -110,9 +135,9 @@ def lookup(conn, model: str | None, date: str | None, prompt_tokens: int = 0):
     return best[1] if best else None
 
 
-def price_call(conn, model, ts, inp, out, cr, cw, cw1h=0):
+def price_call(conn, model, ts, inp, out, cr, cw, cw1h=0, rows=None):
     """Returns (cost_usd, price_id); (None, None) for unknown models."""
-    r = lookup(conn, model, ts, inp + cr + cw)
+    r = lookup(conn, model, ts, inp + cr + cw, rows)
     if r is None:
         return None, None
     _, _, _, _, p_in, p_out, p_cw5, p_cw1, p_cr = r

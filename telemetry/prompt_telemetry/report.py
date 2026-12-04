@@ -103,14 +103,26 @@ def prices(conn, model=None):
 def tail(conn, n=20):
     sync(conn)
     rows = conn.execute(
-        """SELECT substr(p.started_at,1,19), p.client, p.status, p.model, p.latency_ms/1000.0,
-                  p.llm_call_count, p.tool_call_count, p.cost_usd, p.ai_units, substr(p.prompt_preview,1,50)
+        """SELECT p.prompt_id, p.started_at, p.client, p.status, p.model, p.latency_ms,
+                  p.llm_call_count, p.tool_call_count, p.cost_usd, p.ai_units, p.prompt_preview
            FROM prompts p WHERE p.prompt_id NOT LIKE 'cph:%'
            ORDER BY p.started_at DESC LIMIT ?""", (n,)).fetchall()
-    rows = [[r[0], r[1], r[2], r[3], None if r[4] is None else f"{r[4]:.1f}", r[5], r[6],
-             None if r[7] is None else f"{r[7]:.4f}", None if r[8] is None else f"{r[8]:.2f}", r[9]]
-            for r in rows]
-    print(_table(["started_utc", "client", "status", "model", "secs", "llm", "tools", "usd_est", "aiu", "preview"], rows))
+    print_tail([dict(zip(TAIL_KEYS, r)) for r in rows])
+
+
+TAIL_KEYS = ("prompt_id", "started_at", "client", "status", "model", "latency_ms", "llm_call_count",
+             "tool_call_count", "cost_usd", "ai_units", "prompt_preview")
+
+
+def print_tail(prompts):
+    """Newest first. The id column is a prefix that `show` and `feedback` accept."""
+    rows = [[(p["prompt_id"] or "")[:20], (p["started_at"] or "")[:19], p["client"], p["status"], p["model"],
+             None if p["latency_ms"] is None else f"{p['latency_ms'] / 1000:.1f}", p["llm_call_count"],
+             p["tool_call_count"], None if p["cost_usd"] is None else f"{p['cost_usd']:.4f}",
+             None if p["ai_units"] is None else f"{p['ai_units']:.2f}", (p["prompt_preview"] or "")[:50] or None]
+            for p in prompts]
+    print(_table(["id", "started_utc", "client", "status", "model", "secs", "llm", "tools", "usd_est", "aiu",
+                  "preview"], rows))
     print(f"\n{NOTE}")
 
 
@@ -208,8 +220,22 @@ def rescan(conn):
 
 def doctor(conn_factory):
     ok = lambda b: "ok  " if b else "WARN"  # noqa: E731
+    from . import settings
     print(f"prompt_telemetry home: {db.home()}")
+    print(f"{ok(settings.enabled())} recording "
+          + ("on" if settings.enabled() else "off (turn on: prompt_telemetry on)"))
     path = db.db_path()
+    if settings.store() == "jsonl":
+        from .jsonl_store import records_path
+        hint = "" if settings.sqlite_available() else (
+            ": this Python has no sqlite3 module; install a Python built with SQLite, "
+            "then run `prompt_telemetry import jsonl`")
+        print(f"WARN storage: JSONL fallback {records_path()} (Claude Code only){hint}")
+        return
+    print("ok   storage: SQLite")
+    from .jsonl_store import records_path
+    if os.path.exists(records_path()):
+        print(f"WARN {records_path()} exists: move it into SQLite with `prompt_telemetry import jsonl`")
     if not os.path.exists(path):
         print("WARN db missing: run `prompt_telemetry init`")
         return
