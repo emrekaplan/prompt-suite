@@ -178,6 +178,16 @@ class CliReportTests(unittest.TestCase):
         _, out = run_cli(["doctor"])
         self.assertIn("WARN db missing", out)
 
+    def test_doctor_checks_the_sqlite_version(self):
+        import sqlite3
+        _, out = run_cli(["doctor"])
+        self.assertIn(f"ok   storage: SQLite {sqlite3.sqlite_version}", out)
+        with mock.patch.object(sqlite3, "sqlite_version_info", (3, 24, 0)), \
+                mock.patch.object(sqlite3, "sqlite_version", "3.24.0"):
+            _, out = run_cli(["doctor"])
+        self.assertIn("WARN storage: SQLite 3.24.0: needs 3.25+", out)
+        self.assertIn("uv python install", out)
+
     def test_doctor_reports_setup_state(self):
         run_cli(["init"])
         otel = db.otel_dir()

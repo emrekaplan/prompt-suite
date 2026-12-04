@@ -255,6 +255,9 @@ def _has_money(conn) -> bool:
     return any(set(cols) & _columns(conn, t) for t, cols in _MONEY_COLUMNS.items())
 
 
+# Oldest SQLite the queries run on: UPSERT needs 3.24, window functions 3.25. `doctor` checks it.
+MIN_SQLITE = (3, 25)
+
 # ALTER TABLE ... DROP COLUMN arrived in SQLite 3.35; older builds rebuild the table instead.
 _HAS_DROP_COLUMN = sqlite3 is not None and sqlite3.sqlite_version_info >= (3, 35)
 
