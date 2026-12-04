@@ -134,6 +134,62 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `prompt_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, permissions, unpriced models |
 | `prompt_telemetry mcp` | MCP server over stdio (see [MCP server](#mcp-server)) |
 
+## Usage examples
+
+Day to day, the hooks record everything; these commands read it back. Each one takes `--help`.
+
+**Spend and usage**
+
+```sh
+prompt_telemetry stats                          # last 7 local days, one row per day
+prompt_telemetry stats --days 1 --by model      # today, per model
+prompt_telemetry stats --by session --days 3    # one row per session (with its repo), newest first
+prompt_telemetry stats --since 2026-11-01 --until 2026-11-30 --by repo   # a calendar month, per repo
+prompt_telemetry tail -n 10                     # the last 10 prompts
+```
+
+`--since` and `--until` take local dates and include both days; they replace `--days`. They also work on `tools` and `export`.
+
+**One prompt in detail, and rating it**
+
+```sh
+prompt_telemetry tail -n 3                      # find the prompt id
+prompt_telemetry show cc:3f2a                   # totals, route, rating, preview and every model call
+prompt_telemetry feedback cc:3f2a 4 --note "good fix, one retry"
+prompt_telemetry feedback last 2                # rate the most recent prompt
+prompt_telemetry feedback last 5 --client copilot-cli
+prompt_telemetry feedback cc:3f2a --clear       # remove a rating
+```
+
+Any unique start of a prompt id works. Ratings are 1 (bad) to 5 (good) and appear in `show`, `export` and the MCP tools.
+
+**Tools**
+
+```sh
+prompt_telemetry tools                          # calls, failures, failure rate and prompts per tool
+prompt_telemetry tools --days 30 --limit 10 --json
+```
+
+`fail_pct` counts only calls whose outcome was recorded. Tool names are stored from 1.4.0 on; older calls show as `(unnamed)` until `rescan --all` re-reads transcripts that still exist.
+
+**Prices**
+
+```sh
+prompt_telemetry prices                         # the table in use and the override file path
+prompt_telemetry prices claude-sonnet-5-5       # the row and rates this model gets
+```
+
+To change or add rates, see [Custom prices](#custom-prices).
+
+**Export and clean-up**
+
+```sh
+prompt_telemetry export --since 2026-11-01 -o november.csv          # prompts as CSV (file mode 0600)
+prompt_telemetry export --table calls --format json --days 7         # model calls as JSON on stdout
+prompt_telemetry prune --older-than 90                               # shows what would be deleted
+prompt_telemetry prune --older-than 90 --yes --vacuum                # deletes it and compacts the file
+```
+
 ## Waste detector and anomaly alerts
 
 - `waste` looks for **cache rebuilds**: a main-thread call that is not the session's first, writes at least 20k tokens of cache and reads back under 20% of it. The estimate is the cache-write premium over a cache hit for those tokens (from `prices.csv`). Rebuilds after more than 5 minutes idle are usually unavoidable; the `while_live` column counts rebuilds inside the cache lifetime, which point at something invalidating the cache. `write_heavy` marks prompts with 3+ calls that wrote 50k+ cache tokens and wrote more than they read. Subagent calls are excluded from rebuild detection because they keep their own cache.

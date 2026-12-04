@@ -14,6 +14,6 @@ The `Release telemetry` workflow then:
 
 - fails if the tag differs from `__version__` or `CHANGELOG.md` has no section for it;
 - runs the tests with the coverage gate;
-- builds the sdist and wheel and publishes them on a GitHub Release, with the changelog section as notes.
+- builds the sdist and wheel and publishes them on a GitHub Release titled "Prompt Suite · Telemetry <version>", with the changelog section as notes.
 
 Nothing is published to PyPI.

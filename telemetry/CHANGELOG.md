@@ -14,6 +14,7 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ### Changed
 
+- GitHub Releases are titled under the suite: "Prompt Suite · Telemetry <version>" (tags stay `telemetry-v<version>`).
 - Schema version 6: tool calls store the tool name (Claude `tool_use.name`, Copilot `gen_ai.tool.name`). Older rows show as `(unnamed)` until `rescan --all`.
 
 ## [1.3.1] - 2026-12-04
