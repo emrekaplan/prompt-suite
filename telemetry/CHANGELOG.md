@@ -3,6 +3,12 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `telemetry-v<version>`.
 
+## [1.3.1] - 2026-12-04
+
+### Changed
+
+- `prices.csv` checked against Anthropic's official pricing page (2026-12-04): all existing rows were correct. Added Claude Fable 5.1 and 5, Claude Mythos 5.2, 5.1 and 5, Claude Opus 4.5 to 4.8, and Claude Opus 4 and 4.1, which were unpriced (`cost_incomplete`) before. Stored calls are re-priced automatically on upgrade.
+
 ## [1.3.0] - 2026-12-03
 
 ### Added

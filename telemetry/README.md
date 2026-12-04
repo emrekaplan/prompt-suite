@@ -181,7 +181,7 @@ If you use [Prompt Router](../router/), telemetry reads its routing line (`↳ <
 - Besides the five planned tables there are three helpers: `tool_calls` (dedupes tool uses for idempotent re-imports), `otel_roots` (root-span totals for the cross-check, logged to `errors.log` on mismatch) and `meta` (stores the `prices.csv` hash used to detect price updates).
 - `dashboard` writes a self-contained report under the local data directory by default. It has no external assets, listener, or network requests, and the file mode is `0600`.
 - Dashboard tool failure rates use recorded outcomes from Copilot OTel spans and Claude `tool_result` records; older or incomplete records can remain unknown.
-- The `claude-sonnet-4-x` seed row is stored as prefix `claude-sonnet-4`. Verify seed prices before relying on them.
+- `prices.csv` holds Anthropic's first-party list prices, checked against the [official pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on 2026-12-04. The longest matching prefix wins (`claude-opus-4` covers Opus 4 and 4.1; Opus 4.5 to 4.8 have their own rows; `claude-sonnet-4` covers every Sonnet 4.x). Not modelled: Batch API discounts, fast mode, US-only inference (1.1x), and partner prices on Bedrock and Vertex AI, so those calls show list price. `effective_from` dates are placeholders, not launch dates.
 
 ## Development
 

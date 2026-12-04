@@ -19,7 +19,7 @@ python -m unittest discover -s tests
 ## To Do
 
 - [ ] Verify on a real Copilot export fixture that `gen_ai.usage.input_tokens` includes cached tokens before relying on the current normalization.
-- [ ] Verify the shipped model price rows and effective dates before relying on cost estimates.
+- [x] Verify the shipped model price rows against the official pricing page (checked 2026-12-04: all rows correct; missing Fable 5.1/5, Mythos 5.x and Opus 4.x rows added in 1.3.1). `effective_from` dates are still placeholders; batch, fast mode, US-only inference and partner-cloud prices are not modelled.
 - [ ] Tune the waste/anomaly thresholds (`insights.py` constants) on a real multi-week database. Sessions with 1-hour cache writes now use a 1-hour lifetime (1.1.0).
 - [ ] Push a release tag (`telemetry-v1.1.0` on 507e187 and/or `telemetry-v1.2.0` on the 1.2.0 merge commit) and check the first `Release telemetry` run and its assets.
 - [ ] Check `ROUTE_RE` against real Prompt Router replies in a live Claude Code transcript (tests use hand-written lines that follow `router/agents/router.md`).
@@ -79,6 +79,7 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 1.3.1 (2026-12-04): price table verified against the official pricing page; 10 missing models added. Tests: `tests/test_prices.py`.
 - 1.3.0 (2026-12-03): `show`, `export`, `prune` (`prompt_telemetry/manage.py`) and `statusline` (`prompt_telemetry/statusline.py`, read-only, ~30 ms, never fails). Tests: `tests/test_manage.py`.
 - 1.2.0 (2026-12-03): `init --apply` (`prompt_telemetry/install.py`: safe merge with backup, atomic write, `CLAUDE_CONFIG_DIR` / `COPILOT_HOME`); JSON-validating `doctor`; Prompt Router tier tracking (`claude.ROUTE_RE`, schema v5 route columns, `insights.routing_savings`, `routing` CLI, `stats --by tier`, MCP `routing_savings`); unique fallback Claude prompt ids (fixes a flaky test). Tests: `tests/test_features.py`.
 - 1.1.0 release prep (2026-12-03): `telemetry-release.yml` (tag `telemetry-v*`: version and changelog check, tests, build, GitHub Release); `CHANGELOG.md`; `docs/RELEASE.md`; CI pins ruff 0.16.9 and mypy 2.3.1; calendar-day windows for `stats`, `dashboard` and MCP `daily_spend` (`db.local_day_start`); MCP protocol version negotiation; 1-hour cache lifetime in `waste`. Tests: `tests/test_improvements.py`. Local wheel build and install checked.
