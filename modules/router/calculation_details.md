@@ -9,7 +9,7 @@ Every routed reply can end with an estimated savings segment:
 The numbers are **estimates of token counts, not measurements and not cost**.
 The plugin is markdown-only and cannot read real token counts (see
 `docs/PLAN.md` §1, non-goals). The router computes the figures from the
-formulas below. For measured tokens per tier, use [Prompt Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/modules/telemetry):
+formulas below. For measured tokens per tier, use [Prompt Telemetry](https://github.com/emrekaplan/prompt-suite/tree/main/modules/telemetry):
 `prompt_telemetry routing` compares each tier's measured tokens per prompt with unrouted prompts.
 
 Read it as: "compared with sending this prompt straight to a model, routing
