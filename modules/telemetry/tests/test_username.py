@@ -94,6 +94,7 @@ class MigrationTests(DataCase):
                           "ALTER TABLE sessions DROP COLUMN username; PRAGMA user_version=10;")
         raw.close()
         self.conn = db.connect()
+        self.addCleanup(self.conn.close)  # setUp's cleanup only closes the first connection
         self.assertEqual(self.conn.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
         self.assertIsNone(self.conn.execute("SELECT username FROM v_prompts WHERE prompt_id='po'").fetchone()[0])
         db.init_db(self.conn)  # idempotent
