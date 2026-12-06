@@ -4,7 +4,7 @@ Local-first usage telemetry for Claude Code and GitHub Copilot. Python 3.11+, st
 
 ## About
 
-`prompt_telemetry` records prompts, model calls, tool calls, tokens, Copilot AI units, latency and repository context in a local SQLite database. Prompt previews are redacted and optional. Reports include daily statistics, per-session timelines, tool outcomes, cache-waste insights, alerts and a self-contained dashboard. MCP clients can query the same local data over stdio.
+`prompt-telemetry` records prompts, model calls, tool calls, tokens, Copilot AI units, latency and repository context in a local SQLite database. Prompt previews are redacted and optional. Reports include daily statistics, per-session timelines, tool outcomes, cache-waste insights, alerts and a self-contained dashboard. MCP clients can query the same local data over stdio.
 
 Supported platforms: Linux, macOS and Windows. See [installation and setup](docs/setup.md) for platform paths, Python/SQLite requirements and client configuration.
 
@@ -18,16 +18,16 @@ uv tool install ./prompt-suite/modules/telemetry    # from source
 # or: pip install ./prompt-suite/modules/telemetry
 ```
 
-Confirm the command is available with `prompt_telemetry --help`. Hooks and the status line must be able to find it on `PATH`.
+Confirm the command is available with `prompt-telemetry --help`. Hooks and the status line must be able to find it on `PATH`.
 
 ## Quick start
 
 ```sh
-prompt_telemetry init --apply
-prompt_telemetry on
-prompt_telemetry doctor
-prompt_telemetry tail
-prompt_telemetry timeline <session_id>
+prompt-telemetry init --apply
+prompt-telemetry on
+prompt-telemetry doctor
+prompt-telemetry tail
+prompt-telemetry timeline <session_id>
 ```
 
 `init --apply` safely merges the Claude Code and Copilot CLI hooks with backups. Copilot OTel file export still needs the platform-specific shell or VS Code setting shown in [setup](docs/setup.md#2-copilot-cli-turn-on-the-otel-file-export).
@@ -45,7 +45,7 @@ prompt_telemetry timeline <session_id>
 | Export or manage data | `export`, `prune`, `rescan --all` |
 | Inspect with SQL | `sql "SELECT ..." [--format table\|csv\|json\|md]` |
 
-Run `prompt_telemetry <command> --help`. The complete [command and report reference](docs/commands.md) covers windows, output formats, summaries, budgets, insights, ratings and examples.
+Run `prompt-telemetry <command> --help`. The complete [command and report reference](docs/commands.md) covers windows, output formats, summaries, budgets, insights, ratings and examples.
 
 ## Documentation
 

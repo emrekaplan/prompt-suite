@@ -89,7 +89,7 @@ class PermissionTests(HomeTestCase):
             os.umask(old)
         home = Path(db.home())
         found = [p for p in home.iterdir() if p.is_file()]
-        self.assertTrue({"errors.log", "hash_salt", "prompt_telemetry.db"} <= {p.name for p in found})
+        self.assertTrue({"errors.log", "hash_salt", "prompt-telemetry.db"} <= {p.name for p in found})
         for p in found:
             if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
                 self.assertEqual(p.stat().st_mode & 0o077, 0, p.name)

@@ -73,7 +73,7 @@ class McpServerTests(unittest.TestCase):
         finally:
             db.connect = old_connect
         messages = [json.loads(line) for line in output.getvalue().splitlines()]
-        self.assertEqual(messages[0]["result"]["serverInfo"]["name"], "prompt_telemetry")
+        self.assertEqual(messages[0]["result"]["serverInfo"]["name"], "prompt-telemetry")
         self.assertTrue(any(t["name"] == "record_feedback" for t in messages[1]["result"]["tools"]))
 
     def _run(self, *messages):

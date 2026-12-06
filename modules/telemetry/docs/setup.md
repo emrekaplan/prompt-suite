@@ -2,20 +2,20 @@
 
 ## Install
 
-Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt_telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
+Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt-telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
 
 Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 
 | | Linux / macOS | Windows |
 |---|---|---|
-| Data folder | `~/.local/share/prompt_telemetry` | `%LOCALAPPDATA%\prompt_telemetry` |
+| Data folder | `~/.local/share/prompt-telemetry` | `%LOCALAPPDATA%\prompt-telemetry` |
 | Privacy of the files | Owner-only modes (`0600` files, `0700` folders) | Your user profile's ACLs (other users can't read it) |
-| `prompt_telemetry` on `PATH` (uv) | `~/.local/bin` (run `uv tool update-shell` once if the command is not found) | `%USERPROFILE%\.local\bin` (run `uv tool update-shell` once) |
-| Find the full path | `which prompt_telemetry` | `where.exe prompt_telemetry` |
+| `prompt-telemetry` on `PATH` (uv) | `~/.local/bin` (run `uv tool update-shell` once if the command is not found) | `%USERPROFILE%\.local\bin` (run `uv tool update-shell` once) |
+| Find the full path | `which prompt-telemetry` | `where.exe prompt-telemetry` |
 
-`PROMPT_TELEMETRY_HOME` overrides the data folder on every platform. The database file is `prompt_telemetry.db` inside it; `prompt_telemetry doctor` prints the folder. The command name uses an underscore.
+`PROMPT_TELEMETRY_HOME` overrides the data folder on every platform. The database file is `prompt-telemetry.db` inside it; `prompt_telemetry doctor` prints the folder. The command name uses an underscore.
 
-SQLite version by Python source (typical versions; `prompt_telemetry doctor` prints yours):
+SQLite version by Python source (typical versions; `prompt-telemetry doctor` prints yours):
 
 | Python 3.11+ from | Python | SQLite linked | Works | Database upgrade |
 |---|---|---|---|---|
@@ -46,18 +46,18 @@ SQLite version by Python source (typical versions; `prompt_telemetry doctor` pri
    pip install ./prompt-suite/modules/telemetry                            # or with pip
    ```
 
-3. Check that it is on your `PATH`: `prompt_telemetry --help`. Hooks and the status line call it by name, so it must resolve in the environment your editor or terminal starts.
+3. Check that it is on your `PATH`: `prompt-telemetry --help`. Hooks and the status line call it by name, so it must resolve in the environment your editor or terminal starts.
 
 ## Set up
 
 ### 1. Create the database and hooks
 
 ```sh
-prompt_telemetry init --apply     # creates the DB and writes the Claude Code and Copilot CLI hook config
-prompt_telemetry on               # start recording (off by default)
+prompt-telemetry init --apply     # creates the DB and writes the Claude Code and Copilot CLI hook config
+prompt-telemetry on               # start recording (off by default)
 ```
 
-- **Recording is off by default.** A new install records nothing until `prompt_telemetry on`; anything written before that (for example earlier turns of the current session) is skipped. An existing installation with recorded data keeps recording.
+- **Recording is off by default.** A new install records nothing until `prompt-telemetry on`; anything written before that (for example earlier turns of the current session) is skipped. An existing installation with recorded data keeps recording.
 
 - Use `init --claude --apply` or `init --copilot --apply` to set up one client only.
 - Plain `init` (no `--apply`) changes nothing: it creates the database and prints the snippets to paste yourself.
@@ -74,13 +74,13 @@ What `--apply` writes:
 Add to your shell profile (`~/.bashrc`, `~/.zshrc`, ...), then open a new terminal:
 
 ```sh
-export COPILOT_OTEL_FILE_EXPORTER_PATH="$HOME/.local/share/prompt_telemetry/otel/copilot-cli.jsonl"
+export COPILOT_OTEL_FILE_EXPORTER_PATH="$HOME/.local/share/prompt-telemetry/otel/copilot-cli.jsonl"
 ```
 
 On Windows (PowerShell; it persists for new terminals):
 
 ```powershell
-[Environment]::SetEnvironmentVariable("COPILOT_OTEL_FILE_EXPORTER_PATH", "$env:LOCALAPPDATA\prompt_telemetry\otel\copilot-cli.jsonl", "User")
+[Environment]::SetEnvironmentVariable("COPILOT_OTEL_FILE_EXPORTER_PATH", "$env:LOCALAPPDATA\prompt-telemetry\otel\copilot-cli.jsonl", "User")
 ```
 
 Leave `COPILOT_OTEL_CAPTURE_CONTENT` unset or off. If you set `PROMPT_TELEMETRY_HOME`, use its `otel/` folder instead (`init --copilot` prints the exact path).
@@ -93,18 +93,18 @@ Add to your VS Code user `settings.json`, with the path `init --copilot` prints:
 {
   "github.copilot.chat.otel.enabled": true,
   "github.copilot.chat.otel.exporterType": "file",
-  "github.copilot.chat.otel.outfile": "/home/<you>/.local/share/prompt_telemetry/otel/vscode.jsonl"
+  "github.copilot.chat.otel.outfile": "/home/<you>/.local/share/prompt-telemetry/otel/vscode.jsonl"
 }
 ```
 
-On macOS the path starts with `/Users/<you>/`; on Windows use `C:\\Users\\<you>\\AppData\\Local\\prompt_telemetry\\otel\\vscode.jsonl` (JSON needs doubled backslashes).
+On macOS the path starts with `/Users/<you>/`; on Windows use `C:\\Users\\<you>\\AppData\\Local\\prompt-telemetry\\otel\\vscode.jsonl` (JSON needs doubled backslashes).
 
 ### 4. Optional: status line (Claude Code)
 
 Add to `~/.claude/settings.json`:
 
 ```json
-{ "statusLine": { "type": "command", "command": "prompt_telemetry statusline" } }
+{ "statusLine": { "type": "command", "command": "prompt-telemetry statusline" } }
 ```
 
 It prints, for example, `PT today 4.2M tok + 2.5 AIU · session 1.1M tok · last tier eco`. Extra parts appear when they apply:
@@ -115,29 +115,29 @@ It prints, for example, `PT today 4.2M tok + 2.5 AIU · session 1.1M tok · last
 
 - Today's tokens cover every recorded session and client (Copilot also adds its AI units), unlike Claude Code's own per-session readout.
 - Figures update when a turn's `Stop` hook has imported it, so the running turn is not counted yet.
-- It opens the database read-only, takes about 30 ms, and prints an empty line instead of an error. A blank line usually means `prompt_telemetry` is not on the `PATH` Claude Code sees: use the full path from `which prompt_telemetry` (`where.exe prompt_telemetry` on Windows).
+- It opens the database read-only, takes about 30 ms, and prints an empty line instead of an error. A blank line usually means `prompt-telemetry` is not on the `PATH` Claude Code sees: use the full path from `which prompt-telemetry` (`where.exe prompt-telemetry` on Windows).
 - A settings file holds one `statusLine`. To keep an existing one, call both from a small script and point `command` at it; each command's output becomes its own line:
 
   ```sh
   #!/bin/sh
   input=$(cat)
   printf '%s' "$input" | your-existing-statusline
-  printf '%s' "$input" | prompt_telemetry statusline
+  printf '%s' "$input" | prompt-telemetry statusline
   ```
 
 ### 5. Optional: MCP server
 
-Register `prompt_telemetry mcp` in your MCP client to query the data from a chat (see [MCP server](mcp.md#mcp-server)).
+Register `prompt-telemetry mcp` in your MCP client to query the data from a chat (see [MCP server](mcp.md#mcp-server)).
 
 ### 6. Check the setup
 
 ```sh
-prompt_telemetry doctor     # hooks, OTel files, recent errors, file permissions, budgets
+prompt-telemetry doctor     # hooks, OTel files, recent errors, file permissions, budgets
 ```
 
-Send one prompt in each client, then run `prompt_telemetry tail` to see it recorded.
+Send one prompt in each client, then run `prompt-telemetry tail` to see it recorded.
 
 ## Upgrade and uninstall
 
 - **Upgrade:** install the current Prompt Suite release over the existing installation (`uv tool install --force <wheel or folder>`, or `pip install --force-reinstall <wheel>`). Use the forced form when coming from telemetry 1.x/2.x: the suite numbering restarted at 1.0.0, so a plain upgrade sees the suite release as older and skips it. The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`). The upgrade removes the price table and legacy money columns (`cost_usd` and related); token counts are kept. SQLite 3.35+ drops the columns in place; older SQLite rebuilds those tables instead.
-- **Uninstall:** remove the prompt_telemetry hook entries from `~/.claude/settings.json`, delete `~/.copilot/hooks/prompt_telemetry.json`, the `statusLine` entry and the OTel settings, then run `uv tool uninstall prompt_telemetry` (or `pip uninstall prompt_telemetry`). Your data stays in the data folder (`~/.local/share/prompt_telemetry`, `%LOCALAPPDATA%\prompt_telemetry` on Windows, or `$PROMPT_TELEMETRY_HOME`) until you delete that folder.
+- **Uninstall:** remove the prompt_telemetry hook entries from `~/.claude/settings.json`, delete `~/.copilot/hooks/prompt_telemetry.json`, the `statusLine` entry and the OTel settings, then run `uv tool uninstall prompt_telemetry` (or `pip uninstall prompt_telemetry`). Your data stays in the data folder (`~/.local/share/prompt-telemetry`, `%LOCALAPPDATA%\prompt-telemetry` on Windows, or `$PROMPT_TELEMETRY_HOME`) until you delete that folder.

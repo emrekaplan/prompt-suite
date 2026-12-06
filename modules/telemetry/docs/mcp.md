@@ -2,10 +2,10 @@
 
 ## MCP server
 
-`prompt_telemetry mcp` speaks MCP over stdio and reads the same local database. Register it in your MCP client as a command server, for example:
+`prompt-telemetry mcp` speaks MCP over stdio and reads the same local database. Register it in your MCP client as a command server, for example:
 
 ```json
-{ "mcpServers": { "prompt_telemetry": { "command": "prompt_telemetry", "args": ["mcp"] } } }
+{ "mcpServers": { "prompt-telemetry": { "command": "prompt-telemetry", "args": ["mcp"] } } }
 ```
 
 | Tool | Returns |
@@ -13,9 +13,9 @@
 | `daily_usage` (`days`) | Prompts, total, input and output tokens and Copilot AI units per local-time day |
 | `turn_summary` (`limit`, `include_preview`) | Recent prompts with tokens, AI units, latency and call counts; previews are opt-in |
 | `tool_stats` | Recorded tool calls and prompts per client |
-| `waste_report` (`days`, `limit`) | Same data as `prompt_telemetry waste` |
-| `anomaly_alerts` (`days`, `baseline_days`, `factor`) | Same data as `prompt_telemetry alerts` |
-| `routing_savings` (`days`) | Same data as `prompt_telemetry routing` |
+| `waste_report` (`days`, `limit`) | Same data as `prompt-telemetry waste` |
+| `anomaly_alerts` (`days`, `baseline_days`, `factor`) | Same data as `prompt-telemetry alerts` |
+| `routing_savings` (`days`) | Same data as `prompt-telemetry routing` |
 | `pr_summary` (`repo`, `branch`, `days`) | Same data as `pr-summary`, plus its Markdown and trailer text |
 | `record_feedback` (`prompt_id`, `score` 1-5, `note`) | The only write: stores a rating on a prompt |
 

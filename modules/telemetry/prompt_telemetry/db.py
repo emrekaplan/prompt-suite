@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS otel_roots (
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
-# Stable, versioned views for external tools (sqlite3 CLI, notebooks, BI tools) and `prompt_telemetry sql`.
+# Stable, versioned views for external tools (sqlite3 CLI, notebooks, BI tools) and `prompt-telemetry sql`.
 # Contract: within a views_version, columns are only ever added, never renamed or removed. A removal
 # happens only in a major release and bumps VIEWS_VERSION (2.0.0 removed every money column). Prompt previews are left out; `day` is the local calendar date.
 VIEWS_VERSION = 2
@@ -130,20 +130,39 @@ MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
 WINDOWS = os.name == "nt"
 
 
+def _default_home(name: str) -> str:
+    if WINDOWS:
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
+        return os.path.join(base, name)
+    return os.path.expanduser("~/.local/share/" + name)
+
+
 def home() -> str:
-    """Data directory: $PROMPT_TELEMETRY_HOME, else %LOCALAPPDATA%\\prompt_telemetry on Windows,
-    else ~/.local/share/prompt_telemetry (Linux and macOS)."""
+    """Data directory: $PROMPT_TELEMETRY_HOME, else %LOCALAPPDATA%\\prompt-telemetry on Windows,
+    else ~/.local/share/prompt-telemetry (Linux and macOS).
+
+    One-time migration: if only the legacy `prompt_telemetry` folder exists it is renamed
+    (atomic, nothing is copied). If the rename fails (for example a file is locked on Windows)
+    the legacy folder keeps being used, so data is never lost or duplicated."""
     env = os.environ.get("PROMPT_TELEMETRY_HOME")
     if env:
         return env
-    if WINDOWS:
-        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
-        return os.path.join(base, "prompt_telemetry")
-    return os.path.expanduser("~/.local/share/prompt_telemetry")
+    new, old = _default_home("prompt-telemetry"), _default_home("prompt_telemetry")
+    if not os.path.exists(new) and os.path.isdir(old):
+        try:
+            os.rename(old, new)
+        except OSError:
+            return old
+    return new
 
 
 def db_path() -> str:
-    return os.path.join(home(), "prompt_telemetry.db")
+    """`prompt-telemetry.db`; an existing legacy `prompt_telemetry.db` is kept as is."""
+    d = home()
+    new, old = os.path.join(d, "prompt-telemetry.db"), os.path.join(d, "prompt_telemetry.db")
+    if not os.path.exists(new) and os.path.exists(old):
+        return old
+    return new
 
 
 def otel_dir() -> str:

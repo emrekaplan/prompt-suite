@@ -6,7 +6,7 @@ Last updated: 2026-12-06
 
 Prompt Telemetry is a local-first Python 3.11+ tool for measuring per-prompt usage from Claude Code and GitHub Copilot. It records token usage (and Copilot AI units), latency, model, and tool-call counts in SQLite so users can inspect their AI coding-assistant usage without sending telemetry to a hosted service.
 
-The CLI is the main entry point (`prompt_telemetry`). Claude Code hooks create prompt/session records and parse the local transcript JSONL files for model-call details. Copilot CLI and VS Code Chat export OpenTelemetry JSONL files, which the importer reads incrementally; optional Copilot CLI hooks add redacted prompt previews. Both sources feed a shared SQLite model. Stable call keys and persisted file offsets make re-imports incremental and idempotent.
+The CLI is the main entry point (`prompt-telemetry`). Claude Code hooks create prompt/session records and parse the local transcript JSONL files for model-call details. Copilot CLI and VS Code Chat export OpenTelemetry JSONL files, which the importer reads incrementally; optional Copilot CLI hooks add redacted prompt previews. Both sources feed a shared SQLite model. Stable call keys and persisted file offsets make re-imports incremental and idempotent.
 
 The database lives under `$PROMPT_TELEMETRY_HOME`, or by default at `~/.local/share/prompt_telemetry`. Prompt previews are redacted and limited to 200 characters; capture can be disabled. Database directories and files use restrictive permissions. The CLI provides setup, hooks, import, reports, rescanning, and diagnostics. `prompt_telemetry mcp` exposes local telemetry over stdio; its query tools cap results at 200 rows, previews are opt-in, and feedback can be recorded.
 
