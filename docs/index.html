@@ -18,14 +18,14 @@ h1{font-size:2.2rem;margin:0 0 .25rem}h2{margin-top:2.5rem}
 a{color:var(--ac)}code,pre{background:var(--card);border:1px solid var(--bd);border-radius:4px;font-size:.9em}
 code{padding:.1em .35em}pre{padding:.75rem 1rem;overflow:auto}
 ul.dl{list-style:none;padding:0}ul.dl li{margin:.4rem 0}
-.note{color:var(--mut);font-size:.9rem}
+h3{margin-top:1.75rem}ol{padding-left:1.25rem}.note{color:var(--mut);font-size:.9rem}
 footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 </style>
 </head>
 <body>
 <main>
 <h1>Prompt Suite</h1>
-<p class="lead">Cut and measure the token usage of your AI coding assistant. Works with Claude Code and GitHub Copilot.</p>
+<p class="lead">Prompt Suite routes each prompt to the cheapest model tier that can do the job, and writes requests in short, plain Simplified Technical English (STE) to save tokens. It also records every prompt locally with its model, tokens and latency, so you can monitor usage and keep evidence of which prompt was run by whom, and when. It works with Claude Code and GitHub Copilot.</p>
 
 <div class="grid">
 <div class="card"><h3>Prompt Router</h3>
@@ -44,15 +44,51 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 </ul>
 <p class="note"><span id="ver"></span>These files are always the latest release; the site is rebuilt on every release.</p>
 
-<h2>Quick start</h2>
-<p><strong>Router, Claude Code</strong></p>
-<pre>/plugin marketplace add emrekaplan/prompt-suite
-/plugin install prompt-router@prompt-suite</pre>
-<p><strong>Telemetry</strong></p>
-<pre>uv tool install ./prompt_telemetry-&lt;version&gt;-py3-none-any.whl
-prompt_telemetry init --apply
-prompt_telemetry on</pre>
-<p>Verify a download with <code>sha256sum -c SHA256SUMS</code>.</p>
+<h2>Install from the release</h2>
+<ol>
+<li>Download <code>prompt-suite-&lt;version&gt;.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
+<li>Verify the download: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
+<li>Unpack it: <code>unzip prompt-suite-&lt;version&gt;.zip</code> or <code>tar -xzf prompt-suite-&lt;version&gt;.tar.gz</code></li>
+<li>Install the module you need from the unpacked folder:</li>
+</ol>
+<p><strong>Prompt Router, Claude Code</strong> (version 2.1.275 or later)</p>
+<pre>claude --plugin-dir ./prompt-suite-&lt;version&gt;/prompt-router-claude-&lt;version&gt;</pre>
+<p><strong>Prompt Router, GitHub Copilot CLI</strong></p>
+<pre>copilot --plugin-dir ./prompt-suite-&lt;version&gt;/prompt-router-copilot-&lt;version&gt;</pre>
+<p><strong>Prompt Telemetry</strong> (Python 3.11 or later; Linux, macOS, Windows)</p>
+<pre>uv tool install ./prompt-suite-&lt;version&gt;/prompt_telemetry-&lt;version&gt;-py3-none-any.whl
+# or: pip install ./prompt-suite-&lt;version&gt;/prompt_telemetry-&lt;version&gt;-py3-none-any.whl
+prompt_telemetry --help</pre>
+<p class="note">Folder names inside the archive can differ slightly; use the names you see after unpacking. With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
+
+<h2>How to use</h2>
+<h3>Prompt Router</h3>
+<ul>
+<li><strong>Routing:</strong> with the plugin on, a small router agent reads each prompt and sends it to an <em>eco</em> (Haiku), <em>balanced</em> (Sonnet) or <em>smart</em> (Opus) tier on Claude Code. Copilot uses its own model per tier.</li>
+<li><strong>Routing line:</strong> every reply ends with <code>↳ strategy → tier · model · effort · reason</code> and an estimate of tokens saved.</li>
+<li><strong>Copilot:</strong> start with <code>copilot --agent prompt-router</code>, or choose <code>/agent</code>. In VS Code pick <strong>prompt-router</strong> in the agents dropdown.</li>
+<li><strong>Strategy:</strong> <code>/prompt-router:strategy</code> lists them; <code>/prompt-router:strategy eco</code> switches for the session. Options: <code>balanced</code> (default), <code>eco</code>, <code>smart</code>. On Copilot the commands have no prefix, e.g. <code>/strategy eco</code>.</li>
+<li><strong>One tier only:</strong> <code>/prompt-router:eco &lt;task&gt;</code>, <code>:balanced</code> or <code>:smart</code>.</li>
+<li><strong>STE writing:</strong> on by default; <code>/prompt-router:ste off</code> turns it off.</li>
+<li><strong>Off:</strong> <code>/prompt-router:off</code> sends everything to the balanced tier for the session.</li>
+</ul>
+<p class="note">Claude Code is tested end to end. Copilot routing loads in Copilot CLI but has not been run live yet.</p>
+
+<h3>Prompt Telemetry</h3>
+<pre>prompt_telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
+prompt_telemetry on             # start recording (off by default)
+prompt_telemetry doctor         # check the setup
+prompt_telemetry tail           # recent prompts</pre>
+<ul>
+<li><code>prompt_telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client, tier or session.</li>
+<li><code>prompt_telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
+<li><code>prompt_telemetry tools</code>: tool-call outcomes.</li>
+<li><code>prompt_telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
+<li><code>prompt_telemetry routing</code>: real tokens per router tier.</li>
+<li><code>prompt_telemetry dashboard -o report.html</code>: a local HTML report.</li>
+<li><code>prompt_telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
+</ul>
+<p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
 
 <footer>MIT licensed</footer>
 </main>
