@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest import mock
 
 import recording_on  # noqa: F401
-
 from prompt_telemetry import copilot, db, report
 
 
@@ -24,7 +23,12 @@ class CopilotCompatibilityTests(unittest.TestCase):
         self.mp.start()
         self.addCleanup(self.mp.stop)
         self.conn = db.connect()
-        self.addCleanup(self.conn.close)
+        self.addCleanup(self._close_connection)
+
+    def _close_connection(self):
+        if self.conn is not None:
+            self.conn.close()
+            self.conn = None
 
     def test_otlp_json_fixture_preserves_supported_aliases(self):
         path = FIXTURES / "otlp-json.jsonl"
@@ -133,7 +137,8 @@ class CopilotCompatibilityTests(unittest.TestCase):
 
     def test_doctor_shows_errors_even_when_the_database_is_missing(self):
         db.log_error("import failed before database initialization")
-        os.remove(db.db_path())
+        self._close_connection()
+        Path(db.db_path()).unlink()
         import io
         from contextlib import redirect_stdout
 
