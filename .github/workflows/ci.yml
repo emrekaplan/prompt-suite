@@ -1,7 +1,7 @@
 name: CI
 
 # One pipeline for pull requests and main:
-#   changes -> router / telemetry / release-dry-run -> validate -> release
+#   changes -> router / telemetry / release-dry-run -> validate -> release -> pages
 # `validate` is the single required status check for main (see .github/rulesets/main.json).
 # On pull requests, module jobs run only when their paths change (skipped counts as passed).
 # On push to main, every job must run and pass; only then does `release` publish.
@@ -113,3 +113,15 @@ jobs:
     with:
       publish: true
       fallback-bump: patch # no Conventional Commits: +1 on the last digit of X.Y.Z
+
+  # Mirrors the new release's assets onto the public GitHub Pages site.
+  pages:
+    needs: release
+    if: needs.release.result == 'success' && needs.release.outputs.version != ''
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      version: ${{ needs.release.outputs.version }}

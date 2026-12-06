@@ -1,0 +1,50 @@
+name: Publish site
+
+# Reusable: called by ci.yml after `release` published a version.
+# Builds the one-page site from docs/ and mirrors that release's assets
+# (zip, tar.gz, SHA256SUMS) under downloads/, then deploys to GitHub Pages.
+# Needs Settings > Pages > Source = "GitHub Actions".
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Released version X.Y.Z (tag vX.Y.Z)
+        type: string
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout@v4
+      - name: Build site with the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p _site/downloads
+          cp -r docs/. _site/
+          rm -f _site/.gitkeep
+          gh release download "v${VERSION}" --dir _site/downloads \
+            --pattern "prompt-suite-${VERSION}.zip" \
+            --pattern "prompt-suite-${VERSION}.tar.gz" \
+            --pattern SHA256SUMS
+          (cd _site/downloads && sha256sum --strict --check SHA256SUMS)
+          printf '{"version":"%s","files":["prompt-suite-%s.zip","prompt-suite-%s.tar.gz","SHA256SUMS"]}\n' \
+            "$VERSION" "$VERSION" "$VERSION" > _site/downloads/latest.json
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # actions/deploy-pages@v4
