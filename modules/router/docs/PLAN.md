@@ -178,8 +178,10 @@ most one escalation per prompt. `smart` at `high` is the ceiling.
 
 ## 5. Repository layout (one directory serves both hosts)
 
+> Since the merge into `emrekaplan/prompt-suite`, the plugin root below is `modules/router/` (not a separate `prompt_router` repo). Releases are automatic on merge to `main`; see the root `README.md`.
+
 ```
-prompt_router/                         # plugin root for both hosts
+modules/router/                       # plugin root for both hosts (was the prompt_router repo root)
 ├── .claude-plugin/
 │   └── plugin.json                    # Claude manifest
 ├── plugin.json                        # Copilot Agent Plugins manifest (VERIFY location, M3)
@@ -234,7 +236,7 @@ prompt_router/                         # plugin root for both hosts
   "version": "0.1.0",
   "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy.",
   "author": { "name": "Emre Kaplan" },
-  "repository": "https://github.com/emrekaplan/prompt_router",
+  "repository": "https://github.com/emrekaplan/prompt-suite",
   "license": "MIT",
   "keywords": ["routing", "cost", "model-selection", "eco"],
   "userConfig": {

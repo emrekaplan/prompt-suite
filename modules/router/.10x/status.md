@@ -9,7 +9,7 @@
 | `m4-evals-release` | Phase 6 Delivery complete | Released before the monorepo move (old tag scheme `v1.0.0`) |
 | `ste-style` | Phase 6 Delivery complete | Released before the monorepo move (old tag scheme `v1.1.0`) |
 | `token-savings` | Built (v1.2.0), draft PR open | Owner reviews; run smoke evals and compare with `/cost` |
-| `ste-default` | Merged (PR #18); v1.4.0 prepared | Review host-specific archives, merge release prep, then tag `router-v1.4.0` |
+| `ste-default` | Merged (PR #18); v1.4.0 prepared | Review host-specific archives, merge release prep; the release then runs automatically on merge to `main` |
 | `router-design-review` | Decided (ADR-005) | None: pinned model IDs, savings estimate kept, layout unchanged |
 
 ## Milestones (docs/PLAN.md §9)
@@ -42,7 +42,7 @@
 - [x] D5 STE on by default; docs, plugin option text, ADR-004 (PR #18)
 - [x] D6 Unit tests 34/34
 - [~] D7 Smoke and `router` evals ran on PR #18; results in PR comment. Full suite and `ste` tag not run.
-- [ ] D8 Superseded: the `v1.3.0` release run never published; release from `router-v1.4.0` instead
+- [ ] D8 Superseded: the `v1.3.0` release run never published; release automatically on merge to `main` instead
 - [ ] D9 Check the `Release` workflow YAML on its first real run
 - [x] D10 STE eval `default-on-eco-rename` added (no marker, expects ` · STE · `); not run
 - [ ] D11 Test `/prompt-router:prompt-router off|on` in a live session
@@ -53,4 +53,4 @@
 - [x] P1 Split install archives by host: Claude Code and GitHub Copilot.
 - [x] P2 Limit each archive to its host manifest/agents, shared skills/strategies and referenced calculation details.
 - [x] P3 Document archive installation and bump both manifests/changelog to 1.4.0.
-- [ ] P4 Review/merge release prep, tag `router-v1.4.0` (the `Release router` workflow only runs on `router-v*` tags), and verify both host archives on the GitHub Release.
+- [ ] P4 Review/merge release prep. The suite `Release Prompt Suite` workflow tags `v<X.Y.Z>` and publishes automatically after `validate` passes (no manual tag; the old `router-v*` tags are retired). Verify both host archives on the GitHub Release.
