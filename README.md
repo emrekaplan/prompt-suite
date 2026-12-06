@@ -1,3 +1,5 @@
+# Prompt Suite
+
 [![Telemetry tests](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml?query=branch%3Amain)
 [![Release build](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml?query=event%3Apush)
 [![Latest release](https://img.shields.io/badge/release-v1.0.2-blue)](https://github.com/emrekaplan/prompt_suite/releases/latest)
@@ -9,7 +11,7 @@
 [![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230)](https://github.com/astral-sh/ruff)
 [![Coverage ≥ 90%](https://img.shields.io/badge/coverage-%E2%89%A590%25-brightgreen)](modules/telemetry/tests/check_coverage.py)
 
-# Prompt Suite
+
 
 Prompt Suite combines two features for cutting and measuring the token usage of AI coding assistants. Both support Claude Code and GitHub Copilot.
 
