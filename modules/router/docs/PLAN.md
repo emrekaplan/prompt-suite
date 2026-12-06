@@ -6,6 +6,12 @@
 > turns out false. Do not add code (no Node, Python, shell scripts) — the plugin
 > is markdown + JSON only.
 >
+> **Layout note (2026-12-06).** The router now lives in `modules/router/` of the
+> `emrekaplan/prompt-suite` monorepo. Paths in this plan are relative to that
+> folder, which is the plugin root. Marketplace manifest, CI and releases are
+> at the suite root (§5). Dated entries in §11 describe the old `prompt_router`
+> repository.
+>
 > **Strategy files follow [`docs/STRATEGY_FORMAT.md`](STRATEGY_FORMAT.md)** —
 > the common, host-neutral format shared by Claude Code and Copilot. That file
 > wins over anything in this plan about strategy file structure.
@@ -179,7 +185,7 @@ most one escalation per prompt. `smart` at `high` is the ceiling.
 ## 5. Repository layout (one directory serves both hosts)
 
 ```
-prompt_router/                         # plugin root for both hosts
+modules/router/                        # plugin root for both hosts (in the prompt-suite repo)
 ├── .claude-plugin/
 │   └── plugin.json                    # Claude manifest
 ├── plugin.json                        # Copilot Agent Plugins manifest (VERIFY location, M3)
@@ -207,13 +213,15 @@ prompt_router/                         # plugin root for both hosts
 │   ├── eco.md
 │   └── smart.md
 ├── evals/                             # labeled prompts → expected tier + effort
-├── .github/workflows/validate.yml     # runs `claude plugin validate --strict .`
 ├── README.md                          # install, usage, adding a strategy
 └── docs/
     ├── PLAN.md                        # this file
     └── STRATEGY_FORMAT.md             # shared strategy format (authoritative)
 ```
 
+- Not in this folder: the Claude marketplace (`.claude-plugin/marketplace.json`,
+  source `./modules/router`), the CI workflow (`.github/workflows/router-validate.yml`,
+  called by `ci.yml`) and the release workflow are at the suite root.
 - Keep `STRATEGY_FORMAT.md` in `docs/`, **not** in `strategies/`, so it is never
   listed or loaded as a strategy.
 - Claude Code ignores `com.github.copilot/` and the root `plugin.json`. Copilot
@@ -234,7 +242,7 @@ prompt_router/                         # plugin root for both hosts
   "version": "0.1.0",
   "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy.",
   "author": { "name": "Emre Kaplan" },
-  "repository": "https://github.com/emrekaplan/prompt_router",
+  "repository": "https://github.com/emrekaplan/prompt-suite",
   "license": "MIT",
   "keywords": ["routing", "cost", "model-selection", "eco"],
   "userConfig": {
@@ -526,7 +534,7 @@ Deliver: `.claude-plugin/plugin.json`, the `agents/tier-*.md` files, the
 CI workflow.
 
 Checks:
-- [ ] `claude plugin validate --strict .` passes
+- [ ] `claude plugin validate --strict .` passes (run in `modules/router/`; CI also validates the suite marketplace at the root)
 - [ ] `claude --plugin-dir . -p "/prompt-router:eco say hi"` runs; the session
       transcript shows `claude-haiku-5-5` for the forked run
 - [ ] The same check for `balanced` (`claude-sonnet-5-5`) and `smart` (`claude-opus-5-5`)
