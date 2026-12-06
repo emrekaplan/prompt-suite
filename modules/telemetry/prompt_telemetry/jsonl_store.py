@@ -27,7 +27,7 @@ PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_a
                "model", "llm_call_count", "tool_call_count", "input_tokens", "output_tokens",
                "cache_read_tokens", "cache_write_tokens", "ai_units",
                "route_strategy", "route_tier", "route_effort", "route_escalated",
-               "feedback_score", "feedback_note", "error_type", "prompt_preview", "repo", "git_branch")
+               "feedback_score", "feedback_note", "error_type", "prompt_preview", "repo", "git_branch", "username")
 _TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens")
 
 
@@ -152,7 +152,7 @@ def _new_prompt(p: dict, sid: str) -> dict:
     return {"prompt_id": p.get("prompt_id") or f"cc:{sid}:{int(time.time() * 1000)}:{os.urandom(4).hex()}",
             "session_id": sid, "started_at": db.now_iso(), "transcript": p["transcript_path"],
             "prompt_preview": preview(text, db.capture_mode()), "prompt_sha256": sha256(text),
-            "repo": repo, "git_branch": branch, "calls": {}, "tools": {}, "route": None}
+            "repo": repo, "git_branch": branch, "username": db.current_user(), "calls": {}, "tools": {}, "route": None}
 
 
 def _read_new_lines(state: dict, path: str) -> list:
@@ -226,7 +226,7 @@ def _finish(state: dict, sid: str, status: str, error: str | None = None):
         "route_strategy": route[0], "route_tier": route[1], "route_effort": route[2], "route_escalated": route[3],
         "feedback_score": None, "feedback_note": None, "error_type": error,
         "prompt_preview": cur["prompt_preview"], "prompt_sha256": cur["prompt_sha256"],
-        "repo": cur["repo"], "git_branch": cur["git_branch"],
+        "repo": cur["repo"], "git_branch": cur["git_branch"], "username": cur.get("username"),
         "calls": calls, "tools": [{"call_key": k, **v} for k, v in cur["tools"].items()],
     }
     fd = db.private_open(records_path(), os.O_WRONLY | os.O_APPEND | os.O_CREAT)
@@ -284,7 +284,7 @@ def import_into(conn, path: str | None = None) -> int:
             continue
         with db.tx(conn):
             db.upsert_session(conn, sid, r.get("client") or CLIENT, r["started_at"], None,
-                              r.get("repo"), r.get("git_branch"))
+                              r.get("repo"), r.get("git_branch"), r.get("username") or "")
             cur = conn.execute(
                 """INSERT INTO prompts (prompt_id, session_id, client, started_at, status,
                                         prompt_preview, prompt_sha256)
@@ -320,7 +320,7 @@ def export_rows(table="prompts", start=None, end=None, include_preview=False):
     from .manage import EXPORT_CALL_COLS, EXPORT_PROMPT_COLS
     recs = read_records(start, end)
     if table == "prompts":
-        cols = list(EXPORT_PROMPT_COLS) + (["prompt_preview"] if include_preview else []) + ["repo", "git_branch"]
+        cols = list(EXPORT_PROMPT_COLS) + (["prompt_preview"] if include_preview else []) + ["repo", "git_branch", "username"]
         return cols, [[r.get(c) for c in cols] for r in recs]
     if table == "calls":
         cols = list(EXPORT_CALL_COLS)

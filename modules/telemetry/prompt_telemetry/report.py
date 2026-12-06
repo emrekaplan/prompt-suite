@@ -26,6 +26,7 @@ def sync(conn):
 GROUPS = {
     "day": ("date(p.started_at,'localtime')", ""),
     "repo": ("COALESCE(s.repo,'(unknown)')", "LEFT JOIN sessions s ON s.session_id=p.session_id"),
+    "user": ("COALESCE(s.username,'(unknown)')", "LEFT JOIN sessions s ON s.session_id=p.session_id"),
     "model": ("COALESCE(p.model,'(none)')", ""),
     "client": ("p.client", ""),
     "tier": ("COALESCE(p.route_strategy || ' -> ' || p.route_tier, '(unrouted)')", ""),
@@ -93,24 +94,24 @@ def tail(conn, n=20):
         """SELECT p.prompt_id, p.started_at, p.client, p.status, p.model, p.latency_ms,
                   p.llm_call_count, p.tool_call_count,
                   p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens,
-                  p.ai_units, p.prompt_preview
-           FROM prompts p WHERE p.prompt_id NOT LIKE 'cph:%'
+                  p.ai_units, p.prompt_preview, s.username
+           FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id WHERE p.prompt_id NOT LIKE 'cph:%'
            ORDER BY p.started_at DESC LIMIT ?""", (n,)).fetchall()
     print_tail([dict(zip(TAIL_KEYS, r)) for r in rows])
 
 
 TAIL_KEYS = ("prompt_id", "started_at", "client", "status", "model", "latency_ms", "llm_call_count",
-             "tool_call_count", "total_tokens", "ai_units", "prompt_preview")
+             "tool_call_count", "total_tokens", "ai_units", "prompt_preview", "username")
 
 
 def print_tail(prompts):
     """Newest first. The id column is a prefix that `show` and `feedback` accept."""
-    rows = [[(p["prompt_id"] or "")[:20], (p["started_at"] or "")[:19], p["client"], p["status"], p["model"],
+    rows = [[(p["prompt_id"] or "")[:20], (p["started_at"] or "")[:19], p.get("username"), p["client"], p["status"], p["model"],
              None if p["latency_ms"] is None else f"{p['latency_ms'] / 1000:.1f}", p["llm_call_count"],
              p["tool_call_count"], None if p.get("total_tokens") is None else tokens(p["total_tokens"]),
              None if p["ai_units"] is None else f"{p['ai_units']:.2f}", (p["prompt_preview"] or "")[:50] or None]
             for p in prompts]
-    print(_table(["id", "started_utc", "client", "status", "model", "secs", "llm", "tools", "tokens", "aiu",
+    print(_table(["id", "started_utc", "user", "client", "status", "model", "secs", "llm", "tools", "tokens", "aiu",
                   "preview"], rows))
     print(f"\n{NOTE}")
 
@@ -132,9 +133,9 @@ def session_timeline(conn, ref):
     """Chronological prompt, model-call and tool-call events for one session."""
     sid = _resolve_session(conn, ref)
     session = conn.execute(
-        """SELECT session_id, client, repo, git_branch, started_at, ended_at, end_reason
+        """SELECT session_id, client, repo, git_branch, started_at, ended_at, end_reason, username
            FROM sessions WHERE session_id=?""", (sid,)).fetchone()
-    session_keys = ("session_id", "client", "repo", "git_branch", "started_at", "ended_at", "end_reason")
+    session_keys = ("session_id", "client", "repo", "git_branch", "started_at", "ended_at", "end_reason", "username")
     prompts = conn.execute(
         """SELECT prompt_id, started_at, status, latency_ms, prompt_preview, error_type
            FROM prompts WHERE session_id=? AND prompt_id NOT LIKE 'cph:%'""", (sid,)).fetchall()
@@ -187,7 +188,7 @@ def timeline(conn, ref, as_json=False):
         return data
     s = data["session"]
     print(f"session  {s['session_id']}  ({s['client']}, repo {s['repo'] or '-'}, "
-          f"branch {s['git_branch'] or '-'})")
+          f"branch {s['git_branch'] or '-'}, user {s['username'] or '-'})")
     rows = []
     for e in data["events"]:
         at = (e["timestamp"] or "")

@@ -32,10 +32,10 @@ def resolve_prompt(conn, ref: str) -> str:
 
 def prompt_detail(conn, ref: str) -> dict:
     pid = resolve_prompt(conn, ref)
-    row = conn.execute(f"SELECT {', '.join('p.' + c for c in _PROMPT_COLS)}, s.repo, s.git_branch "
+    row = conn.execute(f"SELECT {', '.join('p.' + c for c in _PROMPT_COLS)}, s.repo, s.git_branch, s.username "
                        "FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id "
                        "WHERE p.prompt_id=?", (pid,)).fetchone()
-    detail = dict(zip(_PROMPT_COLS + ("repo", "git_branch"), row))
+    detail = dict(zip(_PROMPT_COLS + ("repo", "git_branch", "username"), row))
     calls = conn.execute(f"SELECT {', '.join(_CALL_COLS)} FROM llm_calls WHERE prompt_id=? "
                          "ORDER BY ts, call_key", (pid,)).fetchall()
     detail["calls"] = [dict(zip(_CALL_COLS, c)) for c in calls]
@@ -49,6 +49,7 @@ def format_detail(d: dict) -> str:
 
     lines = [f"prompt   {d['prompt_id']}",
              f"session  {d['session_id']}  ({d['client']}, repo {d['repo'] or '-'}, branch {d['git_branch'] or '-'})",
+             f"user     {d.get('username') or '-'}",
              f"started  {d['started_at']}  status {d['status']}  latency "
              + ("-" if d["latency_ms"] is None else f"{d['latency_ms'] / 1000:.1f}s"),
              f"model    {d['model'] or '-'}  calls {d['llm_call_count']}  tools {d['tool_call_count']} "
@@ -117,10 +118,10 @@ def export_rows(conn, table="prompts", days=None, include_preview=False, since=N
         params.append(end)
     if table == "prompts":
         cols = EXPORT_PROMPT_COLS + (("prompt_preview",) if include_preview else ())
-        select = ", ".join("p." + c for c in cols) + ", s.repo, s.git_branch"
+        select = ", ".join("p." + c for c in cols) + ", s.repo, s.git_branch, s.username"
         sql = (f"SELECT {select} FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id "
                f"WHERE {where} ORDER BY p.started_at, p.prompt_id")
-        cols = cols + ("repo", "git_branch")
+        cols = cols + ("repo", "git_branch", "username")
     elif table == "calls":
         cols = EXPORT_CALL_COLS
         sql = (f"SELECT {', '.join('l.' + c for c in cols)} FROM llm_calls l "
