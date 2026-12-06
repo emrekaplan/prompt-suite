@@ -283,6 +283,30 @@ steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. The router ships in
 the Prompt Suite release (a `v*` tag, see the [suite README](../../README.md)): a zip
 and tar.gz per host with the runtime files only (no tests, evals or docs).
 
+### Live Copilot routing smoke test
+
+The live smoke path is intentionally separate from ordinary PR CI. It uses the
+owner's Copilot authentication, asks the router to delegate a harmless command,
+and verifies that the final reply contains the command marker, the configured
+eco model and exactly one stable routing line:
+
+```bash
+npm install -g @github/copilot
+export COPILOT_GITHUB_TOKEN="<user-owned fine-grained PAT with Copilot Requests permission>"
+node modules/router/scripts/copilot-routing-smoke.js
+```
+
+Run it from the repository root. The offline parser checks remain credential-free:
+
+```bash
+node --test modules/router/tests/copilot-smoke.test.js
+```
+
+The live command fails when Copilot CLI exits unsuccessfully, resolves a model
+different from `tiers.json`, skips delegation, emits no or multiple routing
+lines, or drifts from the documented routing-line shape. It does not accept the
+default GitHub Actions token as Copilot evidence; an owner must supply a PAT.
+
 ## License
 
 MIT

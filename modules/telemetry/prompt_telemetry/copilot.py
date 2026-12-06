@@ -14,12 +14,16 @@ JOIN_SLACK_S = 1.0
 RETENTION_BYTES = 50 * 1024 * 1024
 RETENTION_QUIET_S = 60  # only truncate a file nobody has written to for this long
 
-_IN = ("gen_ai.usage.input_tokens", "gen_ai.usage.prompt_tokens")
-_OUT = ("gen_ai.usage.output_tokens", "gen_ai.usage.completion_tokens")
+_IN = ("gen_ai.usage.input_tokens", "gen_ai.usage.prompt_tokens",
+       "gen_ai.usage.input_token_count", "gen_ai.usage.prompt_token_count")
+_OUT = ("gen_ai.usage.output_tokens", "gen_ai.usage.completion_tokens",
+        "gen_ai.usage.output_token_count", "gen_ai.usage.completion_token_count")
 _CR = ("gen_ai.usage.cache_read.input_tokens", "gen_ai.usage.cache_read_input_tokens",
-       "gen_ai.usage.cache_read_tokens")
+       "gen_ai.usage.cache_read_tokens", "gen_ai.usage.cached_tokens",
+       "gen_ai.usage.cached_token_count")
 _CW = ("gen_ai.usage.cache_creation.input_tokens", "gen_ai.usage.cache_creation_input_tokens",
-       "gen_ai.usage.cache_write.input_tokens", "gen_ai.usage.cache_write_tokens")
+       "gen_ai.usage.cache_write.input_tokens", "gen_ai.usage.cache_write_tokens",
+       "gen_ai.usage.cache_creation_tokens")
 _IGNORED_ROOTS = ("resourceMetrics", "resourceLogs", "resource_metrics", "resource_logs",
                   "scopeMetrics", "scopeLogs", "logRecords")
 
@@ -68,7 +72,11 @@ def _empty_id(v):
 
 def normalize_span(sp: dict):
     """Both OTLP-JSON and flat SDK shapes -> one dict; None if it isn't a span."""
+    if not isinstance(sp, dict):
+        return None
     ctx = sp.get("spanContext") or sp.get("span_context") or sp.get("context") or {}
+    if not isinstance(ctx, dict):
+        ctx = {}
     trace = sp.get("traceId") or sp.get("trace_id") or ctx.get("traceId") or ctx.get("trace_id")
     span = sp.get("spanId") or sp.get("span_id") or ctx.get("spanId") or ctx.get("span_id")
     if not trace or not span:
@@ -93,11 +101,28 @@ def iter_spans(obj, counters):
             yield from iter_spans(o, counters)
     elif isinstance(obj, dict):
         if "resourceSpans" in obj or "resource_spans" in obj:
-            for rs in obj.get("resourceSpans") or obj.get("resource_spans") or []:
+            resources = obj.get("resourceSpans") or obj.get("resource_spans") or []
+            if not isinstance(resources, list):
+                counters["unknown"] += 1
+                return
+            for rs in resources:
+                if not isinstance(rs, dict):
+                    counters["unknown"] += 1
+                    continue
                 scopes = (rs.get("scopeSpans") or rs.get("scope_spans")
                           or rs.get("instrumentationLibrarySpans") or [])
+                if not isinstance(scopes, list):
+                    counters["unknown"] += 1
+                    continue
                 for ss in scopes:
-                    for sp in ss.get("spans") or []:
+                    if not isinstance(ss, dict):
+                        counters["unknown"] += 1
+                        continue
+                    spans = ss.get("spans") or []
+                    if not isinstance(spans, list):
+                        counters["unknown"] += 1
+                        continue
+                    for sp in spans:
                         n = normalize_span(sp)
                         if n:
                             yield n
