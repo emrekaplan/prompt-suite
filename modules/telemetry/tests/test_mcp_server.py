@@ -112,3 +112,46 @@ class McpServerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TransactionRobustnessTests(unittest.TestCase):
+    """Regression: `mcp import: OperationalError('cannot start a transaction within a transaction')`."""
+
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:", isolation_level=None)
+        db.init_db(self.conn)
+        self.conn.execute("PRAGMA foreign_keys=ON")
+        self.conn.execute("CREATE TABLE par(id INTEGER PRIMARY KEY)")
+        self.conn.execute("CREATE TABLE chi(p INTEGER REFERENCES par(id) DEFERRABLE INITIALLY DEFERRED)")
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_failed_commit_does_not_poison_the_connection(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            with db.tx(self.conn):
+                self.conn.execute("INSERT INTO chi VALUES (99)")  # fails at COMMIT
+        self.assertFalse(self.conn.in_transaction)
+        with db.tx(self.conn):  # used to raise "cannot start a transaction within a transaction"
+            self.conn.execute("INSERT INTO par VALUES (1)")
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM par").fetchone()[0], 1)
+
+    def test_tx_joins_an_open_transaction(self):
+        self.conn.execute("BEGIN IMMEDIATE")
+        with db.tx(self.conn):
+            self.conn.execute("INSERT INTO par VALUES (1)")
+        with self.assertRaises(RuntimeError), db.tx(self.conn):
+            self.conn.execute("INSERT INTO par VALUES (2)")
+            raise RuntimeError("boom")
+        self.conn.execute("COMMIT")
+        self.assertEqual([r[0] for r in self.conn.execute("SELECT id FROM par")], [1])
+
+    def test_mcp_import_recovers_after_an_open_transaction(self):
+        self.conn.execute("BEGIN IMMEDIATE")  # stale state left by an earlier failure
+        with mock.patch.object(mcp_server, "_last_sync", 0), \
+                mock.patch("prompt_telemetry.copilot.default_files", return_value=[]), \
+                mock.patch.object(db, "log_error") as log_error:
+            mcp_server._sync(self.conn)
+        log_error.assert_not_called()
+        db._rollback(self.conn)
+        self.assertFalse(self.conn.in_transaction)
