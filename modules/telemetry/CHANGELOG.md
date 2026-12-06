@@ -5,14 +5,24 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ## Unreleased
 
+### Upgrade note
+
+- **Run `prompt-telemetry init --apply` after upgrading.** The deprecated `prompt_telemetry` command is gone.
+  Hooks and a status line that still call it would stop recording; `init --apply` rewrites them in place
+  to `prompt-telemetry` (other fields are kept), and `doctor` reports them until then.
+
+### Removed
+
+- The `prompt_telemetry` console-script alias. The command is `prompt-telemetry` only.
+
 ### Documentation
 
+- The manual hook-removal script in the README is replaced by `prompt-telemetry uninstall`.
 - Upgrade and uninstall steps (hooks first, optional permanent data deletion) in the README, setup guide and site.
 
 ### Changed
 
-- The command is now `prompt-telemetry` (distribution name too). `prompt_telemetry` stays as a
-  deprecated alias, so existing hooks keep working. The Python package, env vars and the wheel
+- The command is now `prompt-telemetry` (distribution name too). The Python package, env vars and the wheel
   file name keep underscores (Python/PEP 427 naming).
 - Data folder is now `prompt-telemetry` (`~/.local/share/prompt-telemetry`, `%LOCALAPPDATA%\prompt-telemetry`).
   A legacy `prompt_telemetry` folder is renamed once on first use; if that fails it keeps being used.
@@ -20,6 +30,13 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ### Added
 
+- `prompt-telemetry --version`: app version and database schema version (or "no database yet" / "upgrades on first use").
+- `prompt-telemetry --info [--json]`: versions, install location, data folder, database path and size, record
+  counts, first/last prompt, users, clients, installed hooks per AI tool and anchor status. Read-only; does not
+  verify the chain.
+- `prompt-telemetry uninstall [--claude] [--copilot] [--purge [--yes]]`: removes the hooks and status line from
+  Claude Code and the Copilot CLI hooks file (either command name), keeps other hooks, writes backups. Data is
+  kept unless `--purge`, which asks for confirmation and warns that audit evidence is lost.
 - Tamper evidence for audits: every prompt is sealed into a SHA-256 hash chain (`integrity_log`, schema 12).
   `prompt-telemetry verify` recomputes it; `prompt-telemetry anchor` copies the latest hash to a file or git
   repo outside the data folder (also at session end). Exports gain `record_hash` and `chain_hash`.

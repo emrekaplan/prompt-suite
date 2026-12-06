@@ -69,7 +69,7 @@ class ApplyClaudeTests(SandboxCase):
     def test_hand_written_shell_entry_is_not_duplicated(self):
         self.settings.parent.mkdir(parents=True)
         self.settings.write_text(json.dumps({"hooks": {"Stop": [
-            {"hooks": [{"type": "command", "command": "prompt_telemetry hook claude"}]}]}}))
+            {"hooks": [{"type": "command", "command": "prompt-telemetry hook claude"}]}]}}))
         _, added, _ = install.apply_claude()
         self.assertNotIn("Stop", added)
         self.assertEqual(len(json.loads(self.settings.read_text())["hooks"]["Stop"]), 1)

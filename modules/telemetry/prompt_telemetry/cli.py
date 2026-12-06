@@ -107,6 +107,98 @@ def _apply(claude, copilot):
     return status
 
 
+def _uninstall(args):
+    """Remove our hooks (either command name), keep other hooks; data is kept unless --purge."""
+    from . import db, install
+    both = not (args.claude or args.copilot)
+    status = 0
+    if args.claude or both:
+        try:
+            path, events, statusline, backup = install.remove_claude()
+        except (install.ApplyError, OSError) as e:
+            print(f"Claude Code: not changed: {e}", file=sys.stderr)
+            status = 1
+        else:
+            if events or statusline:
+                what = events + (["statusLine"] if statusline else [])
+                print(f"Claude Code: removed {', '.join(what)} from {path}" + (f" (backup: {backup})" if backup else ""))
+            else:
+                print(f"Claude Code: no prompt-telemetry hooks found in {path}")
+            if install.claude_statusline_note():
+                print("Claude Code: your statusLine runs prompt-telemetry through a script; left as is, "
+                      "remove that call yourself")
+    if args.copilot or both:
+        try:
+            path, events, backup = install.remove_copilot()
+        except (install.ApplyError, OSError) as e:
+            print(f"Copilot CLI: not changed: {e}", file=sys.stderr)
+            status = 1
+        else:
+            print(f"Copilot CLI: removed {', '.join(events)} from {path}" + (f" (backup: {backup})" if backup else "")
+                  if events else f"Copilot CLI: no prompt-telemetry hooks found in {path}")
+    if status:
+        print("Some hooks were not removed (see above); the data was left alone.", file=sys.stderr)
+        return status
+    if args.purge:
+        files = _purge_targets()
+        if not files:
+            print(f"Data: nothing to delete in {db.home()}")
+        else:
+            print(f"\n--purge deletes the prompt-telemetry data in {db.home()}.")
+            print("This is permanent: every recorded prompt and the audit evidence (the hash chain that proves who ran "
+                  "what) are lost, and any anchor you stored elsewhere will no longer match anything.")
+            if not args.yes:
+                try:
+                    answer = input("Type DELETE to continue: ") if sys.stdin.isatty() else ""
+                except EOFError:
+                    answer = ""
+                if answer.strip() != "DELETE":
+                    print("Data kept (no confirmation; use --yes in scripts).")
+                    files = []
+            if files:
+                _purge(files)
+                print(f"Data deleted: {db.home()}")
+    else:
+        print(f"\nData kept in {db.home()} (prompts and audit evidence). Delete it later with "
+              "`prompt-telemetry uninstall --purge` while the command is still installed.")
+    print("\nLast step: run `uv tool uninstall prompt-telemetry` (or `pip uninstall prompt-telemetry`).")
+    return 0
+
+
+def _purge_targets() -> list[str]:
+    """Only files and folders prompt-telemetry creates, so a custom $PROMPT_TELEMETRY_HOME that
+    holds other things is never emptied."""
+    from . import db
+    home = db.home()
+    names = {"prompt-telemetry.db", "prompt_telemetry.db", "config.json", "errors.log", "hash_salt",
+             "prompts.jsonl", "jsonl_state.json", "jsonl.lock", "summary.md", "summary.json", "otel"}
+    found = []
+    for name in os.listdir(home) if os.path.isdir(home) else []:
+        base = name.split(".imported")[0]
+        if base in names or any(name.startswith(db_name + sfx) for db_name in
+                                ("prompt-telemetry.db", "prompt_telemetry.db") for sfx in ("-wal", "-shm", "-journal")):
+            found.append(os.path.join(home, name))
+    return found
+
+
+def _purge(files):
+    import shutil
+
+    from . import db
+    for f in files:
+        if os.path.isdir(f):
+            shutil.rmtree(f, ignore_errors=True)
+        else:
+            try:
+                os.unlink(f)
+            except OSError as e:
+                print(f"could not delete {f}: {e}", file=sys.stderr)
+    try:
+        os.rmdir(db.home())  # only if nothing else is in it
+    except OSError:
+        pass
+
+
 def _positive_int(value):
     value = int(value)
     if value < 1:
@@ -166,6 +258,13 @@ def main(argv=None):
         from .mcp_server import serve
         serve()
         return 0
+    if argv and argv[0] in ("--version", "-V"):
+        from .info import version_text
+        print(version_text())
+        return 0
+    if argv and argv[0] == "--info":
+        from .info import run_info
+        return run_info("--json" in argv[1:])
     if argv and argv[0] == "hook":
         from .hook import run
         return run(argv[1:])
@@ -175,12 +274,21 @@ def main(argv=None):
 
     import argparse
     ap = argparse.ArgumentParser(prog="prompt-telemetry", description="Per-prompt telemetry for Claude Code and Copilot")
+    ap.add_argument("--version", "-V", action="store_true", help="show the app and database schema versions")
+    ap.add_argument("--info", action="store_true",
+                    help="show versions, install and data locations, size, record counts, hooks and anchor (add --json)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("init", help="create the DB and print config snippets")
     p.add_argument("--claude", action="store_true")
     p.add_argument("--copilot", action="store_true")
     p.add_argument("--apply", action="store_true",
                    help="merge the hooks into your Claude Code / Copilot CLI settings (with a backup)")
+    p = sub.add_parser("uninstall", help="remove the hooks and status line from Claude Code and Copilot CLI")
+    p.add_argument("--claude", action="store_true", help="only Claude Code")
+    p.add_argument("--copilot", action="store_true", help="only Copilot CLI")
+    p.add_argument("--purge", action="store_true",
+                   help="also delete the data folder (prompts, hash chain, config): audit evidence is lost")
+    p.add_argument("--yes", action="store_true", help="with --purge: do not ask for confirmation")
     p = sub.add_parser("hook", help="hook entry point (reads stdin JSON)")
     p.add_argument("client", choices=["claude", "copilot"])
     p = sub.add_parser("import", help="import Copilot telemetry, or move prompts.jsonl into SQLite")
@@ -281,6 +389,8 @@ def main(argv=None):
         return _budget_cmd(args)
     if args.cmd == "init":
         return _init(args) or 0
+    if args.cmd == "uninstall":
+        return _uninstall(args)
     if args.cmd == "doctor":
         report.doctor(db.connect)
         return 0
