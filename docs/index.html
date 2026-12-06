@@ -77,19 +77,16 @@ copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}
 # Telemetry
 uv tool install --force ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
 prompt-telemetry init --apply</pre>
+<p class="note">After upgrading from an earlier release, run <code>prompt-telemetry init --apply</code> again: the old <code>prompt_telemetry</code> command no longer exists, so older hooks must be rewritten.</p>
 <p class="note">For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</p>
 <p class="note">Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</p>
 <h3>Uninstall</h3>
 <p><strong>Prompt Router</strong></p>
 <p>Stop passing <code>--plugin-dir</code> (and remove it from any shell alias), then delete the extracted router folder. The router stores nothing outside that folder.</p>
-<p><strong>Prompt Telemetry</strong>: remove the hooks first, then the program.</p>
-<ol>
-<li><code>prompt-telemetry off</code></li>
-<li>In <code>~/.claude/settings.json</code>, delete the <code>hooks</code> entries that run <code>prompt-telemetry</code> and the <code>statusLine</code> entry (a script that does this is in the <a href="https://github.com/emrekaplan/prompt-suite#upgrade-and-uninstall">README</a>).</li>
-<li>Delete <code>~/.copilot/hooks/prompt_telemetry.json</code>.</li>
-<li><code>uv tool uninstall prompt-telemetry</code> (or <code>pip uninstall prompt-telemetry</code>)</li>
-</ol>
-<p><strong>Optional, permanent:</strong> deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>prompt-telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
+<p><strong>Prompt Telemetry</strong>: remove the hooks first, then the program. <code>prompt-telemetry uninstall</code> removes the hooks from Claude Code and GitHub Copilot, whichever are installed, and keeps your data.</p>
+<pre>prompt-telemetry uninstall
+uv tool uninstall prompt-telemetry   # or: pip uninstall prompt-telemetry</pre>
+<p><strong>Optional, permanent:</strong> <code>prompt-telemetry uninstall --purge</code> (it asks you to type DELETE) or deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>prompt-telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
 
 <h2>What's new</h2>
 {{WHATS_NEW}}
@@ -119,6 +116,7 @@ prompt-telemetry tail           # recent prompts</pre>
 <li><code>prompt-telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
 <li><code>prompt-telemetry routing</code>: real tokens per router tier.</li>
 <li><code>prompt-telemetry dashboard -o report.html</code>: a local HTML report.</li>
+<li><code>prompt-telemetry --version</code> shows the program and database versions; <code>prompt-telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
 <li><code>prompt-telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
 </ul>
 <p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>

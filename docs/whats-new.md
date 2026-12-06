@@ -6,16 +6,24 @@ users notice: skip CI, tests, refactors and internal chores. Headings are
 The site build shows the newest few releases up to the one being deployed.
 Technical detail stays in the module changelogs.
 
+## 1.5.0 - 2026-12-07
+
+### Added
+
+- Install, upgrade and uninstall commands on the site are ready to copy, with the exact version and file names.
+- This "What's new" chapter.
+
 ## 1.4.0 - 2026-12-07
 
 ### Added
 
-- The site shows ready-to-copy install, upgrade and uninstall commands for the current version.
-- This "What's new" chapter.
+- `prompt-telemetry --version` shows the program and database versions.
+- `prompt-telemetry --info` shows versions, install and data locations, database size and usage statistics.
+- `prompt-telemetry uninstall` removes the hooks from Claude Code and GitHub Copilot, whichever are installed, and keeps your data. Add `--purge` to delete the data too (it asks you to confirm).
 
 ### Changed
 
-- Install steps list the exact file and folder names inside the archive.
+- The old `prompt_telemetry` command is gone; use `prompt-telemetry`. After upgrading, run `prompt-telemetry init --apply` once so your hooks use the new name.
 
 ## 1.3.0 - 2026-12-06
 
