@@ -117,7 +117,8 @@ jobs:
   # Mirrors the new release's assets onto the public GitHub Pages site.
   pages:
     needs: release
-    if: needs.release.result == 'success' && needs.release.outputs.version != ''
+    # !cancelled(): the dry run upstream is skipped on main, which would otherwise skip this job too.
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.version != '' }}
     permissions:
       contents: read
       pages: write
