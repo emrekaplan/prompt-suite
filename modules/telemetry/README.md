@@ -14,8 +14,8 @@ Install the wheel from the latest Prompt Suite release or from this module:
 
 ```sh
 uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl
-uv tool install ./prompt_suite/modules/telemetry    # from source
-# or: pip install ./prompt_suite/modules/telemetry
+uv tool install ./prompt-suite/modules/telemetry    # from source
+# or: pip install ./prompt-suite/modules/telemetry
 ```
 
 Confirm the command is available with `prompt_telemetry --help`. Hooks and the status line must be able to find it on `PATH`.

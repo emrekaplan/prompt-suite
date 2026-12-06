@@ -7,7 +7,8 @@ const { MARKER, smokeArgs, validateSmokeOutput } = require('../scripts/copilot-r
 
 const root = path.join(__dirname, '..');
 const tiers = JSON.parse(fs.readFileSync(path.join(root, 'tiers.json'), 'utf8'));
-const route = '↳ balanced → eco · GPT-6 Luna · medium · STE · shell one-liner ' +
+const eco = tiers.tiers.eco;
+const route = `↳ balanced → eco · ${eco.copilot} · ${eco.effort} · STE · shell one-liner ` +
   '· saved ~-100% in / ~15% out tokens (est.)';
 
 test('live smoke command requires delegation to a tool-using tier', () => {
@@ -22,7 +23,7 @@ test('routing smoke output resolves the configured eco model and stable line', (
 });
 
 test('routing smoke output permits an agent-default effort fallback', () => {
-  const fallback = route.replace(' · medium · ', ' · medium (agent default) · ');
+  const fallback = route.replace(` · ${eco.effort} · `, ` · ${eco.effort} (agent default) · `);
   assert.equal(validateSmokeOutput(`${MARKER}\n${fallback}`, tiers), fallback);
 });
 
@@ -33,7 +34,7 @@ test('routing smoke rejects missing delegation, extra lines and model drift', ()
     /one routing line/,
   );
   assert.throws(
-    () => validateSmokeOutput(`${MARKER}\n${route.replace('GPT-6 Luna', 'wrong-model')}`, tiers),
+    () => validateSmokeOutput(`${MARKER}\n${route.replace(eco.copilot, 'wrong-model')}`, tiers),
     /different eco model/,
   );
 });

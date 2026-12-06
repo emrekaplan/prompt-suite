@@ -328,13 +328,13 @@ def _recent_errors(path, limit=3, max_bytes=32 * 1024, line_length=240):
     except FileNotFoundError:
         return []
     lines = raw.splitlines()
-    if size > max_bytes and lines:
-        lines = lines[1:]  # the first line may start in the middle
+    partial_first = size > max_bytes and bool(lines)  # the window may start mid-line
+    texts = [line.decode("utf-8", errors="replace").strip() for line in lines]
+    if partial_first:
+        texts[0] = "..." + texts[0] if texts[0] else ""  # kept, marked as cut; only shown if few newer
+    texts = [t for t in texts if t]  # drop blank lines before taking the newest `limit`
     result = []
-    for line in reversed(lines[-limit:]):
-        text = line.decode("utf-8", errors="replace").strip()
-        if not text:
-            continue
+    for text in reversed(texts[-limit:]):
         if len(text) > line_length:
             text = text[:line_length - 3] + "..."
         result.append(text)

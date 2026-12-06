@@ -14,17 +14,28 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 - The coverage gate reports line and branch coverage separately, with a 90%
   line threshold and an 85% branch threshold.
 
+- Prompt Suite releases include SHA-256 checksums and native GitHub
+  build-provenance attestations for the telemetry wheel and source archive.
+- `doctor` lists the three most recent errors (newest first, each cut to 240
+  characters) with the log path and a next step, instead of only the last line.
+  It now also shows them when storage is the JSONL fallback or the database is missing.
+
+### Changed
+
+- Copilot OTel import accepts more token-count attribute names
+  (`*_token_count`, `cached_tokens`, `cache_creation_tokens`) and counts
+  malformed `resourceSpans` shapes as unknown instead of failing.
+
+### Fixed
+
+- `doctor` no longer reports "no errors logged" when the newest error line is
+  longer than the 32 KB it reads, and blank lines no longer take up the three
+  error slots.
+
 ### Docs
 
 - Split the README into a concise install/quick-start index and focused setup,
   command, schema, MCP, privacy/storage and troubleshooting documents.
-
-## [Unreleased]
-
-### Added
-
-- Prompt Suite releases include SHA-256 checksums and native GitHub
-  build-provenance attestations for the telemetry wheel and source archive.
 
 ## [1.0.2] - 2026-12-04
 

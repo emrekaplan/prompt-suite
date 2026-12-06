@@ -27,11 +27,19 @@ passes validation is released automatically; see "Releases" in the README.
   and checksums without publishing a release or attestations.
 - All directly used GitHub Actions are pinned to immutable commit SHAs.
 
+### Changed
+
+- The repository is now `emrekaplan/prompt-suite` (was `prompt_suite`). Docs,
+  plugin manifests and install commands use the new name; a fresh clone goes to
+  `./prompt-suite/`. GitHub redirects the old URLs.
+- README: release checksum and attestation checks moved to their own
+  "Verify a release download" section after Basic usage.
+
 ## [1.0.2] - 2026-12-04
 
 ### Changed
 
-- Modules moved under `modules/`: `router/` → `modules/router/`, `telemetry/` → `modules/telemetry/`. New modules go in `modules/<name>/`. Install paths from a checkout change accordingly: `uv tool install ./prompt_suite/modules/telemetry`, `copilot plugin install emrekaplan/prompt_suite:modules/router`, `--plugin-dir /path/to/prompt_suite/modules/router`. The Claude Code marketplace (`/plugin install prompt-router@prompt-suite`) and the release assets are unchanged.
+- Modules moved under `modules/`: `router/` → `modules/router/`, `telemetry/` → `modules/telemetry/`. New modules go in `modules/<name>/`. Install paths from a checkout change accordingly: `uv tool install ./prompt_suite/modules/telemetry`, `copilot plugin install emrekaplan/prompt-suite:modules/router`, `--plugin-dir /path/to/prompt_suite/modules/router`. The Claude Code marketplace (`/plugin install prompt-router@prompt-suite`) and the release assets are unchanged.
 
 ### Added
 

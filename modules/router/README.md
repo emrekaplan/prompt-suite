@@ -1,5 +1,5 @@
 # Prompt Router
-[![CI](https://github.com/emrekaplan/prompt_suite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt_suite/actions/workflows/ci.yml?query=branch%3Amain)
+[![CI](https://github.com/emrekaplan/prompt-suite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt-suite/actions/workflows/ci.yml?query=branch%3Amain)
 
 A markdown-only plugin for **Claude Code** and **GitHub Copilot** (CLI and
 VS Code) that routes every prompt to an **eco**, **balanced** or **smart** model tier
@@ -35,7 +35,7 @@ Every reply ends with one routing line:
 The line reads: strategy → tier · model · effort · reason. It also ends with
 an estimate of the tokens saved (see below).
 
-[Prompt Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/modules/telemetry) parses this line to measure the real tokens of
+[Prompt Telemetry](https://github.com/emrekaplan/prompt-suite/tree/main/modules/telemetry) parses this line to measure the real tokens of
 each tier (`prompt_telemetry routing`). Keep its format stable: a change to
 the `↳ strategy → tier · model · effort ·` prefix needs a matching change to
 `ROUTE_RE` in `telemetry/prompt_telemetry/claude.py`.
@@ -58,7 +58,7 @@ The routing line ends with an estimate of the tokens routing saved:
   tokens, `high` more) and from STE's shorter replies.
 - The cheaper model a tier uses lowers your bill but not the token count, so it
   is not part of this figure. For measured tokens per tier, use [Prompt
-  Telemetry](https://github.com/emrekaplan/prompt_suite/tree/main/modules/telemetry)
+  Telemetry](https://github.com/emrekaplan/prompt-suite/tree/main/modules/telemetry)
   (`prompt_telemetry routing`), or `/cost` for actual usage.
 - It is an estimate, not a measurement: the plugin can't read real token counts.
 - Shown after the reason, and after ` · STE` when STE is on. Not shown when
@@ -99,18 +99,18 @@ Models and default efforts come from [`tiers.json`](tiers.json):
 In Claude Code 2.1.275 or later:
 
 ```text
-/plugin marketplace add emrekaplan/prompt_suite
+/plugin marketplace add emrekaplan/prompt-suite
 /plugin install prompt-router@prompt-suite
 ```
 
 From a local checkout:
 
 ```bash
-claude --plugin-dir /path/to/prompt_suite/modules/router
+claude --plugin-dir /path/to/prompt-suite/modules/router
 ```
 
 For a release download, use the `prompt-suite-<version>.zip` asset of the
-[Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest).
+[Prompt Suite release](https://github.com/emrekaplan/prompt-suite/releases/latest).
 Extract it, then point `--plugin-dir` at its `prompt-router-claude-<version>`
 directory. A standalone `prompt-router-claude-<version>.zip` is also available.
 
@@ -238,13 +238,13 @@ The same folder is also a Copilot plugin: the root `plugin.json` (Agent Plugins
 **Install (Copilot CLI):**
 
 ```bash
-copilot plugin install emrekaplan/prompt_suite:modules/router
+copilot plugin install emrekaplan/prompt-suite:modules/router
 # or, from a local checkout:
-copilot --plugin-dir /path/to/prompt_suite/modules/router
+copilot --plugin-dir /path/to/prompt-suite/modules/router
 ```
 
 For a release download, use the `prompt-suite-<version>.zip` asset of the
-[Prompt Suite release](https://github.com/emrekaplan/prompt_suite/releases/latest).
+[Prompt Suite release](https://github.com/emrekaplan/prompt-suite/releases/latest).
 Extract it, then point `--plugin-dir` at its `prompt-router-copilot-<version>`
 directory. A standalone `prompt-router-copilot-<version>.zip` is also available.
 
