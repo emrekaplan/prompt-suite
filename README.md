@@ -1,14 +1,14 @@
 # Prompt Suite
 
 [![CI](https://github.com/emrekaplan/prompt-suite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt-suite/actions/workflows/ci.yml?query=branch%3Amain)
-[![Latest release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/emrekaplan/prompt-suite/releases/latest)
+[![Latest release](https://img.shields.io/endpoint?url=https%3A%2F%2Femrekaplan.github.io%2Fprompt-suite%2Fbadges%2Frelease.json)](https://github.com/emrekaplan/prompt-suite/releases/latest)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](modules/telemetry/pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Works with Claude Code | GitHub Copilot](https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20GitHub%20Copilot-8A2BE2)](#install)
 [![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](.github/workflows/telemetry-ci.yml)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](modules/telemetry/pyproject.toml)
 [![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230)](https://github.com/astral-sh/ruff)
-[![Coverage ≥ 90%](https://img.shields.io/badge/coverage-%E2%89%A590%25-brightgreen)](modules/telemetry/tests/check_coverage.py)
+[![Coverage ≥ 97%](https://img.shields.io/badge/coverage-%E2%89%A597%25%20enforced-brightgreen)](.github/workflows/ci.yml)
 
 
 
@@ -139,7 +139,7 @@ All commands: [telemetry README](modules/telemetry/README.md#commands).
 
 ## Verify a release download
 
-Every release includes `SHA256SUMS` for `prompt-suite-<version>.zip` and `.tar.gz`. (Releases after 1.0.2; 1.0.2 has none.) GitHub build-provenance attestations are created only when GitHub supports them for the repository (public, or owned by an organization); on a user-owned private repository the attestation commands below find nothing. To check a downloaded release before using it (needs the [GitHub CLI](https://cli.github.com/)):
+Every release includes `SHA256SUMS` for `prompt-suite-<version>.zip` and `.tar.gz`. GitHub build-provenance attestations are created only when GitHub supports them for the repository (public, or owned by an organization); on a user-owned private repository the attestation commands below find nothing. To check a downloaded release before using it (needs the [GitHub CLI](https://cli.github.com/)):
 
 ```sh
 gh release download v<version> --repo emrekaplan/prompt-suite
@@ -181,7 +181,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
   2. **Release** (`needs: validate`) calls [`release.yml`](.github/workflows/release.yml). It works out the version, stamps it into the build, builds `prompt-suite-<version>.zip` and `.tar.gz` with `SHA256SUMS`, attests them where GitHub allows, tags the commit `v<version>` and publishes the GitHub Release.
 - **Version.** The `plan` job in `release.yml` takes the highest `v<X.Y.Z>` tag and reads the commits since it:
   - [Conventional Commits](https://www.conventionalcommits.org/): `feat!:` or a `BREAKING CHANGE:` footer → major, `feat:` → minor, anything else (`fix:`, `docs:`, ...) → patch.
-  - No Conventional Commits: the last digit is incremented (`1.0.2` → `1.0.3`).
+  - No Conventional Commits: the last digit is incremented (`1.0.0` → `1.0.1`).
   - To choose the version yourself, bump `VERSION` above the last tag in the pull request; it is released as is.
 - **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag.
 - **Version files on `main`.** The release stamps `VERSION`, the router manifests, and the telemetry `__version__` in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.

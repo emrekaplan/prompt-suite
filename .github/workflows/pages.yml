@@ -47,6 +47,11 @@ jobs:
           (cd _site/downloads && sha256sum --strict --check SHA256SUMS)
           printf '{"version":"%s","files":["prompt-suite-%s.zip","prompt-suite-%s.tar.gz","SHA256SUMS"]}\n' \
             "$VERSION" "$VERSION" "$VERSION" > _site/downloads/latest.json
+          # Shields.io endpoint badge for the README (the repo is private, so shields
+          # can't read releases itself; the public site is the source).
+          mkdir -p _site/badges
+          printf '{"schemaVersion":1,"label":"release","message":"v%s","color":"blue","cacheSeconds":300}\n' \
+            "$VERSION" > _site/badges/release.json
           touch _site/.nojekyll
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # actions/upload-pages-artifact@v3
