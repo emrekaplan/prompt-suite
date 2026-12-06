@@ -261,6 +261,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
   - [Conventional Commits](https://www.conventionalcommits.org/): `feat!:` or a `BREAKING CHANGE:` footer → major, `feat:` → minor, anything else (`fix:`, `docs:`, ...) → patch.
   - No Conventional Commits: the last digit is incremented (`1.0.0` → `1.0.1`).
   - To choose the version yourself, bump `VERSION` above the last tag in the pull request; it is released as is.
+  - A deleted release stays reserved if immutable releases are on: GitHub refuses to create that tag again. On publish the `plan` job claims the tag on the validated commit and, when the name is reserved, takes the next patch instead (`v1.1.0` → `v1.1.1`).
 - **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag.
 - **Version files on `main`.** The release stamps `VERSION`, the router manifests, and the telemetry `__version__` in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
 - **Skip a release:** put `[skip release]` in the merge commit message. A re-run of an already released commit does nothing.
