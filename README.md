@@ -1,5 +1,10 @@
-[![Default](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
-[![Release](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg?event=release)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
+[![Router tests](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml?query=branch%3Amain)
+[![Telemetry tests](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml?query=branch%3Amain)
+[![Release build](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml?query=event%3Apush)
+[![Latest release](https://img.shields.io/github/v/release/emrekaplan/prompt_suite?label=release)](https://github.com/emrekaplan/prompt_suite/releases/latest)
+[![Release date](https://img.shields.io/github/release-date/emrekaplan/prompt_suite)](https://github.com/emrekaplan/prompt_suite/releases/latest)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](modules/telemetry/pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 # Prompt Suite
 
