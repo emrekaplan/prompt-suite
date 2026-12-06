@@ -116,7 +116,7 @@ Both modules are independent: do each part for the module you use. Replace `<ver
 
 - The `init --apply` after a telemetry upgrade is safe to repeat: it adds only missing hooks and prints "already set up" otherwise.
 - The database schema upgrades itself the first time any `prompt-telemetry` command or hook runs. Prompts and settings are kept. Check with `prompt-telemetry doctor`.
-- `--force` matters: the suite numbering restarted at 1.0.0, so a plain `uv tool upgrade` can skip the new release.
+- `--force` matters: the suite numbering restarted below the old telemetry 2.x numbers, so a plain `uv tool upgrade` can skip the new release.
 
 ### Uninstall
 
@@ -251,7 +251,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
 ## Releases
 
 - One release for the suite, **"Prompt Suite <version>"**. Versioning is unified: the release and all packaged components use the version in [`VERSION`](VERSION). Feature-specific changelogs are in [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md) and [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md).
-- **Upgrading from the old per-feature releases.** Before the suite, the features had their own versions (telemetry up to 2.x, router 1.5.1). The suite restarted at 1.0.0, so package managers see the suite release as *older* and may skip it. Reinstall instead of upgrading, once:
+- **Upgrading from the old per-feature releases.** Before the suite, the features had their own versions (telemetry up to 2.x, router 1.5.1). The suite numbering restarted (first release 1.3.0), so package managers see the suite release as *older* and may skip it. Reinstall instead of upgrading, once:
   - Telemetry: `uv tool install --force <suite wheel>` or `pip install --force-reinstall <suite wheel>`. Your data and config are kept.
   - Router (Claude Code): if `/plugin update` finds nothing, run `/plugin uninstall prompt-router@prompt-suite`, then `/plugin install prompt-router@prompt-suite`. With `--plugin-dir`, just point it at the new folder.
 - **Every merge to `main` that passes validation is released automatically.** [`ci.yml`](.github/workflows/ci.yml) runs on each push to `main`:
@@ -259,7 +259,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
   2. **Release** (`needs: validate`) calls [`release.yml`](.github/workflows/release.yml). It works out the version, stamps it into the build, builds `prompt-suite-<version>.zip` and `.tar.gz` with `SHA256SUMS`, attests them where GitHub allows, tags the commit `v<version>` and publishes the GitHub Release.
 - **Version.** The `plan` job in `release.yml` takes the highest `v<X.Y.Z>` tag and reads the commits since it:
   - [Conventional Commits](https://www.conventionalcommits.org/): `feat!:` or a `BREAKING CHANGE:` footer → major, `feat:` → minor, anything else (`fix:`, `docs:`, ...) → patch.
-  - No Conventional Commits: the last digit is incremented (`1.0.0` → `1.0.1`).
+  - No Conventional Commits: the last digit is incremented (`1.3.0` → `1.3.1`).
   - To choose the version yourself, bump `VERSION` above the last tag in the pull request; it is released as is.
   - A deleted release stays reserved if immutable releases are on: GitHub refuses to create that tag again. On publish the `plan` job claims the tag on the validated commit and, when the name is reserved, takes the next patch instead (`v1.1.0` → `v1.1.1`).
 - **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag.

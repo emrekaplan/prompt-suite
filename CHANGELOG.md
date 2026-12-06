@@ -7,9 +7,9 @@ feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/C
 (the version in [`VERSION`](VERSION)). Every merge to `main` that passes
 validation is released automatically; see "Releases" in the README.
 
-## [1.0.0] - 2026-12-06
+## [1.3.0] - 2026-12-06
 
-First Prompt Suite release. The numbering was restarted at 1.0.0 and earlier
+First Prompt Suite release. The numbering was restarted (the next release is 1.3.0, above the earlier names GitHub keeps reserved) and earlier
 tags and releases were removed; this entry replaces the pre-restart history.
 
 - One GitHub Release, "Prompt Suite <version>", from a `v<version>` tag, with the
