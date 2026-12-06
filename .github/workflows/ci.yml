@@ -1,7 +1,7 @@
 name: CI
 
 # One pipeline for pull requests and main:
-#   changes -> router / telemetry / release-tooling / release-dry-run -> validate -> release
+#   changes -> router / telemetry / release-dry-run -> validate -> release
 # `validate` is the single required status check for main (see .github/rulesets/main.json).
 # On pull requests, module jobs run only when their paths change (skipped counts as passed).
 # On push to main, every job must run and pass; only then does `release` publish.
@@ -47,7 +47,7 @@ jobs:
           files=$(git diff --name-only "$BASE"...HEAD)
           printf '%s\n' "$files"
           has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
-          shared='^(\.github/workflows/ci\.yml|\.github/scripts/)'
+          shared='^\.github/workflows/ci\.yml'
           {
             echo "router=$(has "^(modules/router/|\.claude-plugin/|\.github/workflows/router-validate\.yml)|$shared")"
             echo "telemetry=$(has "^(modules/telemetry/|\.github/workflows/telemetry-ci\.yml)|$shared")"
@@ -64,17 +64,6 @@ jobs:
     if: needs.changes.outputs.telemetry == 'true'
     uses: ./.github/workflows/telemetry-ci.yml
 
-  release-tooling:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout@v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - name: Test release versioning script
-        run: python -m unittest discover -s .github/scripts/tests -v
-
   release-dry-run:
     needs: changes
     if: github.event_name != 'push' && needs.changes.outputs.release == 'true'
@@ -85,7 +74,7 @@ jobs:
   # The gate. Fails if any validation job failed or was cancelled, and on main
   # also if one was skipped, so `release` never runs on partly validated code.
   validate:
-    needs: [changes, router, telemetry, release-tooling, release-dry-run]
+    needs: [changes, router, telemetry, release-dry-run]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

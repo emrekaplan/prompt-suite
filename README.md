@@ -174,14 +174,14 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
   - Telemetry: `uv tool install --force <suite wheel>` or `pip install --force-reinstall <suite wheel>`. Your data and config are kept.
   - Router (Claude Code): if `/plugin update` finds nothing, run `/plugin uninstall prompt-router@prompt-suite`, then `/plugin install prompt-router@prompt-suite`. With `--plugin-dir`, just point it at the new folder.
 - **Every merge to `main` that passes validation is released automatically.** [`ci.yml`](.github/workflows/ci.yml) runs on each push to `main`:
-  1. **Validate:** router checks, telemetry tests/coverage/lint, and the release-script tests run. The `validate` job passes only if all of them succeeded; on `main` a skipped job also fails it.
+  1. **Validate:** router checks and telemetry tests/coverage/lint run. The `validate` job passes only if all of them succeeded; on `main` a skipped job also fails it.
   2. **Release** (`needs: validate`) calls [`release.yml`](.github/workflows/release.yml). It works out the version, stamps it into the build, builds the seven install assets and `SHA256SUMS`, attests them, tags the commit `v<version>` and publishes the GitHub Release.
-- **Version.** [`release_version.py`](.github/scripts/release_version.py) takes the highest `v<X.Y.Z>` tag and reads the commits since it:
+- **Version.** The `plan` job in `release.yml` takes the highest `v<X.Y.Z>` tag and reads the commits since it:
   - [Conventional Commits](https://www.conventionalcommits.org/): `feat!:` or a `BREAKING CHANGE:` footer → major, `feat:` → minor, anything else (`fix:`, `docs:`, ...) → patch.
   - No Conventional Commits: the last digit is incremented (`1.0.2` → `1.0.3`).
   - To choose the version yourself, bump `VERSION` above the last tag in the pull request; it is released as is.
-- **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag, grouped into breaking changes, features, fixes and other.
-- **Version files on `main`.** The release stamps `VERSION`, the router manifests, the telemetry `__version__` and the README badge in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
+- **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag.
+- **Version files on `main`.** The release stamps `VERSION`, the router manifests, and the telemetry `__version__` in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
 - **Skip a release:** put `[skip release]` in the merge commit message. A re-run of an already released commit does nothing.
 - **Pull requests** run the same validation (only for the modules they touch) and, when they touch versioned or release files, a release dry run that uploads the assets as a workflow artifact.
 - **Required check on `main`.** Apply [`.github/rulesets/main.json`](.github/rulesets/main.json) once (repository admin; private repositories need GitHub Pro, Team or Enterprise). It requires a pull request and the `validate` check, with the branch up to date:
@@ -212,7 +212,7 @@ prompt_suite/
 
 1. Create `modules/<name>/` with a `README.md`, a `CHANGELOG.md` (a section per suite version) and its tests.
 2. Add a reusable CI workflow for it (`on: workflow_call`, `working-directory: modules/<name>`). In [`ci.yml`](.github/workflows/ci.yml), add a path output for `modules/<name>/**` to the `changes` job, a job that calls the workflow, and that job to `validate`'s `needs`.
-3. If it ships in the release, add its build and version check to [`release.yml`](.github/workflows/release.yml), its version file to `STAMPS` and its changelog to `render_notes` in [`release_version.py`](.github/scripts/release_version.py), and a row to the table at the top of this README.
+3. If it ships in the release, add its build and version check to [`release.yml`](.github/workflows/release.yml), including its version file in the stamp step and its changelog in the notes step, and a row to the table at the top of this README.
 
 ## License
 

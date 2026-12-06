@@ -12,8 +12,8 @@ passes validation is released automatically; see "Releases" in the README.
 ### Added
 
 - Automatic releases: every push to `main` runs the new `CI` workflow. Its
-  `release` job runs only after the `validate` gate (router, telemetry and
-  release-tooling checks) passes, then tags the commit `v<version>` and
+  `release` job runs only after the `validate` gate (router and telemetry
+  checks) passes, then tags the commit `v<version>` and
   publishes the GitHub Release. The version comes from Conventional Commits
   since the last tag (breaking → major, `feat` → minor, otherwise patch); without
   Conventional Commits the last digit is incremented. A `VERSION` bumped above
