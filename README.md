@@ -92,7 +92,8 @@ Notes:
 - `--plugin-dir` loads the router for that session only. To always load it, use a shell alias, for example `alias claude='claude --plugin-dir /path/to/prompt-router-claude-<version>'`.
 - Without the marketplace, the default strategy is fixed to `balanced`. You can still switch per session with `/prompt-router:strategy <name>`.
 - To stop the strategy-file permission prompt, add a `Read(<plugin folder>/**)` rule to `permissions.allow` in `~/.claude/settings.json`.
-- On Windows, run `uv tool update-shell` once so `prompt_telemetry` is on `PATH`.
+- The command is `prompt_telemetry` (underscore). If your shell says "command not found" after reopening the terminal, run `uv tool update-shell` once (all platforms), then restart the shell. `uv pip install` into a venv only works while that venv is active; use `uv tool install` instead.
+- The database is `~/.local/share/prompt_telemetry/prompt_telemetry.db` on macOS and Linux (`%LOCALAPPDATA%\prompt_telemetry` on Windows). `prompt_telemetry doctor` prints the data folder.
 - To update, extract the new zip and point `--plugin-dir` at the new folder. For telemetry, run `uv tool install --force <new .whl>`; the database upgrades itself.
 
 ## Basic usage

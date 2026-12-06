@@ -10,10 +10,10 @@ Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 |---|---|---|
 | Data folder | `~/.local/share/prompt_telemetry` | `%LOCALAPPDATA%\prompt_telemetry` |
 | Privacy of the files | Owner-only modes (`0600` files, `0700` folders) | Your user profile's ACLs (other users can't read it) |
-| `prompt_telemetry` on `PATH` (uv) | `~/.local/bin` | `%USERPROFILE%\.local\bin` (run `uv tool update-shell` once) |
+| `prompt_telemetry` on `PATH` (uv) | `~/.local/bin` (run `uv tool update-shell` once if the command is not found) | `%USERPROFILE%\.local\bin` (run `uv tool update-shell` once) |
 | Find the full path | `which prompt_telemetry` | `where.exe prompt_telemetry` |
 
-`PROMPT_TELEMETRY_HOME` overrides the data folder on every platform.
+`PROMPT_TELEMETRY_HOME` overrides the data folder on every platform. The database file is `prompt_telemetry.db` inside it; `prompt_telemetry doctor` prints the folder. The command name uses an underscore.
 
 SQLite version by Python source (typical versions; `prompt_telemetry doctor` prints yours):
 
