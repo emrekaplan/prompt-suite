@@ -77,10 +77,13 @@ jobs:
             # refuses to create that tag again. Claim the tag now (on the validated commit)
             # and take the next patch while the name is reserved, so the build is stamped
             # with a version that can really be published.
+            tries=0
             while :; do
+              tries=$((tries + 1))
+              [ "$tries" -le 25 ] || { echo "::error::no free tag found after 25 tries"; exit 1; }
               if err=$(gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
                     -f ref="refs/tags/v$version" -f sha="$GITHUB_SHA" 2>&1); then break; fi
-              if grep -qiE 'immutable release|creations being restricted' <<<"$err"; then
+              if grep -qiE 'immutable release|creations being restricted|reference update failed' <<<"$err"; then
                 IFS=. read -r major minor patch <<<"$version"
                 next="$major.$minor.$((patch + 1))"
                 echo "::warning::v$version is reserved by a deleted immutable release; trying v$next"
