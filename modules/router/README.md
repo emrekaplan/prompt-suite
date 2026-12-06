@@ -180,6 +180,14 @@ Skip routing for a single task:
 - For a whole session: `claude --agent <another agent>`.
 - Entirely: disable the plugin.
 
+## Upgrade and uninstall
+
+See [Upgrade and uninstall](../../README.md#upgrade-and-uninstall) in the suite README. In short:
+
+- Claude Code: `/plugin marketplace update prompt-suite`, then `/plugin update prompt-router@prompt-suite`. Remove with `/plugin uninstall prompt-router@prompt-suite`.
+- Copilot CLI: `copilot plugin update prompt-router` and `copilot plugin uninstall prompt-router`.
+- With `--plugin-dir`: point it at the new folder to upgrade; stop passing it and delete the folder to uninstall.
+
 ## STE-style writing
 
 Simplified Technical English (STE, ASD-STE100) is a controlled way of writing
