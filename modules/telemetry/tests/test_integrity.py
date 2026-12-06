@@ -162,3 +162,53 @@ class IntegrityTests(DataCase):
         self.assertEqual(written, [os.path.join(str(repo), integrity.ANCHOR_NAME)])
         self.assertIn("git", popen.call_args[0][0])
         self.assertTrue(manage and entry)
+
+
+class IntegrityEdgeTests(IntegrityTests):
+    def test_cli_edges(self):
+        self.assertEqual(self.cli(["anchor", "set"])[0], 2)
+        rc, out, _ = self.cli(["anchor", "set", "--git", str(self.tmp / "g")])
+        self.assertIn("anchor git:", out)
+        self.assertEqual(self.cli(["anchor", "show"])[0], 0)
+        self.cli(["anchor", "clear"])
+        self.cli(["anchor", "set", "--file", str(self.tmp / "a.jsonl")])
+        rc, out, _ = self.cli(["anchor"])  # nothing sealed yet
+        self.assertIn("nothing to anchor", out)
+        self.seed()
+        self.conn.commit()
+        self.cli(["anchor"])
+        rc, out, _ = self.cli(["anchor"])
+        self.assertIn("unchanged since the last anchor", out)
+        rc, out, _ = self.cli(["verify", "--strict"])
+        self.assertEqual(rc, 0)
+
+    def test_verify_without_database_and_strict_missing(self):
+        self.conn.close()
+        os.remove(db.db_path())
+        for ext in ("-wal", "-shm"):
+            if os.path.exists(db.db_path() + ext):
+                os.remove(db.db_path() + ext)
+        self.assertEqual(self.cli(["verify"])[0], 2)
+        self.conn = db.connect()
+        self.seed()
+        integrity.seal(self.conn)
+        self.conn.execute("DELETE FROM prompts WHERE prompt_id='p1'")
+        self.conn.commit()
+        rc, out, _ = self.cli(["verify", "--strict"])
+        self.assertEqual(rc, 1)
+        self.assertIn("not anchored", self.cli(["verify"])[1])
+
+    def test_read_anchors_skips_junk_and_missing_files(self):
+        p = self.tmp / "j.jsonl"
+        p.write_text('not json\n[1]\n{"seq": 1, "head": "h"}\n', encoding="utf-8")
+        self.assertEqual(len(integrity.read_anchors(str(p))), 1)
+        self.assertEqual(integrity.read_anchors(str(self.tmp / "none")), [])
+
+    def test_git_launch_failure_is_logged_not_raised(self):
+        self.seed()
+        integrity.set_anchor(git=str(self.tmp))
+        with mock.patch("subprocess.Popen", side_effect=OSError("no git")), \
+                mock.patch.object(db, "log_error") as logged:
+            integrity.write_anchor(self.conn)
+        logged.assert_called_once()
+        self.assertIsNone(integrity.write_anchor(self.conn, {})[0])
