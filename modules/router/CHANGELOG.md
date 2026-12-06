@@ -9,6 +9,9 @@ All notable changes to this plugin are listed here. Versions follow
 
 - Prompt Suite releases include SHA-256 checksums and native GitHub
   build-provenance attestations for router archives and the suite bundle.
+- `scripts/copilot-routing-smoke.js`: an opt-in live check that the Copilot
+  CLI delegates to the eco tier with the model in `tiers.json` and prints a
+  well-formed routing line. Needs a Copilot-enabled token; not run in PR CI.
 
 ## [1.0.2] - 2026-12-04
 
