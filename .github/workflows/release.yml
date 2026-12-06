@@ -41,6 +41,8 @@ jobs:
         id: next
         env:
           FALLBACK: ${{ inputs.fallback-bump }}
+          PUBLISH: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           out() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"; }
           if git tag --list 'v*' --contains HEAD | grep -q .; then
@@ -69,6 +71,24 @@ jobs:
           fi
           if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
             echo "::error::tag v$version already exists on another commit"; exit 1
+          fi
+          if [ "$PUBLISH" = true ]; then
+            # A deleted immutable release keeps its tag name reserved for good, and GitHub
+            # refuses to create that tag again. Claim the tag now (on the validated commit)
+            # and take the next patch while the name is reserved, so the build is stamped
+            # with a version that can really be published.
+            while :; do
+              if err=$(gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+                    -f ref="refs/tags/v$version" -f sha="$GITHUB_SHA" 2>&1); then break; fi
+              if grep -qiE 'immutable release|creations being restricted' <<<"$err"; then
+                IFS=. read -r major minor patch <<<"$version"
+                next="$major.$minor.$((patch + 1))"
+                echo "::warning::v$version is reserved by a deleted immutable release; trying v$next"
+                version=$next
+              else
+                echo "::error::cannot create tag v$version: $err"; exit 1
+              fi
+            done
           fi
           out skip false; out version "$version"; out tag "v$version"; out previous "$last"; out bump "$bump"
 
@@ -208,3 +228,14 @@ jobs:
           # Creates the tag on the validated commit, then the release.
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
             --title "Prompt Suite $VERSION" --notes-file notes.md --latest
+
+      - name: Release the tag again if publishing failed
+        # The plan job created the tag. Without a release it would block the retry
+        # ("HEAD is already released"), and an unreleased tag is safe to delete.
+        if: ${{ !success() && inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" || true
+          fi
