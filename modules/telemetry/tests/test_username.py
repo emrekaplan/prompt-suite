@@ -11,10 +11,9 @@ from prompt_telemetry import claude, db, jsonl_store, manage, report
 
 
 def user_env(name=None):
-    env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_USER"}
-    if name is not None:
-        env["PROMPT_TELEMETRY_USER"] = name
-    return mock.patch.dict(os.environ, env, clear=True)
+    """Set or unset PROMPT_TELEMETRY_USER only. Never clear the rest of the environment: on Windows that
+    drops SYSTEMROOT, USERPROFILE and PATH, which breaks git and the data-directory lookup."""
+    return mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_USER": name or ""})  # "" counts as unset
 
 
 class CurrentUserTests(DataCase):
