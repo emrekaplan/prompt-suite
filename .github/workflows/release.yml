@@ -229,7 +229,7 @@ jobs:
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
             --title "Prompt Suite $VERSION" --notes-file notes.md --latest
 
-      - name: Release the tag again if publishing failed
+      - name: Remove the unused tag if publishing failed
         # The plan job created the tag. Without a release it would block the retry
         # ("HEAD is already released"), and an unreleased tag is safe to delete.
         if: ${{ !success() && inputs.publish }}
