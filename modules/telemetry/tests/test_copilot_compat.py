@@ -9,7 +9,6 @@ import recording_on  # noqa: F401
 
 from prompt_telemetry import copilot, db, report
 
-
 FIXTURES = Path(__file__).parent / "fixtures" / "copilot_otel"
 
 
