@@ -61,6 +61,34 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 prompt-telemetry --help</pre>
 <p class="note">Folder names inside the archive can differ slightly; use the names you see after unpacking. With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
 
+<h2>Upgrade and uninstall</h2>
+<h3>Upgrade</h3>
+<p>Download the new release, then:</p>
+<pre># Router, Claude Code via plugin marketplace
+/plugin marketplace update prompt-suite
+/plugin update prompt-router@prompt-suite     # then restart Claude Code
+# Router, release zip: start with --plugin-dir pointing at the new folder
+# Router, Copilot CLI (installed)
+copilot plugin update prompt-router
+# Telemetry
+uv tool install --force ./prompt-suite-&lt;version&gt;/prompt_telemetry-&lt;version&gt;-py3-none-any.whl
+prompt-telemetry init --apply</pre>
+<p class="note">Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</p>
+<h3>Uninstall</h3>
+<p><strong>Prompt Router</strong></p>
+<pre>/plugin uninstall prompt-router@prompt-suite      # Claude Code
+/plugin marketplace remove prompt-suite           # optional
+copilot plugin uninstall prompt-router            # Copilot CLI</pre>
+<p class="note">With <code>--plugin-dir</code> (release zip): stop passing the flag and delete the extracted folder.</p>
+<p><strong>Prompt Telemetry</strong>: remove the hooks first, then the program.</p>
+<ol>
+<li><code>prompt-telemetry off</code></li>
+<li>In <code>~/.claude/settings.json</code>, delete the <code>hooks</code> entries that run <code>prompt-telemetry</code> and the <code>statusLine</code> entry (a script that does this is in the <a href="https://github.com/emrekaplan/prompt-suite#upgrade-and-uninstall">README</a>).</li>
+<li>Delete <code>~/.copilot/hooks/prompt_telemetry.json</code>.</li>
+<li><code>uv tool uninstall prompt-telemetry</code> (or <code>pip uninstall prompt-telemetry</code>)</li>
+</ol>
+<p><strong>Optional, permanent:</strong> deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>prompt-telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
+
 <h2>How to use</h2>
 <h3>Prompt Router</h3>
 <ul>

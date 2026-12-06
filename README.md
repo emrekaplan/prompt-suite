@@ -92,9 +92,82 @@ Notes:
 - `--plugin-dir` loads the router for that session only. To always load it, use a shell alias, for example `alias claude='claude --plugin-dir /path/to/prompt-router-claude-<version>'`.
 - Without the marketplace, the default strategy is fixed to `balanced`. You can still switch per session with `/prompt-router:strategy <name>`.
 - To stop the strategy-file permission prompt, add a `Read(<plugin folder>/**)` rule to `permissions.allow` in `~/.claude/settings.json`.
-- The command is `prompt_telemetry` (underscore). If your shell says "command not found" after reopening the terminal, run `uv tool update-shell` once (all platforms), then restart the shell. `uv pip install` into a venv only works while that venv is active; use `uv tool install` instead.
-- The database is `~/.local/share/prompt-telemetry/prompt-telemetry.db` on macOS and Linux (`%LOCALAPPDATA%\prompt-telemetry` on Windows). `prompt_telemetry doctor` prints the data folder.
-- To update, extract the new zip and point `--plugin-dir` at the new folder. For telemetry, run `uv tool install --force <new .whl>`; the database upgrades itself.
+- The command is `prompt-telemetry` (the old `prompt_telemetry` still works as an alias). If your shell says "command not found" after reopening the terminal, run `uv tool update-shell` once (all platforms), then restart the shell. `uv pip install` into a venv only works while that venv is active; use `uv tool install` instead.
+- The database is `~/.local/share/prompt-telemetry/prompt-telemetry.db` on macOS and Linux (`%LOCALAPPDATA%\prompt-telemetry` on Windows). `prompt-telemetry doctor` prints the data folder.
+- To update or remove: see [Upgrade and uninstall](#upgrade-and-uninstall).
+
+## Upgrade and uninstall
+
+Both modules are independent: do each part for the module you use. Replace `<version>` with the release number. Before an upgrade, [verify the download](#verify-a-release-download).
+
+### Upgrade
+
+| Module | Command |
+|---|---|
+| Router, Claude Code (marketplace) | `/plugin marketplace update prompt-suite`, then `/plugin update prompt-router@prompt-suite`, then restart Claude Code. If it finds nothing: `/plugin uninstall prompt-router@prompt-suite`, then install again. |
+| Router, Claude Code (release zip) | Extract the new zip and start with `claude --plugin-dir <new folder>/prompt-router-claude-<version>`. Update any alias that holds the old path. Delete the old folder. |
+| Router, Copilot CLI (installed) | `copilot plugin update prompt-router` (or `copilot plugin update --all`) |
+| Router, Copilot CLI (release zip) | Point `--plugin-dir` at the new `prompt-router-copilot-<version>` folder. |
+| Telemetry | `uv tool install --force <new folder>/prompt_telemetry-<version>-py3-none-any.whl`, then `prompt-telemetry init --apply` |
+
+- The `init --apply` after a telemetry upgrade is safe to repeat: it adds only missing hooks and prints "already set up" otherwise.
+- The database schema upgrades itself the first time any `prompt-telemetry` command or hook runs. Prompts and settings are kept. Check with `prompt-telemetry doctor`.
+- `--force` matters: the suite numbering restarted at 1.0.0, so a plain `uv tool upgrade` can skip the new release.
+
+### Uninstall
+
+**Prompt Router**
+
+| Host | Command |
+|---|---|
+| Claude Code (marketplace) | `/plugin uninstall prompt-router@prompt-suite`, then optionally `/plugin marketplace remove prompt-suite` |
+| Claude Code (release zip) | Stop passing `--plugin-dir` (and remove it from any alias), then delete the extracted folder. |
+| Copilot CLI (installed) | `copilot plugin uninstall prompt-router` |
+| Copilot CLI (release zip) | Stop passing `--plugin-dir`, then delete the extracted folder. |
+
+The router stores nothing outside the plugin folder. If you added the `Read(~/.claude/plugins/**)` permission rule, remove it from `~/.claude/settings.json`.
+
+**Prompt Telemetry**: there is no `uninstall` command, so remove the hooks first and the program second. If you remove the program first, the hooks still point at a missing command.
+
+1. Stop recording: `prompt-telemetry off`.
+2. Remove the Claude Code hooks (and the status line, if you added it). Save this as `remove_hooks.py` and run `python remove_hooks.py`. It deletes only entries that run `prompt-telemetry` (or the old `prompt_telemetry`) and keeps your other settings:
+
+   <details><summary>remove_hooks.py</summary>
+
+   ```python
+import json, pathlib, sys
+p = pathlib.Path.home() / ".claude" / "settings.json"
+d = json.loads(p.read_text(encoding="utf-8"))
+def ours(h):
+    return h.get("command", "").split()[:1] in (["prompt-telemetry"], ["prompt_telemetry"]) and "hook" in (h.get("args") or h.get("command", "").split())
+hooks = d.get("hooks", {})
+for ev in list(hooks):
+    for g in hooks[ev]:
+        g["hooks"] = [h for h in g.get("hooks", []) if not ours(h)]
+    hooks[ev] = [g for g in hooks[ev] if g["hooks"]]
+    if not hooks[ev]:
+        del hooks[ev]
+if not hooks:
+    d.pop("hooks", None)
+sl = d.get("statusLine", {})
+if "prompt-telemetry statusline" in sl.get("command", "") or "prompt_telemetry statusline" in sl.get("command", ""):
+    del d["statusLine"]
+p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+   ```
+
+   </details>
+
+   Or edit `~/.claude/settings.json` by hand: delete the `hooks` entries whose command is `prompt-telemetry` and the `statusLine` entry.
+3. Remove the Copilot CLI hooks: delete `~/.copilot/hooks/prompt_telemetry.json` (`$COPILOT_HOME/hooks/...` if set; `%USERPROFILE%\.copilot\hooks\` on Windows). Also unset `COPILOT_OTEL_FILE_EXPORTER_PATH` and remove any `prompt-telemetry` MCP server and VS Code OTel settings you added.
+4. Remove the program: `uv tool uninstall prompt-telemetry` (or `pip uninstall prompt-telemetry`).
+5. Optional, **permanent**: delete the data folder. It holds every recorded prompt, its token counts and the evidence of who ran what. It cannot be recovered. Export first if you may need it (`prompt-telemetry export`, or copy the folder).
+
+   ```sh
+   rm -rf ~/.local/share/prompt-telemetry                    # macOS, Linux (or $PROMPT_TELEMETRY_HOME)
+   Remove-Item -Recurse $env:LOCALAPPDATA\prompt-telemetry   # Windows PowerShell
+   ```
+
+   Leaving the folder is harmless. A later reinstall picks the data up again.
 
 ## Basic usage
 

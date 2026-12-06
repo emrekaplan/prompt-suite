@@ -5,6 +5,10 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ## Unreleased
 
+### Documentation
+
+- Upgrade and uninstall steps (hooks first, optional permanent data deletion) in the README, setup guide and site.
+
 ### Changed
 
 - The command is now `prompt-telemetry` (distribution name too). `prompt_telemetry` stays as a
