@@ -38,37 +38,44 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <h2>Download the latest release</h2>
 <p>One archive contains both modules: the router packages for Claude Code and Copilot, and the telemetry wheel and sdist.</p>
 <ul class="dl">
-<li><a id="zip" href="downloads/">prompt-suite-&lt;version&gt;.zip</a></li>
-<li><a id="tgz" href="downloads/">prompt-suite-&lt;version&gt;.tar.gz</a></li>
-<li><a id="sums" href="downloads/SHA256SUMS">SHA256SUMS</a></li>
+<li><a href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
+<li><a href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
+<li><a href="downloads/SHA256SUMS">SHA256SUMS</a></li>
 </ul>
-<p class="note"><span id="ver"></span>These files are always the latest release; the site is rebuilt on every release.</p>
+<p class="note">Current version: {{VERSION}}. These files are always the latest release; the site is rebuilt on every release.</p>
 
 <h2>Install from the release</h2>
 <ol>
-<li>Download <code>prompt-suite-&lt;version&gt;.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
+<li>Download <code>prompt-suite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
 <li>Verify the download: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
-<li>Unpack it: <code>unzip prompt-suite-&lt;version&gt;.zip</code> or <code>tar -xzf prompt-suite-&lt;version&gt;.tar.gz</code></li>
+<li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code> or <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code></li>
 <li>Install the module you need from the unpacked folder:</li>
 </ol>
 <p><strong>Prompt Router, Claude Code</strong> (version 2.1.275 or later)</p>
-<pre>claude --plugin-dir ./prompt-suite-&lt;version&gt;/prompt-router-claude-&lt;version&gt;</pre>
+<pre>claude --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}</pre>
 <p><strong>Prompt Router, GitHub Copilot CLI</strong></p>
-<pre>copilot --plugin-dir ./prompt-suite-&lt;version&gt;/prompt-router-copilot-&lt;version&gt;</pre>
+<pre>copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}</pre>
 <p><strong>Prompt Telemetry</strong> (Python 3.11 or later; Linux, macOS, Windows)</p>
-<pre>uv tool install ./prompt-suite-&lt;version&gt;/prompt_telemetry-&lt;version&gt;-py3-none-any.whl
-# or: pip install ./prompt-suite-&lt;version&gt;/prompt_telemetry-&lt;version&gt;-py3-none-any.whl
+<pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
+# or: pip install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
 prompt-telemetry --help</pre>
-<p class="note">Folder names inside the archive can differ slightly; use the names you see after unpacking. With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
+<p>Inside <code>prompt-suite-{{VERSION}}/</code>:</p>
+<ul>
+<li><code>prompt-router-claude-{{VERSION}}/</code>: router plugin for Claude Code</li>
+<li><code>prompt-router-copilot-{{VERSION}}/</code>: router plugin for GitHub Copilot CLI</li>
+<li><code>prompt_telemetry-{{VERSION}}-py3-none-any.whl</code>: telemetry program (install this)</li>
+<li><code>prompt_telemetry-{{VERSION}}.tar.gz</code>: telemetry source</li>
+</ul>
+<p class="note">With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
 
 <h2>Upgrade and uninstall</h2>
 <h3>Upgrade</h3>
 <p>Download the new release, then:</p>
 <pre># Router (Claude Code and Copilot CLI): extract the new zip, then start with the new folder
-claude  --plugin-dir ./prompt-suite-&lt;version&gt;/prompt-router-claude-&lt;version&gt;
-copilot --plugin-dir ./prompt-suite-&lt;version&gt;/prompt-router-copilot-&lt;version&gt;
+claude  --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}
+copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}
 # Telemetry
-uv tool install --force ./prompt-suite-&lt;version&gt;/prompt_telemetry-&lt;version&gt;-py3-none-any.whl
+uv tool install --force ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
 prompt-telemetry init --apply</pre>
 <p class="note">For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</p>
 <p class="note">Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</p>
@@ -83,6 +90,9 @@ prompt-telemetry init --apply</pre>
 <li><code>uv tool uninstall prompt-telemetry</code> (or <code>pip uninstall prompt-telemetry</code>)</li>
 </ol>
 <p><strong>Optional, permanent:</strong> deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>prompt-telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
+
+<h2>What's new</h2>
+{{WHATS_NEW}}
 
 <h2>How to use</h2>
 <h3>Prompt Router</h3>
@@ -115,13 +125,5 @@ prompt-telemetry tail           # recent prompts</pre>
 
 <footer>MIT licensed</footer>
 </main>
-<script>
-fetch("downloads/latest.json").then(r=>r.json()).then(j=>{
-  document.getElementById("ver").textContent="Current version: "+j.version+". ";
-  const[z,t,c]=j.files;
-  for(const [id,f] of [["zip",z],["tgz",t],["sums",c]]){
-   const e=document.getElementById(id);e.href="downloads/"+f;e.textContent=f;}
- }).catch(()=>{});
-</script>
 </body>
 </html>

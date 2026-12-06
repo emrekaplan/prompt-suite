@@ -52,6 +52,10 @@ jobs:
           mkdir -p _site/badges
           printf '{"schemaVersion":1,"label":"release","message":"v%s","color":"blue","cacheSeconds":300}\n' \
             "$VERSION" > _site/badges/release.json
+          # Fill {{VERSION}} and the What's new chapter (docs/whats-new.md) at build
+          # time, so the page works without JavaScript and for crawlers.
+          python3 .github/scripts/render-site.py "$VERSION" _site docs/whats-new.md 5
+          rm -f _site/whats-new.md
           touch _site/.nojekyll
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # actions/upload-pages-artifact@v3
