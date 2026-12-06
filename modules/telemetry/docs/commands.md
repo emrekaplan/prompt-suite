@@ -30,6 +30,9 @@
 | `prompt-telemetry statusline` | One status-bar line: today's tokens, this session's tokens, last routed tier, alerts, a failed last turn, budget warnings (see [Set up](setup.md#4-optional-status-line-claude-code)) |
 | `prompt-telemetry rescan --all` | Reset offsets and re-parse |
 | `prompt-telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, recent `errors.log` failures, permissions and budgets |
+| `prompt-telemetry --version` | App version and database schema version (says if the database is missing or will upgrade on first use). Read-only |
+| `prompt-telemetry --info [--json]` | App and schema versions, install location (package, executable, Python), data folder, database path and size, record counts, first and last prompt, users and clients, which AI tool hooks are installed, anchor status. Read-only and fast: it does not verify the hash chain (use `verify`) |
+| `prompt-telemetry uninstall [--claude] [--copilot] [--purge [--yes]]` | Remove the hooks and status line from Claude Code and Copilot CLI (whichever are installed; other hooks are kept; backups are written). Data is kept; `--purge` also deletes it after you type `DELETE` and loses the audit evidence. Ends by telling you to run `uv tool uninstall prompt-telemetry` |
 | `prompt-telemetry mcp` | MCP server over stdio (see [MCP server](mcp.md#mcp-server)) |
 
 ## Usage examples
@@ -108,7 +111,7 @@ open "$(prompt-telemetry dashboard | sed 's/^Dashboard written: //')"        # m
 xdg-open "$(prompt-telemetry dashboard | sed 's/^Dashboard written: //')"    # Linux
 ```
 
-On Windows, run `prompt_telemetry dashboard`, then `start "" "%LOCALAPPDATA%\prompt-telemetry\dashboard.html"`.
+On Windows, run `prompt-telemetry dashboard`, then `start "" "%LOCALAPPDATA%\prompt-telemetry\dashboard.html"`.
 
 Default location: `~/.local/share/prompt-telemetry/dashboard.html` (`%LOCALAPPDATA%\prompt-telemetry\dashboard.html` on Windows, or under `$PROMPT_TELEMETRY_HOME`).
 
@@ -139,13 +142,13 @@ Regenerate it on a schedule and reload the browser tab when you want to look:
 
 ```sh
 # Linux/macOS crontab (crontab -e): every 15 minutes. Use the full path from `which prompt-telemetry`.
-*/15 * * * * /path/to/prompt_telemetry dashboard >/dev/null 2>&1
+*/15 * * * * /path/to/prompt-telemetry dashboard >/dev/null 2>&1
 ```
 
 On Windows, use Task Scheduler with the full path from `where prompt-telemetry`:
 
 ```bat
-schtasks /create /sc minute /mo 15 /tn prompt_telemetry_dashboard /tr "C:\path\to\prompt_telemetry.exe dashboard"
+schtasks /create /sc minute /mo 15 /tn prompt_telemetry_dashboard /tr "C:\path\to\prompt-telemetry.exe dashboard"
 ```
 
 ## Waste detector and anomaly alerts
