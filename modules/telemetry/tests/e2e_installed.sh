@@ -48,7 +48,7 @@ for want in "prompts:     3" "Claude Code: installed" "Copilot CLI: installed" "
   grep -q "$want" "$tmp/info.txt" || { echo "info MISSING: $want"; cat "$tmp/info.txt"; exit 1; }
 done
 # Upgrade path: hooks that still call the removed prompt_telemetry command are migrated
-sed -i 's/"prompt-telemetry"/"prompt_telemetry"/' "$HOME/.claude/settings.json"
+python3 -c "import os,sys; p=os.path.expanduser('~/.claude/settings.json'); t=open(p).read(); open(p,'w').write(t.replace('\"prompt-telemetry\"','\"prompt_telemetry\"'))"
 grep -q prompt_telemetry "$HOME/.claude/settings.json"
 prompt-telemetry init --apply >/dev/null
 if grep -q '"prompt_telemetry"' "$HOME/.claude/settings.json"; then echo "legacy hooks not migrated"; exit 1; fi
