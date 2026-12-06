@@ -6,7 +6,7 @@ The database has stable views for your own queries, in the `sqlite3` CLI, a note
 
 | View | One row per |
 |---|---|
-| `v_prompts` | prompt, with repository, branch, local `day`, tokens (`total_tokens`), AI units, route and rating |
+| `v_prompts` | prompt, with repository, branch, `username` (who ran it; `NULL` for rows recorded before 1.2), local `day`, tokens (`total_tokens`), AI units, route and rating |
 | `v_llm_calls` | model call, with repository, `day`, `status`, duration and `ai_units` |
 | `v_tool_calls` | tool call, with name, status, client and repository |
 | `v_daily` | local day and client: prompts, input, output, cache and total tokens, AI units, average latency, failed prompts |

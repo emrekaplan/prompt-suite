@@ -188,7 +188,7 @@ def main(argv=None):
     p.add_argument("file", nargs="?")
     p = sub.add_parser("stats", help="totals")
     _add_window(p, 7)
-    p.add_argument("--by", choices=["day", "repo", "model", "client", "tier", "session"], default="day")
+    p.add_argument("--by", choices=["day", "repo", "model", "client", "tier", "session", "user"], default="day")
     p = sub.add_parser("tools", help="tool calls per tool: count, failures, prompts")
     _add_window(p, 7)
     p.add_argument("--limit", type=_positive_int, default=30)

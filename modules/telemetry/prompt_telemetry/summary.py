@@ -38,8 +38,8 @@ def load_prompts(start: str | None, end: str | None) -> list:
     from .jsonl_store import PROMPT_COLS
     conn = db.connect()
     try:
-        cols = [c for c in PROMPT_COLS if c not in ("repo", "git_branch")]
-        sql = (f"SELECT {', '.join('p.' + c for c in cols)}, s.repo, s.git_branch FROM prompts p "
+        cols = [c for c in PROMPT_COLS if c not in ("repo", "git_branch", "username")]
+        sql = (f"SELECT {', '.join('p.' + c for c in cols)}, s.repo, s.git_branch, s.username FROM prompts p "
                "LEFT JOIN sessions s ON s.session_id = p.session_id WHERE p.prompt_id NOT LIKE 'cph:%'")
         params = []
         if start:
@@ -51,7 +51,7 @@ def load_prompts(start: str | None, end: str | None) -> list:
         rows = conn.execute(sql + " ORDER BY p.started_at, p.prompt_id", params).fetchall()
     finally:
         conn.close()
-    return [dict(zip(cols + ["repo", "git_branch"], r)) for r in rows]
+    return [dict(zip(cols + ["repo", "git_branch", "username"], r)) for r in rows]
 
 
 def group(prompts: list, by: str) -> list:
