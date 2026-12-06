@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import getpass
 import json
 import os
 import re
@@ -19,7 +20,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
   session_id  TEXT PRIMARY KEY,
   client      TEXT NOT NULL,
-  cwd TEXT, repo TEXT, git_branch TEXT,
+  cwd TEXT, repo TEXT, git_branch TEXT, username TEXT,
   started_at  TEXT NOT NULL,
   ended_at    TEXT, end_reason TEXT
 );
@@ -96,7 +97,7 @@ SELECT p.prompt_id, p.session_id, p.client, s.repo, s.git_branch, p.started_at, 
        p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens AS total_tokens,
        p.ai_units,
        p.route_strategy, p.route_tier, p.route_effort, p.route_escalated, p.feedback_score, p.feedback_note,
-       p.error_type
+       p.error_type, s.username
 FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id
 WHERE p.prompt_id NOT LIKE 'cph:%'""",
     "v_llm_calls": """
@@ -120,7 +121,7 @@ FROM v_prompts GROUP BY day, client""",
 }
 
 # Bump when SCHEMA, VIEWS or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 PROMPT_TOTALS_SCHEMA_VERSION = 4
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
@@ -237,6 +238,7 @@ def init_db(conn):
     """Create or upgrade the schema. Safe to run repeatedly."""
     previous = conn.execute("PRAGMA user_version").fetchone()[0]
     conn.executescript(SCHEMA)
+    _add_column(conn, "sessions", "username", "TEXT")  # NULL for rows recorded before 1.2.0: never guessed
     _add_column(conn, "prompts", "feedback_score", "INTEGER")
     _add_column(conn, "prompts", "feedback_note", "TEXT")
     for col in ("route_strategy", "route_tier", "route_effort"):
@@ -470,14 +472,34 @@ def ms_between(a: str | None, b: str | None) -> int | None:
 
 # ---- shared writes ------------------------------------------------------
 
-def upsert_session(conn, session_id, client, started_at=None, cwd=None, repo=None, branch=None):
+def current_user() -> str | None:
+    """Who is running the prompt: PROMPT_TELEMETRY_USER if set, else the OS login name.
+
+    The OS login is the default because it is the identity the operating system already vouches for
+    and it is available on Linux, macOS and Windows without extra tools. git user.name / user.email
+    are free text that anyone can change per repository, so they are a poor basis for evidence."""
+    override = (os.environ.get("PROMPT_TELEMETRY_USER") or "").strip()
+    if override:
+        return override[:200]
+    try:
+        name = getpass.getuser()
+    except Exception:  # no passwd entry, e.g. a container running as an unmapped uid
+        return None
+    return (name or "").strip()[:200] or None
+
+
+def upsert_session(conn, session_id, client, started_at=None, cwd=None, repo=None, branch=None, username=None):
+    """The first recorded username of a session wins: later events never rewrite who started it.
+    username=None means the current user; pass "" to record none (migrating records of unknown origin)."""
     conn.execute(
-        """INSERT INTO sessions (session_id, client, cwd, repo, git_branch, started_at)
-           VALUES (?,?,?,?,?,?)
+        """INSERT INTO sessions (session_id, client, cwd, repo, git_branch, username, started_at)
+           VALUES (?,?,?,?,?,?,?)
            ON CONFLICT(session_id) DO UPDATE SET
              cwd=COALESCE(excluded.cwd, cwd), repo=COALESCE(excluded.repo, repo),
-             git_branch=COALESCE(excluded.git_branch, git_branch)""",
-        (session_id, client, cwd, repo, branch, started_at or now_iso()),
+             git_branch=COALESCE(excluded.git_branch, git_branch),
+             username=COALESCE(username, excluded.username)""",
+        (session_id, client, cwd, repo, branch, current_user() if username is None else (username or None),
+         started_at or now_iso()),
     )
 
 

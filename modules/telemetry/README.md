@@ -37,7 +37,7 @@ prompt_telemetry timeline <session_id>
 | Task | Command |
 |---|---|
 | Usage totals | `stats [--days 7] [--by day\|repo\|model\|client\|tier\|session]` |
-| Recent prompts | `tail [-n 20]` |
+| Recent prompts (with user and time) | `tail [-n 20]` |
 | Session events in time order | `timeline <session_id> [--json]` |
 | One prompt in detail | `show <prompt_id> [--json]` |
 | Tool outcomes | `tools [--days 7] [--json]` |

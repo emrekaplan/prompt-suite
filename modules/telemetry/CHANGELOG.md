@@ -3,6 +3,13 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
 
+## [Unreleased]
+
+### Added
+
+- Each session now records **who** ran its prompts: `PROMPT_TELEMETRY_USER` if set, otherwise the OS login name. Together with the prompt's UTC `started_at` this shows which user ran which prompt and when. Shown in `tail`, `show`, `timeline`, the exports and the `v_prompts.username` view column; `stats --by user` groups by it.
+- Existing databases are upgraded in place (schema 11). Rows recorded earlier keep a blank (`NULL`) user: the migration never guesses an identity.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added
