@@ -1,5 +1,5 @@
-[![Validate router plugin](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
-[![Validate router plugin](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg?event=release)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
+[![Default](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
+[![Release](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg?event=release)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
 
 # Prompt Suite
 
