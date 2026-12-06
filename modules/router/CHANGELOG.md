@@ -3,10 +3,10 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - 2026-12-06
+## [1.3.0] - 2026-12-06
 
 First Prompt Suite release; the router uses the shared suite version. The
-numbering restarted at 1.0.0 and replaces the suite-era 1.0.0-1.1.0 entries.
+numbering restarted and replaces the suite-era entries.
 
 - Router for Claude Code and GitHub Copilot, packaged in the suite bundle with
   SHA-256 checksums and build-provenance attestations where supported.
@@ -19,7 +19,7 @@ Older versions below were released before the suite and are numbered separately.
 
 ## [1.5.1] (before the suite) - 2026-12-04
 
-Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (see below).
+Ships in Prompt Suite 1.3.0, the first router release; it also contains 1.5.0 (see below).
 
 ### Docs
 

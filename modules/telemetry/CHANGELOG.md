@@ -1,7 +1,7 @@
 # Changelog
 
 All notable changes to Prompt Telemetry are listed here. Versions follow
-[Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
+[Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before the suite they were tagged `telemetry-v<version>`.
 
 ## Unreleased
 
@@ -27,10 +27,10 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 - `tests/e2e_installed.sh`: installs the wheel with `uv tool install` into a clean HOME and checks that
   Claude Code and Copilot CLI hook payloads are recorded (client, username, timestamp, prompt); run in CI.
 
-## [1.0.0] - 2026-12-06
+## [1.3.0] - 2026-12-06
 
 First Prompt Suite release; telemetry uses the shared suite version. The
-numbering restarted at 1.0.0 and replaces the suite-era entries.
+numbering restarted and replaces the suite-era entries.
 
 ### Added
 
@@ -65,7 +65,7 @@ Older versions below were released before the suite and are numbered separately.
 
 ## [2.2.0] (before the suite) - 2026-12-04
 
-Ships in Prompt Suite 1.0.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 and the older sections below).
+Ships in Prompt Suite 1.3.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 and the older sections below).
 
 ### Added
 
@@ -80,7 +80,7 @@ Ships in Prompt Suite 1.0.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 an
 
 ## [2.1.0] (before the suite) - 2026-12-04
 
-First release since 1.6.0 (shipped in Prompt Suite 1.0.0 as 2.2.0); it also contains 1.7.0 through 2.0.1 (see their sections below). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
+First release since 1.6.0 (shipped in Prompt Suite 1.3.0 as 2.2.0); it also contains 1.7.0 through 2.0.1 (see their sections below). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
 
 ### Added
 

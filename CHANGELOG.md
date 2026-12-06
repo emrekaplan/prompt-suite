@@ -7,9 +7,9 @@ feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/C
 (the version in [`VERSION`](VERSION)). Every merge to `main` that passes
 validation is released automatically; see "Releases" in the README.
 
-## [1.0.0] - 2026-12-06
+## [1.3.0] - 2026-12-06
 
-First Prompt Suite release. The numbering was restarted at 1.0.0 and earlier
+First Prompt Suite release. The numbering was restarted (the next release is 1.3.0, above the earlier names GitHub keeps reserved) and earlier
 tags and releases were removed; this entry replaces the pre-restart history.
 
 - One GitHub Release, "Prompt Suite <version>", from a `v<version>` tag, with the
@@ -25,6 +25,9 @@ tags and releases were removed; this entry replaces the pre-restart history.
   `validate` check on `main`.
 - Build-provenance attestations where GitHub supports them; dry runs on pull
   requests validate the full artifact set; GitHub Actions pinned to SHAs.
+- Versions are typed automatically: Conventional Commits when present, otherwise the
+  wording of the commit or pull request title (`Add ...` → minor, anything else → patch;
+  breaking changes only via `!` or a `BREAKING CHANGE:` footer).
 - GitHub Pages site with the release downloads; README badges (release,
   coverage) kept accurate by the release pipeline.
 - Modules live under `modules/` (`modules/router/`, `modules/telemetry/`).

@@ -3,8 +3,9 @@ name: Release Prompt Suite
 # Reusable: called by ci.yml only after the `validate` job passed.
 #   publish: true   push to main -> tag v<version> on that commit, GitHub Release, attestations
 #   publish: false  pull requests / manual CI runs -> dry run, assets uploaded as a workflow artifact
-# Version: Conventional Commits since the last v<X.Y.Z> tag (breaking -> major,
-# feat -> minor, other types -> patch), else +1 on the last digit; a VERSION
+# Version: commits since the last v<X.Y.Z> tag, typed by Conventional Commits or,
+# for titles without a prefix, by their wording (see .github/scripts/next-bump.sh):
+# breaking -> major, feature -> minor, anything else -> patch; a VERSION
 # bumped above the last tag is released as is.
 # Permissions come from the calling job (contents: write, id-token: write and
 # attestations: write when publishing; contents: read for a dry run).
@@ -37,6 +38,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout@v4
         with:
           fetch-depth: 0 # full history and tags, to find the last release and the commits since
+      - name: Test the commit-type rules
+        run: .github/scripts/test-next-bump.sh
       - name: Work out the next version
         id: next
         env:
@@ -55,13 +58,21 @@ jobs:
           elif [ "$current" != "${last#v}" ] && [ "$(printf '%s\n' "${last#v}" "$current" | sort -V | tail -1)" = "$current" ]; then
             version=$current; bump=manual       # VERSION bumped above the last tag
           else
-            log=$(git log --format='%B' "$last..HEAD")
-            type='^[a-zA-Z]+(\([^)]*\))?'
-            if grep -qE "$type!: |^BREAKING[ -]CHANGE: " <<<"$log"; then bump=major
-            elif grep -qE '^feat(\([^)]*\))?: ' <<<"$log"; then bump=minor
-            elif grep -qE "$type: " <<<"$log"; then bump=patch
-            else bump=$FALLBACK                  # no Conventional Commits: last digit
-            fi
+            # One line per commit (a merge commit contributes its PR title), plus any
+            # BREAKING CHANGE footer. Titles without a Conventional Commits prefix are
+            # typed from their wording by next-bump.sh.
+            lines=$(for c in $(git rev-list "$last..HEAD"); do
+              subj=$(git log -1 --format=%s "$c"); body=$(git log -1 --format=%b "$c")
+              case $subj in
+                "Merge pull request"*) grep -m1 -v '^[[:space:]]*$' <<<"$body" || true ;;
+                "Merge branch"*|"Merge remote-tracking"*) ;;
+                *) printf '%s\n' "$subj" ;;
+              esac
+              grep -E '^BREAKING[ -]CHANGE: ' <<<"$body" || true
+            done)
+            bump=$(.github/scripts/next-bump.sh <<<"$lines")
+            [ "$bump" != none ] || bump=$FALLBACK
+            echo "commits since $last:"; echo "$lines"
             IFS=. read -r major minor patch <<<"${last#v}"
             case $bump in
               major) version="$((major + 1)).0.0" ;;
@@ -77,10 +88,13 @@ jobs:
             # refuses to create that tag again. Claim the tag now (on the validated commit)
             # and take the next patch while the name is reserved, so the build is stamped
             # with a version that can really be published.
+            tries=0
             while :; do
+              tries=$((tries + 1))
+              [ "$tries" -le 25 ] || { echo "::error::no free tag found after 25 tries"; exit 1; }
               if err=$(gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
                     -f ref="refs/tags/v$version" -f sha="$GITHUB_SHA" 2>&1); then break; fi
-              if grep -qiE 'immutable release|creations being restricted' <<<"$err"; then
+              if grep -qiE 'immutable release|creations being restricted|reference update failed' <<<"$err"; then
                 IFS=. read -r major minor patch <<<"$version"
                 next="$major.$minor.$((patch + 1))"
                 echo "::warning::v$version is reserved by a deleted immutable release; trying v$next"
