@@ -35,10 +35,13 @@ class ViewTests(DataCase):
         self.assertNotIn("prompt_preview", cols("v_prompts"))
         for c in ("prompt_id", "repo", "day", "total_tokens", "ai_units", "route_tier", "feedback_score"):
             self.assertIn(c, cols("v_prompts"))
+        for c in ("ts", "ended_at", "duration_ms"):
+            self.assertIn(c, cols("v_tool_calls"))
         self.assertEqual({r[0] for r in self.conn.execute("SELECT prompt_id FROM v_prompts")}, {"p1", "p2"})
         p1 = self.conn.execute("SELECT repo, day, total_tokens FROM v_prompts WHERE prompt_id='p1'").fetchone()
         self.assertEqual(p1, ("repo-a", date.today().isoformat(), 1100))
-        self.assertEqual(self.conn.execute("SELECT ai_units FROM v_llm_calls WHERE call_key='k2'").fetchone()[0], 1.5)
+        self.assertEqual(self.conn.execute("SELECT ai_units, status FROM v_llm_calls WHERE call_key='k2'").fetchone(),
+                         (1.5, "unknown"))
         self.assertEqual(self.conn.execute("SELECT name, status, repo FROM v_tool_calls").fetchone(),
                          (None, "ok", "repo-a"))
         daily = {r[0]: r[1:] for r in self.conn.execute("SELECT client, prompts, ai_units FROM v_daily")}

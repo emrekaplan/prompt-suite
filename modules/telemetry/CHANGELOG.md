@@ -3,6 +3,29 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
 
+## Unreleased
+
+### Added
+
+- `timeline <session_id> [--json]` reports prompts, model calls and tool calls
+  chronologically for one session, including recorded latency, status and
+  errors. Model-call status and tool-call timing are now retained where source
+  events provide them.
+- The coverage gate reports line and branch coverage separately, with a 90%
+  line threshold and an 85% branch threshold.
+
+### Docs
+
+- Split the README into a concise install/quick-start index and focused setup,
+  command, schema, MCP, privacy/storage and troubleshooting documents.
+
+## [Unreleased]
+
+### Added
+
+- Prompt Suite releases include SHA-256 checksums and native GitHub
+  build-provenance attestations for the telemetry wheel and source archive.
+
 ## [1.0.2] - 2026-12-04
 
 ### Fixed

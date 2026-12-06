@@ -1,23 +1,127 @@
-"""Run unit tests and enforce the telemetry package's standard-library line-coverage target."""
+"""Run unit tests and enforce standard-library line and branch coverage targets."""
 
+import argparse
 import contextlib
+import dis
 import io
 import os
 import re
+import shutil
 import sys
-import tempfile
 import trace
 import unittest
 from pathlib import Path
+from types import CodeType
 
 MIN_COVERAGE = 90.0
+MIN_BRANCH_COVERAGE = 85.0
+_CONDITIONAL_JUMPS = {"FOR_ITER"}
+
+
+def _conditional_jumps():
+    if not _CONDITIONAL_JUMPS:
+        _CONDITIONAL_JUMPS.update({"FOR_ITER"})
+    for name in dis.opmap:
+        if "JUMP_IF" in name or name.startswith("POP_JUMP"):
+            _CONDITIONAL_JUMPS.add(name)
+    return _CONDITIONAL_JUMPS
+
+
+def _line_at(instructions, offset):
+    line = None
+    for instruction in instructions:
+        if instruction.offset > offset:
+            break
+        position = getattr(instruction, "positions", None)
+        candidate = getattr(position, "lineno", None)
+        if not isinstance(candidate, int) or isinstance(candidate, bool):
+            candidate = instruction.starts_line
+        if isinstance(candidate, int) and not isinstance(candidate, bool) and candidate > 0:
+            line = candidate
+    target = next((i for i in instructions if i.offset == offset), None)
+    if target:
+        position = getattr(target, "positions", None)
+        candidate = getattr(position, "lineno", None)
+        if not isinstance(candidate, int) or isinstance(candidate, bool):
+            candidate = target.starts_line
+        if isinstance(candidate, int) and not isinstance(candidate, bool) and candidate > 0:
+            return candidate
+    return line
+
+
+def _code_branch_arcs(code: CodeType, path: Path):
+    arcs = set()
+    instructions = list(dis.get_instructions(code))
+    line_by_offset = {i.offset: _line_at(instructions, i.offset) for i in instructions}
+    for index, instruction in enumerate(instructions):
+        if instruction.opname not in _conditional_jumps():
+            continue
+        source = line_by_offset.get(instruction.offset)
+        if source is None:
+            continue
+        destinations = []
+        if isinstance(instruction.argval, int):
+            destinations.append(_line_at(instructions, instruction.argval) or -1)
+        fallthrough = next(
+            (line for i in instructions[index + 1:]
+             if (line := _line_at(instructions, i.offset)) != source),
+            -1,
+        )
+        destinations.append(fallthrough)
+        destinations = [destination for destination in set(destinations) if destination != source]
+        if len(set(destinations)) > 1:
+            arcs.update((path, source, destination) for destination in destinations)
+    for value in code.co_consts:
+        if isinstance(value, CodeType):
+            arcs.update(_code_branch_arcs(value, path))
+    return arcs
+
+
+class BranchTrace(trace.Trace):
+    """Extend stdlib line tracing with line-to-line branch-arc observations."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.branch_arcs = set()
+        self.last_lines = {}
+
+    def globaltrace_lt(self, frame, event, arg):
+        local = super().globaltrace_lt(frame, event, arg)
+        return self.localtrace_branch if local is not None else None
+
+    def localtrace_branch(self, frame, event, arg):
+        trace.Trace.localtrace_count(self, frame, event, arg)
+        if event == "line":
+            path = Path(frame.f_code.co_filename)
+            previous = self.last_lines.get(frame)
+            if previous is not None:
+                self.branch_arcs.add((path, previous, frame.f_lineno))
+            self.last_lines[frame] = frame.f_lineno
+        elif event == "return":
+            path = Path(frame.f_code.co_filename)
+            previous = self.last_lines.pop(frame, None)
+            if previous is not None:
+                self.branch_arcs.add((path, previous, -1))
+        return self.localtrace_branch
+
+
+def branch_denominator(package_root):
+    arcs = set()
+    for path in sorted(package_root.glob("*.py")):
+        code = compile(path.read_text(), str(path), "exec")
+        arcs.update(_code_branch_arcs(code, path.resolve()))
+    return arcs
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--report-only", action="store_true",
+                        help="report line and branch coverage without failing their gates")
+    args = parser.parse_args()
     project_root = Path(__file__).resolve().parents[1]
     os.chdir(project_root)
     sys.path.insert(0, str(project_root))
-    tracer = trace.Trace(count=True, trace=False, ignoredirs=[sys.prefix, sys.exec_prefix])
+    tracer = BranchTrace(count=True, trace=False, ignoredirs=[sys.prefix, sys.exec_prefix])
     results = []
 
     def run_tests():
@@ -28,14 +132,18 @@ def main():
     if not results[0].wasSuccessful():
         return 1
 
-    with tempfile.TemporaryDirectory() as temp_dir:
+    report_dir = project_root / ".coverage-reports"
+    if report_dir.exists():
+        shutil.rmtree(report_dir)
+    report_dir.mkdir()
+    try:
         with contextlib.redirect_stdout(io.StringIO()):
-            tracer.results().write_results(summary=True, coverdir=temp_dir)
+            tracer.results().write_results(summary=True, coverdir=report_dir)
 
         covered = missed = 0
-        all_reports = list(Path(temp_dir).glob("*.cover"))
+        all_reports = list(report_dir.glob("*.cover"))
         if not all_reports:
-            print(f"No coverage reports generated in {temp_dir}")
+            print(f"No coverage reports generated in {report_dir}")
             return 1
         reports = [
             report for report in all_reports
@@ -50,11 +158,31 @@ def main():
                     covered += 1
                 elif line.startswith(">>>>>>"):
                     missed += 1
+    finally:
+        shutil.rmtree(report_dir, ignore_errors=True)
 
     total = covered + missed
     percentage = 100 * covered / total if total else 0
-    print(f"Telemetry package line coverage: {percentage:.2f}% ({covered}/{total})")
-    return 0 if percentage > MIN_COVERAGE else 1
+    possible_branches = branch_denominator(project_root / "prompt_telemetry")
+    taken_branches = possible_branches & tracer.branch_arcs
+    branch_total = len(possible_branches)
+    branch_percentage = 100 * len(taken_branches) / branch_total if branch_total else 0
+    print(f"Telemetry package line coverage:   {percentage:.2f}% ({covered}/{total}) "
+          f"[threshold {MIN_COVERAGE:.2f}%]")
+    print(f"Telemetry package branch coverage: {branch_percentage:.2f}% "
+          f"({len(taken_branches)}/{branch_total}) [threshold {MIN_BRANCH_COVERAGE:.2f}%]")
+    if args.report_only:
+        return 0
+    failures = []
+    if percentage < MIN_COVERAGE:
+        failures.append(f"line coverage {percentage:.2f}% is below {MIN_COVERAGE:.2f}%")
+    if branch_percentage < MIN_BRANCH_COVERAGE:
+        failures.append(f"branch coverage {branch_percentage:.2f}% is below {MIN_BRANCH_COVERAGE:.2f}%")
+    if failures:
+        print("Coverage gate failed: " + "; ".join(failures))
+        return 1
+    print("Coverage gates passed.")
+    return 0
 
 
 if __name__ == "__main__":

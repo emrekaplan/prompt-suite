@@ -90,6 +90,72 @@ class CliReportTests(unittest.TestCase):
         _, out = run_cli(["tail"])
         self.assertIn("started_utc", out)
 
+    def test_timeline_lists_session_events_chronologically(self):
+        run_cli(["init"])
+        conn = db.connect()
+        db.upsert_session(conn, "session-abc", "claude-code", "2026-01-01T10:00:00Z")
+        conn.execute(
+            "INSERT INTO prompts (prompt_id, session_id, client, started_at, ended_at, latency_ms, "
+            "status, prompt_preview, error_type) VALUES "
+            "('p1','session-abc','claude-code','2026-01-01T10:00:00Z',"
+            "'2026-01-01T10:00:03Z',3000,'error','fix the build','rate_limit')",
+        )
+        db.upsert_call(conn, {
+            "call_key": "call-1", "prompt_id": "p1", "client": "claude-code",
+            "model": "claude-test", "ts": "2026-01-01T10:00:01Z", "duration_ms": 750,
+            "input_tokens": 100, "output_tokens": 20, "status": "error",
+        })
+        conn.execute(
+            "INSERT INTO tool_calls (call_key, prompt_id, status, name, ts, ended_at, duration_ms) "
+            "VALUES ('tool-1','p1','error','Bash','2026-01-01T10:00:02Z',"
+            "'2026-01-01T10:00:02.500Z',500)",
+        )
+        db.recompute_prompt(conn, "p1")
+        conn.close()
+
+        rc, out = run_cli(["timeline", "session-a", "--json"])
+
+        self.assertEqual(rc, 0)
+        data = json.loads(out)
+        self.assertEqual(data["session"]["session_id"], "session-abc")
+        self.assertEqual([e["type"] for e in data["events"]],
+                         ["prompt", "model_call", "tool_call"])
+        self.assertEqual(data["events"][0]["error"], "rate_limit")
+        self.assertEqual(data["events"][1]["duration_ms"], 750)
+        self.assertEqual(data["events"][1]["error"], "model call failed")
+        self.assertEqual((data["events"][2]["status"], data["events"][2]["error"]),
+                         ("error", "tool failed"))
+
+    def test_timeline_table_marks_unknown_event_time_and_resolves_uniquely(self):
+        run_cli(["init"])
+        conn = db.connect()
+        db.upsert_session(conn, "s1", "claude-code", "2026-01-01T00:00:00Z")
+        conn.execute("INSERT INTO prompts (prompt_id, session_id, client, started_at, status) "
+                     "VALUES ('p1','s1','claude-code','2026-01-01T00:00:00Z','done')")
+        conn.execute("INSERT INTO tool_calls (call_key, prompt_id, name) VALUES ('t1','p1','Read')")
+        conn.close()
+        rc, out = run_cli(["timeline", "s"])
+        self.assertEqual(rc, 0)
+        self.assertIn("* timestamp unavailable", out)
+        self.assertIn("2026-01-01T00:00:00Z*", out)
+
+        conn = db.connect()
+        db.upsert_session(conn, "s2", "claude-code")
+        conn.close()
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            self.assertEqual(cli.main(["timeline", "s"]), 2)
+        self.assertIn("matches more than one session", errors.getvalue())
+
+    def test_claude_timeline_model_call_reports_success_status(self):
+        run_cli(["init"])
+        self.seed_claude_prompt()
+        rc, out = run_cli(["timeline", "s1", "--json"])
+        self.assertEqual(rc, 0)
+        model = next(event for event in json.loads(out)["events"]
+                     if event["type"] == "model_call")
+        self.assertEqual(model["status"], "ok")
+
     def test_dashboard_generates_private_self_contained_report(self):
         run_cli(["init"])
         self.seed_claude_prompt()
@@ -123,10 +189,13 @@ class CliReportTests(unittest.TestCase):
         base = {"session_id": "s1", "transcript_path": str(transcript)}
         run_hook(self.mp, ["claude"], {**base, "hook_event_name": "Stop", "prompt_id": "p1"})
         conn = db.connect()
-        self.assertEqual(
-            conn.execute("SELECT status FROM tool_calls WHERE call_key='t1'").fetchone()[0],
-            "error",
-        )
+        row = conn.execute(
+            "SELECT status, ts, ended_at, duration_ms FROM tool_calls WHERE call_key='t1'"
+        ).fetchone()
+        self.assertEqual(row[0], "error")
+        self.assertIsNotNone(row[1])
+        self.assertIsNotNone(row[2])
+        self.assertGreaterEqual(row[3], 0)
         conn.close()
 
     def test_import_copilot_missing_file_reports_zero(self):

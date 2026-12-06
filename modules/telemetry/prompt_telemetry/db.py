@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS llm_calls (
   cache_read_tokens INTEGER NOT NULL DEFAULT 0, cache_write_tokens INTEGER NOT NULL DEFAULT 0,
   cache_write_1h_tokens INTEGER NOT NULL DEFAULT 0,
   tool_uses  INTEGER NOT NULL DEFAULT 0,
-  nano_aiu   INTEGER
+  nano_aiu   INTEGER, status TEXT NOT NULL DEFAULT 'unknown'
 );
 CREATE INDEX IF NOT EXISTS ix_calls_prompt ON llm_calls(prompt_id);
 CREATE TABLE IF NOT EXISTS file_offsets (
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS file_offsets (
 -- Helper tables (not in the plan's five): dedupe tool calls and keep root-span totals for the cross-check.
 CREATE TABLE IF NOT EXISTS tool_calls (
   call_key TEXT PRIMARY KEY, prompt_id TEXT NOT NULL REFERENCES prompts(prompt_id),
-  status TEXT NOT NULL DEFAULT 'unknown', name TEXT
+  status TEXT NOT NULL DEFAULT 'unknown', name TEXT, ts TEXT, ended_at TEXT, duration_ms INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_tools_prompt ON tool_calls(prompt_id);
 CREATE TABLE IF NOT EXISTS otel_roots (
@@ -101,13 +101,13 @@ FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id
 WHERE p.prompt_id NOT LIKE 'cph:%'""",
     "v_llm_calls": """
 SELECT c.call_key, c.prompt_id, c.client, s.repo, c.model, c.ts, date(c.ts, 'localtime') AS day,
-       c.duration_ms, c.is_subagent, c.input_tokens, c.output_tokens, c.cache_read_tokens,
+       c.duration_ms, c.is_subagent, c.status, c.input_tokens, c.output_tokens, c.cache_read_tokens,
        c.cache_write_tokens, c.cache_write_1h_tokens, c.tool_uses, c.nano_aiu / 1e9 AS ai_units
 FROM llm_calls c JOIN prompts p ON p.prompt_id = c.prompt_id
 LEFT JOIN sessions s ON s.session_id = p.session_id""",
     "v_tool_calls": """
-SELECT t.call_key, t.prompt_id, p.client, s.repo, t.name, t.status, p.started_at AS prompt_started_at,
-       date(p.started_at, 'localtime') AS day
+SELECT t.call_key, t.prompt_id, p.client, s.repo, t.name, t.status, t.ts, t.ended_at, t.duration_ms,
+       p.started_at AS prompt_started_at, date(p.started_at, 'localtime') AS day
 FROM tool_calls t JOIN prompts p ON p.prompt_id = t.prompt_id
 LEFT JOIN sessions s ON s.session_id = p.session_id""",
     "v_daily": """
@@ -120,7 +120,7 @@ FROM v_prompts GROUP BY day, client""",
 }
 
 # Bump when SCHEMA, VIEWS or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 PROMPT_TOTALS_SCHEMA_VERSION = 4
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
@@ -243,8 +243,12 @@ def init_db(conn):
         _add_column(conn, "prompts", col, "TEXT")
     _add_column(conn, "prompts", "route_escalated", "INTEGER")
     _add_column(conn, "prompts", "error_type", "TEXT")
+    _add_column(conn, "llm_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
     _add_column(conn, "tool_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
     _add_column(conn, "tool_calls", "name", "TEXT")
+    _add_column(conn, "tool_calls", "ts", "TEXT")
+    _add_column(conn, "tool_calls", "ended_at", "TEXT")
+    _add_column(conn, "tool_calls", "duration_ms", "INTEGER")
     _add_column(conn, "file_offsets", "discarding_line", "INTEGER NOT NULL DEFAULT 0")
     conn.execute("PRAGMA journal_mode=WAL")
     rebuild = not _HAS_DROP_COLUMN and _has_money(conn)
@@ -479,7 +483,7 @@ def upsert_session(conn, session_id, client, started_at=None, cwd=None, repo=Non
 
 CALL_COLS = ("call_key", "prompt_id", "client", "model", "ts", "duration_ms", "is_subagent",
              "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens",
-             "cache_write_1h_tokens", "tool_uses", "nano_aiu")
+             "cache_write_1h_tokens", "tool_uses", "nano_aiu", "status")
 _UPSERT_CALL = (
     f"INSERT INTO llm_calls ({', '.join(CALL_COLS)}) VALUES ({', '.join('?' * len(CALL_COLS))}) "
     "ON CONFLICT(call_key) DO UPDATE SET "
@@ -490,7 +494,7 @@ _UPSERT_CALL = (
 def upsert_call(conn, d: dict):
     d = {"duration_ms": None, "is_subagent": 0, "input_tokens": 0, "output_tokens": 0,
          "cache_read_tokens": 0, "cache_write_tokens": 0, "cache_write_1h_tokens": 0,
-         "tool_uses": 0, "nano_aiu": None, "model": None, "ts": None, **d}
+         "tool_uses": 0, "nano_aiu": None, "model": None, "ts": None, "status": "unknown", **d}
     conn.execute(_UPSERT_CALL, tuple(d[c] for c in CALL_COLS))
 
 

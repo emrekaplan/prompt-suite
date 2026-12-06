@@ -115,6 +115,102 @@ def print_tail(prompts):
     print(f"\n{NOTE}")
 
 
+def _resolve_session(conn, ref):
+    if conn.execute("SELECT 1 FROM sessions WHERE session_id=?", (ref,)).fetchone():
+        return ref
+    escaped = ref.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    rows = conn.execute("SELECT session_id FROM sessions WHERE session_id LIKE ? ESCAPE '\\' LIMIT 2",
+                        (escaped + "%",)).fetchall()
+    if not rows:
+        raise ValueError(f"no session matches {ref!r}")
+    if len(rows) > 1:
+        raise ValueError(f"{ref!r} matches more than one session; give more of the id")
+    return rows[0][0]
+
+
+def session_timeline(conn, ref):
+    """Chronological prompt, model-call and tool-call events for one session."""
+    sid = _resolve_session(conn, ref)
+    session = conn.execute(
+        """SELECT session_id, client, repo, git_branch, started_at, ended_at, end_reason
+           FROM sessions WHERE session_id=?""", (sid,)).fetchone()
+    session_keys = ("session_id", "client", "repo", "git_branch", "started_at", "ended_at", "end_reason")
+    prompts = conn.execute(
+        """SELECT prompt_id, started_at, status, latency_ms, prompt_preview, error_type
+           FROM prompts WHERE session_id=? AND prompt_id NOT LIKE 'cph:%'""", (sid,)).fetchall()
+    calls = conn.execute(
+        """SELECT c.call_key, c.prompt_id, c.ts, c.duration_ms, c.model, c.is_subagent,
+                  c.input_tokens, c.output_tokens, c.cache_read_tokens, c.cache_write_tokens,
+                  c.nano_aiu, c.status, p.started_at
+           FROM llm_calls c JOIN prompts p ON p.prompt_id=c.prompt_id
+           WHERE p.session_id=?""", (sid,)).fetchall()
+    tools = conn.execute(
+        """SELECT t.call_key, t.prompt_id, t.ts, t.duration_ms, t.name, t.status, p.started_at
+           FROM tool_calls t JOIN prompts p ON p.prompt_id=t.prompt_id
+           WHERE p.session_id=?""", (sid,)).fetchall()
+    events = []
+    for p in prompts:
+        events.append({
+            "timestamp": p[1], "type": "prompt", "prompt_id": p[0], "name": p[4],
+            "status": p[2], "duration_ms": p[3], "error": p[5],
+        })
+    for c in calls:
+        at = c[2]
+        events.append({
+            "timestamp": at or c[12], "timestamp_known": at is not None,
+            "type": "model_call", "prompt_id": c[1], "call_key": c[0], "name": c[4],
+            "status": c[11], "duration_ms": c[3], "is_subagent": bool(c[5]),
+            "input_tokens": c[6], "output_tokens": c[7],
+            "cache_read_tokens": c[8], "cache_write_tokens": c[9],
+            "ai_units": None if c[10] is None else c[10] / 1e9,
+            "error": "model call failed" if c[11] == "error" else None,
+        })
+    for t in tools:
+        at = t[2]
+        events.append({
+            "timestamp": at or t[6], "timestamp_known": at is not None,
+            "type": "tool_call", "prompt_id": t[1], "call_key": t[0], "name": t[4],
+            "status": t[5], "duration_ms": t[3],
+            "error": "tool failed" if t[5] == "error" else None,
+        })
+    order = {"prompt": 0, "model_call": 1, "tool_call": 2}
+    events.sort(key=lambda e: (e["timestamp"] or "", order[e["type"]], e["prompt_id"],
+                               e.get("call_key") or ""))
+    return {"session": dict(zip(session_keys, session)), "events": events}
+
+
+def timeline(conn, ref, as_json=False):
+    sync(conn)
+    data = session_timeline(conn, ref)
+    if as_json:
+        print(json.dumps(data, indent=2))
+        return data
+    s = data["session"]
+    print(f"session  {s['session_id']}  ({s['client']}, repo {s['repo'] or '-'}, "
+          f"branch {s['git_branch'] or '-'})")
+    rows = []
+    for e in data["events"]:
+        at = (e["timestamp"] or "")
+        if not e.get("timestamp_known", True):
+            at += "*"  # migrated tool/call rows without their own timestamp use the prompt start
+        duration = None if e["duration_ms"] is None else f"{e['duration_ms'] / 1000:.1f}"
+        if e["type"] == "model_call":
+            detail = f"in {tokens(e['input_tokens'] + e['cache_read_tokens'] + e['cache_write_tokens'])} / " \
+                     f"out {tokens(e['output_tokens'])}"
+            if e["is_subagent"]:
+                detail += " (subagent)"
+            if e["ai_units"] is not None:
+                detail += f" · {e['ai_units']:.2f} AIU"
+            if e["name"]:
+                detail = f"{e['name']}: {detail}"
+        else:
+            detail = e["name"] or e["prompt_id"]
+        rows.append([at[:23], e["type"], e["status"], duration, detail, e["error"], e["prompt_id"]])
+    print(_table(["time_utc", "event", "status", "secs", "detail", "error", "prompt_id"], rows))
+    print("\n* timestamp unavailable; placed at the prompt start. Prompt previews are redacted.")
+    return data
+
+
 
 
 def waste(conn, days=7, limit=20, as_json=False):

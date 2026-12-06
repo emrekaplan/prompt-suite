@@ -8,6 +8,14 @@ feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/C
 
 ## [Unreleased]
 
+### Added
+
+- Release workflows publish `SHA256SUMS` for the complete install artifact set
+  and native GitHub build-provenance attestations for every release file.
+- Pull-request and manual release dry runs validate the complete artifact set
+  and checksums without publishing a release or attestations.
+- All directly used GitHub Actions are pinned to immutable commit SHAs.
+
 ## [1.0.2] - 2026-12-04
 
 ### Changed

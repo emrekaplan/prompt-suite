@@ -13,7 +13,7 @@ _PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_
                 "cache_read_tokens", "cache_write_tokens", "ai_units", "route_strategy", "route_tier", "route_effort", "route_escalated",
                 "feedback_score", "feedback_note", "error_type", "prompt_preview")
 _CALL_COLS = ("call_key", "ts", "model", "is_subagent", "duration_ms", "input_tokens", "output_tokens",
-              "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens", "tool_uses", "nano_aiu")
+              "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens", "tool_uses", "nano_aiu", "status")
 
 
 def resolve_prompt(conn, ref: str) -> str:
@@ -67,8 +67,9 @@ def format_detail(d: dict) -> str:
         lines.append(f"preview  {d['prompt_preview']}")
     rows = [[c["ts"] and c["ts"][11:23], c["model"], "sub" if c["is_subagent"] else "main",
              c["input_tokens"], c["output_tokens"], c["cache_read_tokens"], c["cache_write_tokens"],
-             c["tool_uses"]] for c in d["calls"]]
-    lines += ["", _table(["time_utc", "model", "thread", "in", "out", "cache_rd", "cache_wr", "tools"], rows)]
+             c["tool_uses"], c["status"]] for c in d["calls"]]
+    lines += ["", _table(["time_utc", "model", "thread", "in", "out", "cache_rd", "cache_wr", "tools", "status"],
+                         rows)]
     return "\n".join(lines)
 
 

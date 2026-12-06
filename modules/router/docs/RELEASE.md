@@ -61,14 +61,32 @@ claude plugin validate --strict .claude-plugin/plugin.json
 The tag runs the `Release Prompt Suite` workflow. It publishes one GitHub
 Release, "Prompt Suite <version>", with a `prompt-suite-<version>.zip` containing
 both router host packages and the telemetry wheel and sdist, plus the telemetry
-package and separate `.zip` and `.tar.gz` router archives for Claude Code and
-GitHub Copilot. Each standalone router archive contains only that host's install files, shared `skills/` and `strategies/`, and
+package, separate `.zip` and `.tar.gz` router archives for Claude Code and
+GitHub Copilot, and `SHA256SUMS`. GitHub also stores build-provenance
+attestations for each install asset and the checksum file. Each standalone router archive contains only that host's install files, shared `skills/` and `strategies/`, and
 `calculation_details.md` (which the router references). Claude archives include
 `.claude-plugin/plugin.json`, `agents/` and `settings.json` (which makes the
 router the default agent); Copilot archives include
 `plugin.json` and `com.github.copilot/`. Neither includes tests, evals, docs or
 `.10x/`. The workflow fails if the two manifests disagree or `CHANGELOG.md` has no
-section for the suite version; all suite and tool versions must match.
+section for the suite version; all suite and tool versions must match. It also
+fails if the complete seven-asset install set is missing, empty or fails its
+SHA-256 check. Pull-request and manual runs perform the same build and
+validation, but upload a dry-run workflow artifact instead of publishing a
+release or attestations.
+
+Verify the release before installation:
+
+```bash
+gh release download v<version> --repo emrekaplan/prompt_suite
+sha256sum --check SHA256SUMS
+gh attestation verify prompt-router-claude-<version>.zip \
+  --repo emrekaplan/prompt_suite \
+  --signer-workflow github.com/emrekaplan/prompt_suite/.github/workflows/release.yml
+```
+
+Repeat the attestation command for each downloaded release file, including the
+Copilot archive and `SHA256SUMS`.
 
 Extract the matching archive and install its directory:
 

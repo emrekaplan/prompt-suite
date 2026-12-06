@@ -202,6 +202,9 @@ def main(argv=None):
     p.add_argument("--clear", action="store_true", help="remove the rating")
     p = sub.add_parser("tail", help="last N prompts")
     p.add_argument("-n", type=_positive_int, default=20)
+    p = sub.add_parser("timeline", help="chronological prompts, model calls and tools for one session")
+    p.add_argument("session_id", help="session id or a unique prefix of one")
+    p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p = sub.add_parser("dashboard", help="generate a local HTML usage dashboard")
     p.add_argument("--days", type=_positive_int, default=7)
     p.add_argument("-o", "--output", help="output HTML path (default: dashboard.html in the data directory)")
@@ -321,6 +324,12 @@ def main(argv=None):
             print(f"cleared rating on {pid}" if args.clear else f"rated {pid}: {args.score}/5")
         elif args.cmd == "tail":
             report.tail(conn, args.n)
+        elif args.cmd == "timeline":
+            try:
+                report.timeline(conn, args.session_id, args.json)
+            except ValueError as e:
+                print(str(e), file=sys.stderr)
+                return 2
         elif args.cmd == "dashboard":
             print(f"Dashboard written: {report.dashboard(conn, args.days, args.output)}")
         elif args.cmd == "waste":
@@ -497,7 +506,8 @@ def _jsonl_cmd(args):
         for t in d.get("tools") or []:
             counts[t.get("status") or "unknown"] = counts.get(t.get("status") or "unknown", 0) + 1
         d["tools"] = counts
-        d["calls"] = [{**c, "tool_uses": None} for c in d.get("calls") or []]
+        d["calls"] = [{**c, "tool_uses": None, "status": c.get("status") or "unknown"}
+                      for c in d.get("calls") or []]
         print(json.dumps(d, indent=2) if args.json else manage.format_detail(d))
     elif args.cmd == "export":
         cols, rows = jsonl_store.export_rows(args.table, start, end, args.include_preview)
