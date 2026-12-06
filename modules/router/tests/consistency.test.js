@@ -67,8 +67,8 @@ const routers = [
 ];
 
 test('every generated file matches tiers.json (run node scripts/sync-tiers.js)', () => {
-  const drift = Object.entries(sync.plan()).filter(([, [cur, want]]) => cur !== want).map(([f]) => f);
-  assert.deepEqual(drift, []);
+  const drift = Object.entries(sync.plan()).filter(([, [cur, want]]) => cur !== want);
+  assert.deepEqual(Object.fromEntries(drift), {});
 });
 
 test('tiers.json is validated', () => {
@@ -100,31 +100,33 @@ test('sync command reports drift, checks clean plans, and writes only changed fi
   const errors = [];
   const writes = [];
   const clean = { 'a': ['same', 'same'] };
-  assert.equal(sync.main(['--check'], {
-    planner: () => clean,
+  const io = {
     log: (value) => logs.push(value),
     error: (value) => errors.push(value),
+  };
+  assert.equal(sync.main(['--check'], {
+    planner: () => clean,
+    ...io,
   }), 0);
   assert.deepEqual(logs, ['All files match tiers.json.']);
 
   const drifted = { 'a': ['old', 'new'], 'b': ['same', 'same'] };
   assert.equal(sync.main(['--check'], {
     planner: () => drifted,
-    log: (value) => logs.push(value),
-    error: (value) => errors.push(value),
+    ...io,
   }), 1);
   assert.match(errors[0], /a/);
 
   assert.equal(sync.main([], {
     planner: () => drifted,
     write: (file, value) => writes.push([file, value]),
-    log: (value) => logs.push(value),
+    ...io,
   }), 0);
   assert.equal(writes.length, 1);
   assert.equal(writes[0][1], 'new');
   assert.match(logs.at(-1), /Updated 1 files/);
 
-  sync.main([], { planner: () => clean, log: (value) => logs.push(value) });
+  sync.main([], { planner: () => clean, ...io });
   assert.equal(logs.at(-1), 'Nothing to update.');
 });
 
