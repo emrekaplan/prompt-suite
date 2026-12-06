@@ -25,7 +25,7 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <body>
 <main>
 <h1>Prompt Suite</h1>
-<p class="lead">Prompt Suite routes each prompt to the cheapest model tier that can do the job, and writes requests in short, plain Simplified Technical English (STE) to save tokens. It also records every prompt locally with its model, tokens and latency, so you can monitor usage and keep evidence of which prompt ran, in which client and repository. It works with Claude Code and GitHub Copilot.</p>
+<p class="lead">Prompt Suite routes each prompt to the cheapest model tier that can do the job, and writes requests in short, plain Simplified Technical English (STE) to save tokens. It also records every prompt locally with its model, tokens and latency, so you can monitor usage and keep evidence of which prompt was run by whom, and when. It works with Claude Code and GitHub Copilot.</p>
 
 <div class="grid">
 <div class="card"><h3>Prompt Router</h3>
@@ -83,11 +83,12 @@ prompt_telemetry tail           # recent prompts</pre>
 <li><code>prompt_telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client, tier or session.</li>
 <li><code>prompt_telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
 <li><code>prompt_telemetry tools</code>: tool-call outcomes.</li>
+<li><code>prompt_telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
 <li><code>prompt_telemetry routing</code>: real tokens per router tier.</li>
 <li><code>prompt_telemetry dashboard -o report.html</code>: a local HTML report.</li>
 <li><code>prompt_telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
 </ul>
-<p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
+<p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
 
 <footer>MIT licensed</footer>
 </main>
