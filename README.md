@@ -1,5 +1,7 @@
 # Prompt Suite
 
+[![Validate router plugin](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
+
 Prompt Suite combines two features for cutting and measuring the token usage of AI coding assistants. Both support Claude Code and GitHub Copilot.
 
 | Folder | What it is | Stack | Docs |
