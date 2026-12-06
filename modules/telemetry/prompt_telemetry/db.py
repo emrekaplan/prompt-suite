@@ -390,15 +390,40 @@ def connect(create: bool = True) -> sqlite3.Connection:
     return conn
 
 
+def _rollback(conn):
+    """Best-effort ROLLBACK that never masks the error being handled."""
+    if conn.in_transaction:
+        try:
+            conn.execute("ROLLBACK")
+        except sqlite3.Error:
+            pass
+
+
 @contextlib.contextmanager
 def tx(conn):
+    """One write transaction. Safe on a long-lived connection (the MCP server keeps one open):
+
+    - already inside a transaction (an implicit one from a legacy-mode connection, an outer
+      `tx`, or one a failed COMMIT left open): join it with a SAVEPOINT instead of failing with
+      "cannot start a transaction within a transaction";
+    - a failed COMMIT (busy, I/O, constraint) rolls back, so the connection is not left open."""
+    if conn.in_transaction:
+        conn.execute("SAVEPOINT pt_tx")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK TO pt_tx")
+            conn.execute("RELEASE pt_tx")
+            raise
+        conn.execute("RELEASE pt_tx")
+        return
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn
+        conn.execute("COMMIT")
     except BaseException:
-        conn.execute("ROLLBACK")
+        _rollback(conn)
         raise
-    conn.execute("COMMIT")
 
 
 # ---- time helpers -------------------------------------------------------

@@ -330,6 +330,8 @@ def serve(stdin=None, stdout=None):
                 db.log_error(f"mcp: {exc!r}")
                 request_id = request.get("id") if isinstance(request, dict) else None
                 response = _error(request_id, -32603, "internal error")
+            finally:
+                db._rollback(conn)  # never carry an open transaction into the next request
             if response is not None:
                 _write(stdout, response)
     finally:

@@ -15,6 +15,13 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 - The `prompt_telemetry` console-script alias. The command is `prompt-telemetry` only.
 
+### Fixed
+
+- `mcp import: OperationalError('cannot start a transaction within a transaction')`: the MCP server keeps one
+  connection open, and a failed COMMIT left it inside a transaction, so every later import failed. Write
+  transactions now roll back when COMMIT fails, join an already-open transaction with a savepoint, and the
+  server rolls back any leftover transaction after each request.
+
 ### Documentation
 
 - The manual hook-removal script in the README is replaced by `prompt-telemetry uninstall`.
