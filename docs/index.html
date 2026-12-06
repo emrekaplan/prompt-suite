@@ -64,22 +64,17 @@ prompt-telemetry --help</pre>
 <h2>Upgrade and uninstall</h2>
 <h3>Upgrade</h3>
 <p>Download the new release, then:</p>
-<pre># Router, Claude Code via plugin marketplace
-/plugin marketplace update prompt-suite
-/plugin update prompt-router@prompt-suite     # then restart Claude Code
-# Router, release zip: start with --plugin-dir pointing at the new folder
-# Router, Copilot CLI (installed)
-copilot plugin update prompt-router
+<pre># Router (Claude Code and Copilot CLI): extract the new zip, then start with the new folder
+claude  --plugin-dir ./prompt-suite-&lt;version&gt;/prompt-router-claude-&lt;version&gt;
+copilot --plugin-dir ./prompt-suite-&lt;version&gt;/prompt-router-copilot-&lt;version&gt;
 # Telemetry
 uv tool install --force ./prompt-suite-&lt;version&gt;/prompt_telemetry-&lt;version&gt;-py3-none-any.whl
 prompt-telemetry init --apply</pre>
+<p class="note">For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</p>
 <p class="note">Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</p>
 <h3>Uninstall</h3>
 <p><strong>Prompt Router</strong></p>
-<pre>/plugin uninstall prompt-router@prompt-suite      # Claude Code
-/plugin marketplace remove prompt-suite           # optional
-copilot plugin uninstall prompt-router            # Copilot CLI</pre>
-<p class="note">With <code>--plugin-dir</code> (release zip): stop passing the flag and delete the extracted folder.</p>
+<p>Stop passing <code>--plugin-dir</code> (and remove it from any shell alias), then delete the extracted router folder. The router stores nothing outside that folder.</p>
 <p><strong>Prompt Telemetry</strong>: remove the hooks first, then the program.</p>
 <ol>
 <li><code>prompt-telemetry off</code></li>
