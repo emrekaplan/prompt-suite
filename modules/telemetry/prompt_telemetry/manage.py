@@ -118,10 +118,11 @@ def export_rows(conn, table="prompts", days=None, include_preview=False, since=N
         params.append(end)
     if table == "prompts":
         cols = EXPORT_PROMPT_COLS + (("prompt_preview",) if include_preview else ())
-        select = ", ".join("p." + c for c in cols) + ", s.repo, s.git_branch, s.username"
+        select = ", ".join("p." + c for c in cols) + ", s.repo, s.git_branch, s.username, i.record_hash, i.chain_hash"
         sql = (f"SELECT {select} FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id "
+               "LEFT JOIN integrity_log i ON i.prompt_id = p.prompt_id "
                f"WHERE {where} ORDER BY p.started_at, p.prompt_id")
-        cols = cols + ("repo", "git_branch", "username")
+        cols = cols + ("repo", "git_branch", "username", "record_hash", "chain_hash")
     elif table == "calls":
         cols = EXPORT_CALL_COLS
         sql = (f"SELECT {', '.join('l.' + c for c in cols)} FROM llm_calls l "

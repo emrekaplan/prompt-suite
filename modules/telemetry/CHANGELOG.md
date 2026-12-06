@@ -16,6 +16,10 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ### Added
 
+- Tamper evidence for audits: every prompt is sealed into a SHA-256 hash chain (`integrity_log`, schema 12).
+  `prompt-telemetry verify` recomputes it; `prompt-telemetry anchor` copies the latest hash to a file or git
+  repo outside the data folder (also at session end). Exports gain `record_hash` and `chain_hash`.
+  Older prompts are not certified. See [docs/integrity.md](docs/integrity.md).
 - `tests/e2e_installed.sh`: installs the wheel with `uv tool install` into a clean HOME and checks that
   Claude Code and Copilot CLI hook payloads are recorded (client, username, timestamp, prompt); run in CI.
 

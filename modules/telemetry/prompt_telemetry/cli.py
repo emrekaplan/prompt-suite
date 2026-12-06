@@ -251,6 +251,12 @@ def main(argv=None):
     p.add_argument("--repo", help="limit for one repository (its folder name) instead of all usage")
     p.add_argument("--json", action="store_true")
     p.add_argument("--exit-code", action="store_true", help="exit 1 if any budget is exceeded")
+    p = sub.add_parser("verify", help="check the prompt hash chain and external anchors for tampering")
+    p.add_argument("--strict", action="store_true", help="also fail when sealed prompts are missing (deleted or pruned)")
+    p = sub.add_parser("anchor", help="copy the latest chain hash outside the data folder (set/show/clear/now)")
+    p.add_argument("action", nargs="?", choices=["now", "set", "show", "clear"], default="now")
+    p.add_argument("--file", help="with set: JSONL file to append anchors to (e.g. on a synced or shared drive)")
+    p.add_argument("--git", help="with set: a local clone of a separate repo; anchors are committed and pushed there")
     p = sub.add_parser("sql", help="run a read-only SQL query (use the v_prompts, v_llm_calls, v_tool_calls "
                        "and v_daily views)")
     p.add_argument("query")
@@ -278,6 +284,8 @@ def main(argv=None):
     if args.cmd == "doctor":
         report.doctor(db.connect)
         return 0
+    if args.cmd in ("verify", "anchor"):
+        return _integrity_cmd(args)
     if settings.store() == "jsonl":
         return _jsonl_cmd(args)
     if args.cmd == "sql":
@@ -449,6 +457,52 @@ def _sql_cmd(args):
     else:
         manage.write_export(cols, rows, args.format)
     return 0
+
+
+def _integrity_cmd(args):
+    from . import db, integrity
+    if args.cmd == "anchor" and args.action in ("set", "show", "clear"):
+        if args.action == "set":
+            if not (args.file or args.git):
+                print("prompt-telemetry anchor set: give --file PATH and/or --git REPO_DIR", file=sys.stderr)
+                return 2
+            integrity.set_anchor(args.file, args.git)
+        elif args.action == "clear":
+            integrity.clear_anchor()
+        a = integrity.anchor_config()
+        print(f"anchor file: {a.get('file') or '(not set)'}")
+        print(f"anchor git:  {a.get('git') or '(not set)'}")
+        return 0
+    if not os.path.exists(db.db_path()):
+        print(f"prompt-telemetry {args.cmd}: no database yet; run `prompt-telemetry init`", file=sys.stderr)
+        return 2
+    conn = db.connect()
+    try:
+        if args.cmd == "anchor":
+            if not integrity.anchor_paths(integrity.anchor_config()):
+                print("prompt-telemetry anchor: no destination; run `prompt-telemetry anchor set --file PATH`",
+                      file=sys.stderr)
+                return 2
+            entry, written = integrity.write_anchor(conn)
+            if entry is None:
+                print("nothing to anchor yet" if not written else "no change")
+            else:
+                print(f"anchored #{entry['seq']} {entry['head']}" + (f" -> {', '.join(written)}" if written
+                      else " (unchanged since the last anchor)"))
+            return 0
+        a = integrity.anchor_config()
+        paths = integrity.anchor_paths(a)
+        anchors = [x for p in paths for x in integrity.read_anchors(p)]
+        r = integrity.verify(conn, anchors)
+    finally:
+        conn.close()
+    print(f"sealed records: {r['sealed']}, not yet sealed: {r['unsealed']}, sealed but missing now: {r['missing']}")
+    print(f"anchors checked: {len(anchors)}" + ("" if paths else " (none configured: `prompt-telemetry anchor set --file PATH`)"))
+    for line in r["problems"]:
+        print("MISMATCH " + line)
+    bad = not r["ok"] or (args.strict and r["missing"])
+    print("FAILED" if bad else "OK: chain intact" + ("" if paths else " (not anchored outside this database)"))
+    return 1 if bad else 0
 
 
 def _settings_cmd(args):

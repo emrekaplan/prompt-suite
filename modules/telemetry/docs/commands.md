@@ -9,6 +9,8 @@
 | `prompt-telemetry import copilot [file]` | Import new OTel lines |
 | `prompt-telemetry import jsonl [file]` | Move prompts recorded without SQLite into the database (see [No SQLite](troubleshooting.md#no-sqlite)); safe to re-run |
 | `prompt-telemetry budget [set\|clear] [--daily TOKENS] [--weekly TOKENS] [--monthly TOKENS] [--repo NAME] [--json] [--exit-code]` | Token caps overall or per repository (`2M`, `500K` and `2_000_000` work), and how much of each is used (see [Budgets](commands.md#budgets)) |
+| `prompt-telemetry verify [--strict]` | Check the prompt hash chain and external anchors; exit 1 on tampering (see [tamper evidence](integrity.md)) |
+| `prompt-telemetry anchor [now\|set\|show\|clear] [--file PATH] [--git REPO]` | Copy the latest chain hash outside the data folder |
 | `prompt-telemetry sql "<query>" [--format table\|csv\|json\|md]` | Read-only SQL over the database; use the [views](schema.md#sql-views) |
 | `prompt-telemetry off` / `on` / `status` | Pause and resume recording, and show the state (see [Turning recording off](privacy-storage.md#turning-recording-off)) |
 | `prompt-telemetry summary [--days 7] [--since DATE] [--until DATE] [--format md\|json] [-o file] [--auto md,json\|off]` | Readable Markdown or JSON summary (see [Summaries](commands.md#summaries)) |

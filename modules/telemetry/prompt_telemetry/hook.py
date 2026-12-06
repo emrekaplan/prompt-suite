@@ -5,6 +5,18 @@ import sys
 _SUMMARY_EVENTS = ("Stop", "agentStop")
 
 
+def _seal(event):
+    """Seal new prompts into the hash chain and, at session end, copy the head to the configured anchor."""
+    from . import db, integrity
+    conn = db.connect()
+    try:
+        integrity.seal(conn)
+        if event in ("SessionEnd", "sessionEnd"):
+            integrity.write_anchor(conn)
+    finally:
+        conn.close()
+
+
 def run(argv):
     try:
         from . import settings
@@ -25,6 +37,8 @@ def run(argv):
             from . import copilot
             copilot.handle_hook(payload, argv[1] if len(argv) > 1 else None)
         event = payload.get("hook_event_name") if isinstance(payload, dict) else None
+        if settings.store() != "jsonl":
+            _seal(event or (argv[1] if len(argv) > 1 else None))
         if settings.summary_formats(cfg) and (event in _SUMMARY_EVENTS or argv[1:2] == ["agentStop"]):
             from . import summary
             summary.refresh_auto()
