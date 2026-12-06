@@ -11,7 +11,7 @@ Telemetry ships in the Prompt Suite release, which is automatic: every merge to
    to match).
 3. Optional: for hand-written notes, add a `## [<version>] - <date>` section to
    the suite, router and telemetry changelogs with the version that will be released.
-4. Merge. CI validates (tests on 3.11–3.13 and macOS/Windows, coverage gate,
+4. Merge. CI validates (tests on 3.13 on Linux, macOS and Windows, coverage gate,
    ruff, mypy), then the release job:
    - stamps the version into `VERSION`, `__version__` and the router manifests (build tree only);
    - builds the telemetry sdist and wheel and the router archives, then publishes them on one GitHub Release titled "Prompt Suite <version>", tagged `v<version>` on the merge commit. The `prompt-suite-<version>.zip` contains both router host packages and the telemetry wheel and sdist. The notes are the changelog sections for that version, then the commits since the last release.

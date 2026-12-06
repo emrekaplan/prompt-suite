@@ -2,7 +2,7 @@
 
 ## Install
 
-Requirements: Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt-telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
+Requirements: Python 3.11 or newer (CI tests on 3.13 only). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt-telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
 
 Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 
