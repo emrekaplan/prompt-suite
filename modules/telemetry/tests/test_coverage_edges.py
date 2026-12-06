@@ -374,9 +374,13 @@ class CoverageEdgeTests(unittest.TestCase):
         path = self.home / "errors.log"
         path.write_bytes(b"partial-first\nshort\n" + b"x" * 300 + b"\n" + b"y" * 30 + b"\n")
         lines = report._recent_errors(str(path), limit=2, max_bytes=100, line_length=20)
-        self.assertEqual(len(lines), 1)
-        self.assertTrue(lines[0].endswith("..."))
-        self.assertEqual(len(lines[0]), 20)
+        # The 100-byte window starts mid-line: that cut line is kept (marked "...")
+        # and listed after the newest whole line, because fewer than `limit` newer lines exist.
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(lines[0], "y" * 17 + "...")  # newest, truncated to line_length
+        self.assertTrue(lines[1].startswith("..."))  # cut line
+        self.assertTrue(lines[1].endswith("..."))
+        self.assertEqual([len(line) for line in lines], [20, 20])
 
     def test_hook_keeps_failure_from_escaping(self):
         with mock.patch("prompt_telemetry.claude.handle_hook", side_effect=RuntimeError("bad hook")), \
