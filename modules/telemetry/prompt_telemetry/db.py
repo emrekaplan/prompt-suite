@@ -238,7 +238,7 @@ def init_db(conn):
     """Create or upgrade the schema. Safe to run repeatedly."""
     previous = conn.execute("PRAGMA user_version").fetchone()[0]
     conn.executescript(SCHEMA)
-    _add_column(conn, "sessions", "username", "TEXT")  # NULL for rows recorded before 1.2.0: never guessed
+    _add_column(conn, "sessions", "username", "TEXT")  # NULL for rows recorded before username logging: never guessed
     _add_column(conn, "prompts", "feedback_score", "INTEGER")
     _add_column(conn, "prompts", "feedback_note", "TEXT")
     for col in ("route_strategy", "route_tier", "route_effort"):

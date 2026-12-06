@@ -3,69 +3,43 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-06
+
+First Prompt Suite release; telemetry uses the shared suite version. The
+numbering restarted at 1.0.0 and replaces the suite-era entries.
 
 ### Added
 
-- Each session now records **who** ran its prompts: `PROMPT_TELEMETRY_USER` if set, otherwise the OS login name. Together with the prompt's UTC `started_at` this shows which user ran which prompt and when. Shown in `tail`, `show`, `timeline`, the exports and the `v_prompts.username` view column; `stats --by user` groups by it.
-- Existing databases are upgraded in place (schema 11). Rows recorded earlier keep a blank (`NULL`) user: the migration never guesses an identity.
-
-## [1.1.0] - 2026-12-06
-
-### Added
-
-- `timeline <session_id> [--json]` reports prompts, model calls and tool calls
-  chronologically for one session, including recorded latency, status and
-  errors. Model-call status and tool-call timing are now retained where source
-  events provide them.
-- The coverage gate reports line and branch coverage separately, with a 90%
-  line threshold and an 85% branch threshold.
-
-- Prompt Suite releases include SHA-256 checksums and native GitHub
-  build-provenance attestations for the telemetry wheel and source archive.
-- `doctor` lists the three most recent errors (newest first, each cut to 240
-  characters) with the log path and a next step, instead of only the last line.
-  It now also shows them when storage is the JSONL fallback or the database is missing.
+- Each session records **who** ran its prompts: `PROMPT_TELEMETRY_USER` if set,
+  otherwise the OS login name. With the prompt's UTC `started_at` this shows
+  which user ran which prompt and when. Shown in `tail`, `show`, `timeline`, the
+  exports and the `v_prompts.username` view column; `stats --by user` groups by
+  it. Existing databases upgrade in place (schema 11); earlier rows keep a
+  blank (`NULL`) user, never a guessed one.
+- `timeline <session_id> [--json]`: prompts, model calls and tool calls in order
+  for one session, with latency, status and errors.
+- The coverage gate reports line and branch coverage separately (98% / 94%).
+- `doctor` lists the three most recent errors with the log path and a next step.
+- SHA-256 checksums and build-provenance attestations (where supported) for the
+  wheel and sdist in the suite bundle.
 
 ### Changed
 
-- Copilot OTel import accepts more token-count attribute names
-  (`*_token_count`, `cached_tokens`, `cache_creation_tokens`) and counts
-  malformed `resourceSpans` shapes as unknown instead of failing.
-
-### Fixed
-
-- `doctor` no longer reports "no errors logged" when the newest error line is
-  longer than the 32 KB it reads, and blank lines no longer take up the three
-  error slots.
-
-### Docs
-
-- Split the README into a concise install/quick-start index and focused setup,
-  command, schema, MCP, privacy/storage and troubleshooting documents.
-
-## [1.0.2] - 2026-12-04
+- Copilot OTel import accepts more token-count attribute names and counts
+  malformed `resourceSpans` as unknown instead of failing.
+- README split into an install/quick-start index plus focused setup, command,
+  schema, MCP, privacy/storage and troubleshooting documents.
 
 ### Fixed
 
 - Creating the database from commands other than `init` no longer enables
-  recording on a new install.
-- Budget limits below one token and non-finite values are rejected instead of
-  causing division-by-zero errors.
-- `import jsonl` counts only newly added prompts and leaves existing prompts
-  unchanged.
-- The Windows JSONL lock gives up after three seconds and logs the timeout
-  instead of retrying indefinitely.
+  recording; invalid budget limits are rejected; `import jsonl` leaves existing
+  prompts unchanged; the Windows JSONL lock gives up after three seconds;
+  `doctor` handles long and blank error lines.
 
-## [1.0.1] - 2026-12-04
+Older versions below were released before the suite and are numbered separately.
 
-Package telemetry with Prompt Suite 1.0.1.
-
-## [1.0.0] - 2026-12-04
-
-First Prompt Suite release; the telemetry feature uses the shared suite version.
-
-## [2.2.0] - 2026-12-04
+## [2.2.0] (before the suite) - 2026-12-04
 
 Ships in Prompt Suite 1.0.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 and the older sections below).
 
@@ -80,7 +54,7 @@ Ships in Prompt Suite 1.0.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 an
   - `doctor` reports that Windows ACLs protect the data folder, instead of POSIX modes it can't apply there.
 - README: platform table (data folder, file privacy, `PATH`) and Windows commands for the Copilot OTel export.
 
-## [2.1.0] - 2026-12-04
+## [2.1.0] (before the suite) - 2026-12-04
 
 First release since 1.6.0 (shipped in Prompt Suite 1.0.0 as 2.2.0); it also contains 1.7.0 through 2.0.1 (see their sections below). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
 
@@ -92,7 +66,7 @@ First release since 1.6.0 (shipped in Prompt Suite 1.0.0 as 2.2.0); it also cont
 
 - README table of the SQLite version each common Python source links, and whether the 1.x upgrade runs in place or rebuilds tables.
 
-## [2.0.1] - 2026-12-04
+## [2.0.1] (before the suite) - 2026-12-04
 
 ### Fixed
 
@@ -102,7 +76,7 @@ First release since 1.6.0 (shipped in Prompt Suite 1.0.0 as 2.2.0); it also cont
 - `import jsonl` holds the hooks' lock while it reads and moves `prompts.jsonl`, so a record appended meanwhile is not lost. A second import no longer overwrites the earlier `.imported` file, and prompts still open are reported.
 - Copilot CLI prompts whose OTel trace joins a hook prompt from another session take that session's folder, so repository budgets count them. Copilot traces with no hook still count toward overall budgets only (now documented).
 
-## [2.0.0] - 2026-12-04
+## [2.0.0] (before the suite) - 2026-12-04
 
 Tokens are now the only usage metric. Every money figure, the price table and price-based estimates are gone.
 
@@ -123,7 +97,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 - `waste` reports rebuilt cache tokens (and rebuilt while the cache was live) instead of an estimated cost; `alerts` uses `total_tokens` (floor 1M) instead of `cost_usd`.
 - `stats`, `summary`, `tail`, `show`, the dashboard, the status line (`PT today 4.2M tok + 2.5 AIU · session 1.1M tok`) and `pr-summary` (`AI-Usage: 23 prompts, 4.2M tokens, model`) show tokens only. Copilot AI units stay as a raw count.
 
-## [1.9.0] - 2026-12-04
+## [1.9.0] (before the suite) - 2026-12-04
 
 ### Added
 
@@ -136,7 +110,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 - Redaction now covers Google OAuth access tokens (`ya29.`), Slack app tokens (`xapp-`) and incoming webhooks, Hugging Face tokens (`hf_`) and `Authorization: Basic` headers. The corpus found all five leaking.
 - The URL-credentials pattern was quadratic on long dotted text (about 18 s on 100 KB); its repeats are now bounded.
 
-## [1.8.0] - 2026-12-04
+## [1.8.0] (before the suite) - 2026-12-04
 
 ### Changed
 
@@ -144,7 +118,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 - `routing` baseline is configurable: `prompt_telemetry routing --set-baseline MODEL` saves it as `routing_baseline` in `config.json` (`--set-baseline ""` restores `claude-opus-5-5`). `--baseline` still overrides it for one run, and the MCP `routing_savings` tool uses the saved value too.
 - The routing line parser accepts any lower-case effort word and any model name, so it keeps working when Prompt Router 1.5 tiers change in `tiers.json` (model aliases such as `Sonnet`, new effort levels).
 
-## [1.7.0] - 2026-12-04
+## [1.7.0] (before the suite) - 2026-12-04
 
 ### Added
 
@@ -160,7 +134,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 
 - Schema version 8 (`prompts.error_type`). Exports gain an `error_type` column.
 
-## [1.6.0] - 2026-12-04
+## [1.6.0] (before the suite) - 2026-12-04
 
 ### Added
 
@@ -172,7 +146,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 
 - Schema version 7 (adds the views; no table changes).
 
-## [1.5.0] - 2026-12-04
+## [1.5.0] (before the suite) - 2026-12-04
 
 ### Added
 
@@ -186,7 +160,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 - `tail` shows the first 20 characters of each prompt id, so you can pass it to `show` and `feedback`.
 - `doctor` reports whether recording is on and which storage is in use.
 
-## [1.4.0] - 2026-12-04
+## [1.4.0] (before the suite) - 2026-12-04
 
 ### Added
 
@@ -200,13 +174,13 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 - GitHub Releases are titled under the suite: "Prompt Suite · Telemetry <version>" (tags stay `telemetry-v<version>`).
 - Schema version 6: tool calls store the tool name (Claude `tool_use.name`, Copilot `gen_ai.tool.name`). Older rows show as `(unnamed)` until `rescan --all`.
 
-## [1.3.1] - 2026-12-04
+## [1.3.1] (before the suite) - 2026-12-04
 
 ### Changed
 
 - `prices.csv` checked against Anthropic's official pricing page (2026-12-04): all existing rows were correct. Added Claude Fable 5.1 and 5, Claude Mythos 5.2, 5.1 and 5, Claude Opus 4.5 to 4.8, and Claude Opus 4 and 4.1, which were unpriced (`cost_incomplete`) before. Stored calls are re-priced automatically on upgrade.
 
-## [1.3.0] - 2026-12-03
+## [1.3.0] (before the suite) - 2026-12-03
 
 ### Added
 
@@ -215,7 +189,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 - `prune --older-than DAYS`: age-based retention (dry run unless `--yes`; `--vacuum` compacts the file).
 - `statusline`: a Claude Code status-bar segment with today's and this session's spend and the last routed tier.
 
-## [1.2.0] - 2026-12-03
+## [1.2.0] (before the suite) - 2026-12-03
 
 ### Added
 
@@ -232,7 +206,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 
 - Claude prompts without a `prompt_id` in the hook payload get a unique id; two prompts in the same millisecond no longer share one row.
 
-## [1.1.0] - 2026-12-03
+## [1.1.0] (before the suite) - 2026-12-03
 
 ### Added
 

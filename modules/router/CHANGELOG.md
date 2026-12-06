@@ -3,32 +3,21 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.1.0] - 2026-12-06
+## [1.0.0] - 2026-12-06
 
-### Added
+First Prompt Suite release; the router uses the shared suite version. The
+numbering restarted at 1.0.0 and replaces the suite-era 1.0.0-1.1.0 entries.
 
-- Prompt Suite releases include SHA-256 checksums and native GitHub
-  build-provenance attestations for router archives and the suite bundle.
-- `scripts/copilot-routing-smoke.js`: an opt-in live check that the Copilot
-  CLI delegates to the eco tier with the model in `tiers.json` and prints a
-  well-formed routing line. Needs a Copilot-enabled token; not run in PR CI.
+- Router for Claude Code and GitHub Copilot, packaged in the suite bundle with
+  SHA-256 checksums and build-provenance attestations where supported.
+- Moved under `modules/router/`; checkout-based install paths use that location.
+- `scripts/copilot-routing-smoke.js`: an opt-in live check that the Copilot CLI
+  delegates to the eco tier with the model in `tiers.json`. Needs a
+  Copilot-enabled token; not run in PR CI.
 
-## [1.0.2] - 2026-12-04
+Older versions below were released before the suite and are numbered separately.
 
-### Changed
-
-- Moved the router module under `modules/router/`. Checkout-based install paths
-  now use that location; marketplace and release assets are unchanged.
-
-## [1.0.1] - 2026-12-04
-
-Package the router with Prompt Suite 1.0.1 for both supported hosts.
-
-## [1.0.0] - 2026-12-04
-
-First Prompt Suite release; the router feature uses the shared suite version.
-
-## [1.5.1] - 2026-12-04
+## [1.5.1] (before the suite) - 2026-12-04
 
 Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (see below).
 
@@ -47,7 +36,7 @@ Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (s
 - The Claude Code release archive includes `settings.json`, which makes the
   router the default agent. Without it, installs from the archive did not route.
 
-## [1.5.0] - 2026-12-04
+## [1.5.0] (before the suite) - 2026-12-04
 
 ### Changed
 
@@ -66,7 +55,7 @@ Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (s
 - `tiers.json`: one place for each tier's models and default effort.
   `node scripts/sync-tiers.js` applies it; `--check` reports drift (run in CI).
 
-## [1.4.0] - 2026-11-26
+## [1.4.0] (before the suite) - 2026-11-26
 
 ### Changed
 
@@ -81,7 +70,7 @@ Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (s
 - `/prompt-router:prompt-router [on|off]` turns the routing skill off or on
   for the rest of the session. The default is on.
 
-## [1.3.0] - 2026-11-25
+## [1.3.0] (before the suite) - 2026-11-25
 
 ### Changed
 
@@ -95,7 +84,7 @@ Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (s
 - `Release` workflow: a `v*` tag publishes a GitHub Release with a zip and
   tar.gz of the runtime files only.
 
-## [1.2.0] - 2026-10-31
+## [1.2.0] (before the suite) - 2026-10-31
 
 ### Added
 
@@ -106,7 +95,7 @@ Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (s
   `calculation_details.md`.
 - Eval case `evals/ste/savings-line`.
 
-## [1.1.0] - 2026-10-28
+## [1.1.0] (before the suite) - 2026-10-28
 
 ### Added
 
@@ -122,7 +111,7 @@ Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (s
 - `docs/PLAN.md` non-goal "no prompt rewriting" now reads "not by default"
   (ADR-002).
 
-## [1.0.0] - 2026-10-28
+## [1.0.0] (before the suite) - 2026-10-28
 
 ### Added
 
@@ -138,7 +127,7 @@ Ships in Prompt Suite 1.0.0, the first router release; it also contains 1.5.0 (s
   change something (code edits, renames, one-liners) is now delegated to a
   tier, even when everything it needs is in the message.
 
-## [0.1.0]
+## [0.1.0] (before the suite)
 
 ### Added
 
