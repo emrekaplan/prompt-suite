@@ -121,7 +121,7 @@ FROM v_prompts GROUP BY day, client""",
 }
 
 # Bump when SCHEMA, VIEWS or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 PROMPT_TOTALS_SCHEMA_VERSION = 4
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
@@ -257,6 +257,8 @@ def init_db(conn):
     """Create or upgrade the schema. Safe to run repeatedly."""
     previous = conn.execute("PRAGMA user_version").fetchone()[0]
     conn.executescript(SCHEMA)
+    from . import integrity
+    conn.executescript(integrity.SCHEMA)
     _add_column(conn, "sessions", "username", "TEXT")  # NULL for rows recorded before username logging: never guessed
     _add_column(conn, "prompts", "feedback_score", "INTEGER")
     _add_column(conn, "prompts", "feedback_note", "TEXT")

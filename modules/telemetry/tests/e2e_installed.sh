@@ -33,4 +33,11 @@ for want in "claude-code,e2e-user" "copilot-cli,e2e-user" "hello from claude" "h
   grep -q "$want" <<<"$out" || { echo "MISSING: $want"; exit 1; }
 done
 test -f "$XDG_DATA_HOME/prompt-telemetry/prompt-telemetry.db"
+# Tamper evidence: chain verifies, anchor lives outside the data folder, an edit is caught
+prompt-telemetry anchor set --file "$tmp/anchors/anchors.jsonl" >/dev/null
+prompt-telemetry anchor
+prompt-telemetry verify | tee "$tmp/v.txt"
+grep -q "sealed records: 3" "$tmp/v.txt"
+python3 -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(\"UPDATE prompts SET prompt_preview='forged' WHERE prompt_preview='hello from claude'\"); c.commit()" "$XDG_DATA_HOME/prompt-telemetry/prompt-telemetry.db"
+if prompt-telemetry verify; then echo "tampering NOT detected"; exit 1; fi
 echo "e2e OK"

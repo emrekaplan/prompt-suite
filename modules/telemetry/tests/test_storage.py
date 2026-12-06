@@ -450,7 +450,7 @@ class MarkdownExportTests(DataCase):
         self.prompt("cc:s1:123456789", db.now_iso())
         self.call("cc:s1:123456789", "k", db.now_iso())
         out = self.cli(["export", "--format", "md"])[1]
-        self.assertEqual(out.splitlines()[1].count("---|"), len(manage.EXPORT_PROMPT_COLS) + 3)
+        self.assertEqual(out.splitlines()[1].count("---|"), len(manage.EXPORT_PROMPT_COLS) + 5)
         self.assertIn("cc:s1:123456789", out)
         with mock.patch.object(report.copilot, "import_all", return_value=0):
             self.assertIn("cc:s1:123456789", self.cli(["tail"])[1])

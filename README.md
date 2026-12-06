@@ -92,6 +92,10 @@ Notes:
 - `--plugin-dir` loads the router for that session only. To always load it, use a shell alias, for example `alias claude='claude --plugin-dir /path/to/prompt-router-claude-<version>'`.
 - Without the marketplace, the default strategy is fixed to `balanced`. You can still switch per session with `/prompt-router:strategy <name>`.
 - To stop the strategy-file permission prompt, add a `Read(<plugin folder>/**)` rule to `permissions.allow` in `~/.claude/settings.json`.
+- The command is `prompt_telemetry` (underscore). If your shell says "command not found" after reopening the terminal, run `uv tool update-shell` once (all platforms), then restart the shell. `uv pip install` into a venv only works while that venv is active; use `uv tool install` instead.
+- Audit: `prompt-telemetry verify` checks the prompt hash chain; `prompt-telemetry anchor set --file PATH` copies the head outside the data folder ([details](modules/telemetry/docs/integrity.md)).
+- The database is `~/.local/share/prompt-telemetry/prompt-telemetry.db` on macOS and Linux (`%LOCALAPPDATA%\prompt-telemetry` on Windows). `prompt_telemetry doctor` prints the data folder.
+- To update, extract the new zip and point `--plugin-dir` at the new folder. For telemetry, run `uv tool install --force <new .whl>`; the database upgrades itself.
 - The command is `prompt-telemetry` (the old `prompt_telemetry` still works as an alias). If your shell says "command not found" after reopening the terminal, run `uv tool update-shell` once (all platforms), then restart the shell. `uv pip install` into a venv only works while that venv is active; use `uv tool install` instead.
 - The database is `~/.local/share/prompt-telemetry/prompt-telemetry.db` on macOS and Linux (`%LOCALAPPDATA%\prompt-telemetry` on Windows). `prompt-telemetry doctor` prints the data folder.
 - To update or remove: see [Upgrade and uninstall](#upgrade-and-uninstall).
