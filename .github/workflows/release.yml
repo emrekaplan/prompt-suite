@@ -49,6 +49,8 @@ jobs:
           [ "$(jq -r .version modules/router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
           [ "$router" = "$suite" ] || fail "router version ($router) differs from suite version ($suite)"
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
+          # The README badge is static (shields.io cannot read a private repo), so keep it in step here.
+          grep -qF "img.shields.io/badge/release-v${suite//-/--}-" README.md || fail "README release badge does not show v$suite"
           grep -q "^## \[$suite\]" CHANGELOG.md || fail "CHANGELOG.md has no section for $suite"
           grep -q "^## \[$router\]" modules/router/CHANGELOG.md || fail "modules/router/CHANGELOG.md has no section for $router"
           grep -q "^## \[$telemetry\]" modules/telemetry/CHANGELOG.md || fail "modules/telemetry/CHANGELOG.md has no section for $telemetry"

@@ -1,6 +1,17 @@
 # Prompt Suite
 
-[![Validate router plugin](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
+[![Telemetry tests](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml?query=branch%3Amain)
+[![Release build](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml?query=event%3Apush)
+[![Latest release](https://img.shields.io/badge/release-v1.0.2-blue)](https://github.com/emrekaplan/prompt_suite/releases/latest)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](modules/telemetry/pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Works with Claude Code | GitHub Copilot](https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20GitHub%20Copilot-8A2BE2)](#install)
+[![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](.github/workflows/telemetry-ci.yml)
+[![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](modules/telemetry/pyproject.toml)
+[![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230)](https://github.com/astral-sh/ruff)
+[![Coverage ≥ 90%](https://img.shields.io/badge/coverage-%E2%89%A590%25-brightgreen)](modules/telemetry/tests/check_coverage.py)
+
+
 
 Prompt Suite combines two features for cutting and measuring the token usage of AI coding assistants. Both support Claude Code and GitHub Copilot.
 
@@ -163,10 +174,10 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
 - **Upgrading from the old per-feature releases.** Before the suite, the features had their own versions (telemetry up to 2.x, router 1.5.1). The suite restarted at 1.0.0, so package managers see the suite release as *older* and may skip it. Reinstall instead of upgrading, once:
   - Telemetry: `uv tool install --force <suite wheel>` or `pip install --force-reinstall <suite wheel>`. Your data and config are kept.
   - Router (Claude Code): if `/plugin update` finds nothing, run `/plugin uninstall prompt-router@prompt-suite`, then `/plugin install prompt-router@prompt-suite`. With `--plugin-dir`, just point it at the new folder.
-- Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag and all package versions match `VERSION`, and that every changelog has a section for that version; then it runs both features' tests, validates the complete seven-asset install set, and publishes a common ZIP containing their install packages, alongside individual assets, `SHA256SUMS`, and GitHub build-provenance attestations. Pull requests that touch the release files, and manual runs, do the same build, asset-set and checksum validation as a dry run, then upload the results as a workflow artifact without publishing a release or attestations.
+- Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag, all package versions and the README release badge match `VERSION`, and that every changelog has a section for that version; then it runs both features' tests, validates the complete seven-asset install set, and verifies `SHA256SUMS`. It publishes a common ZIP containing their install packages, alongside individual assets, `SHA256SUMS`, and GitHub build-provenance attestations. Pull requests that touch the release files, and manual runs, perform the same checks and build as a dry run, then upload the results as a workflow artifact without publishing a release or attestations.
 
   ```sh
-  # bump VERSION, align package metadata, and add changelog sections, merge, then:
+  # bump VERSION, align package metadata and the README release badge, add changelog sections, merge, then:
   git tag v<version> <merge-commit> && git push origin v<version>
   ```
 
