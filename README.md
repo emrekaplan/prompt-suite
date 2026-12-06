@@ -23,7 +23,7 @@ The router estimates savings. Telemetry measures real usage. They do not depend 
 
 ## Install
 
-Get Prompt Suite from the `prompt-suite-<version>.zip` asset of the latest [release](https://github.com/emrekaplan/prompt-suite/releases/latest). The suite ZIP includes both features; individual install assets are also available.
+Get Prompt Suite from the `prompt-suite-<version>.zip` (or `.tar.gz`) asset of the latest [release](https://github.com/emrekaplan/prompt-suite/releases/latest). It is the only install asset and includes both features: the router packages for Claude Code and Copilot, and the telemetry wheel and sdist.
 
 To check a download first, see [Verify a release download](#verify-a-release-download).
 
@@ -139,7 +139,7 @@ All commands: [telemetry README](modules/telemetry/README.md#commands).
 
 ## Verify a release download
 
-Every release includes `SHA256SUMS`, which covers all install assets, and a GitHub build-provenance attestation for each asset. (Releases after 1.0.2; 1.0.2 has neither.) To check a downloaded release before using it (needs the [GitHub CLI](https://cli.github.com/)):
+Every release includes `SHA256SUMS` for `prompt-suite-<version>.zip` and `.tar.gz`. (Releases after 1.0.2; 1.0.2 has none.) GitHub build-provenance attestations are created only when GitHub supports them for the repository (public, or owned by an organization); on a user-owned private repository the attestation commands below find nothing. To check a downloaded release before using it (needs the [GitHub CLI](https://cli.github.com/)):
 
 ```sh
 gh release download v<version> --repo emrekaplan/prompt-suite
@@ -178,7 +178,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
   - Router (Claude Code): if `/plugin update` finds nothing, run `/plugin uninstall prompt-router@prompt-suite`, then `/plugin install prompt-router@prompt-suite`. With `--plugin-dir`, just point it at the new folder.
 - **Every merge to `main` that passes validation is released automatically.** [`ci.yml`](.github/workflows/ci.yml) runs on each push to `main`:
   1. **Validate:** router checks and telemetry tests/coverage/lint run. The `validate` job passes only if all of them succeeded; on `main` a skipped job also fails it.
-  2. **Release** (`needs: validate`) calls [`release.yml`](.github/workflows/release.yml). It works out the version, stamps it into the build, builds the seven install assets and `SHA256SUMS`, attests them, tags the commit `v<version>` and publishes the GitHub Release.
+  2. **Release** (`needs: validate`) calls [`release.yml`](.github/workflows/release.yml). It works out the version, stamps it into the build, builds `prompt-suite-<version>.zip` and `.tar.gz` with `SHA256SUMS`, attests them where GitHub allows, tags the commit `v<version>` and publishes the GitHub Release.
 - **Version.** The `plan` job in `release.yml` takes the highest `v<X.Y.Z>` tag and reads the commits since it:
   - [Conventional Commits](https://www.conventionalcommits.org/): `feat!:` or a `BREAKING CHANGE:` footer → major, `feat:` → minor, anything else (`fix:`, `docs:`, ...) → patch.
   - No Conventional Commits: the last digit is incremented (`1.0.2` → `1.0.3`).
