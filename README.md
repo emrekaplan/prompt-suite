@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/emrekaplan/prompt-suite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt-suite/actions/workflows/ci.yml?query=branch%3Amain)
 [![Latest release](https://img.shields.io/endpoint?url=https%3A%2F%2Femrekaplan.github.io%2Fprompt-suite%2Fbadges%2Frelease.json)](https://github.com/emrekaplan/prompt-suite/releases/latest)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](modules/telemetry/pyproject.toml)
+[![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue)](modules/telemetry/pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Works with Claude Code | GitHub Copilot](https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20GitHub%20Copilot-8A2BE2)](#install)
 [![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](.github/workflows/telemetry-ci.yml)
@@ -17,7 +17,7 @@ Prompt Suite combines two features for cutting and measuring the token usage of 
 | Folder | What it is | Stack | Docs |
 |---|---|---|---|
 | [`modules/router/`](modules/router/) | **Prompt Router**: plugin that routes each prompt to an eco, balanced or smart model tier. | Markdown plugin, Node tests | [README](modules/router/README.md) |
-| [`modules/telemetry/`](modules/telemetry/) | **Prompt Telemetry**: local per-prompt token and latency tracking in SQLite. | Python 3.11+, stdlib only | [README](modules/telemetry/README.md) |
+| [`modules/telemetry/`](modules/telemetry/) | **Prompt Telemetry**: local per-prompt token and latency tracking in SQLite. | Python 3.13+, stdlib only | [README](modules/telemetry/README.md) |
 
 The router estimates savings. Telemetry measures real usage. They do not depend on each other.
 
@@ -40,7 +40,7 @@ Optional, to stop the permission prompt on strategy files: add `"Read(~/.claude/
 
 ### Prompt Telemetry
 
-Needs Python 3.11+ (with SQLite 3.25+, which any current Python has). Runs on Linux, macOS and Windows.
+Needs Python 3.13+ (with SQLite 3.25+, which any current Python has). Runs on Linux, macOS and Windows.
 
 ```sh
 uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl   # suite release wheel

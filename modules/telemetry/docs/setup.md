@@ -2,7 +2,7 @@
 
 ## Install
 
-Requirements: Python 3.11 or newer (CI tests on 3.13 only). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt-telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
+Requirements: Python 3.13 or newer (CI tests on 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt-telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
 
 Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 
@@ -17,17 +17,12 @@ Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 
 SQLite version by Python source (typical versions; `prompt-telemetry doctor` prints yours):
 
-| Python 3.11+ from | Python | SQLite linked | Works | Database upgrade |
+| Python 3.13+ from | Python | SQLite linked | Works | Database upgrade |
 |---|---|---|---|---|
-| uv (`uv python install`) | 3.11 – 3.13 | 3.53 (own copy) | ✅ | in place |
-| python.org installer (macOS, Windows) | 3.11 – 3.13 | own copy, 3.39+ | ✅ | in place |
-| Homebrew (`brew install python`) | 3.11 – 3.13 | Homebrew's, current | ✅ | in place |
-| Ubuntu 24.04 / Debian 13 | 3.12 / 3.13 | 3.45 / 3.46 | ✅ | in place |
-| Debian 12 | 3.11 | 3.40 | ✅ | in place |
-| Amazon Linux 2023 (`python3.11` package) | 3.11 | 3.40 | ✅ | in place |
-| RHEL 9 and clones (`python3.11`/`python3.12`) | 3.11 / 3.12 | 3.34 | ✅ | table rebuild |
-| Ubuntu 22.04 / 20.04 (deadsnakes PPA) | 3.11+ | 3.37 / 3.31 | ✅ | in place / table rebuild |
-| RHEL 8 and clones (`python3.11`/`python3.12`) | 3.11 / 3.12 | 3.26 | ✅ | table rebuild |
+| uv (`uv python install`) | 3.13+ | 3.53 (own copy) | ✅ | in place |
+| python.org installer (macOS, Windows) | 3.13+ | own copy, 3.39+ | ✅ | in place |
+| Homebrew (`brew install python`) | 3.13+ | Homebrew's, current | ✅ | in place |
+| Debian 13 | 3.13 | 3.46 | ✅ | in place |
 | A build linking SQLite older than 3.25 | any | < 3.25 | ❌ `doctor` warns | — |
 
 - **Minimum: SQLite 3.25** (UPSERT needs 3.24, window functions 3.25).
