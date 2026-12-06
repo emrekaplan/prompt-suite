@@ -88,10 +88,14 @@ def normalize_span(sp: dict):
     end = db.to_ns(sp.get("endTimeUnixNano", sp.get("endTime", sp.get("end_time"))))
     status = sp.get("status")
     code = status.get("code") if isinstance(status, dict) else status
+    code_text = str(code).upper() if code is not None else ""
     return {
         "trace": str(trace), "span": str(span), "parent": None if _empty_id(parent) else str(parent),
         "name": str(sp.get("name") or ""), "start": start, "end": end,
-        "attrs": _attrs(sp.get("attributes")), "error": str(code).upper() in ("2", "ERROR", "STATUS_CODE_ERROR"),
+        "attrs": _attrs(sp.get("attributes")),
+        "error": code_text in ("2", "ERROR", "STATUS_CODE_ERROR"),
+        "status": ("error" if code_text in ("2", "ERROR", "STATUS_CODE_ERROR")
+                   else "ok" if code_text in ("1", "OK", "STATUS_CODE_OK") else "unknown"),
     }
 
 
@@ -187,21 +191,23 @@ def _handle_batch(conn, lines, client, counters):
         if op not in ("invoke_agent", "chat", "execute_tool"):
             continue
         a = s["attrs"]
-        start = db.ns_to_iso(s["start"]) if s["start"] is not None else db.now_iso()
-        if not settings.recording_at(start, periods):
+        source_start = db.ns_to_iso(s["start"]) if s["start"] is not None else None
+        source_end = db.ns_to_iso(s["end"]) if s["end"] is not None else None
+        anchor = source_start or source_end or db.now_iso()
+        if not settings.recording_at(anchor, periods):
             continue  # written while recording was turned off
         conv = a.get("gen_ai.conversation.id")
         conv = str(conv) if conv else None
-        pid = _ensure_trace(conn, s["trace"], client, conv, start)
+        pid = _ensure_trace(conn, s["trace"], client, conv, anchor)
         touched.add(pid)
         if op == "invoke_agent":
             if s["parent"] is not None:
                 continue  # nested agents fold into the parent turn through their chat spans
-            end = db.ns_to_iso(s["end"]) if s["end"] is not None else None
+            end = source_end
             lat = (s["end"] - s["start"]) // 1_000_000 if s["end"] is not None and s["start"] is not None else None
             conn.execute(
                 "UPDATE prompts SET started_at=?, ended_at=?, latency_ms=?, status=? WHERE prompt_id=?",
-                (start, end, lat, "error" if s["error"] else "done", pid))
+                (anchor, end, lat, "error" if s["error"] else "done", pid))
             conn.execute(
                 "INSERT INTO otel_roots (trace_id, input_tokens, output_tokens) VALUES (?,?,?) "
                 "ON CONFLICT(trace_id) DO UPDATE SET input_tokens=excluded.input_tokens, "
@@ -215,19 +221,26 @@ def _handle_batch(conn, lines, client, counters):
             db.upsert_call(conn, {
                 "call_key": f"{s['trace']}:{s['span']}", "prompt_id": pid, "client": client,
                 "model": a.get("gen_ai.response.model") or a.get("gen_ai.request.model"),
-                "ts": start,
+                "ts": source_start,
                 "duration_ms": (s["end"] - s["start"]) // 1_000_000
                 if s["end"] is not None and s["start"] is not None else None,
                 # OTel counts cached tokens inside input_tokens; store the disjoint remainder.
                 "input_tokens": max(0, raw_in - cr - cw), "output_tokens": _first(a, _OUT) or 0,
-                "cache_read_tokens": cr, "cache_write_tokens": cw, "nano_aiu": nano})
+                "cache_read_tokens": cr, "cache_write_tokens": cw, "nano_aiu": nano,
+                "status": s["status"]})
         else:
+            end = source_end
             conn.execute(
-                "INSERT INTO tool_calls (call_key, prompt_id, status, name) VALUES (?,?,?,?) "
+                "INSERT INTO tool_calls (call_key, prompt_id, status, name, ts, ended_at, duration_ms) "
+                "VALUES (?,?,?,?,?,?,?) "
                 "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id, status=excluded.status, "
-                "name=COALESCE(excluded.name, tool_calls.name)",
+                "name=COALESCE(excluded.name, tool_calls.name), ts=COALESCE(excluded.ts, tool_calls.ts), "
+                "ended_at=COALESCE(excluded.ended_at, tool_calls.ended_at), "
+                "duration_ms=COALESCE(excluded.duration_ms, tool_calls.duration_ms)",
                 (f"{s['trace']}:{s['span']}", pid, "error" if s["error"] else "ok",
-                 str(a["gen_ai.tool.name"])[:200] if a.get("gen_ai.tool.name") else None))
+                 str(a["gen_ai.tool.name"])[:200] if a.get("gen_ai.tool.name") else None, source_start, end,
+                 (s["end"] - s["start"]) // 1_000_000
+                 if s["end"] is not None and s["start"] is not None else None))
     for pid in touched:
         db.recompute_prompt(conn, pid)
         _crosscheck(conn, pid)

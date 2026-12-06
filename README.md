@@ -26,6 +26,24 @@ The router estimates savings. Telemetry measures real usage. They do not depend 
 
 Get Prompt Suite from the `prompt-suite-<version>.zip` asset of the latest [release](https://github.com/emrekaplan/prompt_suite/releases/latest). The suite ZIP includes both features; individual install assets are also available.
 
+Every release includes `SHA256SUMS`, which covers all install assets. Verify a
+downloaded release and its GitHub build-provenance attestations before using it:
+
+```sh
+gh release download v<version> --repo emrekaplan/prompt_suite
+sha256sum --check SHA256SUMS
+while read -r checksum asset; do
+  gh attestation verify "$asset" --repo emrekaplan/prompt_suite \
+    --signer-workflow github.com/emrekaplan/prompt_suite/.github/workflows/release.yml
+done < SHA256SUMS
+gh attestation verify SHA256SUMS --repo emrekaplan/prompt_suite \
+  --signer-workflow github.com/emrekaplan/prompt_suite/.github/workflows/release.yml
+```
+
+The attestations bind each artifact digest to the release workflow that built
+it. On systems without `sha256sum`, use the platform's SHA-256 utility with
+`SHA256SUMS`.
+
 ### Prompt Router
 
 | Host | Install | Turn routing on |
@@ -156,7 +174,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
 - **Upgrading from the old per-feature releases.** Before the suite, the features had their own versions (telemetry up to 2.x, router 1.5.1). The suite restarted at 1.0.0, so package managers see the suite release as *older* and may skip it. Reinstall instead of upgrading, once:
   - Telemetry: `uv tool install --force <suite wheel>` or `pip install --force-reinstall <suite wheel>`. Your data and config are kept.
   - Router (Claude Code): if `/plugin update` finds nothing, run `/plugin uninstall prompt-router@prompt-suite`, then `/plugin install prompt-router@prompt-suite`. With `--plugin-dir`, just point it at the new folder.
-- Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag, all package versions and the README release badge match `VERSION`, and that every changelog has a section for that version; then it runs both features' tests and publishes a common ZIP containing their install packages, alongside individual assets. Pull requests that touch the release files, and manual runs, do a dry run that uploads the assets as a workflow artifact.
+- Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag, all package versions and the README release badge match `VERSION`, and that every changelog has a section for that version; then it runs both features' tests, validates the complete seven-asset install set, and verifies `SHA256SUMS`. It publishes a common ZIP containing their install packages, alongside individual assets, `SHA256SUMS`, and GitHub build-provenance attestations. Pull requests that touch the release files, and manual runs, perform the same checks and build as a dry run, then upload the results as a workflow artifact without publishing a release or attestations.
 
   ```sh
   # bump VERSION, align package metadata and the README release badge, add changelog sections, merge, then:

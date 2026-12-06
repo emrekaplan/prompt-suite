@@ -3,6 +3,13 @@
 All notable changes to this plugin are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Prompt Suite releases include SHA-256 checksums and native GitHub
+  build-provenance attestations for router archives and the suite bundle.
+
 ## [1.0.2] - 2026-12-04
 
 ### Changed

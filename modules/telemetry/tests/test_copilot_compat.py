@@ -41,6 +41,10 @@ class CopilotCompatibilityTests(unittest.TestCase):
             row,
             ("done", 1, 350, 80, 600, 50, "fixture-model", "fixture-otlp"),
         )
+        self.assertEqual(
+            self.conn.execute("SELECT status FROM llm_calls").fetchone()[0],
+            "unknown",
+        )
 
     def test_flat_sdk_fixture_preserves_supported_aliases(self):
         path = FIXTURES / "flat-sdk.jsonl"
@@ -52,6 +56,63 @@ class CopilotCompatibilityTests(unittest.TestCase):
         self.assertEqual(
             row,
             ("done", 1, 375, 70, 500, 25, "fixture-model-flat", "fixture-flat"),
+        )
+
+    def test_execute_tool_timing_and_error_status_are_imported(self):
+        span = {
+            "context": {"traceId": "tool-trace", "spanId": "tool-span"},
+            "name": "execute_tool Bash",
+            "start_time": "2027-01-15T08:00:10Z",
+            "end_time": "2027-01-15T08:00:10.500Z",
+            "status": {"code": "ERROR"},
+            "attributes": {
+                "gen_ai.operation.name": "execute_tool",
+                "gen_ai.conversation.id": "tool-session",
+                "gen_ai.tool.name": "Bash",
+            },
+        }
+        copilot._handle_batch(self.conn, [json.dumps(span)], copilot.CLI, {"bad": 0, "unknown": 0})
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status, name, ts, ended_at, duration_ms FROM tool_calls"
+            ).fetchone(),
+            ("error", "Bash", "2027-01-15T08:00:10.000Z",
+             "2027-01-15T08:00:10.500Z", 500),
+        )
+
+    def test_missing_source_start_preserves_unknown_event_timestamp(self):
+        spans = [
+             {
+                 "context": {"traceId": "missing-chat-trace", "spanId": "missing-chat-span"},
+                 "name": "chat fixture-model",
+                 "status": {"code": "OK"},
+                 "attributes": {
+                     "gen_ai.operation.name": "chat",
+                     "gen_ai.conversation.id": "missing-chat-session",
+                 },
+             },
+             {
+                 "context": {"traceId": "missing-tool-trace", "spanId": "missing-tool-span"},
+                 "name": "execute_tool Read",
+                 "status": {"code": "OK"},
+                 "attributes": {
+                     "gen_ai.operation.name": "execute_tool",
+                     "gen_ai.conversation.id": "missing-tool-session",
+                     "gen_ai.tool.name": "Read",
+                 },
+             },
+        ]
+        copilot._handle_batch(
+             self.conn, [json.dumps(span) for span in spans], copilot.CLI,
+             {"bad": 0, "unknown": 0},
+        )
+        self.assertEqual(
+             self.conn.execute("SELECT ts FROM llm_calls").fetchone(),
+             (None,),
+        )
+        self.assertEqual(
+             self.conn.execute("SELECT ts FROM tool_calls").fetchone(),
+             (None,),
         )
 
     def test_malformed_shapes_are_logged_and_valid_records_continue(self):

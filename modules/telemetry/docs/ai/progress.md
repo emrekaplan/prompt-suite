@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 ## Introduction
 
@@ -46,7 +46,6 @@ New feature ideas (brainstormed 2026-12-01; none verified against the available 
   - AI-usage summary for PR descriptions or git trailers: done in 1.9.0 (`pr-summary`).
   - Weekly digest report: mostly covered by `summary --auto md` (1.5.0, rolling 7 days in the data directory).
 - Observability depth:
-  - Per-session timeline (prompts, model calls, tool calls) to see where latency goes.
   - Tool leaderboard by failure rate, latency and downstream tokens.
   - Cache health score for 5-minute vs 1-hour cache windows.
   - Claude Code vs Copilot comparison per repo and period (note the unit difference: tokens vs AI units).
@@ -76,6 +75,20 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 2026-12-06 Requirements 3–5: `tests/check_coverage.py` now measures and
+  reports branch arcs beside the existing line metric, retaining the 90% line
+  gate and adding an 85% branch gate (baseline 87.63%, 694/792; final
+  88.92%, 706/794). `timeline <session_id> [--json]` reports prompts, model
+  calls and tool calls chronologically; schema 10 preserves model-call status
+  plus tool start/end/duration where sources provide it, with migration and
+  focused Claude/Copilot tests. The README is now a concise install/quick-start
+  index, with detailed material moved to focused `docs/setup.md`,
+  `commands.md`, `schema.md`, `mcp.md`, `privacy-storage.md`,
+  `troubleshooting.md` and `development.md` files while retaining useful
+  anchors and cross-links. Validation: 222 telemetry tests pass at 96.66% line
+  and 88.92% branch coverage; `compileall` and `git diff --check` pass. Ruff
+  and mypy could not run because the environment denied installation of the
+  declared dev tools; neither tool was already installed.
 - 2026-12-06 Copilot reliability improvements: pinned OTLP-JSON and flat-SDK
   fixtures now cover supported token aliases and malformed-shape logging; the
   importer safely rejects primitive span entries. `doctor` prints the latest

@@ -138,7 +138,7 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
                     tool_id = block.get("tool_use_id")
                     if tool_id:
                         failed = str(block.get("is_error")).lower() in ("true", "1")
-                        tool_results[str(tool_id)] = (pid, "error" if failed else "ok")
+                        tool_results[str(tool_id)] = (pid, "error" if failed else "ok", ts)
             continue
         c = assistant_call(e)
         if c is None or not settings.recording_at(c["ts"], periods):
@@ -166,6 +166,7 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
             "input_tokens": c["input_tokens"], "output_tokens": c["output_tokens"],
             "cache_read_tokens": c["cache_read_tokens"], "cache_write_tokens": c["cache_write_tokens"],
             "cache_write_1h_tokens": c["cache_write_1h_tokens"],
+            "status": "ok",
             "_tools": (prev["_tools"] if prev else []) + tool_ids,
         }
     touched = set()
@@ -182,15 +183,21 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
         db.upsert_call(conn, d)
         for t in tool_ids:
             conn.execute(
-                "INSERT INTO tool_calls (call_key, prompt_id, name) VALUES (?,?,?) "
+                "INSERT INTO tool_calls (call_key, prompt_id, name, ts) VALUES (?,?,?,?) "
                 "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id, "
-                "name=COALESCE(excluded.name, tool_calls.name)", (t, d["prompt_id"], tool_names.get(t)))
+                "name=COALESCE(excluded.name, tool_calls.name), ts=COALESCE(excluded.ts, tool_calls.ts)",
+                (t, d["prompt_id"], tool_names.get(t), d["ts"]))
         touched.add(d["prompt_id"])
-    for tool_id, (pid, status) in tool_results.items():
+    for tool_id, (pid, status, result_ts) in tool_results.items():
+        ended = conn.execute("SELECT ts FROM tool_calls WHERE call_key=?", (tool_id,)).fetchone()
+        started = ended[0] if ended else None
         conn.execute(
-            "INSERT INTO tool_calls (call_key, prompt_id, status) VALUES (?,?,?) "
-            "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id, status=excluded.status",
-            (tool_id, pid, status),
+            "INSERT INTO tool_calls (call_key, prompt_id, status, ended_at, duration_ms) VALUES (?,?,?,?,?) "
+            "ON CONFLICT(call_key) DO UPDATE SET prompt_id=excluded.prompt_id, status=excluded.status, "
+            "ended_at=COALESCE(excluded.ended_at, tool_calls.ended_at), "
+            "duration_ms=COALESCE(excluded.duration_ms, tool_calls.duration_ms)",
+            (tool_id, pid, status, result_ts,
+             db.ms_between(started, result_ts) if started and result_ts else None),
         )
         touched.add(pid)
     for pid, (strategy, tier, effort, escalated) in routes.items():
