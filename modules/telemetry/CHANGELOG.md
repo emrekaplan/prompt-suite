@@ -3,6 +3,22 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before suite 1.0.0 they were tagged `telemetry-v<version>`.
 
+## Unreleased
+
+### Changed
+
+- The command is now `prompt-telemetry` (distribution name too). `prompt_telemetry` stays as a
+  deprecated alias, so existing hooks keep working. The Python package, env vars and the wheel
+  file name keep underscores (Python/PEP 427 naming).
+- Data folder is now `prompt-telemetry` (`~/.local/share/prompt-telemetry`, `%LOCALAPPDATA%\prompt-telemetry`).
+  A legacy `prompt_telemetry` folder is renamed once on first use; if that fails it keeps being used.
+  An existing `prompt_telemetry.db` keeps its file name.
+
+### Added
+
+- `tests/e2e_installed.sh`: installs the wheel with `uv tool install` into a clean HOME and checks that
+  Claude Code and Copilot CLI hook payloads are recorded (client, username, timestamp, prompt); run in CI.
+
 ## [1.0.0] - 2026-12-06
 
 First Prompt Suite release; telemetry uses the shared suite version. The

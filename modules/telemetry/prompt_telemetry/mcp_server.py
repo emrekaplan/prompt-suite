@@ -158,7 +158,7 @@ def call_tool(conn, name, arguments=None):
     if name == "daily_usage":
         days = _integer_arg(arguments, "days", 30, 1, 200)
         _sync(conn)
-        # Same day boundaries and filters as `prompt_telemetry stats`.
+        # Same day boundaries and filters as `prompt-telemetry stats`.
         return _rows(
             conn,
             """SELECT date(started_at, 'localtime') AS day, COUNT(*) AS prompts,
@@ -275,7 +275,7 @@ def handle(request, conn):
             {
                 "protocolVersion": version,
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "prompt_telemetry", "version": __version__},
+                "serverInfo": {"name": "prompt-telemetry", "version": __version__},
             },
         )
     if method == "ping":

@@ -48,9 +48,9 @@ uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl   # suite re
 git clone https://github.com/emrekaplan/prompt-suite.git && uv tool install ./prompt-suite/modules/telemetry
 # pip works too: pip install <wheel or folder>
 
-prompt_telemetry init --apply   # database + Claude Code and Copilot CLI hooks
-prompt_telemetry on             # start recording (off by default)
-prompt_telemetry doctor         # check the setup
+prompt-telemetry init --apply   # database + Claude Code and Copilot CLI hooks
+prompt-telemetry on             # start recording (off by default)
+prompt-telemetry doctor         # check the setup
 ```
 
 Copilot OTel export, VS Code, the status line and MCP need a few manual lines: see [Set up](modules/telemetry/README.md#set-up).
@@ -75,7 +75,7 @@ copilot --plugin-dir <extracted>/prompt-router-copilot-<version>   # then: copil
 
 # Telemetry
 uv tool install <extracted>/prompt_telemetry-<version>-py3-none-any.whl   # or: pip install <the .whl>
-prompt_telemetry init --apply && prompt_telemetry on && prompt_telemetry doctor
+prompt-telemetry init --apply && prompt-telemetry on && prompt-telemetry doctor
 ```
 
 **From a clone.**
@@ -92,7 +92,8 @@ Notes:
 - `--plugin-dir` loads the router for that session only. To always load it, use a shell alias, for example `alias claude='claude --plugin-dir /path/to/prompt-router-claude-<version>'`.
 - Without the marketplace, the default strategy is fixed to `balanced`. You can still switch per session with `/prompt-router:strategy <name>`.
 - To stop the strategy-file permission prompt, add a `Read(<plugin folder>/**)` rule to `permissions.allow` in `~/.claude/settings.json`.
-- On Windows, run `uv tool update-shell` once so `prompt_telemetry` is on `PATH`.
+- The command is `prompt_telemetry` (underscore). If your shell says "command not found" after reopening the terminal, run `uv tool update-shell` once (all platforms), then restart the shell. `uv pip install` into a venv only works while that venv is active; use `uv tool install` instead.
+- The database is `~/.local/share/prompt-telemetry/prompt-telemetry.db` on macOS and Linux (`%LOCALAPPDATA%\prompt-telemetry` on Windows). `prompt_telemetry doctor` prints the data folder.
 - To update, extract the new zip and point `--plugin-dir` at the new folder. For telemetry, run `uv tool install --force <new .whl>`; the database upgrades itself.
 
 ## Basic usage
@@ -117,7 +118,7 @@ The routing line's `saved ~<in>% in / ~<out>% out` compares token counts with se
 - **Input is usually negative.** The router reads your prompt, then the tier it picks reads it again: one delegation is about `~-100% in`, an escalation (two tiers) about `~-200% in`. STE shortens the copy the tier gets (for example `~-80%`). Trivial and direct eco answers have no second read (`~0% in`).
 - **Output depends on effort and STE.** `low` effort writes fewer tokens (`~40% out`), `medium` breaks even (`~0%`), `high` writes more (`~-60%`). STE's shorter replies add about 15 points.
 - **What the figure leaves out.** It counts only your prompt and the reply. The router's own instructions (about 1.5K tokens) and the context both paths share are not in it, so real input on short prompts is higher. It also ignores which model does the work: routing sends easy tasks to a smaller, faster tier, which the token count cannot show.
-- **Measure, don't guess.** The figure is an estimate. `prompt_telemetry routing` shows the measured tokens per tier against your unrouted prompts. A negative result for `smart` is normal there, because hard tasks are bigger.
+- **Measure, don't guess.** The figure is an estimate. `prompt-telemetry routing` shows the measured tokens per tier against your unrouted prompts. A negative result for `smart` is normal there, because hard tasks are bigger.
 - **Fewer tokens:** keep STE on, use the `eco` strategy, run known-simple tasks with `/prompt-router:eco <task>` (no router pass), or turn routing off with `/prompt-router:off`.
 
 Formulas and assumptions: [`modules/router/calculation_details.md`](modules/router/calculation_details.md).
@@ -125,15 +126,15 @@ Formulas and assumptions: [`modules/router/calculation_details.md`](modules/rout
 ### Prompt Telemetry
 
 ```sh
-prompt_telemetry tail               # last prompts with tokens and latency
-prompt_telemetry stats --days 7     # totals; --by day|repo|model|client|tier|session
-prompt_telemetry routing            # measured tokens per router tier vs. unrouted prompts
-prompt_telemetry budget set --daily 2M --monthly 40M   # token caps (also --repo NAME)
-prompt_telemetry dashboard          # local HTML dashboard
-prompt_telemetry pr-summary         # AI usage on this branch, for a PR description
+prompt-telemetry tail               # last prompts with tokens and latency
+prompt-telemetry stats --days 7     # totals; --by day|repo|model|client|tier|session
+prompt-telemetry routing            # measured tokens per router tier vs. unrouted prompts
+prompt-telemetry budget set --daily 2M --monthly 40M   # token caps (also --repo NAME)
+prompt-telemetry dashboard          # local HTML dashboard
+prompt-telemetry pr-summary         # AI usage on this branch, for a PR description
 ```
 
-The dashboard is a static HTML snapshot. To see new data, run `prompt_telemetry dashboard` again and reload the page; see [Dashboard](modules/telemetry/README.md#dashboard) for opening it, filling gaps and scheduled refreshes.
+The dashboard is a static HTML snapshot. To see new data, run `prompt-telemetry dashboard` again and reload the page; see [Dashboard](modules/telemetry/README.md#dashboard) for opening it, filling gaps and scheduled refreshes.
 
 All commands: [telemetry README](modules/telemetry/README.md#commands).
 
@@ -163,10 +164,10 @@ it. On systems without `sha256sum`, use the platform's SHA-256 utility with
 | Router: routing | On (Claude Code); select the agent (Copilot) | `/prompt-router:strategy <id>` | `/prompt-router:off` (this session; all prompts go to balanced) · disable the plugin (always) |
 | Router: STE-style writing (shorter prompts and replies) | On | `/prompt-router:ste on` · plugin option `ste` = `on` | `/prompt-router:ste off` · a strategy with `- **STE:** off` |
 | Router: strategy | `balanced` | `/plugin configure` → `strategy` (always) · `/prompt-router:strategy <id>` (session) | — |
-| Telemetry: recording | **Off** | `prompt_telemetry on` | `prompt_telemetry off` (hooks stay installed; `status` shows the state) |
+| Telemetry: recording | **Off** | `prompt-telemetry on` | `prompt-telemetry off` (hooks stay installed; `status` shows the state) |
 | Telemetry: prompt previews | On (redacted, 200 chars) | default | `PROMPT_TELEMETRY_CAPTURE=off` or `{"capture": "off"}` in `config.json` (hash only) |
-| Telemetry: auto summaries | Off | `prompt_telemetry summary --auto md,json` | `prompt_telemetry summary --auto off` |
-| Telemetry: budgets | None | `prompt_telemetry budget set --daily 2M` | `prompt_telemetry budget clear` (or `--daily 0` for one limit) |
+| Telemetry: auto summaries | Off | `prompt-telemetry summary --auto md,json` | `prompt-telemetry summary --auto off` |
+| Telemetry: budgets | None | `prompt-telemetry budget set --daily 2M` | `prompt-telemetry budget clear` (or `--daily 0` for one limit) |
 
 Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE](modules/router/README.md#ste-style-writing), [telemetry: turning recording off](modules/telemetry/README.md#turning-recording-off).
 

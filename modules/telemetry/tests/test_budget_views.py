@@ -71,7 +71,7 @@ class ViewTests(DataCase):
             with self.subTest(q=q):
                 rc, _, err = self.cli(["sql", q])
                 self.assertEqual(rc, 2)
-                self.assertIn("prompt_telemetry sql:", err)
+                self.assertIn("prompt-telemetry sql:", err)
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM prompts").fetchone()[0], 3)
         self.assertFalse((self.tmp / "x.db").exists())
 

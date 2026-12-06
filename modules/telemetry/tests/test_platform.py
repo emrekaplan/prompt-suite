@@ -19,14 +19,14 @@ class DataFolderTests(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_HOME"}
         env["LOCALAPPDATA"] = os.path.join("C:", "Users", "me", "AppData", "Local")
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", True):
-            self.assertEqual(db.home(), os.path.join(env["LOCALAPPDATA"], "prompt_telemetry"))
+            self.assertEqual(db.home(), os.path.join(env["LOCALAPPDATA"], "prompt-telemetry"))
             del os.environ["LOCALAPPDATA"]  # falls back to the profile's AppData\Local
-            self.assertTrue(db.home().endswith("prompt_telemetry"))
+            self.assertTrue(db.home().endswith("prompt-telemetry"))
 
     def test_posix_uses_xdg_style_folder(self):
         env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_HOME"}
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", False):
-            self.assertEqual(db.home(), os.path.expanduser("~/.local/share/prompt_telemetry"))
+            self.assertEqual(db.home(), os.path.expanduser("~/.local/share/prompt-telemetry"))
 
 
 class SqliteUriTests(unittest.TestCase):
@@ -88,3 +88,38 @@ class DoctorWindowsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MigrationTests(unittest.TestCase):
+    def _run(self, make_old, make_new=False, fail_rename=False):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_HOME"}
+            env["HOME"] = env["USERPROFILE"] = d
+            old = os.path.join(d, ".local", "share", "prompt_telemetry")
+            new = os.path.join(d, ".local", "share", "prompt-telemetry")
+            norm = os.path.normpath
+            expand = lambda p: norm(p.replace("~", d, 1))  # noqa: E731 - same on every OS
+            if make_old:
+                os.makedirs(old)
+                open(os.path.join(old, "prompt_telemetry.db"), "w").write("x")
+            if make_new:
+                os.makedirs(new)
+            with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", False), \
+                    mock.patch("os.path.expanduser", side_effect=expand):
+                if fail_rename:
+                    with mock.patch("os.rename", side_effect=PermissionError):
+                        return norm(db.home()) == old, db.db_path().endswith("prompt_telemetry.db"), os.path.isdir(old)
+                return norm(db.home()) == new, db.db_path().endswith("prompt_telemetry.db"), os.path.isdir(old)
+
+    def test_legacy_folder_is_renamed_once_and_db_kept(self):
+        self.assertEqual(self._run(True), (True, True, False))
+
+    def test_rename_failure_keeps_using_legacy_folder(self):
+        self.assertEqual(self._run(True, fail_rename=True), (True, True, True))
+
+    def test_new_folder_wins_and_legacy_is_left_alone(self):
+        self.assertEqual(self._run(True, make_new=True), (True, False, True))
+
+    def test_fresh_install_uses_new_names(self):
+        self.assertEqual(self._run(False), (True, False, False))

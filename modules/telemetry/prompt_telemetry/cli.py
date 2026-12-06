@@ -6,11 +6,11 @@ from typing import Any
 
 CLAUDE_HOOKS: dict[str, Any] = {
     "hooks": {
-        "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "timeout": 5}]}],
-        "Stop": [{"hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "async": True}]}],
-        "StopFailure": [{"hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "async": True}]}],
-        "SubagentStop": [{"matcher": "*", "hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "async": True}]}],
-        "SessionEnd": [{"matcher": "*", "hooks": [{"type": "command", "command": "prompt_telemetry", "args": ["hook", "claude"], "timeout": 2}]}],
+        "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "prompt-telemetry", "args": ["hook", "claude"], "timeout": 5}]}],
+        "Stop": [{"hooks": [{"type": "command", "command": "prompt-telemetry", "args": ["hook", "claude"], "async": True}]}],
+        "StopFailure": [{"hooks": [{"type": "command", "command": "prompt-telemetry", "args": ["hook", "claude"], "async": True}]}],
+        "SubagentStop": [{"matcher": "*", "hooks": [{"type": "command", "command": "prompt-telemetry", "args": ["hook", "claude"], "async": True}]}],
+        "SessionEnd": [{"matcher": "*", "hooks": [{"type": "command", "command": "prompt-telemetry", "args": ["hook", "claude"], "timeout": 2}]}],
     }
 }
 
@@ -18,7 +18,7 @@ COPILOT_HOOKS: dict[str, Any] = {
     "version": 1,
     "hooks": {
         # Pass the event name: camelCase payloads carry none, so it would otherwise be inferred.
-        ev: [{"type": "command", "exec": "prompt_telemetry", "args": ["hook", "copilot", ev], "timeoutSec": 5}]
+        ev: [{"type": "command", "exec": "prompt-telemetry", "args": ["hook", "copilot", ev], "timeoutSec": 5}]
         for ev in ("userPromptSubmitted", "agentStop", "sessionEnd")
     },
 }
@@ -27,7 +27,7 @@ COPILOT_HOOKS: dict[str, Any] = {
 _NO_SQLITE = ("this Python has no sqlite3 module, so prompts are recorded to {path} "
               "(Claude Code only). Fix: install a Python built with SQLite, e.g. `brew install python`, "
               "or for pyenv install libsqlite3-dev (Debian/Ubuntu) or sqlite-devel (Fedora) and reinstall; "
-              "then run `prompt_telemetry import jsonl`.")
+              "then run `prompt-telemetry import jsonl`.")
 
 
 def _free_name(path: str) -> str:
@@ -57,7 +57,7 @@ def _init(args):
         conn.close()
         print(f"Database ready: {db.db_path()} (WAL, mode 0600)")
     if not recording:
-        print("Recording is off (the default). Turn it on: prompt_telemetry on")
+        print("Recording is off (the default). Turn it on: prompt-telemetry on")
     both = not (args.claude or args.copilot)
     if args.apply:
         return _apply(args.claude or both, args.copilot or both)
@@ -66,7 +66,7 @@ def _init(args):
         print(json.dumps(CLAUDE_HOOKS, indent=2))
     if args.copilot or both:
         otel = db.otel_dir()
-        print("\n# Copilot CLI: add to your shell profile (prompt_telemetry never edits it)")
+        print("\n# Copilot CLI: add to your shell profile (prompt-telemetry never edits it)")
         print(f"export COPILOT_OTEL_FILE_EXPORTER_PATH={otel}/copilot-cli.jsonl")
         print("# Leave COPILOT_OTEL_CAPTURE_CONTENT unset/off.")
         print("\n# VS Code Copilot Chat: settings.json")
@@ -103,7 +103,7 @@ def _apply(claude, copilot):
         otel = db.otel_dir()
         print("\n# Not applied (edit these yourself):")
         print(f"export COPILOT_OTEL_FILE_EXPORTER_PATH={otel}/copilot-cli.jsonl   # shell profile")
-        print("# VS Code settings.json: see `prompt_telemetry init --copilot` for the otel keys")
+        print("# VS Code settings.json: see `prompt-telemetry init --copilot` for the otel keys")
     return status
 
 
@@ -161,7 +161,7 @@ def main(argv=None):
     if argv and argv[0] == "mcp":
         from . import settings
         if settings.store() == "jsonl":
-            print("prompt_telemetry mcp: needs SQLite; run `prompt_telemetry doctor` for the fix", file=sys.stderr)
+            print("prompt-telemetry mcp: needs SQLite; run `prompt-telemetry doctor` for the fix", file=sys.stderr)
             return 2
         from .mcp_server import serve
         serve()
@@ -174,7 +174,7 @@ def main(argv=None):
         return statusline()
 
     import argparse
-    ap = argparse.ArgumentParser(prog="prompt_telemetry", description="Per-prompt telemetry for Claude Code and Copilot")
+    ap = argparse.ArgumentParser(prog="prompt-telemetry", description="Per-prompt telemetry for Claude Code and Copilot")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("init", help="create the DB and print config snippets")
     p.add_argument("--claude", action="store_true")
@@ -319,7 +319,7 @@ def main(argv=None):
                 ref = manage.last_prompt(conn, args.client) if args.prompt_id == "last" else args.prompt_id
                 pid = manage.set_feedback(conn, ref, args.score, args.note)
             except ValueError as e:
-                print(f"prompt_telemetry feedback: {e}", file=sys.stderr)
+                print(f"prompt-telemetry feedback: {e}", file=sys.stderr)
                 return 2
             print(f"cleared rating on {pid}" if args.clear else f"rated {pid}: {args.score}/5")
         elif args.cmd == "tail":
@@ -342,7 +342,7 @@ def main(argv=None):
             repo, branch = git_info(os.getcwd())
             repo, branch = args.repo or repo, args.branch or branch
             if not repo or not branch:
-                print("prompt_telemetry pr-summary: not on a git branch; pass --repo and --branch", file=sys.stderr)
+                print("prompt-telemetry pr-summary: not on a git branch; pass --repo and --branch", file=sys.stderr)
                 status = 2
             else:
                 report.pr_summary(conn, repo, branch, args.days, args.format)
@@ -353,7 +353,7 @@ def main(argv=None):
             try:
                 d = manage.prompt_detail(conn, args.prompt_id)
             except ValueError as e:
-                print(f"prompt_telemetry show: {e}", file=sys.stderr)
+                print(f"prompt-telemetry show: {e}", file=sys.stderr)
                 return 2
             print(json.dumps(d, indent=2) if args.json else manage.format_detail(d))
         elif args.cmd == "export":
@@ -400,7 +400,7 @@ def _budget_cmd(args):
     if args.action in ("set", "clear"):
         values = (args.daily, args.weekly, args.monthly)
         if args.action == "set" and all(v is None for v in values):
-            print("prompt_telemetry budget set: give --daily, --weekly and/or --monthly", file=sys.stderr)
+            print("prompt-telemetry budget set: give --daily, --weekly and/or --monthly", file=sys.stderr)
             return 2
         budget.set_limits(*values, repo=args.repo, clear=args.action == "clear")
         if args.action == "clear":
@@ -417,7 +417,7 @@ def _budget_cmd(args):
     if args.json:
         print(json.dumps(rows, indent=2))
     elif not rows:
-        print("no budgets set; e.g. `prompt_telemetry budget set --daily 2M --monthly 40M`, "
+        print("no budgets set; e.g. `prompt-telemetry budget set --daily 2M --monthly 40M`, "
               f"or a [budget] table in {budget.REPO_FILE} at a repository root")
     else:
         print(report._table(["scope", "period", "used_tokens", "limit_tokens", "used", "state"],
@@ -433,14 +433,14 @@ def _sql_cmd(args):
     try:
         conn = db.connect_readonly()
     except FileNotFoundError:
-        print("prompt_telemetry sql: no database yet; run `prompt_telemetry init`", file=sys.stderr)
+        print("prompt-telemetry sql: no database yet; run `prompt-telemetry init`", file=sys.stderr)
         return 2
     try:
         cur = conn.execute(args.query)
         cols = [d[0] for d in cur.description or []]
         rows = cur.fetchall()
     except db.sqlite3.Error as e:
-        print(f"prompt_telemetry sql: {e}", file=sys.stderr)
+        print(f"prompt-telemetry sql: {e}", file=sys.stderr)
         return 2
     finally:
         conn.close()
@@ -458,7 +458,7 @@ def _settings_cmd(args):
         print(f"recording is {args.cmd}" + ("" if changed else " (no change)"))
         if args.cmd == "off":
             print("hooks now do nothing; Claude transcripts and Copilot OTel data from this period are "
-                  "skipped when read later. Turn back on with `prompt_telemetry on`.")
+                  "skipped when read later. Turn back on with `prompt-telemetry on`.")
         return 0
     if args.cmd == "status":
         cfg = settings.load()
@@ -470,7 +470,7 @@ def _settings_cmd(args):
         formats = [] if args.auto.strip() == "off" else [f.strip() for f in args.auto.split(",") if f.strip()]
         bad = [f for f in formats if f not in settings.SUMMARY_FORMATS]
         if bad:
-            print(f"prompt_telemetry summary: unknown format {bad[0]!r} (use md, json or off)", file=sys.stderr)
+            print(f"prompt-telemetry summary: unknown format {bad[0]!r} (use md, json or off)", file=sys.stderr)
             return 2
         settings.set_summary_formats(formats)
         for path in summary.refresh_auto(force=True):
@@ -500,7 +500,7 @@ def _jsonl_cmd(args):
         try:
             d = dict(jsonl_store.find(args.prompt_id))
         except ValueError as e:
-            print(f"prompt_telemetry show: {e}", file=sys.stderr)
+            print(f"prompt-telemetry show: {e}", file=sys.stderr)
             return 2
         counts: dict = {}
         for t in d.get("tools") or []:
@@ -515,7 +515,7 @@ def _jsonl_cmd(args):
         if args.output:
             print(f"exported {n} rows to {args.output}", file=sys.stderr)
     else:
-        print(f"prompt_telemetry {args.cmd}: needs SQLite; "
+        print(f"prompt-telemetry {args.cmd}: needs SQLite; "
               + _NO_SQLITE.format(path=jsonl_store.records_path()), file=sys.stderr)
         return 2
     return 0

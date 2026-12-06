@@ -32,11 +32,12 @@ def _is_ours(hook, client: str) -> bool:
         return False
     args = hook.get("args")
     exe = hook.get("command") if client == "claude" else hook.get("exec")
-    if exe == "prompt_telemetry" and isinstance(args, list) and args[:2] == ["hook", client]:
+    if exe in ("prompt-telemetry", "prompt_telemetry") and isinstance(args, list) and args[:2] == ["hook", client]:
         return True
     # Shell-form entries written by hand, e.g. "prompt_telemetry hook claude".
     shell = [hook.get(k) for k in ("command", "bash", "powershell")]
-    return any(isinstance(s, str) and f"prompt_telemetry hook {client}" in s for s in shell)
+    return any(isinstance(s, str) and (f"prompt-telemetry hook {client}" in s or f"prompt_telemetry hook {client}" in s)
+               for s in shell)
 
 
 def _read_json(path: str) -> dict | None:

@@ -34,6 +34,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run tests and enforce coverage threshold
         run: python tests/check_coverage.py
+      - name: End-to-end smoke (uv tool install, Claude Code and Copilot hooks)
+        if: runner.os != 'Windows'
+        run: |
+          python -m pip install uv
+          bash tests/e2e_installed.sh
 
   lint:
     runs-on: ubuntu-latest

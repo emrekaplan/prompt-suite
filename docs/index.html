@@ -58,7 +58,7 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <p><strong>Prompt Telemetry</strong> (Python 3.11 or later; Linux, macOS, Windows)</p>
 <pre>uv tool install ./prompt-suite-&lt;version&gt;/prompt_telemetry-&lt;version&gt;-py3-none-any.whl
 # or: pip install ./prompt-suite-&lt;version&gt;/prompt_telemetry-&lt;version&gt;-py3-none-any.whl
-prompt_telemetry --help</pre>
+prompt-telemetry --help</pre>
 <p class="note">Folder names inside the archive can differ slightly; use the names you see after unpacking. With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
 
 <h2>How to use</h2>
@@ -75,18 +75,18 @@ prompt_telemetry --help</pre>
 <p class="note">Claude Code is tested end to end. Copilot routing loads in Copilot CLI but has not been run live yet.</p>
 
 <h3>Prompt Telemetry</h3>
-<pre>prompt_telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
-prompt_telemetry on             # start recording (off by default)
-prompt_telemetry doctor         # check the setup
-prompt_telemetry tail           # recent prompts</pre>
+<pre>prompt-telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
+prompt-telemetry on             # start recording (off by default)
+prompt-telemetry doctor         # check the setup
+prompt-telemetry tail           # recent prompts</pre>
 <ul>
-<li><code>prompt_telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client, tier or session.</li>
-<li><code>prompt_telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
-<li><code>prompt_telemetry tools</code>: tool-call outcomes.</li>
-<li><code>prompt_telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
-<li><code>prompt_telemetry routing</code>: real tokens per router tier.</li>
-<li><code>prompt_telemetry dashboard -o report.html</code>: a local HTML report.</li>
-<li><code>prompt_telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
+<li><code>prompt-telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client, tier or session.</li>
+<li><code>prompt-telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
+<li><code>prompt-telemetry tools</code>: tool-call outcomes.</li>
+<li><code>prompt-telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
+<li><code>prompt-telemetry routing</code>: real tokens per router tier.</li>
+<li><code>prompt-telemetry dashboard -o report.html</code>: a local HTML report.</li>
+<li><code>prompt-telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
 </ul>
 <p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
 

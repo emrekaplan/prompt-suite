@@ -10,7 +10,7 @@ def run(argv):
         from . import settings
         cfg = settings.load()
         if not settings.enabled(cfg):
-            return 0  # recording turned off with `prompt_telemetry off`
+            return 0  # recording turned off with `prompt-telemetry off`
         client = argv[0] if argv else ""
         raw = sys.stdin.read()
         payload = json.loads(raw) if raw.strip() else {}
