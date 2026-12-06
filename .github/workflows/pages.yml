@@ -10,7 +10,10 @@ on:
       version:
         description: Released version X.Y.Z (tag vX.Y.Z)
         type: string
-        required: true
+        required: false
+        default: ''
+  # Manual run from the Actions tab: redeploys the site for the latest release.
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -31,6 +34,9 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
+          if [ -z "$VERSION" ]; then
+            VERSION=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName | ltrimstr("v")')
+          fi
           mkdir -p _site/downloads
           cp -r docs/. _site/
           rm -f _site/.gitkeep
