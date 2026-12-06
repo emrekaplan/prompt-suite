@@ -1,0 +1,7 @@
+{"resourceSpans":"not-a-list"}
+{"resourceSpans":[{"scopeSpans":[{"spans":"not-a-list"}]}]}
+{"resourceSpans":[{"scopeSpans":[{"spans":[null]}]}]}
+{"not":"a-span"}
+42
+{broken
+{"spanContext":{"traceId":"33333333333333333333333333333333","spanId":"3333333333333333"},"name":"chat after malformed records","startTime":"2027-01-15T08:00:20Z","endTime":"2027-01-15T08:00:21Z","attributes":{"gen_ai.operation.name":"chat","gen_ai.usage.input_tokens":12,"gen_ai.usage.output_tokens":3}}

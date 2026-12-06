@@ -214,7 +214,9 @@ class CliReportTests(unittest.TestCase):
         self.assertIn("ok   Claude hooks", out)
         self.assertIn("copilot-cli.jsonl", out)
         self.assertIn("never matched an OTel trace", out)
-        self.assertIn("last error:", out)
+        self.assertIn("WARN recent telemetry errors (1 shown, latest first)", out)
+        self.assertIn("boom", out)
+        self.assertIn("next: fix the reported source/config", out)
 
     def test_doctor_flags_missing_otel_and_hooks(self):
         run_cli(["init"])

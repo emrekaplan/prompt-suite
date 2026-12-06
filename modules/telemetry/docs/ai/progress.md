@@ -60,7 +60,7 @@ New feature ideas (brainstormed 2026-12-01; none verified against the available 
 
 ## Work in Progress
 
-No active implementation work is recorded as of 2026-12-01.
+No active implementation work is recorded as of 2026-12-06.
 
 For each active item, update this section at the end of each work session so another agent can continue without repeating investigation. Record the goal, latest state and decisions, changed files, validation performed and results, blockers, and the next concrete action. Use this template:
 
@@ -76,6 +76,16 @@ When an item is complete, move its outcome to **Done** and remove it from this s
 
 ## Done
 
+- 2026-12-06 Copilot reliability improvements: pinned OTLP-JSON and flat-SDK
+  fixtures now cover supported token aliases and malformed-shape logging; the
+  importer safely rejects primitive span entries. `doctor` prints the latest
+  three bounded `errors.log` entries with remediation and the full path without
+  changing hooks' best-effort exit-0 behavior. A credential-free parser test and
+  an owner-authenticated Copilot routing smoke command verify model resolution,
+  delegation and one stable final routing line.   Validation: 219 telemetry tests
+  pass at 96.85% package line coverage; 47 router tests pass and generated files
+  match `tiers.json`. The live Copilot call was not run because owner credentials
+  are unavailable in this environment.
 - 2.0.0 (2026-12-04): tokens only. Removed `prices.csv`, the override file, `prices`, `model-fit`, the routing baseline and every money column (schema 9 drops them; views version 2). Budgets are token caps (`*_tokens`); MCP `daily_usage`; `routing` compares measured tokens with unrouted Claude Code prompts; waste/alerts/dashboard/status line/summary/`pr-summary` in tokens. Tests updated across the suite; `test_prices.py` and the model-fit tests removed.
 - 1.9.0 (2026-12-04): `model-fit` advisor, `pr-summary` (Markdown, trailer, JSON; MCP tools too), redaction corpus + fuzz tests and five new redaction patterns, bounded URL-credential regex. Tests: `tests/test_fit_pr.py`, `tests/test_redaction_corpus.py`.
 - 1.8.0 (2026-12-04): recording off by default for new installs (`settings.DEFAULT_ENABLED`, `init` writes it; older installs with data keep recording; tests opt in via `tests/recording_on.py`); configurable `routing_baseline` (`routing --set-baseline`), routing-line parser accepts any effort word and alias model names (router 1.5 `tiers.json`). Tests: `tests/test_signals.py` `RoutingBaselineTests`.

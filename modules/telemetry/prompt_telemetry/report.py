@@ -222,6 +222,46 @@ def rescan(conn):
         claude.finalize(conn, pid, close=False)
 
 
+def _recent_errors(path, limit=3, max_bytes=32 * 1024, line_length=240):
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - max_bytes))
+            raw = f.read()
+    except FileNotFoundError:
+        return []
+    lines = raw.splitlines()
+    if size > max_bytes and lines:
+        lines = lines[1:]  # the first line may start in the middle
+    result = []
+    for line in reversed(lines[-limit:]):
+        text = line.decode("utf-8", errors="replace").strip()
+        if not text:
+            continue
+        if len(text) > line_length:
+            text = text[:line_length - 3] + "..."
+        result.append(text)
+    return result
+
+
+def _print_recent_errors():
+    try:
+        errors = _recent_errors(db.error_log_path())
+    except OSError as e:
+        print(f"WARN cannot read recent telemetry errors: {e}")
+        print(f"     next: check access to {db.error_log_path()}")
+        return
+    if not errors:
+        print("ok   no errors logged")
+        return
+    print(f"WARN recent telemetry errors ({len(errors)} shown, latest first):")
+    for error in errors:
+        print(f"     {error}")
+    print(f"     full log: {db.error_log_path()}")
+    print("     next: fix the reported source/config, then run the relevant import or hook again")
+
+
 def doctor(conn_factory):
     ok = lambda b: "ok  " if b else "WARN"  # noqa: E731
     from . import settings
@@ -235,6 +275,7 @@ def doctor(conn_factory):
             ": this Python has no sqlite3 module; install a Python built with SQLite, "
             "then run `prompt_telemetry import jsonl`")
         print(f"WARN storage: JSONL fallback {records_path()} (Claude Code only){hint}")
+        _print_recent_errors()
         return
     import sqlite3
     new_enough = sqlite3.sqlite_version_info >= db.MIN_SQLITE
@@ -247,6 +288,7 @@ def doctor(conn_factory):
         print(f"WARN {records_path()} exists: move it into SQLite with `prompt_telemetry import jsonl`")
     if not os.path.exists(path):
         print("WARN db missing: run `prompt_telemetry init`")
+        _print_recent_errors()
         return
     if db.WINDOWS:  # no POSIX modes: privacy comes from the per-user data folder's ACLs
         print(f"ok   files are in your user profile ({db.home()}); Windows ACLs keep them private")
@@ -293,9 +335,4 @@ def doctor(conn_factory):
             print(f"ok   {len(rows)} budgets within limits")
     finally:
         conn.close()
-    try:
-        with open(db.error_log_path(), encoding="utf-8") as f:
-            last = f.readlines()[-1:]
-        print(f"last error: {last[0].strip()}" if last else "ok   no errors logged")
-    except OSError:
-        print("ok   no errors logged")
+    _print_recent_errors()

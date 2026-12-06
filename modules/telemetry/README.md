@@ -146,7 +146,7 @@ Register `prompt_telemetry mcp` in your MCP client to query the data from a chat
 ### 6. Check the setup
 
 ```sh
-prompt_telemetry doctor     # hooks, OTel files, file permissions, budgets
+prompt_telemetry doctor     # hooks, OTel files, recent errors, file permissions, budgets
 ```
 
 Send one prompt in each client, then run `prompt_telemetry tail` to see it recorded.
@@ -182,7 +182,7 @@ Send one prompt in each client, then run `prompt_telemetry tail` to see it recor
 | `prompt_telemetry prune --older-than DAYS [--yes] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes` |
 | `prompt_telemetry statusline` | One status-bar line: today's tokens, this session's tokens, last routed tier, alerts, a failed last turn, budget warnings (see [Set up](#4-optional-status-line-claude-code)) |
 | `prompt_telemetry rescan --all` | Reset offsets and re-parse |
-| `prompt_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, permissions, budgets |
+| `prompt_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, recent `errors.log` failures, permissions and budgets |
 | `prompt_telemetry mcp` | MCP server over stdio (see [MCP server](#mcp-server)) |
 
 ## Usage examples
@@ -436,7 +436,7 @@ If you use [Prompt Router](../router/), telemetry reads its routing line (`↳ <
 
 - Data dir: `$PROMPT_TELEMETRY_HOME`, else `~/.local/share/prompt_telemetry` (Linux, macOS) or `%LOCALAPPDATA%\prompt_telemetry` (Windows). Set `PROMPT_TELEMETRY_CAPTURE=off` (or `{"capture": "off"}` in `config.json`) to store only a prompt hash (HMAC-SHA256 keyed by a random per-install `hash_salt` file, so short prompts can't be confirmed by dictionary attack).
 - Prompt previews are 200 chars, redacted before truncation. Redaction covers common API keys and tokens (Anthropic, OpenAI-style, GitHub, AWS, Google API keys and OAuth tokens, Slack tokens and webhooks, Hugging Face, npm, Stripe, GitLab), JWTs, bearer and basic `Authorization` headers, private keys, credentials in URLs, and `password`/`token`/`secret`/`api_key` assignments including quoted values. Answer text is never stored.
-- The database, `errors.log` and `hash_salt` are created owner-only (`0600`) and the data directories `0700`, independent of your umask. `doctor` checks the database file modes.
+- The database, `errors.log` and `hash_salt` are created owner-only (`0600`) and the data directories `0700`, independent of your umask. `doctor` checks the database file modes and shows the latest three bounded error-log entries with the full log path and a next step. Reading failures, malformed OTel shapes and hook import failures are logged best-effort; diagnostics never make a hook fail the assistant session.
 - Tokens are the only usage metric; the tool has no prices and computes no money figures. Copilot also reports AI units (`github.copilot.nano_aiu`), kept as a raw count.
 - Prompt `status` is one of `open`, `done`, `aborted` (superseded by a newer prompt; a late `Stop` hook for that prompt can still finish it as `done`), `session_ended` (the Claude session ended while it was open; a late `Stop` hook can still finish it as `done`), `incomplete` (a Copilot trace whose root span never arrived within 10 minutes; a late root still sets its final status) or `error` (a failed Copilot turn).
 - Copilot export files over 50 MB that are fully imported and have not been written to for 60 seconds are truncated after import, to bound disk use. This runs from `import`, the reports and the MCP read tools, not from hooks.
