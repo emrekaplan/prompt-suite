@@ -61,37 +61,32 @@ claude plugin validate --strict .claude-plugin/plugin.json
       `v<suite-version>` and releases it; no manual tag.
 
 After validation, the `release` job calls the `Release Prompt Suite` workflow. It publishes one GitHub
-Release, "Prompt Suite <version>", with a `prompt-suite-<version>.zip` containing
-both router host packages and the telemetry wheel and sdist, plus the telemetry
-package, separate `.zip` and `.tar.gz` router archives for Claude Code and
-GitHub Copilot, and `SHA256SUMS`. GitHub also stores build-provenance
-attestations for each install asset and the checksum file. Each standalone router archive contains only that host's install files, shared `skills/` and `strategies/`, and
-`calculation_details.md` (which the router references). Claude archives include
-`.claude-plugin/plugin.json`, `agents/` and `settings.json` (which makes the
-router the default agent); Copilot archives include
-`plugin.json` and `com.github.copilot/`. Neither includes tests, evals, docs or
-`.10x/`. The workflow stamps the release version into both manifests in the build and
-fails if any suite or tool version then disagrees. Changelog sections for the
-version are optional: the notes always list the commits since the last release. It also
-fails if the complete seven-asset install set is missing, empty or fails its
-SHA-256 check. Pull requests that touch versioned or release files perform the same build and
-validation, but upload a dry-run workflow artifact instead of publishing a
-release or attestations.
+Release, "Prompt Suite <version>", with two assets, `prompt-suite-<version>.zip`
+and `prompt-suite-<version>.tar.gz`, plus `SHA256SUMS`. Both bundles contain
+`prompt-router-claude-<version>/`, `prompt-router-copilot-<version>/` and the
+telemetry wheel and sdist. Each router folder contains only that host's install
+files, shared `skills/` and `strategies/`, and `calculation_details.md` (which
+the router references). The Claude folder includes `.claude-plugin/plugin.json`,
+`agents/` and `settings.json` (which makes the router the default agent); the
+Copilot folder includes `plugin.json` and `com.github.copilot/`. Neither includes
+tests, evals, docs or `.10x/`. The workflow stamps the release version into both
+manifests in the build and fails if any suite or tool version then disagrees, if
+an asset is missing or empty, if the bundle lacks a package, or if the SHA-256
+check fails. Changelog sections for the version are optional: the notes always
+list the commits since the last release. GitHub build-provenance attestations
+are created where GitHub supports them (public or organization-owned
+repositories). Pull requests that touch versioned or release files perform the
+same build and validation, but upload a dry-run workflow artifact instead of
+publishing a release.
 
 Verify the release before installation:
 
 ```bash
 gh release download v<version> --repo emrekaplan/prompt-suite
 sha256sum --check SHA256SUMS
-gh attestation verify prompt-router-claude-<version>.zip \
-  --repo emrekaplan/prompt-suite \
-  --signer-workflow github.com/emrekaplan/prompt-suite/.github/workflows/release.yml
 ```
 
-Repeat the attestation command for each downloaded release file, including the
-Copilot archive and `SHA256SUMS`.
-
-Extract the matching archive and install its directory:
+Extract the bundle; the router folders are inside it. Install a folder:
 
 ```bash
 claude --plugin-dir /path/to/prompt-router-claude-<version>

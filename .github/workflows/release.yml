@@ -109,52 +109,46 @@ jobs:
           [ "$router" = "$suite" ] || fail "router version ($router) differs from suite version ($suite)"
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
 
-      - name: Build telemetry sdist and wheel
-        working-directory: modules/telemetry
+      - name: Build the suite bundle (one .zip and one .tar.gz)
+        # Only the bundle is published; it holds both router host packages and
+        # the telemetry wheel and sdist.
         run: |
-          pip install build==1.6.1
-          python -m build --outdir ../../dist
+          bundle="prompt-suite-${VERSION}"
+          stage="$RUNNER_TEMP/$bundle"
+          mkdir -p "$stage" dist
 
-      - name: Build router archives (one per host)
-        working-directory: modules/router
-        run: |
-          claude="prompt-router-claude-${VERSION}"
+          pip install build==1.6.1
+          (cd modules/telemetry && python -m build --outdir "$stage")
+
+          cd modules/router
+          claude="$stage/prompt-router-claude-${VERSION}"
           mkdir -p "$claude/.claude-plugin"
           cp .claude-plugin/plugin.json "$claude/.claude-plugin/"
-          cp -r agents skills strategies "$claude/"
-          cp calculation_details.md settings.json "$claude/"  # settings.json makes the router the default agent
-          zip -rq "../../dist/$claude.zip" "$claude"
-          tar -czf "../../dist/$claude.tar.gz" "$claude"
-
-          copilot="prompt-router-copilot-${VERSION}"
+          cp -r agents skills strategies calculation_details.md settings.json "$claude/"  # settings.json makes the router the default agent
+          copilot="$stage/prompt-router-copilot-${VERSION}"
           mkdir "$copilot"
-          cp plugin.json calculation_details.md "$copilot/"
-          cp -r com.github.copilot skills strategies "$copilot/"
-          zip -rq "../../dist/$copilot.zip" "$copilot"
-          tar -czf "../../dist/$copilot.tar.gz" "$copilot"
+          cp -r plugin.json calculation_details.md com.github.copilot skills strategies "$copilot/"
 
-          bundle="prompt-suite-${VERSION}"
-          mkdir -p "$RUNNER_TEMP/$bundle"
-          cp -r "$claude" "$copilot" "$RUNNER_TEMP/$bundle/"
-          cp ../../dist/prompt_telemetry-"${VERSION}"* "$RUNNER_TEMP/$bundle/"
-          (cd "$RUNNER_TEMP" && zip -rq "$GITHUB_WORKSPACE/dist/$bundle.zip" "$bundle")
+          cd "$RUNNER_TEMP"
+          zip -rq "$GITHUB_WORKSPACE/dist/$bundle.zip" "$bundle"
+          tar -czf "$GITHUB_WORKSPACE/dist/$bundle.tar.gz" "$bundle"
 
       - name: Validate release asset set and generate SHA-256 checksums
         run: |
-          assets=(
-            "prompt-suite-${VERSION}.zip"
-            "prompt-router-claude-${VERSION}.zip"
-            "prompt-router-claude-${VERSION}.tar.gz"
-            "prompt-router-copilot-${VERSION}.zip"
-            "prompt-router-copilot-${VERSION}.tar.gz"
-            "prompt_telemetry-${VERSION}-py3-none-any.whl"
-            "prompt_telemetry-${VERSION}.tar.gz"
-          )
+          assets=("prompt-suite-${VERSION}.zip" "prompt-suite-${VERSION}.tar.gz")
           for asset in "${assets[@]}"; do
             [ -s "dist/$asset" ] || { echo "::error file=dist/$asset::missing or empty release asset"; exit 1; }
           done
           count=$(find dist -maxdepth 1 -type f | wc -l | tr -d ' ')
           [ "$count" = "${#assets[@]}" ] || { echo "::error::expected ${#assets[@]} release assets, found $count"; exit 1; }
+          # The bundle must contain every install package.
+          listing=$(tar -tzf "dist/prompt-suite-${VERSION}.tar.gz")
+          for want in "prompt-router-claude-${VERSION}/.claude-plugin/plugin.json" \
+                      "prompt-router-copilot-${VERSION}/plugin.json" \
+                      "prompt_telemetry-${VERSION}-py3-none-any.whl" \
+                      "prompt_telemetry-${VERSION}.tar.gz"; do
+            grep -qxF "prompt-suite-${VERSION}/$want" <<<"$listing" || { echo "::error::bundle is missing $want"; exit 1; }
+          done
           (cd dist && sha256sum "${assets[@]}" > SHA256SUMS)
           (cd dist && sha256sum --strict --check SHA256SUMS)
 
@@ -166,8 +160,11 @@ jobs:
             echo
             echo "| Component | Version | Assets |"
             echo "|---|---|---|"
-            echo "| Prompt Suite | $VERSION | \`prompt-suite-$VERSION.zip\` (both tools) |"
-            echo "| Prompt Router | $VERSION | \`prompt-router-claude-$VERSION\`, \`prompt-router-copilot-$VERSION\` (.zip / .tar.gz) |"
+            echo "Download \`prompt-suite-$VERSION.zip\` or \`prompt-suite-$VERSION.tar.gz\`. Each contains:"
+            echo
+            echo "| Component | Version | In the bundle |"
+            echo "|---|---|---|"
+            echo "| Prompt Router | $VERSION | \`prompt-router-claude-$VERSION/\`, \`prompt-router-copilot-$VERSION/\` |"
             echo "| Prompt Telemetry | $VERSION | \`prompt_telemetry-$VERSION\` wheel and sdist |"
             for m in router:"Prompt Router" telemetry:"Prompt Telemetry"; do
               body=$(section "modules/${m%%:*}/CHANGELOG.md" "$VERSION")
@@ -183,6 +180,10 @@ jobs:
 
       - name: Attest release assets
         if: inputs.publish
+        # GitHub stores attestations only for public repositories and organization-owned
+        # private ones; on a user-owned private repository this step fails, so it
+        # must not block the release.
+        continue-on-error: true
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # actions/attest-build-provenance@v3
         with:
           subject-path: dist/*

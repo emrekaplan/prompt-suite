@@ -21,8 +21,12 @@ passes validation is released automatically; see "Releases" in the README.
   message to skip its release.
 - `.github/rulesets/main.json`: ruleset requiring pull requests and the
   `validate` check on `main`.
-- Release workflows publish `SHA256SUMS` for the complete install artifact set
-  and native GitHub build-provenance attestations for every release file.
+- Releases publish only the suite bundle, `prompt-suite-<version>.zip` and
+  `prompt-suite-<version>.tar.gz`, with `SHA256SUMS`. The router archives and
+  the telemetry wheel and sdist are inside the bundle, no longer separate assets.
+- Build-provenance attestations are created where GitHub supports them, and no
+  longer block a release on a user-owned private repository.
+- Release workflows publish `SHA256SUMS` for the release assets.
 - Pull-request and manual release dry runs validate the complete artifact set
   and checksums without publishing a release or attestations.
 - All directly used GitHub Actions are pinned to immutable commit SHAs.
