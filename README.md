@@ -1,8 +1,7 @@
 # Prompt Suite
 
-[![Telemetry tests](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml?query=branch%3Amain)
-[![Release build](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml?query=event%3Apush)
-[![Latest release](https://img.shields.io/badge/release-v1.0.2-blue)](https://github.com/emrekaplan/prompt_suite/releases/latest)
+[![CI](https://github.com/emrekaplan/prompt_suite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt_suite/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/emrekaplan/prompt_suite/releases/latest)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](modules/telemetry/pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Works with Claude Code | GitHub Copilot](https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20GitHub%20Copilot-8A2BE2)](#install)
@@ -174,11 +173,21 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
 - **Upgrading from the old per-feature releases.** Before the suite, the features had their own versions (telemetry up to 2.x, router 1.5.1). The suite restarted at 1.0.0, so package managers see the suite release as *older* and may skip it. Reinstall instead of upgrading, once:
   - Telemetry: `uv tool install --force <suite wheel>` or `pip install --force-reinstall <suite wheel>`. Your data and config are kept.
   - Router (Claude Code): if `/plugin update` finds nothing, run `/plugin uninstall prompt-router@prompt-suite`, then `/plugin install prompt-router@prompt-suite`. With `--plugin-dir`, just point it at the new folder.
-- Pushing a `v<version>` tag runs [`release.yml`](.github/workflows/release.yml). It checks that the tag, all package versions and the README release badge match `VERSION`, and that every changelog has a section for that version; then it runs both features' tests, validates the complete seven-asset install set, and verifies `SHA256SUMS`. It publishes a common ZIP containing their install packages, alongside individual assets, `SHA256SUMS`, and GitHub build-provenance attestations. Pull requests that touch the release files, and manual runs, perform the same checks and build as a dry run, then upload the results as a workflow artifact without publishing a release or attestations.
+- **Every merge to `main` that passes validation is released automatically.** [`ci.yml`](.github/workflows/ci.yml) runs on each push to `main`:
+  1. **Validate:** router checks, telemetry tests/coverage/lint, and the release-script tests run. The `validate` job passes only if all of them succeeded; on `main` a skipped job also fails it.
+  2. **Release** (`needs: validate`) calls [`release.yml`](.github/workflows/release.yml). It works out the version, stamps it into the build, builds the seven install assets and `SHA256SUMS`, attests them, tags the commit `v<version>` and publishes the GitHub Release.
+- **Version.** [`release_version.py`](.github/scripts/release_version.py) takes the highest `v<X.Y.Z>` tag and reads the commits since it:
+  - [Conventional Commits](https://www.conventionalcommits.org/): `feat!:` or a `BREAKING CHANGE:` footer → major, `feat:` → minor, anything else (`fix:`, `docs:`, ...) → patch.
+  - No Conventional Commits: the last digit is incremented (`1.0.2` → `1.0.3`).
+  - To choose the version yourself, bump `VERSION` above the last tag in the pull request; it is released as is.
+- **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag, grouped into breaking changes, features, fixes and other.
+- **Version files on `main`.** The release stamps `VERSION`, the router manifests, the telemetry `__version__` and the README badge in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
+- **Skip a release:** put `[skip release]` in the merge commit message. A re-run of an already released commit does nothing.
+- **Pull requests** run the same validation (only for the modules they touch) and, when they touch versioned or release files, a release dry run that uploads the assets as a workflow artifact.
+- **Required check on `main`.** Apply [`.github/rulesets/main.json`](.github/rulesets/main.json) once (repository admin; private repositories need GitHub Pro, Team or Enterprise). It requires a pull request and the `validate` check, with the branch up to date:
 
   ```sh
-  # bump VERSION, align package metadata and the README release badge, add changelog sections, merge, then:
-  git tag v<version> <merge-commit> && git push origin v<version>
+  gh api -X POST repos/emrekaplan/prompt_suite/rulesets --input .github/rulesets/main.json
   ```
 
 ## Repository layout
@@ -189,21 +198,21 @@ prompt_suite/
 │   ├── router/             # Prompt Router (Claude Code / Copilot plugin)
 │   └── telemetry/          # Prompt Telemetry (Python package)
 ├── .claude-plugin/         # Claude Code marketplace (points at modules/router)
-├── .github/workflows/      # per-module CI + one suite release
+├── .github/workflows/      # ci.yml (validate → release), per-module CI, release build
 ├── VERSION, CHANGELOG.md   # suite version and release notes
 └── README.md
 ```
 
 - **All modules live in `modules/<name>/`.** A new module gets its own folder there, with its own README, CHANGELOG, tests and docs. See [Adding a module](#adding-a-module).
-- CI is split by path: `router-validate.yml` runs on `modules/router/**`, `telemetry-ci.yml` on `modules/telemetry/**`.
+- CI: [`ci.yml`](.github/workflows/ci.yml) calls one reusable workflow per module (`router-validate.yml`, `telemetry-ci.yml`). On pull requests each runs only when `modules/<name>/**` changes; on `main` all run, then the release.
 - Each module's package version matches `VERSION`.
 - History of both original repositories is preserved under `modules/router/` and `modules/telemetry/` (before the move they were at the repository root). PR numbers in old commit messages refer to the original repositories.
 
 ## Adding a module
 
 1. Create `modules/<name>/` with a `README.md`, a `CHANGELOG.md` (a section per suite version) and its tests.
-2. Add a CI workflow scoped to it: `paths: ['modules/<name>/**', ...]` and `working-directory: modules/<name>`.
-3. If it ships in the release, add its build, version check and changelog section to [`release.yml`](.github/workflows/release.yml), and a row to the table at the top of this README.
+2. Add a reusable CI workflow for it (`on: workflow_call`, `working-directory: modules/<name>`). In [`ci.yml`](.github/workflows/ci.yml), add a path output for `modules/<name>/**` to the `changes` job, a job that calls the workflow, and that job to `validate`'s `needs`.
+3. If it ships in the release, add its build and version check to [`release.yml`](.github/workflows/release.yml), its version file to `STAMPS` and its changelog to `render_notes` in [`release_version.py`](.github/scripts/release_version.py), and a row to the table at the top of this README.
 
 ## License
 

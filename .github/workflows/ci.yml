@@ -1,0 +1,126 @@
+name: CI
+
+# One pipeline for pull requests and main:
+#   changes -> router / telemetry / release-tooling / release-dry-run -> validate -> release
+# `validate` is the single required status check for main (see .github/rulesets/main.json).
+# On pull requests, module jobs run only when their paths change (skipped counts as passed).
+# On push to main, every job must run and pass; only then does `release` publish.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Pull requests: newest push wins. Main: runs queue one after another, so two
+# merges never compute the same version; a newer queued run replaces an older
+# queued one, and its release then includes both merges.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      router: ${{ steps.diff.outputs.router }}
+      telemetry: ${{ steps.diff.outputs.telemetry }}
+      release: ${{ steps.diff.outputs.release }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select jobs
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            # main, merge queue and manual runs validate everything.
+            printf 'router=true\ntelemetry=true\nrelease=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE"...HEAD)
+          printf '%s\n' "$files"
+          has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
+          shared='^(\.github/workflows/ci\.yml|\.github/scripts/)'
+          {
+            echo "router=$(has "^(modules/router/|\.claude-plugin/|\.github/workflows/router-validate\.yml)|$shared")"
+            echo "telemetry=$(has "^(modules/telemetry/|\.github/workflows/telemetry-ci\.yml)|$shared")"
+            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|modules/[^/]+/CHANGELOG\.md|modules/router/(\.claude-plugin/)?plugin\.json|modules/telemetry/prompt_telemetry/__init__\.py|modules/telemetry/pyproject\.toml|\.github/workflows/release\.yml)|$shared")"
+          } >> "$GITHUB_OUTPUT"
+
+  router:
+    needs: changes
+    if: needs.changes.outputs.router == 'true'
+    uses: ./.github/workflows/router-validate.yml
+
+  telemetry:
+    needs: changes
+    if: needs.changes.outputs.telemetry == 'true'
+    uses: ./.github/workflows/telemetry-ci.yml
+
+  release-tooling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout@v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Test release versioning script
+        run: python -m unittest discover -s .github/scripts/tests -v
+
+  release-dry-run:
+    needs: changes
+    if: github.event_name != 'push' && needs.changes.outputs.release == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      publish: false
+
+  # The gate. Fails if any validation job failed or was cancelled, and on main
+  # also if one was skipped, so `release` never runs on partly validated code.
+  validate:
+    needs: [changes, router, telemetry, release-tooling, release-dry-run]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check validation results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          STRICT: ${{ github.event_name != 'pull_request' }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # The dry run is skipped on main by design: release builds the same assets.
+          bad=$(echo "$RESULTS" | jq -r --argjson strict "$STRICT" '
+            to_entries[]
+            | select(.value.result != "success")
+            | select(.value.result != "skipped" or ($strict and .key != "release-dry-run"))
+            | .key')
+          if [ -n "$bad" ]; then
+            echo "::error::validation did not pass: $(echo $bad)"
+            exit 1
+          fi
+
+  release:
+    needs: validate
+    # !cancelled(): without a status function, GitHub would skip this job because the
+    # dry run upstream is skipped on main. validate's own result is the real gate.
+    if: >-
+      !cancelled()
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.validate.result == 'success'
+      && !contains(github.event.head_commit.message, '[skip release]')
+    permissions:
+      contents: write     # tag + GitHub Release
+      id-token: write     # build-provenance attestations
+      attestations: write
+    uses: ./.github/workflows/release.yml
+    with:
+      publish: true
+      fallback-bump: patch # no Conventional Commits: +1 on the last digit of X.Y.Z

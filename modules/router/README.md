@@ -1,5 +1,5 @@
 # Prompt Router
-[![Validate plugin](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml/badge.svg)](https://github.com/emrekaplan/prompt_suite/actions/workflows/router-validate.yml)
+[![CI](https://github.com/emrekaplan/prompt_suite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt_suite/actions/workflows/ci.yml?query=branch%3Amain)
 
 A markdown-only plugin for **Claude Code** and **GitHub Copilot** (CLI and
 VS Code) that routes every prompt to an **eco**, **balanced** or **smart** model tier
@@ -275,12 +275,12 @@ claude plugin validate --strict ../..                       # marketplace (suite
 claude plugin validate --strict .claude-plugin/plugin.json  # plugin
 ```
 
-CI runs the same check on every push and pull request.
+CI runs the same check on pull requests that touch the router and on every push to `main`.
 
 Routing evals (100 labeled prompts, run with `claude plugin eval`) live in
 `evals/`; see `evals/README.md` for the command, metrics and gates. Release
 steps are in `docs/RELEASE.md`, changes in `CHANGELOG.md`. The router ships in
-the Prompt Suite release (a `v*` tag, see the [suite README](../../README.md)): a zip
+the Prompt Suite release (automatic on merge to `main`, see the [suite README](../../README.md)): a zip
 and tar.gz per host with the runtime files only (no tests, evals or docs).
 
 ### Live Copilot routing smoke test

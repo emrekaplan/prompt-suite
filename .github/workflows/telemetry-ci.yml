@@ -1,11 +1,10 @@
 name: Telemetry CI
 
+# Called by ci.yml, which runs it on pull requests that touch modules/telemetry/**
+# and on every push to main (the release gate). Can also be run by hand.
 on:
-  push:
-    branches: [main]
-    paths: ['modules/telemetry/**', '.github/workflows/telemetry-ci.yml']
-  pull_request:
-    paths: ['modules/telemetry/**', '.github/workflows/telemetry-ci.yml']
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
