@@ -56,16 +56,21 @@ function validateSmokeOutput(raw, tiers) {
   return routingLines[0];
 }
 
-function main() {
-  if (!process.env.COPILOT_GITHUB_TOKEN && !process.env.GH_TOKEN && !process.env.GITHUB_TOKEN) {
+function main({
+  env = process.env,
+  read = fs.readFileSync,
+  spawn = spawnSync,
+  log = console.log,
+} = {}) {
+  if (!env.COPILOT_GITHUB_TOKEN && !env.GH_TOKEN && !env.GITHUB_TOKEN) {
     throw new Error(
       'set COPILOT_GITHUB_TOKEN to a user-owned fine-grained PAT with Copilot Requests permission',
     );
   }
-  const tiers = JSON.parse(fs.readFileSync(path.join(ROOT, 'tiers.json'), 'utf8'));
-  const run = spawnSync('copilot', smokeArgs(), {
+  const tiers = JSON.parse(read(path.join(ROOT, 'tiers.json'), 'utf8'));
+  const run = spawn('copilot', smokeArgs(), {
     cwd: path.join(ROOT, '../..'),
-    env: process.env,
+    env,
     encoding: 'utf8',
     maxBuffer: 2 * 1024 * 1024,
   });
@@ -74,8 +79,8 @@ function main() {
     throw new Error(`Copilot CLI exited ${run.status}: ${(run.stderr || '').trim()}`);
   }
   const line = validateSmokeOutput(run.stdout, tiers);
-  console.log(`PASS model=${tiers.tiers.eco.copilot} delegated=eco`);
-  console.log(line);
+  log(`PASS model=${tiers.tiers.eco.copilot} delegated=eco`);
+  log(line);
 }
 
 if (require.main === module) {
@@ -87,4 +92,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { MARKER, smokeArgs, validateSmokeOutput };
+module.exports = { MARKER, smokeArgs, validateSmokeOutput, main };
