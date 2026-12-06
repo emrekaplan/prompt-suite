@@ -25,6 +25,9 @@ tags and releases were removed; this entry replaces the pre-restart history.
   `validate` check on `main`.
 - Build-provenance attestations where GitHub supports them; dry runs on pull
   requests validate the full artifact set; GitHub Actions pinned to SHAs.
+- Versions are typed automatically: Conventional Commits when present, otherwise the
+  wording of the commit or pull request title (`Add ...` → minor, anything else → patch;
+  breaking changes only via `!` or a `BREAKING CHANGE:` footer).
 - GitHub Pages site with the release downloads; README badges (release,
   coverage) kept accurate by the release pipeline.
 - Modules live under `modules/` (`modules/router/`, `modules/telemetry/`).

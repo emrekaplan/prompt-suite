@@ -51,7 +51,7 @@ jobs:
           {
             echo "router=$(has "^(modules/router/|\.claude-plugin/|\.github/workflows/router-validate\.yml)|$shared")"
             echo "telemetry=$(has "^(modules/telemetry/|\.github/workflows/telemetry-ci\.yml)|$shared")"
-            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|modules/[^/]+/CHANGELOG\.md|modules/router/(\.claude-plugin/)?plugin\.json|modules/telemetry/prompt_telemetry/__init__\.py|modules/telemetry/pyproject\.toml|\.github/workflows/release\.yml)|$shared")"
+            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|modules/[^/]+/CHANGELOG\.md|modules/router/(\.claude-plugin/)?plugin\.json|modules/telemetry/prompt_telemetry/__init__\.py|modules/telemetry/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/)|$shared")"
           } >> "$GITHUB_OUTPUT"
 
   router:

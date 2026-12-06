@@ -258,8 +258,10 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
   1. **Validate:** router checks and telemetry tests/coverage/lint run. The `validate` job passes only if all of them succeeded; on `main` a skipped job also fails it.
   2. **Release** (`needs: validate`) calls [`release.yml`](.github/workflows/release.yml). It works out the version, stamps it into the build, builds `prompt-suite-<version>.zip` and `.tar.gz` with `SHA256SUMS`, attests them where GitHub allows, tags the commit `v<version>` and publishes the GitHub Release.
 - **Version.** The `plan` job in `release.yml` takes the highest `v<X.Y.Z>` tag and reads the commits since it:
-  - [Conventional Commits](https://www.conventionalcommits.org/): `feat!:` or a `BREAKING CHANGE:` footer → major, `feat:` → minor, anything else (`fix:`, `docs:`, ...) → patch.
-  - No Conventional Commits: the last digit is incremented (`1.3.0` → `1.3.1`).
+  - Each commit since that tag (a merge commit counts as its pull request title) is typed, and the highest type wins: breaking → major, feature → minor, anything else → patch. Nothing needs a prefix.
+  - [Conventional Commits](https://www.conventionalcommits.org/) win when present: `feat!:` or a `BREAKING CHANGE:` footer → major, `feat:` → minor, any other type (`fix:`, `docs:`, ...) → patch.
+  - A title without a prefix is typed by its first word, by [`next-bump.sh`](.github/scripts/next-bump.sh): `Add ...`, `Implement ...`, `Introduce ...`, `Support ...`, `Enable ...`, `Create ...`, `New ...`, `Allow ...`, `Expose ...`, `Show ...`, `Let ...`, `Provide ...` → minor; everything else (`Fix ...`, `Update ...`, `Docs ...`) → patch. A breaking change is never guessed: use `!` or a `BREAKING CHANGE:` footer.
+  - No commits to classify: the last digit is incremented (`1.3.0` → `1.3.1`).
   - To choose the version yourself, bump `VERSION` above the last tag in the pull request; it is released as is.
   - A deleted release stays reserved if immutable releases are on: GitHub refuses to create that tag again. On publish the `plan` job claims the tag on the validated commit and, when the name is reserved, takes the next patch instead (`v1.1.0` → `v1.1.1`).
 - **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag.
