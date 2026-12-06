@@ -95,18 +95,22 @@ class MigrationTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_HOME"}
-            env["HOME"] = d
-            old, new = os.path.join(d, ".local/share/prompt_telemetry"), os.path.join(d, ".local/share/prompt-telemetry")
+            env["HOME"] = env["USERPROFILE"] = d
+            old = os.path.join(d, ".local", "share", "prompt_telemetry")
+            new = os.path.join(d, ".local", "share", "prompt-telemetry")
+            norm = os.path.normpath
+            expand = lambda p: norm(p.replace("~", d, 1))  # noqa: E731 - same on every OS
             if make_old:
                 os.makedirs(old)
                 open(os.path.join(old, "prompt_telemetry.db"), "w").write("x")
             if make_new:
                 os.makedirs(new)
-            with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", False):
+            with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", False), \
+                    mock.patch("os.path.expanduser", side_effect=expand):
                 if fail_rename:
                     with mock.patch("os.rename", side_effect=PermissionError):
-                        return db.home() == old, db.db_path().endswith("prompt_telemetry.db"), os.path.isdir(old)
-                return db.home() == new, db.db_path().endswith("prompt_telemetry.db"), os.path.isdir(old)
+                        return norm(db.home()) == old, db.db_path().endswith("prompt_telemetry.db"), os.path.isdir(old)
+                return norm(db.home()) == new, db.db_path().endswith("prompt_telemetry.db"), os.path.isdir(old)
 
     def test_legacy_folder_is_renamed_once_and_db_kept(self):
         self.assertEqual(self._run(True), (True, True, False))
