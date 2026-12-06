@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Suite</title>
+<meta name="description" content="Prompt Suite: route prompts to the right model tier and measure real token usage. Works with Claude Code and GitHub Copilot.">
+<style>
+:root{color-scheme:light dark;--fg:#1b1f24;--bg:#fff;--mut:#59636e;--card:#f6f8fa;--bd:#d1d9e0;--ac:#6f42c1}
+@media(prefers-color-scheme:dark){:root{--fg:#e6edf3;--bg:#0d1117;--mut:#9198a1;--card:#151b23;--bd:#30363d;--ac:#b392f0}}
+body{margin:0;font:16px/1.6 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
+main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem}
+h1{font-size:2.2rem;margin:0 0 .25rem}h2{margin-top:2.5rem}
+.lead{color:var(--mut);font-size:1.15rem}
+.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:1rem 1.25rem}
+.card h3{margin:.2rem 0}
+a{color:var(--ac)}code,pre{background:var(--card);border:1px solid var(--bd);border-radius:4px;font-size:.9em}
+code{padding:.1em .35em}pre{padding:.75rem 1rem;overflow:auto}
+ul.dl{list-style:none;padding:0}ul.dl li{margin:.4rem 0}
+.note{color:var(--mut);font-size:.9rem}
+footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Prompt Suite</h1>
+<p class="lead">Cut and measure the token usage of your AI coding assistant. Works with Claude Code and GitHub Copilot.</p>
+
+<div class="grid">
+<div class="card"><h3>Prompt Router</h3>
+<p>A plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier, using a pluggable Markdown strategy. Estimates savings.</p></div>
+<div class="card"><h3>Prompt Telemetry</h3>
+<p>Local per-prompt token and latency tracking in SQLite. Python 3.11+, standard library only, on Linux, macOS and Windows. Measures real usage.</p></div>
+</div>
+<p class="note">The two modules are independent: use either or both.</p>
+
+<h2>Download the latest release</h2>
+<p>One archive contains both modules: the router packages for Claude Code and Copilot, and the telemetry wheel and sdist.</p>
+<ul class="dl">
+<li><a id="zip" href="https://github.com/emrekaplan/prompt-suite/releases/latest">prompt-suite-&lt;version&gt;.zip</a></li>
+<li><a id="tgz" href="https://github.com/emrekaplan/prompt-suite/releases/latest">prompt-suite-&lt;version&gt;.tar.gz</a></li>
+<li><a href="https://github.com/emrekaplan/prompt-suite/releases/latest/download/SHA256SUMS">SHA256SUMS</a></li>
+</ul>
+<p class="note">Links always go to the latest release. <span id="ver"></span>
+Downloads are hosted on GitHub Releases; the file names include the version, so pick them from the release page.</p>
+
+<h2>Quick start</h2>
+<p><strong>Router, Claude Code</strong></p>
+<pre>/plugin marketplace add emrekaplan/prompt-suite
+/plugin install prompt-router@prompt-suite</pre>
+<p><strong>Telemetry</strong></p>
+<pre>uv tool install ./prompt_telemetry-&lt;version&gt;-py3-none-any.whl
+prompt_telemetry init --apply
+prompt_telemetry on</pre>
+<p>Verify a download with <code>sha256sum -c SHA256SUMS</code>.</p>
+
+<footer>MIT licensed · <a href="https://github.com/emrekaplan/prompt-suite">Source on GitHub</a></footer>
+</main>
+<script>
+// Best effort: show the current version and direct links when the release is publicly readable.
+fetch("https://api.github.com/repos/emrekaplan/prompt-suite/releases/latest")
+ .then(r=>r.ok?r.json():null).then(j=>{
+  if(!j)return;
+  document.getElementById("ver").textContent="Current: "+j.tag_name+". ";
+  for(const a of j.assets){
+   const el=a.name.endsWith(".zip")?"zip":a.name.endsWith(".tar.gz")?"tgz":null;
+   if(el){const e=document.getElementById(el);e.href=a.browser_download_url;e.textContent=a.name;}
+  }
+ }).catch(()=>{});
+</script>
+</body>
+</html>
