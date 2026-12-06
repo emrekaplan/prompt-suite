@@ -171,6 +171,21 @@ class CopilotCompatibilityTests(unittest.TestCase):
         self.assertIn("failure-3", errors[0])
         self.assertNotIn("failure-0", "\n".join(errors))
 
+    def test_recent_errors_skips_blank_lines_before_limiting(self):
+        path = Path(db.error_log_path())
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("err-1\nerr-2\nerr-3\n\n\n  \n")
+        self.assertEqual(report._recent_errors(str(path)), ["err-3", "err-2", "err-1"])
+
+    def test_recent_errors_keeps_a_last_line_longer_than_the_read_window(self):
+        path = Path(db.error_log_path())
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("old\n" + "y" * 100 + " giant-failure\n")
+        errors = report._recent_errors(str(path), max_bytes=50)
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith("..."))
+        self.assertIn("giant-failure", errors[0])
+
     def test_doctor_output_lists_recent_errors_latest_first(self):
         import io
         from contextlib import redirect_stdout

@@ -16,6 +16,14 @@ feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/C
   and checksums without publishing a release or attestations.
 - All directly used GitHub Actions are pinned to immutable commit SHAs.
 
+### Changed
+
+- The repository is now `emrekaplan/prompt-suite` (was `prompt_suite`). Docs,
+  plugin manifests and install commands use the new name; a fresh clone goes to
+  `./prompt-suite/`. GitHub redirects the old URLs.
+- README: release checksum and attestation checks moved to their own
+  "Verify a release download" section after Basic usage.
+
 ## [1.0.2] - 2026-12-04
 
 ### Changed

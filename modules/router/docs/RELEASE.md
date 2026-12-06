@@ -78,11 +78,11 @@ release or attestations.
 Verify the release before installation:
 
 ```bash
-gh release download v<version> --repo emrekaplan/prompt_suite
+gh release download v<version> --repo emrekaplan/prompt-suite
 sha256sum --check SHA256SUMS
 gh attestation verify prompt-router-claude-<version>.zip \
-  --repo emrekaplan/prompt_suite \
-  --signer-workflow github.com/emrekaplan/prompt_suite/.github/workflows/release.yml
+  --repo emrekaplan/prompt-suite \
+  --signer-workflow github.com/emrekaplan/prompt-suite/.github/workflows/release.yml
 ```
 
 Repeat the attestation command for each downloaded release file, including the

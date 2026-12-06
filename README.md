@@ -1,8 +1,8 @@
 # Prompt Suite
 
-[![Telemetry tests](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt_suite/actions/workflows/telemetry-ci.yml?query=branch%3Amain)
-[![Release build](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/emrekaplan/prompt_suite/actions/workflows/release.yml?query=event%3Apush)
-[![Latest release](https://img.shields.io/badge/release-v1.0.2-blue)](https://github.com/emrekaplan/prompt_suite/releases/latest)
+[![Telemetry tests](https://github.com/emrekaplan/prompt-suite/actions/workflows/telemetry-ci.yml/badge.svg?branch=main)](https://github.com/emrekaplan/prompt-suite/actions/workflows/telemetry-ci.yml?query=branch%3Amain)
+[![Release build](https://github.com/emrekaplan/prompt-suite/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/emrekaplan/prompt-suite/actions/workflows/release.yml?query=event%3Apush)
+[![Latest release](https://img.shields.io/badge/release-v1.0.2-blue)](https://github.com/emrekaplan/prompt-suite/releases/latest)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](modules/telemetry/pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Works with Claude Code | GitHub Copilot](https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20GitHub%20Copilot-8A2BE2)](#install)
@@ -24,33 +24,17 @@ The router estimates savings. Telemetry measures real usage. They do not depend 
 
 ## Install
 
-Get Prompt Suite from the `prompt-suite-<version>.zip` asset of the latest [release](https://github.com/emrekaplan/prompt_suite/releases/latest). The suite ZIP includes both features; individual install assets are also available.
+Get Prompt Suite from the `prompt-suite-<version>.zip` asset of the latest [release](https://github.com/emrekaplan/prompt-suite/releases/latest). The suite ZIP includes both features; individual install assets are also available.
 
-Every release includes `SHA256SUMS`, which covers all install assets. Verify a
-downloaded release and its GitHub build-provenance attestations before using it:
-
-```sh
-gh release download v<version> --repo emrekaplan/prompt_suite
-sha256sum --check SHA256SUMS
-while read -r checksum asset; do
-  gh attestation verify "$asset" --repo emrekaplan/prompt_suite \
-    --signer-workflow github.com/emrekaplan/prompt_suite/.github/workflows/release.yml
-done < SHA256SUMS
-gh attestation verify SHA256SUMS --repo emrekaplan/prompt_suite \
-  --signer-workflow github.com/emrekaplan/prompt_suite/.github/workflows/release.yml
-```
-
-The attestations bind each artifact digest to the release workflow that built
-it. On systems without `sha256sum`, use the platform's SHA-256 utility with
-`SHA256SUMS`.
+To check a download first, see [Verify a release download](#verify-a-release-download).
 
 ### Prompt Router
 
 | Host | Install | Turn routing on |
 |---|---|---|
-| Claude Code | `/plugin marketplace add emrekaplan/prompt_suite`, then `/plugin install prompt-router@prompt-suite` | Automatic: the router becomes the default agent |
+| Claude Code | `/plugin marketplace add emrekaplan/prompt-suite`, then `/plugin install prompt-router@prompt-suite` | Automatic: the router becomes the default agent |
 | Claude Code (release zip) | Extract `prompt-suite-<version>.zip`, then `claude --plugin-dir <extracted folder>/prompt-router-claude-<version>` | Automatic (strategy fixed to `balanced`) |
-| Copilot CLI | `copilot plugin install emrekaplan/prompt_suite:modules/router` (or use `--plugin-dir` with the `prompt-router-copilot-<version>` folder inside the suite zip) | `copilot --agent prompt-router`, or `/agent` |
+| Copilot CLI | `copilot plugin install emrekaplan/prompt-suite:modules/router` (or use `--plugin-dir` with the `prompt-router-copilot-<version>` folder inside the suite zip) | `copilot --agent prompt-router`, or `/agent` |
 | VS Code Copilot | Install as an agent plugin from this repository | Pick **prompt-router** in the agents dropdown |
 
 Optional, to stop the permission prompt on strategy files: add `"Read(~/.claude/plugins/**)"` to `permissions.allow` in `~/.claude/settings.json`.
@@ -62,7 +46,7 @@ Needs Python 3.11+ (with SQLite 3.25+, which any current Python has). Runs on Li
 ```sh
 uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl   # suite release wheel
 # or from source:
-git clone https://github.com/emrekaplan/prompt_suite.git && uv tool install ./prompt_suite/modules/telemetry
+git clone https://github.com/emrekaplan/prompt-suite.git && uv tool install ./prompt-suite/modules/telemetry
 # pip works too: pip install <wheel or folder>
 
 prompt_telemetry init --apply   # database + Claude Code and Copilot CLI hooks
@@ -76,7 +60,7 @@ Copilot OTel export, VS Code, the status line and MCP need a few manual lines: s
 
 Use the release zip, or a clone of this repository, without any plugin marketplace.
 
-**From the release zip.** Extract `prompt-suite-<version>.zip` from the [latest release](https://github.com/emrekaplan/prompt_suite/releases/latest):
+**From the release zip.** Extract `prompt-suite-<version>.zip` from the [latest release](https://github.com/emrekaplan/prompt-suite/releases/latest):
 
 ```text
 prompt-suite-<version>/
@@ -98,10 +82,10 @@ prompt_telemetry init --apply && prompt_telemetry on && prompt_telemetry doctor
 **From a clone.**
 
 ```sh
-git clone https://github.com/emrekaplan/prompt_suite.git
-claude  --plugin-dir ./prompt_suite/modules/router
-copilot --plugin-dir ./prompt_suite/modules/router
-uv tool install ./prompt_suite/modules/telemetry
+git clone https://github.com/emrekaplan/prompt-suite.git
+claude  --plugin-dir ./prompt-suite/modules/router
+copilot --plugin-dir ./prompt-suite/modules/router
+uv tool install ./prompt-suite/modules/telemetry
 ```
 
 Notes:
@@ -154,6 +138,25 @@ The dashboard is a static HTML snapshot. To see new data, run `prompt_telemetry 
 
 All commands: [telemetry README](modules/telemetry/README.md#commands).
 
+## Verify a release download
+
+Every release includes `SHA256SUMS`, which covers all install assets, and a GitHub build-provenance attestation for each asset. (Releases after 1.0.2; 1.0.2 has neither.) To check a downloaded release before using it (needs the [GitHub CLI](https://cli.github.com/)):
+
+```sh
+gh release download v<version> --repo emrekaplan/prompt-suite
+sha256sum --check SHA256SUMS
+while read -r checksum asset; do
+  gh attestation verify "$asset" --repo emrekaplan/prompt-suite \
+    --signer-workflow github.com/emrekaplan/prompt-suite/.github/workflows/release.yml
+done < SHA256SUMS
+gh attestation verify SHA256SUMS --repo emrekaplan/prompt-suite \
+  --signer-workflow github.com/emrekaplan/prompt-suite/.github/workflows/release.yml
+```
+
+The attestations bind each artifact digest to the release workflow that built
+it. On systems without `sha256sum`, use the platform's SHA-256 utility with
+`SHA256SUMS`.
+
 ## Turning features on and off
 
 | Feature | Default | Turn on | Turn off |
@@ -184,7 +187,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
 ## Repository layout
 
 ```text
-prompt_suite/
+prompt-suite/
 ├── modules/                # every module of the suite lives here, one folder each
 │   ├── router/             # Prompt Router (Claude Code / Copilot plugin)
 │   └── telemetry/          # Prompt Telemetry (Python package)
