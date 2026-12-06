@@ -118,21 +118,26 @@ function plan(cfg = load()) {
   return files;
 }
 
-function main(argv) {
-  const files = plan();
+function main(argv, {
+  planner = plan,
+  write = fs.writeFileSync,
+  log = console.log,
+  error = console.error,
+} = {}) {
+  const files = planner();
   const drift = Object.entries(files).filter(([, [cur, want]]) => cur !== want).map(([rel]) => rel);
   if (argv.includes('--check')) {
     if (drift.length) {
-      console.error(`Out of sync with tiers.json (run node scripts/sync-tiers.js):\n  ${drift.join('\n  ')}`);
+      error(`Out of sync with tiers.json (run node scripts/sync-tiers.js):\n  ${drift.join('\n  ')}`);
       return 1;
     }
-    console.log('All files match tiers.json.');
+    log('All files match tiers.json.');
     return 0;
   }
-  for (const rel of drift) fs.writeFileSync(path.join(root, rel), files[rel][1]);
-  console.log(drift.length ? `Updated ${drift.length} files:\n  ${drift.join('\n  ')}` : 'Nothing to update.');
+  for (const rel of drift) write(path.join(root, rel), files[rel][1]);
+  log(drift.length ? `Updated ${drift.length} files:\n  ${drift.join('\n  ')}` : 'Nothing to update.');
   return 0;
 }
 
-module.exports = { load, claudeDisplay, plan, TIERS };
+module.exports = { load, claudeDisplay, plan, main, TIERS };
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

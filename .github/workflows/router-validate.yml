@@ -34,7 +34,12 @@ jobs:
       - name: Generated files match tiers.json
         run: node scripts/sync-tiers.js --check
       - name: Unit tests
-        run: node --test tests/*.test.js
+        run: >-
+          node --test --experimental-test-coverage
+          --test-coverage-lines=97
+          --test-coverage-branches=91
+          --test-coverage-functions=100
+          tests/*.test.js
       - name: Manifest versions match
         run: |
           a=$(jq -r .version plugin.json)

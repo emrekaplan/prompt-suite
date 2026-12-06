@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 from types import CodeType
 
-MIN_COVERAGE = 90.0
-MIN_BRANCH_COVERAGE = 85.0
+MIN_COVERAGE = 98.0
+MIN_BRANCH_COVERAGE = 94.0
 _CONDITIONAL_JUMPS = {"FOR_ITER"}
 
 

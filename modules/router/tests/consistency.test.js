@@ -95,6 +95,39 @@ test('tiers.json is validated', () => {
   assert.equal(sync.load(path.join(tmp, 'p.json')).smart.claude, 'claude-opus-5-5');
 });
 
+test('sync command reports drift, checks clean plans, and writes only changed files', () => {
+  const logs = [];
+  const errors = [];
+  const writes = [];
+  const clean = { 'a': ['same', 'same'] };
+  assert.equal(sync.main(['--check'], {
+    planner: () => clean,
+    log: (value) => logs.push(value),
+    error: (value) => errors.push(value),
+  }), 0);
+  assert.deepEqual(logs, ['All files match tiers.json.']);
+
+  const drifted = { 'a': ['old', 'new'], 'b': ['same', 'same'] };
+  assert.equal(sync.main(['--check'], {
+    planner: () => drifted,
+    log: (value) => logs.push(value),
+    error: (value) => errors.push(value),
+  }), 1);
+  assert.match(errors[0], /a/);
+
+  assert.equal(sync.main([], {
+    planner: () => drifted,
+    write: (file, value) => writes.push([file, value]),
+    log: (value) => logs.push(value),
+  }), 0);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0][1], 'new');
+  assert.match(logs.at(-1), /Updated 1 files/);
+
+  sync.main([], { planner: () => clean, log: (value) => logs.push(value) });
+  assert.equal(logs.at(-1), 'Nothing to update.');
+});
+
 test('Claude display names: alias shows the family, a full ID shows the version', () => {
   assert.equal(sync.claudeDisplay('haiku'), 'Haiku');
   assert.equal(sync.claudeDisplay('fable'), 'Fable');
