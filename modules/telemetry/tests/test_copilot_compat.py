@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 import recording_on  # noqa: F401
+
 from prompt_telemetry import copilot, db, report
 
 
