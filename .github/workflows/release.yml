@@ -1,72 +1,113 @@
 name: Release Prompt Suite
 
-# One release for the whole suite: push a `v<version>` tag matching VERSION.
-# Pull requests that touch the release files, and manual runs, do a dry run:
-# same checks and assets, uploaded as a workflow artifact instead of published.
+# Reusable: called by ci.yml only after the `validate` job passed.
+#   publish: true   push to main -> tag v<version> on that commit, GitHub Release, attestations
+#   publish: false  pull requests / manual CI runs -> dry run, assets uploaded as a workflow artifact
+# Version: Conventional Commits since the last v<X.Y.Z> tag (breaking -> major,
+# feat -> minor, other types -> patch), else +1 on the last digit; a VERSION
+# bumped above the last tag is released as is.
+# Permissions come from the calling job (contents: write, id-token: write and
+# attestations: write when publishing; contents: read for a dry run).
 on:
-  push:
-    tags: ['v*']
-  pull_request:
-    paths:
-      - 'VERSION'
-      - 'CHANGELOG.md'
-      - 'modules/router/CHANGELOG.md'
-      - 'modules/router/plugin.json'
-      - 'modules/router/.claude-plugin/plugin.json'
-      - 'modules/telemetry/CHANGELOG.md'
-      - 'modules/telemetry/prompt_telemetry/__init__.py'
-      - '.github/workflows/release.yml'
-  workflow_dispatch:
-
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  workflow_call:
+    inputs:
+      publish:
+        description: Create the tag, attestations and GitHub Release
+        type: boolean
+        default: false
+      fallback-bump:
+        description: Bump when no Conventional Commits are found (patch = last digit)
+        type: string
+        default: patch
+    outputs:
+      version:
+        description: Released (or dry-run) version, empty when skipped
+        value: ${{ jobs.plan.outputs.version }}
 
 jobs:
-  release:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.next.outputs.skip }}
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+      previous: ${{ steps.next.outputs.previous }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history and tags, to find the last release and the commits since
+      - name: Work out the next version
+        id: next
+        env:
+          FALLBACK: ${{ inputs.fallback-bump }}
+        run: |
+          out() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"; }
+          if git tag --list 'v*' --contains HEAD | grep -q .; then
+            out skip true; echo "HEAD is already released"; exit 0
+          fi
+          current=$(tr -d '[:space:]' < VERSION)
+          last=$(git tag --list 'v*' --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          if [ -z "$last" ]; then
+            version=$current; bump=first
+          elif [ "$current" != "${last#v}" ] && [ "$(printf '%s\n' "${last#v}" "$current" | sort -V | tail -1)" = "$current" ]; then
+            version=$current; bump=manual       # VERSION bumped above the last tag
+          else
+            log=$(git log --format='%B' "$last..HEAD")
+            type='^[a-zA-Z]+(\([^)]*\))?'
+            if grep -qE "$type!: |^BREAKING[ -]CHANGE: " <<<"$log"; then bump=major
+            elif grep -qE '^feat(\([^)]*\))?: ' <<<"$log"; then bump=minor
+            elif grep -qE "$type: " <<<"$log"; then bump=patch
+            else bump=$FALLBACK                  # no Conventional Commits: last digit
+            fi
+            IFS=. read -r major minor patch <<<"${last#v}"
+            case $bump in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              *)     version="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::tag v$version already exists on another commit"; exit 1
+          fi
+          out skip false; out version "$version"; out tag "v$version"; out previous "$last"; out bump "$bump"
+
+  release:
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      PREVIOUS: ${{ needs.plan.outputs.previous }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # actions/setup-python@v5
         with:
           python-version: "3.13"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # actions/setup-node@v4
-        with:
-          node-version: "22"
 
-      - name: Read versions and check them against the tag and changelogs
-        id: v
+      - name: Stamp the version into the build tree
+        # Only the build workspace changes: main keeps the version it had, and the
+        # v<version> tag is the source of truth for the latest release.
         run: |
+          echo "$VERSION" > VERSION
+          sed -i -E "0,/\"version\": *\"[^\"]*\"/s//\"version\": \"$VERSION\"/" \
+            modules/router/plugin.json modules/router/.claude-plugin/plugin.json
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/telemetry/prompt_telemetry/__init__.py
+
+      - name: Check versions agree
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
           suite=$(tr -d '[:space:]' < VERSION)
           router=$(jq -r .version modules/router/.claude-plugin/plugin.json)
           telemetry=$(cd modules/telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
-          fail() { echo "::error::$1"; exit 1; }
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            [ "$GITHUB_REF_NAME" = "v$suite" ] || fail "tag $GITHUB_REF_NAME differs from VERSION ($suite)"
-          fi
+          [ "$suite" = "$VERSION" ] || fail "VERSION ($suite) differs from the planned version ($VERSION)"
           [ "$(jq -r .version modules/router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
           [ "$router" = "$suite" ] || fail "router version ($router) differs from suite version ($suite)"
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
-          # The README badge is static (shields.io cannot read a private repo), so keep it in step here.
-          grep -qF "img.shields.io/badge/release-v${suite//-/--}-" README.md || fail "README release badge does not show v$suite"
-          grep -q "^## \[$suite\]" CHANGELOG.md || fail "CHANGELOG.md has no section for $suite"
-          grep -q "^## \[$router\]" modules/router/CHANGELOG.md || fail "modules/router/CHANGELOG.md has no section for $router"
-          grep -q "^## \[$telemetry\]" modules/telemetry/CHANGELOG.md || fail "modules/telemetry/CHANGELOG.md has no section for $telemetry"
-          echo "suite=$suite" >> "$GITHUB_OUTPUT"
-          echo "router=$router" >> "$GITHUB_OUTPUT"
-          echo "telemetry=$telemetry" >> "$GITHUB_OUTPUT"
-
-      - name: Test router
-        working-directory: modules/router
-        run: |
-          node --test tests/*.test.js
-          node scripts/sync-tiers.js --check
-
-      - name: Test telemetry (coverage gate)
-        working-directory: modules/telemetry
-        run: python tests/check_coverage.py
 
       - name: Build telemetry sdist and wheel
         working-directory: modules/telemetry
@@ -76,10 +117,6 @@ jobs:
 
       - name: Build router archives (one per host)
         working-directory: modules/router
-        env:
-          VERSION: ${{ steps.v.outputs.router }}
-          SUITE: ${{ steps.v.outputs.suite }}
-          TELEMETRY: ${{ steps.v.outputs.telemetry }}
         run: |
           claude="prompt-router-claude-${VERSION}"
           mkdir -p "$claude/.claude-plugin"
@@ -96,26 +133,22 @@ jobs:
           zip -rq "../../dist/$copilot.zip" "$copilot"
           tar -czf "../../dist/$copilot.tar.gz" "$copilot"
 
-          bundle="prompt-suite-${SUITE}"
+          bundle="prompt-suite-${VERSION}"
           mkdir -p "$RUNNER_TEMP/$bundle"
           cp -r "$claude" "$copilot" "$RUNNER_TEMP/$bundle/"
-          cp ../../dist/prompt_telemetry-"${TELEMETRY}"* "$RUNNER_TEMP/$bundle/"
+          cp ../../dist/prompt_telemetry-"${VERSION}"* "$RUNNER_TEMP/$bundle/"
           (cd "$RUNNER_TEMP" && zip -rq "$GITHUB_WORKSPACE/dist/$bundle.zip" "$bundle")
 
       - name: Validate release asset set and generate SHA-256 checksums
-        env:
-          SUITE: ${{ steps.v.outputs.suite }}
-          ROUTER: ${{ steps.v.outputs.router }}
-          TELEMETRY: ${{ steps.v.outputs.telemetry }}
         run: |
           assets=(
-            "prompt-suite-${SUITE}.zip"
-            "prompt-router-claude-${ROUTER}.zip"
-            "prompt-router-claude-${ROUTER}.tar.gz"
-            "prompt-router-copilot-${ROUTER}.zip"
-            "prompt-router-copilot-${ROUTER}.tar.gz"
-            "prompt_telemetry-${TELEMETRY}-py3-none-any.whl"
-            "prompt_telemetry-${TELEMETRY}.tar.gz"
+            "prompt-suite-${VERSION}.zip"
+            "prompt-router-claude-${VERSION}.zip"
+            "prompt-router-claude-${VERSION}.tar.gz"
+            "prompt-router-copilot-${VERSION}.zip"
+            "prompt-router-copilot-${VERSION}.tar.gz"
+            "prompt_telemetry-${VERSION}-py3-none-any.whl"
+            "prompt_telemetry-${VERSION}.tar.gz"
           )
           for asset in "${assets[@]}"; do
             [ -s "dist/$asset" ] || { echo "::error file=dist/$asset::missing or empty release asset"; exit 1; }
@@ -126,48 +159,51 @@ jobs:
           (cd dist && sha256sum --strict --check SHA256SUMS)
 
       - name: Write release notes
-        env:
-          SUITE: ${{ steps.v.outputs.suite }}
-          ROUTER: ${{ steps.v.outputs.router }}
-          TELEMETRY: ${{ steps.v.outputs.telemetry }}
         run: |
-          section() { awk -v v="$2" 'on && /^## \[/ {exit} index($0, "## [" v "]") == 1 {on=1; next} on' "$1"; }
+          section() { awk -v v="$2" 'on && /^## / {exit} on {print} index($0, "## [" v "]") == 1 || $0 == "## " v || index($0, "## " v " ") == 1 {on=1}' "$1"; }
           {
-            section CHANGELOG.md "$SUITE"
+            section CHANGELOG.md "$VERSION"
             echo
             echo "| Component | Version | Assets |"
             echo "|---|---|---|"
-            echo "| Prompt Suite | $SUITE | \`prompt-suite-$SUITE.zip\` (both tools) |"
-            echo "| Prompt Router | $ROUTER | \`prompt-router-claude-$ROUTER\`, \`prompt-router-copilot-$ROUTER\` (.zip / .tar.gz) |"
-            echo "| Prompt Telemetry | $TELEMETRY | \`prompt_telemetry-$TELEMETRY\` wheel and sdist |"
+            echo "| Prompt Suite | $VERSION | \`prompt-suite-$VERSION.zip\` (both tools) |"
+            echo "| Prompt Router | $VERSION | \`prompt-router-claude-$VERSION\`, \`prompt-router-copilot-$VERSION\` (.zip / .tar.gz) |"
+            echo "| Prompt Telemetry | $VERSION | \`prompt_telemetry-$VERSION\` wheel and sdist |"
+            for m in router:"Prompt Router" telemetry:"Prompt Telemetry"; do
+              body=$(section "modules/${m%%:*}/CHANGELOG.md" "$VERSION")
+              [ -n "$body" ] && printf '\n## %s %s\n%s\n' "${m#*:}" "$VERSION" "$body"
+            done
             echo
-            echo "## Prompt Router $ROUTER"
-            section modules/router/CHANGELOG.md "$ROUTER"
-            echo "## Prompt Telemetry $TELEMETRY"
-            section modules/telemetry/CHANGELOG.md "$TELEMETRY"
+            echo "## Commits${PREVIOUS:+ since $PREVIOUS}"
+            echo
+            git log --no-merges --format='- %s (%h)' ${PREVIOUS:+"$PREVIOUS..HEAD"}
           } > notes.md
-          cat notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
           ls -l dist
 
       - name: Attest release assets
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+        if: inputs.publish
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # actions/attest-build-provenance@v3
         with:
           subject-path: dist/*
 
-      - name: Keep the assets (dry run on pull requests and manual runs)
-        if: github.event_name != 'push' || github.ref_type != 'tag'
+      - name: Keep the assets (dry run)
+        if: ${{ !inputs.publish }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
         with:
-          name: prompt-suite-${{ steps.v.outputs.suite }}
+          name: prompt-suite-${{ env.VERSION }}-dry-run
           path: |
             dist/
             notes.md
 
       - name: Publish GitHub Release
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "Prompt Suite ${{ steps.v.outputs.suite }}" --notes-file notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::release $TAG already exists"; exit 1
+          fi
+          # Creates the tag on the validated commit, then the release.
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
+            --title "Prompt Suite $VERSION" --notes-file notes.md --latest

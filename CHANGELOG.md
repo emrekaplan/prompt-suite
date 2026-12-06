@@ -4,12 +4,23 @@ Prompt Suite releases use one shared version for every feature and package;
 feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md) and
 [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md). Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `v<version>`
-(the version in [`VERSION`](VERSION)).
+(the version in [`VERSION`](VERSION)). Since 1.1.0 every merge to `main` that
+passes validation is released automatically; see "Releases" in the README.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-06
 
 ### Added
 
+- Automatic releases: every push to `main` runs the new `CI` workflow. Its
+  `release` job runs only after the `validate` gate (router and telemetry
+  checks) passes, then tags the commit `v<version>` and
+  publishes the GitHub Release. The version comes from Conventional Commits
+  since the last tag (breaking → major, `feat` → minor, otherwise patch); without
+  Conventional Commits the last digit is incremented. A `VERSION` bumped above
+  the last tag is released as is. Add `[skip release]` to a merge commit
+  message to skip its release.
+- `.github/rulesets/main.json`: ruleset requiring pull requests and the
+  `validate` check on `main`.
 - Release workflows publish `SHA256SUMS` for the complete install artifact set
   and native GitHub build-provenance attestations for every release file.
 - Pull-request and manual release dry runs validate the complete artifact set
@@ -28,7 +39,7 @@ feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/C
 
 ### Changed
 
-- Modules moved under `modules/`: `router/` → `modules/router/`, `telemetry/` → `modules/telemetry/`. New modules go in `modules/<name>/`. Install paths from a checkout change accordingly: `uv tool install ./prompt_suite/modules/telemetry`, `copilot plugin install emrekaplan/prompt_suite:modules/router`, `--plugin-dir /path/to/prompt_suite/modules/router`. The Claude Code marketplace (`/plugin install prompt-router@prompt-suite`) and the release assets are unchanged.
+- Modules moved under `modules/`: `router/` → `modules/router/`, `telemetry/` → `modules/telemetry/`. New modules go in `modules/<name>/`. Install paths from a checkout change accordingly: `uv tool install ./prompt_suite/modules/telemetry`, `copilot plugin install emrekaplan/prompt-suite:modules/router`, `--plugin-dir /path/to/prompt_suite/modules/router`. The Claude Code marketplace (`/plugin install prompt-router@prompt-suite`) and the release assets are unchanged.
 
 ### Added
 

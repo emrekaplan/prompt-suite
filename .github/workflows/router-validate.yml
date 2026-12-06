@@ -1,18 +1,13 @@
 name: Validate router plugin
 
+# Called by ci.yml, which runs it on pull requests that touch modules/router/**
+# or .claude-plugin/**, and on every push to main (the release gate). Can also be run by hand.
 on:
-  push:
-    branches: [main]
-    paths: ['modules/router/**', '.claude-plugin/**', '.github/workflows/router-validate.yml']
-  pull_request:
-    paths: ['modules/router/**', '.claude-plugin/**', '.github/workflows/router-validate.yml']
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: validate-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   validate:

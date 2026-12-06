@@ -1,6 +1,6 @@
 # Release checklist
 
-Run this list before tagging a release. Each item is a manual check unless it
+Run this list before merging a release-worthy change to `main`. Each item is a manual check unless it
 names a command.
 
 ## 1. Consistency
@@ -55,10 +55,12 @@ claude plugin validate --strict .claude-plugin/plugin.json
 - [ ] `CHANGELOG.md` has a section for the new version with today's date.
 - [ ] Set `version` in both manifests to the root `VERSION`.
 - [ ] README and `docs/PLAN.md` describe the shipped behavior.
-- [ ] Merge to `main`, then release the suite: bump the root `VERSION`, add a
-      root `CHANGELOG.md` section, merge, and tag `v<suite-version>`.
+- [ ] Use Conventional Commits (`feat:`, `fix:`, `feat!:`) in the pull request,
+      or bump the root `VERSION` above the last tag to choose the version.
+- [ ] Merge to `main`. The `CI` workflow validates, then tags the merge commit
+      `v<suite-version>` and releases it; no manual tag.
 
-The tag runs the `Release Prompt Suite` workflow. It publishes one GitHub
+After validation, the `release` job calls the `Release Prompt Suite` workflow. It publishes one GitHub
 Release, "Prompt Suite <version>", with a `prompt-suite-<version>.zip` containing
 both router host packages and the telemetry wheel and sdist, plus the telemetry
 package, separate `.zip` and `.tar.gz` router archives for Claude Code and
@@ -68,10 +70,11 @@ attestations for each install asset and the checksum file. Each standalone route
 `.claude-plugin/plugin.json`, `agents/` and `settings.json` (which makes the
 router the default agent); Copilot archives include
 `plugin.json` and `com.github.copilot/`. Neither includes tests, evals, docs or
-`.10x/`. The workflow fails if the two manifests disagree or `CHANGELOG.md` has no
-section for the suite version; all suite and tool versions must match. It also
+`.10x/`. The workflow stamps the release version into both manifests in the build and
+fails if any suite or tool version then disagrees. Changelog sections for the
+version are optional: the notes always list the commits since the last release. It also
 fails if the complete seven-asset install set is missing, empty or fails its
-SHA-256 check. Pull-request and manual runs perform the same build and
+SHA-256 check. Pull requests that touch versioned or release files perform the same build and
 validation, but upload a dry-run workflow artifact instead of publishing a
 release or attestations.
 
