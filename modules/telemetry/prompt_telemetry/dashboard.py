@@ -24,7 +24,7 @@ def _groups(conn, since, expression, join=""):
                    COALESCE(SUM(p.ai_units),0.0) AS ai_units,
                    SUM(p.output_tokens) AS output_tokens
             FROM prompts p {join}
-            WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'
+            WHERE p.started_at>=? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
             GROUP BY label ORDER BY label""",
         (since,),
     ).fetchall()
@@ -113,12 +113,12 @@ def _render(conn, days, generated_at):
     summary = conn.execute(
         """SELECT COUNT(*), COALESCE(SUM(p.output_tokens),0), COALESCE(SUM(p.ai_units),0.0),
                   SUM(p.input_tokens+p.output_tokens+p.cache_read_tokens+p.cache_write_tokens)
-           FROM prompts p WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'""",
+           FROM prompts p WHERE p.started_at>=? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')""",
         (since,),
     ).fetchone()
     latencies = [row[0] for row in conn.execute(
         """SELECT latency_ms FROM prompts
-           WHERE started_at>=? AND prompt_id NOT LIKE 'cph:%' AND latency_ms IS NOT NULL
+           WHERE started_at>=? AND NOT (prompt_id LIKE 'cph:%' AND status = 'open') AND latency_ms IS NOT NULL
            ORDER BY latency_ms""",
         (since,),
     )]
@@ -126,14 +126,14 @@ def _render(conn, days, generated_at):
         """SELECT COUNT(*) FILTER (WHERE t.status='error'),
                   COUNT(*) FILTER (WHERE t.status IN ('ok','error')), COUNT(*)
            FROM tool_calls t JOIN prompts p ON p.prompt_id=t.prompt_id
-           WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'""",
+           WHERE p.started_at>=? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')""",
         (since,),
     ).fetchone()
     daily = _groups(conn, since, "date(p.started_at,'localtime')")
     cache = {row[0]: row[1:] for row in conn.execute(
         """SELECT date(started_at,'localtime'), SUM(cache_read_tokens),
                   SUM(input_tokens + cache_read_tokens + cache_write_tokens)
-           FROM prompts WHERE started_at>=? AND prompt_id NOT LIKE 'cph:%' GROUP BY 1""", (since,))}
+           FROM prompts WHERE started_at>=? AND NOT (prompt_id LIKE 'cph:%' AND status = 'open') GROUP BY 1""", (since,))}
     by_day = {row[0]: row for row in daily}
     token_points = [(d, float(by_day[d][2] or 0) if d in by_day else 0.0) for d in _days(days)]
     hit_points = [(d, 100 * cache[d][0] / cache[d][1] if d in cache and cache[d][1] else 0.0) for d in _days(days)]
@@ -143,7 +143,7 @@ def _render(conn, days, generated_at):
     failed_turns = conn.execute(
         """SELECT COALESCE(error_type, '(no type)'), COUNT(*),
                   COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) FROM prompts
-           WHERE started_at>=? AND prompt_id NOT LIKE 'cph:%' AND status='error' GROUP BY 1 ORDER BY 2 DESC""",
+           WHERE started_at>=? AND NOT (prompt_id LIKE 'cph:%' AND status = 'open') AND status='error' GROUP BY 1 ORDER BY 2 DESC""",
         (since,)).fetchall()
     tool_tokens = conn.execute(
         """SELECT COALESCE(t.name, '(unnamed)'), COUNT(*), COUNT(*) FILTER (WHERE t.status='error'),
@@ -153,7 +153,7 @@ def _render(conn, days, generated_at):
                      (SELECT t2.prompt_id FROM tool_calls t2 WHERE COALESCE(t2.name, '(unnamed)') =
                       COALESCE(t.name, '(unnamed)')) AND p2.started_at>=?)
            FROM tool_calls t JOIN prompts p ON p.prompt_id=t.prompt_id
-           WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'
+           WHERE p.started_at>=? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
            GROUP BY 1 ORDER BY 6 DESC, 2 DESC LIMIT 15""", (since, since)).fetchall()
     tool_rows = [[name, _number(calls), _number(fails), f"{100 * fails / known:.1f}%" if known else "-",
                   _number(prompts), tokens(used)] for name, calls, fails, known, prompts, used in tool_tokens]
@@ -174,7 +174,7 @@ def _render(conn, days, generated_at):
                   p.latency_ms, p.tool_call_count,
                   p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens, p.ai_units
            FROM prompts p
-           WHERE p.started_at>=? AND p.prompt_id NOT LIKE 'cph:%'
+           WHERE p.started_at>=? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
            ORDER BY p.started_at DESC LIMIT 20""",
         (since,),
     ).fetchall()

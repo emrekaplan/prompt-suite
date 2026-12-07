@@ -91,6 +91,7 @@ class ExportTests(DataCase):
         self.prompt("old", ago(10))
         self.call("old", "k2", ago(10))
         self.prompt("cph:x", db.now_iso())
+        self.conn.execute("UPDATE prompts SET status='open' WHERE prompt_id='cph:x'")
 
     def test_csv_prompts_window_and_preview_opt_in(self):
         rc, out, _ = self.cli(["export", "--days", "1"])

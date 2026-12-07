@@ -17,6 +17,9 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ### Fixed
 
+- `tail`, `summary`, `report`, the dashboard and budgets showed no Copilot CLI prompts when the OTel exporter was off:
+  hook-only prompts were hidden forever. They now appear once the 10-minute trace-match window has passed
+  (status `aborted`, no token data). Database schema 13 rebuilds the views on first use.
 - `mcp import: OperationalError('cannot start a transaction within a transaction')`: the MCP server keeps one
   connection open, and a failed COMMIT left it inside a transaction, so every later import failed. Write
   transactions now roll back when COMMIT fails, join an already-open transaction with a savepoint, and the

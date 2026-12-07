@@ -89,7 +89,7 @@ def set_feedback(conn, ref: str, score: int | None, note: str | None = None) -> 
 
 
 def last_prompt(conn, client: str | None = None) -> str:
-    sql = "SELECT prompt_id FROM prompts WHERE prompt_id NOT LIKE 'cph:%'"
+    sql = "SELECT prompt_id FROM prompts WHERE NOT (prompt_id LIKE 'cph:%' AND status = 'open')"
     params = []
     if client:
         sql += " AND client=?"
@@ -108,7 +108,7 @@ EXPORT_CALL_COLS = ("prompt_id", "client") + _CALL_COLS
 
 def export_rows(conn, table="prompts", days=None, include_preview=False, since=None, until=None):
     """(columns, rows) for the export; Copilot hook placeholders are left out."""
-    where, params = "p.prompt_id NOT LIKE 'cph:%'", []
+    where, params = "NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')", []
     start, end = db.window(days, since, until)
     if start:
         where += " AND p.started_at >= ?"

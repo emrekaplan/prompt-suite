@@ -17,7 +17,7 @@ def line(conn, session_id):
     from .db import local_day_start
     today_tok, today_aiu = conn.execute(
         f"SELECT {_TOTAL}, SUM(ai_units) FROM prompts "
-        "WHERE started_at >= ? AND prompt_id NOT LIKE 'cph:%'", (local_day_start(1),)).fetchone()
+        "WHERE started_at >= ? AND NOT (prompt_id LIKE 'cph:%' AND status = 'open')", (local_day_start(1),)).fetchone()
     parts = [f"today {tokens(today_tok)} tok" + (f" + {today_aiu:.1f} AIU" if today_aiu else "")]
     alerts = _alerts_today(conn)
     if alerts:

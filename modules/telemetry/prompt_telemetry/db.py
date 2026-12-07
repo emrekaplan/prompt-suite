@@ -99,7 +99,7 @@ SELECT p.prompt_id, p.session_id, p.client, s.repo, s.git_branch, p.started_at, 
        p.route_strategy, p.route_tier, p.route_effort, p.route_escalated, p.feedback_score, p.feedback_note,
        p.error_type, s.username
 FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id
-WHERE p.prompt_id NOT LIKE 'cph:%'""",
+WHERE NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')""",
     "v_llm_calls": """
 SELECT c.call_key, c.prompt_id, c.client, s.repo, c.model, c.ts, date(c.ts, 'localtime') AS day,
        c.duration_ms, c.is_subagent, c.status, c.input_tokens, c.output_tokens, c.cache_read_tokens,
@@ -121,7 +121,7 @@ FROM v_prompts GROUP BY day, client""",
 }
 
 # Bump when SCHEMA, VIEWS or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 PROMPT_TOTALS_SCHEMA_VERSION = 4
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024

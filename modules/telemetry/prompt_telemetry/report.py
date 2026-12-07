@@ -38,7 +38,7 @@ _ORDER = {"session": "MIN(p.started_at) DESC"}
 
 
 def _where(start, end, col="p.started_at"):
-    sql, params = "p.prompt_id NOT LIKE 'cph:%'", []
+    sql, params = "NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')", []
     if start:
         sql += f" AND {col}>=?"
         params.append(start)
@@ -95,7 +95,7 @@ def tail(conn, n=20):
                   p.llm_call_count, p.tool_call_count,
                   p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens,
                   p.ai_units, p.prompt_preview, s.username
-           FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id WHERE p.prompt_id NOT LIKE 'cph:%'
+           FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id WHERE NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
            ORDER BY p.started_at DESC LIMIT ?""", (n,)).fetchall()
     print_tail([dict(zip(TAIL_KEYS, r)) for r in rows])
 
@@ -138,7 +138,7 @@ def session_timeline(conn, ref):
     session_keys = ("session_id", "client", "repo", "git_branch", "started_at", "ended_at", "end_reason", "username")
     prompts = conn.execute(
         """SELECT prompt_id, started_at, status, latency_ms, prompt_preview, error_type
-           FROM prompts WHERE session_id=? AND prompt_id NOT LIKE 'cph:%'""", (sid,)).fetchall()
+           FROM prompts WHERE session_id=? AND NOT (prompt_id LIKE 'cph:%' AND status = 'open')""", (sid,)).fetchall()
     calls = conn.execute(
         """SELECT c.call_key, c.prompt_id, c.ts, c.duration_ms, c.model, c.is_subagent,
                   c.input_tokens, c.output_tokens, c.cache_read_tokens, c.cache_write_tokens,
@@ -419,7 +419,7 @@ def doctor(conn_factory):
         aborted = conn.execute("SELECT COUNT(*) FROM prompts WHERE prompt_id LIKE 'cph:%' "
                                "AND status='aborted'").fetchone()[0]
         if aborted:
-            print(f"WARN {aborted} Copilot hook prompts never matched an OTel trace (exporter off?)")
+            print(f"WARN {aborted} Copilot hook prompts never matched an OTel trace (exporter off?): shown without token data. Set COPILOT_OTEL_FILE_EXPORTER_PATH for full usage")
         from . import budget
         rows, problems = budget.status(conn, os.getcwd())
         for msg in problems:

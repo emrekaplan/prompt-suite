@@ -139,7 +139,7 @@ _TOTAL = "p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write
 
 def _used_sqlite(conn, start: str, repo: str | None) -> int:
     sql = (f"SELECT COALESCE(SUM({_TOTAL}), 0) FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id "
-           "WHERE p.started_at >= ? AND p.prompt_id NOT LIKE 'cph:%'")
+           "WHERE p.started_at >= ? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')")
     params: list = [start]
     if repo is not None:
         sql += " AND s.repo = ?"
