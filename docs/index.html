@@ -31,7 +31,7 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <div class="card"><h3>Prompt Router</h3>
 <p>A plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier, using a pluggable Markdown strategy. Estimates savings.</p></div>
 <div class="card"><h3>Prompt Telemetry</h3>
-<p>Local per-prompt token and latency tracking in SQLite. Python 3.11+, standard library only, on Linux, macOS and Windows. Measures real usage.</p></div>
+<p>Local per-prompt token and latency tracking in SQLite. Python 3.13+, standard library only, on Linux, macOS and Windows. Measures real usage.</p></div>
 </div>
 <p class="note">The two modules are independent: use either or both.</p>
 
@@ -55,7 +55,7 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <pre>claude --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}</pre>
 <p><strong>Prompt Router, GitHub Copilot CLI</strong></p>
 <pre>copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}</pre>
-<p><strong>Prompt Telemetry</strong> (Python 3.11 or later; Linux, macOS, Windows)</p>
+<p><strong>Prompt Telemetry</strong> (Python 3.13 or later; Linux, macOS, Windows)</p>
 <pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
 # or: pip install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
 prompt-telemetry --help</pre>

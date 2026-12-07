@@ -1,6 +1,6 @@
 # Prompt Telemetry
 
-Local-first usage telemetry for Claude Code and GitHub Copilot. Python 3.11+, standard library only; nothing listens on a port and nothing leaves the machine.
+Local-first usage telemetry for Claude Code and GitHub Copilot. Python 3.13+, standard library only; nothing listens on a port and nothing leaves the machine.
 
 ## About
 
