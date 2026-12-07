@@ -119,6 +119,14 @@ prompt-telemetry tail           # recent prompts</pre>
 <li><code>prompt-telemetry --version</code> shows the program and database versions; <code>prompt-telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
 <li><code>prompt-telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
 </ul>
+<h3>What is recorded (and what is not)</h3>
+<p>Telemetry records only AI tools that run <strong>on this machine</strong> and call the local hooks.</p>
+<ul>
+<li><strong>Recorded:</strong> Claude Code (terminal, IDE extensions and the desktop app's Claude Code all use the hooks in <code>~/.claude/settings.json</code>) and GitHub Copilot CLI.</li>
+<li><strong>Not recorded:</strong> claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions, Copilot in the browser or IDE chat without the CLI hooks, and anything on another machine.</li>
+<li><strong>Copilot tokens</strong> need <code>COPILOT_OTEL_FILE_EXPORTER_PATH</code>. Without it, prompts still appear after about 10 minutes, without token data.</li>
+<li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>prompt-telemetry tail</code>; if it is empty, run <code>prompt-telemetry doctor</code>.</li>
+</ul>
 <p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
 
 <footer>MIT licensed</footer>

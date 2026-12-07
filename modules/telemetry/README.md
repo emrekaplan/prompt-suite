@@ -32,6 +32,15 @@ prompt-telemetry timeline <session_id>
 
 `init --apply` safely merges the Claude Code and Copilot CLI hooks with backups. Copilot OTel file export still needs the platform-specific shell or VS Code setting shown in [setup](docs/setup.md#2-copilot-cli-turn-on-the-otel-file-export).
 
+## What is recorded (and what is not)
+
+Telemetry records only AI tools that run **on this machine** and call the local hooks:
+
+- **Recorded:** Claude Code (terminal, IDE extensions and the desktop app's Claude Code all read `~/.claude/settings.json` hooks) and GitHub Copilot CLI.
+- **Not recorded:** claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions (they do not read your local settings), Copilot in the browser or IDE chat that does not run the Copilot CLI hooks, and anything on another machine.
+- **Copilot tokens** need `COPILOT_OTEL_FILE_EXPORTER_PATH`. Without it, Copilot prompts still appear (after about 10 minutes) but without token data.
+- **30-second check:** run `claude -p "say hi"`, then `prompt-telemetry tail`. If it is empty, run `prompt-telemetry doctor`.
+
 ## Commands
 
 | Task | Command |
