@@ -26,6 +26,7 @@ class ViewTests(DataCase):
         self.prompt("p1", db.now_iso(), route=("balanced", "eco", "low"))
         self.call("p1", "k1", db.now_iso(), tool="t1")
         self.prompt("cph:x", db.now_iso())  # Copilot hook placeholder: not a real prompt
+        self.conn.execute("UPDATE prompts SET status='open' WHERE prompt_id='cph:x'")
         self.prompt("p2", db.now_iso(), session="s2", client="copilot-cli", aiu=1.5)
         self.call("p2", "k2", db.now_iso(), aiu=1.5)
 

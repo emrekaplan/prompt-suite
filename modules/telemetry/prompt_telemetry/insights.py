@@ -25,7 +25,7 @@ WITH c AS (
          l.cache_write_1h_tokens AS cw1h,
          LAG(l.ts) OVER (PARTITION BY p.session_id ORDER BY l.ts, l.call_key) AS prev_ts
   FROM llm_calls l JOIN prompts p ON p.prompt_id = l.prompt_id
-  WHERE l.is_subagent = 0 AND l.ts IS NOT NULL AND p.prompt_id NOT LIKE 'cph:%'
+  WHERE l.is_subagent = 0 AND l.ts IS NOT NULL AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
     AND p.session_id IN (SELECT session_id FROM prompts WHERE started_at >= ?)
 )
 SELECT c.prompt_id, c.session_id, c.ts, c.prev_ts, c.cr, c.cw
@@ -44,7 +44,7 @@ SELECT p.prompt_id, p.started_at, p.client, COALESCE(s.repo, '(unknown)'), COALE
        p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens,
        p.cache_read_tokens, p.cache_write_tokens, p.llm_call_count
 FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id
-WHERE p.started_at >= ? AND p.prompt_id NOT LIKE 'cph:%'
+WHERE p.started_at >= ? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
 """
 
 
@@ -125,7 +125,7 @@ SELECT p.prompt_id, p.started_at, p.client, COALESCE(s.repo, '(unknown)'), COALE
        p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens,
        p.tool_call_count, p.llm_call_count
 FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id
-WHERE p.started_at >= ? AND p.started_at < ? AND p.prompt_id NOT LIKE 'cph:%'
+WHERE p.started_at >= ? AND p.started_at < ? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
 """
 
 
@@ -190,7 +190,7 @@ MIN_UNROUTED_PROMPTS = 5   # fewer unrouted prompts than this: no comparison is 
 _ROUTED_SQL = """
 SELECT route_strategy, route_tier, COUNT(*), SUM(COALESCE(route_escalated, 0)),
        SUM(input_tokens + cache_read_tokens + cache_write_tokens), SUM(output_tokens)
-FROM prompts WHERE started_at >= ? AND route_tier IS NOT NULL AND prompt_id NOT LIKE 'cph:%'
+FROM prompts WHERE started_at >= ? AND route_tier IS NOT NULL AND NOT (prompt_id LIKE 'cph:%' AND status = 'open')
 GROUP BY route_strategy, route_tier ORDER BY route_strategy, route_tier
 """
 
@@ -245,7 +245,7 @@ _PR_SQL = """
 SELECT p.prompt_id, p.client, p.session_id, p.started_at, p.model, p.status, p.tool_call_count,
        p.input_tokens, p.output_tokens, p.cache_read_tokens, p.cache_write_tokens, p.ai_units, p.route_tier
 FROM prompts p JOIN sessions s ON s.session_id = p.session_id
-WHERE s.repo = ? AND s.git_branch = ? AND p.started_at >= ? AND p.prompt_id NOT LIKE 'cph:%'
+WHERE s.repo = ? AND s.git_branch = ? AND p.started_at >= ? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
 ORDER BY p.started_at
 """
 

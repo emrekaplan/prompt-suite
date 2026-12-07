@@ -319,3 +319,23 @@ class CliReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HookOnlyCopilotVisibleTests(unittest.TestCase):
+    """Copilot prompts known only from the hook (OTel exporter off) must show up once they time out."""
+
+    def test_aborted_hook_prompt_in_tail_but_open_one_hidden(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": tmp}):
+            conn = db.connect()
+            conn.execute("INSERT INTO sessions(session_id, client, started_at) VALUES ('s','copilot-cli',?)",
+                         (db.now_iso(),))
+            for pid, status in (("cph:s:1", "aborted"), ("cph:s:2", "open")):
+                conn.execute("INSERT INTO prompts(prompt_id, session_id, client, started_at, status, prompt_preview)"
+                             " VALUES (?,'s','copilot-cli',?,?,?)", (pid, db.now_iso(), status, "hi " + pid))
+            conn.commit()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                report.tail(conn)
+            conn.close()
+            self.assertIn("cph:s:1", out.getvalue())
+            self.assertNotIn("cph:s:2", out.getvalue())

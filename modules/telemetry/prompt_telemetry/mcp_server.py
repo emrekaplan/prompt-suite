@@ -168,7 +168,7 @@ def call_tool(conn, name, arguments=None):
                       COALESCE(SUM(output_tokens), 0) AS output_tokens,
                       ROUND(SUM(ai_units), 6) AS ai_units
                FROM prompts
-               WHERE started_at >= ? AND prompt_id NOT LIKE 'cph:%'
+               WHERE started_at >= ? AND NOT (prompt_id LIKE 'cph:%' AND status = 'open')
                GROUP BY day ORDER BY day DESC""",
             (db.local_day_start(days),),
         )
@@ -187,7 +187,7 @@ def call_tool(conn, name, arguments=None):
                        {selected} p.llm_call_count, p.tool_call_count,
                        p.feedback_score, p.feedback_note, p.route_strategy, p.route_tier,
                        p.route_effort, p.route_escalated
-                FROM prompts p WHERE p.prompt_id NOT LIKE 'cph:%'
+                FROM prompts p WHERE NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
                 ORDER BY p.started_at DESC LIMIT ?""",
             (limit,),
         )

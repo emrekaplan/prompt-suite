@@ -171,6 +171,15 @@ The routing line's `saved ~<in>% in / ~<out>% out` compares token counts with se
 
 Formulas and assumptions: [`modules/router/calculation_details.md`](modules/router/calculation_details.md).
 
+### What is recorded (and what is not)
+
+Telemetry records only AI tools that run **on this machine** and call the local hooks:
+
+- **Recorded:** Claude Code (terminal, IDE extensions and the desktop app's Claude Code all read `~/.claude/settings.json` hooks) and GitHub Copilot CLI.
+- **Not recorded:** claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions (they do not read your local settings), Copilot in the browser or IDE chat that does not run the Copilot CLI hooks, and anything on another machine.
+- **Copilot tokens** need `COPILOT_OTEL_FILE_EXPORTER_PATH`. Without it, Copilot prompts still appear (after about 10 minutes) but without token data.
+- **30-second check:** run `claude -p "say hi"`, then `prompt-telemetry tail`. If it is empty, run `prompt-telemetry doctor`.
+
 ### Prompt Telemetry
 
 ```sh

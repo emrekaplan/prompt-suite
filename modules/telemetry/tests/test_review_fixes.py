@@ -43,12 +43,14 @@ def assistant(mid, ts, tools=(), out=5):
 
 
 class TailTests(HomeTestCase):
-    def test_tail_hides_copilot_hook_placeholders(self):
-        copilot.handle_hook({"sessionId": "cs", "prompt": "secret-ish placeholder", "timestamp": 1_700_000_000_000})
+    def test_tail_hides_pending_hook_placeholders_but_shows_timed_out_ones(self):
+        copilot.handle_hook({"sessionId": "cs", "prompt": "fresh placeholder"})  # still waiting for a trace
+        copilot.handle_hook({"sessionId": "cs", "prompt": "old unmatched", "timestamp": 1_700_000_000_000})
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             report.tail(self.conn, 5)
-        self.assertNotIn("placeholder", buf.getvalue())
+        self.assertNotIn("fresh placeholder", buf.getvalue())
+        self.assertIn("old unmatched", buf.getvalue())
 
     def test_tail_rejects_non_positive_n(self):
         for n in ("0", "-1"):

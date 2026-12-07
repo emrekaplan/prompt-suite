@@ -40,7 +40,7 @@ def load_prompts(start: str | None, end: str | None) -> list:
     try:
         cols = [c for c in PROMPT_COLS if c not in ("repo", "git_branch", "username")]
         sql = (f"SELECT {', '.join('p.' + c for c in cols)}, s.repo, s.git_branch, s.username FROM prompts p "
-               "LEFT JOIN sessions s ON s.session_id = p.session_id WHERE p.prompt_id NOT LIKE 'cph:%'")
+               "LEFT JOIN sessions s ON s.session_id = p.session_id WHERE NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')")
         params = []
         if start:
             sql += " AND p.started_at >= ?"
