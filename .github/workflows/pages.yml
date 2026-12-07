@@ -54,7 +54,7 @@ jobs:
             "$VERSION" > _site/badges/release.json
           # Fill {{VERSION}} and the What's new chapter (docs/whats-new.md) at build
           # time, so the page works without JavaScript and for crawlers.
-          python3 .github/scripts/render-site.py "$VERSION" _site docs/whats-new.md 5
+          python3 .github/scripts/render-site.py "$VERSION" _site docs/whats-new.md 5 --repo "$GITHUB_REPOSITORY"
           rm -f _site/whats-new.md
           touch _site/.nojekyll
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # actions/configure-pages@v5

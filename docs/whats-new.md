@@ -4,7 +4,23 @@ Curated for the site. One section per release, newest first, with only changes
 users notice: skip CI, tests, refactors and internal chores. Headings are
 `## <version> - <date>` with optional `### Added`, `### Changed`, `### Fixed`.
 The site build shows the newest few releases up to the one being deployed.
-Technical detail stays in the module changelogs.
+Every release gets an entry: a curated section here wins; otherwise the build
+writes one from the release's `feat`/`fix` commit titles, or "Under-the-hood
+improvements" when there are none. Add a curated section for a `feat:` or
+`fix:` change when the commit title is not clear to a user. Technical detail
+stays in the module changelogs.
+
+## 1.5.2 - 2026-12-06
+
+### Changed
+
+- Python 3.13 or later is now required for Prompt Telemetry.
+
+## 1.5.1 - 2026-12-06
+
+### Fixed
+
+- Telemetry no longer breaks the MCP connection after a failed database write.
 
 ## 1.5.0 - 2026-12-07
 
