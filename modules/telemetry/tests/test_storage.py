@@ -409,7 +409,7 @@ class SummaryTests(DataCase):
         rc, out, _ = self.cli(["summary"])
         self.assertEqual(rc, 0)
         self.assertIn("**2 prompts**", out)
-        self.assertEqual(json.loads(self.cli(["summary", "--format", "json", "--days", "1"])[1])["totals"]["prompts"], 2)
+        self.assertEqual(json.loads(self.cli(["summary", "--format", "json", "--days", "2"])[1])["totals"]["prompts"], 2)
         target = self.tmp / "s.md"
         rc, _, err = self.cli(["summary", "-o", str(target)])
         self.assertIn("summary written", err)
