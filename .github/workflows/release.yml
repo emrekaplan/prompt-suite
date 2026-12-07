@@ -39,7 +39,9 @@ jobs:
         with:
           fetch-depth: 0 # full history and tags, to find the last release and the commits since
       - name: Test the commit-type rules
-        run: .github/scripts/test-next-bump.sh
+        run: |
+          .github/scripts/test-next-bump.sh
+          python3 -I .github/scripts/test-render-site.py
       - name: Work out the next version
         id: next
         env:

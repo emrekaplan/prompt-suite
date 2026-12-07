@@ -1,0 +1,33 @@
+name: What's new reminder
+
+# Reminder only, never a blocker: a feat:/fix: pull request that leaves
+# docs/whats-new.md untouched gets a notice. The site writes a fallback entry
+# from commit titles, but a curated line reads better for users.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check for a What's new entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ github.event.pull_request.title }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          case "$TITLE" in
+            feat*:*|fix*:*) ;;
+            *) exit 0 ;;
+          esac
+          if gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename' | grep -qx 'docs/whats-new.md'; then
+            exit 0
+          fi
+          echo "::notice title=What's new::This is a feat:/fix: PR. Consider adding a user-friendly entry to docs/whats-new.md (the site writes one from commit titles if you do not)."
