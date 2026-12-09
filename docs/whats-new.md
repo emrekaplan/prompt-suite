@@ -10,6 +10,13 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 1.7.0 - 2026-12-09
+
+### Added
+
+- New module **Prompt Library** (`prompt-library`): plain-file Markdown prompt templates with layered resolution (project `.prompt-library/` > user > 8 built-in coding templates), declarative `{{var}}` / `{{var|default}}` / `{{#if var}}...{{/if}}` rendering, CI-friendly `lint`, and offline `.tar.gz`/folder sharing.
+- Safe native host sync (`prompt-library sync --apply`): exports managed `pl-<id>` skills to Claude Code (`SKILL.md`) and prompt files to GitHub Copilot (`.prompt.md`) without overwriting hand-authored files.
+
 ## 1.6.0 - 2026-12-09
 
 ### Added

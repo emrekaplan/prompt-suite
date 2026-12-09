@@ -30,6 +30,7 @@ jobs:
       router: ${{ steps.diff.outputs.router }}
       telemetry: ${{ steps.diff.outputs.telemetry }}
       compact: ${{ steps.diff.outputs.compact }}
+      library: ${{ steps.diff.outputs.library }}
       release: ${{ steps.diff.outputs.release }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout@v4
@@ -42,7 +43,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             # main, merge queue and manual runs validate everything.
-            printf 'router=true\ntelemetry=true\ncompact=true\nrelease=true\n' >> "$GITHUB_OUTPUT"
+            printf 'router=true\ntelemetry=true\ncompact=true\nlibrary=true\nrelease=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE"...HEAD)
@@ -53,7 +54,8 @@ jobs:
             echo "router=$(has "^(modules/router/|\.claude-plugin/|\.github/workflows/router-validate\.yml)|$shared")"
             echo "telemetry=$(has "^(modules/telemetry/|\.github/workflows/telemetry-ci\.yml)|$shared")"
             echo "compact=$(has "^(modules/compact/|\.github/workflows/compact-ci\.yml)|$shared")"
-            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|modules/[^/]+/CHANGELOG\.md|modules/router/(\.claude-plugin/)?plugin\.json|modules/telemetry/prompt_telemetry/__init__\.py|modules/telemetry/pyproject\.toml|modules/compact/prompt_compact/__init__\.py|modules/compact/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/)|$shared")"
+            echo "library=$(has "^(modules/library/|\.github/workflows/library-ci\.yml)|$shared")"
+            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|modules/[^/]+/CHANGELOG\.md|modules/router/(\.claude-plugin/)?plugin\.json|modules/telemetry/prompt_telemetry/__init__\.py|modules/telemetry/pyproject\.toml|modules/compact/prompt_compact/__init__\.py|modules/compact/pyproject\.toml|modules/library/prompt_library/__init__\.py|modules/library/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/)|$shared")"
           } >> "$GITHUB_OUTPUT"
 
   router:
@@ -71,6 +73,11 @@ jobs:
     if: needs.changes.outputs.compact == 'true'
     uses: ./.github/workflows/compact-ci.yml
 
+  library:
+    needs: changes
+    if: needs.changes.outputs.library == 'true'
+    uses: ./.github/workflows/library-ci.yml
+
   release-dry-run:
     needs: changes
     if: github.event_name != 'push' && needs.changes.outputs.release == 'true'
@@ -81,7 +88,7 @@ jobs:
   # The gate. Fails if any validation job failed or was cancelled, and on main
   # also if one was skipped, so `release` never runs on partly validated code.
   validate:
-    needs: [changes, router, telemetry, compact, release-dry-run]
+    needs: [changes, router, telemetry, compact, library, release-dry-run]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
