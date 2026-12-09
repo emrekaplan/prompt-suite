@@ -133,6 +133,7 @@ jobs:
           sed -i -E "0,/\"version\": *\"[^\"]*\"/s//\"version\": \"$VERSION\"/" \
             modules/router/plugin.json modules/router/.claude-plugin/plugin.json
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/telemetry/prompt_telemetry/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/compact/prompt_compact/__init__.py
 
       - name: Check versions agree
         run: |
@@ -140,14 +141,16 @@ jobs:
           suite=$(tr -d '[:space:]' < VERSION)
           router=$(jq -r .version modules/router/.claude-plugin/plugin.json)
           telemetry=$(cd modules/telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
+          compact=$(cd modules/compact && python -c 'import prompt_compact; print(prompt_compact.__version__)')
           [ "$suite" = "$VERSION" ] || fail "VERSION ($suite) differs from the planned version ($VERSION)"
           [ "$(jq -r .version modules/router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
           [ "$router" = "$suite" ] || fail "router version ($router) differs from suite version ($suite)"
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
+          [ "$compact" = "$suite" ] || fail "compact version ($compact) differs from suite version ($suite)"
 
       - name: Build the suite bundle (one .zip and one .tar.gz)
-        # Only the bundle is published; it holds both router host packages and
-        # the telemetry wheel and sdist.
+        # Only the bundle is published; it holds the router host packages plus
+        # the telemetry and compact wheels and sdists.
         run: |
           bundle="prompt-suite-${VERSION}"
           stage="$RUNNER_TEMP/$bundle"
@@ -155,6 +158,7 @@ jobs:
 
           pip install build==1.6.1
           (cd modules/telemetry && python -m build --outdir "$stage")
+          (cd modules/compact && python -m build --outdir "$stage")
 
           cd modules/router
           claude="$stage/prompt-router-claude-${VERSION}"
@@ -182,7 +186,9 @@ jobs:
           for want in "prompt-router-claude-${VERSION}/.claude-plugin/plugin.json" \
                       "prompt-router-copilot-${VERSION}/plugin.json" \
                       "prompt_telemetry-${VERSION}-py3-none-any.whl" \
-                      "prompt_telemetry-${VERSION}.tar.gz"; do
+                      "prompt_telemetry-${VERSION}.tar.gz" \
+                      "prompt_compact-${VERSION}-py3-none-any.whl" \
+                      "prompt_compact-${VERSION}.tar.gz"; do
             grep -qxF "prompt-suite-${VERSION}/$want" <<<"$listing" || { echo "::error::bundle is missing $want"; exit 1; }
           done
           (cd dist && sha256sum "${assets[@]}" > SHA256SUMS)
@@ -202,7 +208,8 @@ jobs:
             echo "|---|---|---|"
             echo "| Prompt Router | $VERSION | \`prompt-router-claude-$VERSION/\`, \`prompt-router-copilot-$VERSION/\` |"
             echo "| Prompt Telemetry | $VERSION | \`prompt_telemetry-$VERSION\` wheel and sdist |"
-            for m in router:"Prompt Router" telemetry:"Prompt Telemetry"; do
+            echo "| Prompt Compact | $VERSION | \`prompt_compact-$VERSION\` wheel and sdist |"
+            for m in router:"Prompt Router" telemetry:"Prompt Telemetry" compact:"Prompt Compact"; do
               body=$(section "modules/${m%%:*}/CHANGELOG.md" "$VERSION")
               [ -n "$body" ] && printf '\n## %s %s\n%s\n' "${m#*:}" "$VERSION" "$body"
             done

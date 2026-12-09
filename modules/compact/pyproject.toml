@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prompt-compact"
+dynamic = ["version"]
+description = "Deterministic local compaction for tool outputs, pasted logs, and prompts in Claude Code and GitHub Copilot"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+prompt-compact = "prompt_compact.cli:main"
+
+[tool.setuptools]
+packages = ["prompt_compact"]
+
+[tool.setuptools.dynamic]
+version = { attr = "prompt_compact.__version__" }
+
+[project.optional-dependencies]
+dev = ["ruff>=0.6", "mypy>=1.10"]
+
+[tool.ruff]
+target-version = "py313"
+extend-exclude = ["build", "dist"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["prompt_compact"]

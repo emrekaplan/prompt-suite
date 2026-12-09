@@ -10,6 +10,13 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 1.6.0 - 2026-12-09
+
+### Added
+
+- New module **Prompt Compact** (`prompt-compact`): deterministic local compaction for noisy tool outputs (`git`, test runners, search/listing, linters, and builds) via `PreToolUse` hooks or `prompt-compact run -- <cmd>`, with exact exit codes preserved and automatic `0600` raw-output recovery for the last 20 failures (`prompt-compact raw`).
+- User prompt and pasted-blob compaction (`prompt-compact text`, `prompt-compact clip`) with `safe`, `balanced`, and `aggressive` presets that preserve code blocks, inline code, URLs, paths, CLI flags, and quoted strings, plus an opt-in oversized-paste guardrail (`prompt-compact guard on`) and standalone local savings tracking (`prompt-compact stats`, `tail`).
+
 ## 1.5.2 - 2026-12-06
 
 ### Changed

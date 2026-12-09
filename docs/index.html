@@ -32,11 +32,13 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <p>A plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier, using a pluggable Markdown strategy. Estimates savings.</p></div>
 <div class="card"><h3>Prompt Telemetry</h3>
 <p>Local per-prompt token and latency tracking in SQLite. Python 3.13+, standard library only, on Linux, macOS and Windows. Measures real usage.</p></div>
+<div class="card"><h3>Prompt Compact</h3>
+<p>Deterministic local compaction for tool outputs, pasted logs, and prompts. Zero LLM calls, Python 3.13+ stdlib only, with failure raw recovery.</p></div>
 </div>
-<p class="note">The two modules are independent: use either or both.</p>
+<p class="note">All modules are independent: use any combination you need.</p>
 
 <h2>Download the latest release</h2>
-<p>One archive contains both modules: the router packages for Claude Code and Copilot, and the telemetry wheel and sdist.</p>
+<p>One archive contains all modules: the router packages for Claude Code and Copilot, and the telemetry and compact wheels and sdists.</p>
 <ul class="dl">
 <li><a href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
 <li><a href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
@@ -59,12 +61,18 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
 # or: pip install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
 prompt-telemetry --help</pre>
+<p><strong>Prompt Compact</strong> (Python 3.13 or later; Linux, macOS, Windows)</p>
+<pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
+# or: pip install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
+prompt-compact init --apply &amp;&amp; prompt-compact on</pre>
 <p>Inside <code>prompt-suite-{{VERSION}}/</code>:</p>
 <ul>
 <li><code>prompt-router-claude-{{VERSION}}/</code>: router plugin for Claude Code</li>
 <li><code>prompt-router-copilot-{{VERSION}}/</code>: router plugin for GitHub Copilot CLI</li>
 <li><code>prompt_telemetry-{{VERSION}}-py3-none-any.whl</code>: telemetry program (install this)</li>
 <li><code>prompt_telemetry-{{VERSION}}.tar.gz</code>: telemetry source</li>
+<li><code>prompt_compact-{{VERSION}}-py3-none-any.whl</code>: compact program (install this)</li>
+<li><code>prompt_compact-{{VERSION}}.tar.gz</code>: compact source</li>
 </ul>
 <p class="note">With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
 
@@ -76,7 +84,10 @@ claude  --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}
 copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}
 # Telemetry
 uv tool install --force ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
-prompt-telemetry init --apply</pre>
+prompt-telemetry init --apply
+# Compact
+uv tool install --force ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
+prompt-compact init --apply</pre>
 <p class="note">After upgrading from an earlier release, run <code>prompt-telemetry init --apply</code> again: the old <code>prompt_telemetry</code> command no longer exists, so older hooks must be rewritten.</p>
 <p class="note">For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</p>
 <p class="note">Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</p>
@@ -87,6 +98,9 @@ prompt-telemetry init --apply</pre>
 <pre>prompt-telemetry uninstall
 uv tool uninstall prompt-telemetry   # or: pip uninstall prompt-telemetry</pre>
 <p><strong>Optional, permanent:</strong> <code>prompt-telemetry uninstall --purge</code> (it asks you to type DELETE) or deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>prompt-telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
+<p><strong>Prompt Compact</strong>: remove the hooks first, then uninstall the package.</p>
+<pre>prompt-compact uninstall
+uv tool uninstall prompt-compact     # or: pip uninstall prompt-compact</pre>
 
 <h2>What's new</h2>
 {{WHATS_NEW}}
@@ -128,6 +142,18 @@ prompt-telemetry tail           # recent prompts</pre>
 <li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>prompt-telemetry tail</code>; if it is empty, run <code>prompt-telemetry doctor</code>.</li>
 </ul>
 <p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
+
+<h3>Prompt Compact</h3>
+<pre>prompt-compact init --apply     # add PreToolUse and opt-in guardrail hooks
+prompt-compact on               # enable PreToolUse command compaction (off by default)
+prompt-compact doctor           # verify hooks and database
+prompt-compact stats --by command</pre>
+<ul>
+<li><code>prompt-compact run -- pytest -q</code>: compact noisy command output deterministically while preserving exact exit codes.</li>
+<li><code>prompt-compact raw</code> / <code>raw --list</code>: inspect full raw output saved from the last 20 failed commands (<code>0600</code> permissions; passing commands write nothing to disk).</li>
+<li><code>prompt-compact text</code> and <code>prompt-compact clip</code>: compact prompts, stack traces, logs, diffs, and JSON with <code>safe</code>, <code>balanced</code>, or <code>aggressive</code> presets while keeping code blocks, paths, flags, and quotes untouched.</li>
+<li><code>prompt-compact guard on --max-tokens 2000</code>: opt-in oversized-paste guardrail that blocks once with a compacted version ready to paste (submitting unchanged again auto-allows).</li>
+</ul>
 
 <footer>MIT licensed</footer>
 </main>
