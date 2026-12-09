@@ -12,18 +12,19 @@
 
 
 
-Prompt Suite combines two features for cutting and measuring the token usage of AI coding assistants. Both support Claude Code and GitHub Copilot.
+Prompt Suite combines three features for cutting, compacting, and measuring the token usage of AI coding assistants. All support Claude Code and GitHub Copilot.
 
 | Folder | What it is | Stack | Docs |
 |---|---|---|---|
 | [`modules/router/`](modules/router/) | **Prompt Router**: plugin that routes each prompt to an eco, balanced or smart model tier. | Markdown plugin, Node tests | [README](modules/router/README.md) |
 | [`modules/telemetry/`](modules/telemetry/) | **Prompt Telemetry**: local per-prompt token and latency tracking in SQLite. | Python 3.13+, stdlib only | [README](modules/telemetry/README.md) |
+| [`modules/compact/`](modules/compact/) | **Prompt Compact**: deterministic local compaction for tool outputs, pasted logs, and prompts. | Python 3.13+, stdlib only | [README](modules/compact/README.md) |
 
-The router estimates savings. Telemetry measures real usage. They do not depend on each other.
+The router estimates savings. Telemetry measures real usage. Compact trims noisy tool outputs and pasted blobs locally with zero LLM calls. None of the modules depend on each other.
 
 ## Install
 
-Get Prompt Suite from the `prompt-suite-<version>.zip` (or `.tar.gz`) asset of the latest [release](https://github.com/emrekaplan/prompt-suite/releases/latest). It is the only install asset and includes both features: the router packages for Claude Code and Copilot, and the telemetry wheel and sdist.
+Get Prompt Suite from the `prompt-suite-<version>.zip` (or `.tar.gz`) asset of the latest [release](https://github.com/emrekaplan/prompt-suite/releases/latest). It is the only install asset and includes all three features: the router packages for Claude Code and Copilot, and the telemetry and compact wheels and sdists.
 
 To check a download first, see [Verify a release download](#verify-a-release-download).
 
@@ -55,6 +56,21 @@ prompt-telemetry doctor         # check the setup
 
 Copilot OTel export, VS Code, the status line and MCP need a few manual lines: see [Set up](modules/telemetry/README.md#set-up).
 
+### Prompt Compact
+
+Needs Python 3.13+ (stdlib only, no dependencies). Runs on Linux, macOS and Windows.
+
+```sh
+uv tool install ./prompt_compact-<suite-version>-py3-none-any.whl     # suite release wheel
+# or from source:
+git clone https://github.com/emrekaplan/prompt-suite.git && uv tool install ./prompt-suite/modules/compact
+# pip works too: pip install <wheel or folder>
+
+prompt-compact init --apply     # database + Claude Code and Copilot CLI PreToolUse/guard hooks
+prompt-compact on               # enable PreToolUse compaction (off by default)
+prompt-compact doctor           # check the setup
+```
+
 ### Manual install (no marketplace)
 
 Use the release zip, or a clone of this repository, without any plugin marketplace.
@@ -65,7 +81,8 @@ Use the release zip, or a clone of this repository, without any plugin marketpla
 prompt-suite-<version>/
 ├── prompt-router-claude-<version>/     # Claude Code plugin
 ├── prompt-router-copilot-<version>/    # Copilot CLI plugin
-└── prompt_telemetry-<version>-py3-none-any.whl (+ .tar.gz)
+├── prompt_telemetry-<version>-py3-none-any.whl (+ .tar.gz)
+└── prompt_compact-<version>-py3-none-any.whl (+ .tar.gz)
 ```
 
 ```sh
@@ -76,6 +93,10 @@ copilot --plugin-dir <extracted>/prompt-router-copilot-<version>   # then: copil
 # Telemetry
 uv tool install <extracted>/prompt_telemetry-<version>-py3-none-any.whl   # or: pip install <the .whl>
 prompt-telemetry init --apply && prompt-telemetry on && prompt-telemetry doctor
+
+# Compact
+uv tool install <extracted>/prompt_compact-<version>-py3-none-any.whl     # or: pip install <the .whl>
+prompt-compact init --apply && prompt-compact on && prompt-compact doctor
 ```
 
 **From a clone.**
@@ -85,6 +106,7 @@ git clone https://github.com/emrekaplan/prompt-suite.git
 claude  --plugin-dir ./prompt-suite/modules/router
 copilot --plugin-dir ./prompt-suite/modules/router
 uv tool install ./prompt-suite/modules/telemetry
+uv tool install ./prompt-suite/modules/compact
 ```
 
 Notes:
@@ -195,6 +217,19 @@ The dashboard is a static HTML snapshot. To see new data, run `prompt-telemetry 
 
 All commands: [telemetry README](modules/telemetry/README.md#commands).
 
+### Prompt Compact
+
+```sh
+prompt-compact run -- pytest -q                  # compact noisy command output, exact exit code kept
+prompt-compact raw --list && prompt-compact raw  # inspect full raw output from the last 20 failures
+prompt-compact text "Could you please ..."       # compact a prompt or pasted log/stack trace/JSON
+prompt-compact clip                              # compact clipboard contents in-place (--dry-run to preview)
+prompt-compact guard on --max-tokens 2000        # opt-in UserPromptSubmit oversized-paste guardrail
+prompt-compact stats --days 7 --by command       # local token-savings breakdown
+```
+
+All commands and filter rules: [compact README](modules/compact/README.md) and [filters](modules/compact/docs/filters.md).
+
 ## Verify a release download
 
 Every release includes `SHA256SUMS` for `prompt-suite-<version>.zip` and `.tar.gz`. GitHub build-provenance attestations are created only when GitHub supports them for the repository (public, or owned by an organization); on a user-owned private repository the attestation commands below find nothing. To check a downloaded release before using it (needs the [GitHub CLI](https://cli.github.com/)):
@@ -225,17 +260,20 @@ it. On systems without `sha256sum`, use the platform's SHA-256 utility with
 | Telemetry: prompt previews | On (redacted, 200 chars) | default | `PROMPT_TELEMETRY_CAPTURE=off` or `{"capture": "off"}` in `config.json` (hash only) |
 | Telemetry: auto summaries | Off | `prompt-telemetry summary --auto md,json` | `prompt-telemetry summary --auto off` |
 | Telemetry: budgets | None | `prompt-telemetry budget set --daily 2M` | `prompt-telemetry budget clear` (or `--daily 0` for one limit) |
+| Compact: `PreToolUse` command compaction | **Off** | `prompt-compact on` | `prompt-compact off` (or `PROMPT_COMPACT=0` env bypass) |
+| Compact: `UserPromptSubmit` paste guardrail | **Off** | `prompt-compact guard on --max-tokens 2000` | `prompt-compact guard off` (or `PROMPT_COMPACT_GUARD=0`) |
+| Compact: prompt preset | `balanced` | `prompt-compact config preset safe\|balanced\|aggressive` | — |
 
-Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE](modules/router/README.md#ste-style-writing), [telemetry: turning recording off](modules/telemetry/README.md#turning-recording-off).
+Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE](modules/router/README.md#ste-style-writing), [telemetry: turning recording off](modules/telemetry/README.md#turning-recording-off), [compact](modules/compact/README.md).
 
 ## Releases
 
-- One release for the suite, **"Prompt Suite <version>"**. Versioning is unified: the release and all packaged components use the version in [`VERSION`](VERSION). Feature-specific changelogs are in [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md) and [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md).
+- One release for the suite, **"Prompt Suite <version>"**. Versioning is unified: the release and all packaged components use the version in [`VERSION`](VERSION). Feature-specific changelogs are in [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md), [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md), and [`modules/compact/CHANGELOG.md`](modules/compact/CHANGELOG.md).
 - **Upgrading from the old per-feature releases.** Before the suite, the features had their own versions (telemetry up to 2.x, router 1.5.1). The suite numbering restarted (first release 1.3.0), so package managers see the suite release as *older* and may skip it. Reinstall instead of upgrading, once:
   - Telemetry: `uv tool install --force <suite wheel>` or `pip install --force-reinstall <suite wheel>`. Your data and config are kept.
   - Router (Claude Code): if `/plugin update` finds nothing, run `/plugin uninstall prompt-router@prompt-suite`, then `/plugin install prompt-router@prompt-suite`. With `--plugin-dir`, just point it at the new folder.
 - **Every merge to `main` that passes validation is released automatically.** [`ci.yml`](.github/workflows/ci.yml) runs on each push to `main`:
-  1. **Validate:** router checks and telemetry tests/coverage/lint run. The `validate` job passes only if all of them succeeded; on `main` a skipped job also fails it.
+  1. **Validate:** router checks and telemetry/compact tests/coverage/lint run. The `validate` job passes only if all of them succeeded; on `main` a skipped job also fails it.
   2. **Release** (`needs: validate`) calls [`release.yml`](.github/workflows/release.yml). It works out the version, stamps it into the build, builds `prompt-suite-<version>.zip` and `.tar.gz` with `SHA256SUMS`, attests them where GitHub allows, tags the commit `v<version>` and publishes the GitHub Release.
 - **Version.** The `plan` job in `release.yml` takes the highest `v<X.Y.Z>` tag and reads the commits since it:
   - Each commit since that tag (a merge commit counts as its pull request title) is typed, and the highest type wins: breaking → major, feature → minor, anything else → patch. Nothing needs a prefix.
@@ -245,7 +283,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
   - To choose the version yourself, bump `VERSION` above the last tag in the pull request; it is released as is.
   - A deleted release stays reserved if immutable releases are on: GitHub refuses to create that tag again. On publish the `plan` job claims the tag on the validated commit and, when the name is reserved, takes the next patch instead (`v1.1.0` → `v1.1.1`).
 - **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag.
-- **Version files on `main`.** The release stamps `VERSION`, the router manifests, and the telemetry `__version__` in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
+- **Version files on `main`.** The release stamps `VERSION`, the router manifests, and the telemetry/compact `__version__` in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
 - **Skip a release:** put `[skip release]` in the merge commit message. A re-run of an already released commit does nothing.
 - **Pull requests** run the same validation (only for the modules they touch) and, when they touch versioned or release files, a release dry run that uploads the assets as a workflow artifact.
 - **Required check on `main`.** Apply [`.github/rulesets/main.json`](.github/rulesets/main.json) once (repository admin; private repositories need GitHub Pro, Team or Enterprise). It requires a pull request and the `validate` check, with the branch up to date:
@@ -260,7 +298,8 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
 prompt-suite/
 ├── modules/                # every module of the suite lives here, one folder each
 │   ├── router/             # Prompt Router (Claude Code / Copilot plugin)
-│   └── telemetry/          # Prompt Telemetry (Python package)
+│   ├── telemetry/          # Prompt Telemetry (Python package)
+│   └── compact/            # Prompt Compact (Python package)
 ├── .claude-plugin/         # Claude Code marketplace (points at modules/router)
 ├── .github/workflows/      # ci.yml (validate → release), per-module CI, release build
 ├── VERSION, CHANGELOG.md   # suite version and release notes
@@ -268,7 +307,7 @@ prompt-suite/
 ```
 
 - **All modules live in `modules/<name>/`.** A new module gets its own folder there, with its own README, CHANGELOG, tests and docs. See [Adding a module](#adding-a-module).
-- CI: [`ci.yml`](.github/workflows/ci.yml) calls one reusable workflow per module (`router-validate.yml`, `telemetry-ci.yml`). On pull requests each runs only when `modules/<name>/**` changes; on `main` all run, then the release.
+- CI: [`ci.yml`](.github/workflows/ci.yml) calls one reusable workflow per module (`router-validate.yml`, `telemetry-ci.yml`, `compact-ci.yml`). On pull requests each runs only when `modules/<name>/**` changes; on `main` all run, then the release.
 - Each module's package version matches `VERSION`.
 - History of both original repositories is preserved under `modules/router/` and `modules/telemetry/` (before the move they were at the repository root). PR numbers in old commit messages refer to the original repositories.
 

@@ -9,8 +9,8 @@ spec = importlib.util.spec_from_file_location("render_site", here / "render-site
 rs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rs)
 
-assert rs.classify(["feat(telemetry): add --info", "fix: stop crash", "Merge pull request #1"]) == {
-    "Added": ["Telemetry: add --info"], "Fixed": ["Stop crash"]}
+assert rs.classify(["feat(telemetry): add --info", "feat(compact): add guard", "fix: stop crash", "Merge pull request #1"]) == {
+    "Added": ["Telemetry: add --info", "Compact: add guard"], "Fixed": ["Stop crash"]}
 assert rs.classify(["ci: pin actions", "chore: x", "test: y", "refactor: z", "docs: w", "build: v"]) == {}
 
 rels = [{"v": "1.2.0", "date": "d", "intro": [], "sec": {"Added": ["Curated"]}}]
