@@ -33,7 +33,10 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             env = self._clean_env(root)
-            with mock.patch.dict(os.environ, env, clear=False):
+            with (
+                mock.patch.dict(os.environ, env, clear=False),
+                mock.patch.object(sys, "platform", "linux"),
+            ):
                 self.assertEqual(paths.suite_home(), root / "xdg" / "prompt-suite")
                 self.assertEqual(paths.router_claude_dir(), root / "xdg" / "prompt-suite" / "router" / "claude")
                 self.assertEqual(paths.router_copilot_dir(), root / "xdg" / "prompt-suite" / "router" / "copilot")

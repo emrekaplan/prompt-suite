@@ -38,8 +38,10 @@ uv tool install "$bundle"/prompt_suite-*.whl >/dev/null
 export PATH="$tmp/bin:$PATH"
 command -v prompt-suite
 
-prompt-suite --version | grep -q "^prompt-suite $ver"
-prompt-suite --info --json | grep -q '"suite_home"'
+ver_out="$(prompt-suite --version)"
+grep -q "^prompt-suite $ver" <<<"$ver_out"
+info_out="$(prompt-suite --info --json)"
+grep -q '"suite_home"' <<<"$info_out"
 
 prompt-suite install --from "$bundle" >/dev/null
 command -v prompt-telemetry
@@ -58,7 +60,8 @@ status_before="$(prompt-suite status --json)"
 grep -q '"enabled": false' <<<"$status_before"
 
 prompt-suite on >/dev/null
-prompt-suite status --json | grep -q '"enabled": true'
+status_after="$(prompt-suite status --json)"
+grep -q '"enabled": true' <<<"$status_after"
 prompt-suite doctor --strict >/dev/null
 
 prompt-suite off >/dev/null

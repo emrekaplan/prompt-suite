@@ -14,8 +14,9 @@ export PATH="$tmp/bin:$PATH"
 command -v prompt-library
 
 # Built-in pack loads cleanly from the installed wheel and passes strict lint
-prompt-library list | grep -q 'code-review'
-prompt-library list | grep -q 'security-audit'
+list_out="$(prompt-library list)"
+grep -q 'code-review' <<<"$list_out"
+grep -q 'security-audit' <<<"$list_out"
 prompt-library lint --strict
 
 # Render with --var and piped stdin auto-binding
@@ -28,12 +29,14 @@ prompt-library new my-check --tags review,ci >/dev/null
 prompt-library fork code-review --as team-review >/dev/null
 prompt-library export "$tmp/pack.tar.gz"
 rm -rf "$XDG_DATA_HOME/prompt-library/templates"
-prompt-library import "$tmp/pack.tar.gz" | grep -q 'Imported 2 template(s)'
+imp_out="$(prompt-library import "$tmp/pack.tar.gz")"
+grep -q 'Imported 2 template(s)' <<<"$imp_out"
 
 # Sync to Claude Code skills and Copilot prompts, protecting hand-authored files
 mkdir -p "$HOME/.claude/skills/pl-my-check"
 echo "my custom unmanaged skill" > "$HOME/.claude/skills/pl-my-check/SKILL.md"
-prompt-library sync --apply 2>&1 | grep -q 'skipped unmanaged'
+sync_out="$(prompt-library sync --apply 2>&1)"
+grep -q 'skipped unmanaged' <<<"$sync_out"
 grep -q 'my custom unmanaged skill' "$HOME/.claude/skills/pl-my-check/SKILL.md"
 test -f "$HOME/.claude/skills/pl-code-review/SKILL.md"
 test -f "$HOME/.copilot/prompts/pl-code-review.prompt.md"
@@ -42,8 +45,10 @@ grep -q '${input:target:' "$HOME/.copilot/prompts/pl-code-review.prompt.md"
 
 # Doctor, version, info
 prompt-library doctor
-prompt-library --version | grep -q '^prompt-library [0-9]'
-prompt-library --info | grep -q 'built-in pack:'
+ver_out="$(prompt-library --version)"
+grep -q '^prompt-library [0-9]' <<<"$ver_out"
+info_out="$(prompt-library --info)"
+grep -q 'built-in pack:' <<<"$info_out"
 
 # Unsync and uninstall preserve unmanaged files and remove only managed ones
 prompt-library unsync >/dev/null
@@ -51,6 +56,7 @@ test ! -e "$HOME/.claude/skills/pl-code-review/SKILL.md"
 test ! -e "$HOME/.copilot/prompts/pl-code-review.prompt.md"
 test -f "$HOME/.claude/skills/pl-my-check/SKILL.md"
 
-prompt-library uninstall --purge --yes | grep -q 'uv tool uninstall prompt-library'
+un_out="$(prompt-library uninstall --purge --yes)"
+grep -q 'uv tool uninstall prompt-library' <<<"$un_out"
 test ! -e "$XDG_DATA_HOME/prompt-library"
 echo "e2e OK"
