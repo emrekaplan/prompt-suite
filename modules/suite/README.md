@@ -23,13 +23,15 @@ prompt-suite install                          # auto-detect local bundle or repo
 prompt-suite install --from ./prompt-suite-<version>
 prompt-suite install --github                 # download + verify SHA256SUMS from GitHub Releases
 
-# Inspect, initialize hooks & host sync, enable, and check health
+# Inspect, initialize hooks & host sync, enable, check health, and generate dashboard
 prompt-suite status                           # unified status table (--json supported)
 prompt-suite init                             # dry-run preview
 prompt-suite init --apply                     # initialize telemetry/compact hooks + sync library
 prompt-suite on                               # turn on telemetry recording + compact PreToolUse
 prompt-suite on --guard --max-tokens 2000     # also enable compact paste guardrail
 prompt-suite doctor                           # run health and version alignment checks
+prompt-suite dashboard                        # write self-contained static HTML dashboard (0600)
+prompt-suite dashboard --serve                # optional read-only live view on 127.0.0.1
 ```
 
 ## Commands
@@ -42,6 +44,7 @@ prompt-suite doctor                           # run health and version alignment
 | `status` | Read-only status matrix across all modules (`--json`) |
 | `doctor` | Environment, version alignment, and per-module health checks (`--strict`, `--json`) |
 | `on` / `off` | Toggle telemetry recording and compact `PreToolUse` (plus `--guard`) |
+| `dashboard` | Unified single-page scrollable HTML report (static `0600` by default, or read-only `--serve` on `127.0.0.1`) |
 | `uninstall` | Remove hooks, synced files, and staged router first, then packages (`--purge` deletes data) |
 
 Every subcommand accepts `--only` and `--skip` (comma-separated or repeated) to target specific modules, plus `--json` for machine-readable output. See [commands reference](docs/commands.md) for all flags and details.

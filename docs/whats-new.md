@@ -10,6 +10,13 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 1.9.0 - 2026-12-10
+
+### Added
+
+- Unified single-page web dashboard (`prompt-suite dashboard`): combines Router, Telemetry, Compact, and Library status, a combined daily tokens-used vs. tokens-saved chart, per-module summaries, and sortable repo/model/command tables in one offline `0600` HTML snapshot.
+- Optional `--serve` mode serves the live dashboard read-only over `127.0.0.1` with auto-refresh, time-window switching (`7d`/`14d`/`30d`/`90d`), repository filtering, and strict CSP/origin protections.
+
 ## 1.8.0 - 2026-12-10
 
 ### Added

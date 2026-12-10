@@ -61,6 +61,8 @@ class TestSources(unittest.TestCase):
                 src_repo = sources.resolve_source(cwd=repo)
                 self.assertEqual(src_repo.kind, "repo")
                 self.assertEqual(src_repo.version, "1.3.0")
+                src_repo_explicit = sources.resolve_source(from_arg=str(repo))
+                self.assertEqual(src_repo_explicit.kind, "repo")
 
                 dry = sources.stage_router(src_repo, dry_run=True)
                 self.assertTrue(dry["dry_run"])

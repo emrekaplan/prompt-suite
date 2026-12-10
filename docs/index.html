@@ -29,7 +29,7 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 
 <div class="grid">
 <div class="card"><h3>Prompt Suite CLI</h3>
-<p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and uninstall every module from one place.</p></div>
+<p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and view a unified web dashboard across every module.</p></div>
 <div class="card"><h3>Prompt Router</h3>
 <p>A plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier, using a pluggable Markdown strategy. Estimates savings.</p></div>
 <div class="card"><h3>Prompt Telemetry</h3>
@@ -60,7 +60,8 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <p><strong>Prompt Suite CLI</strong> (Python 3.13 or later; installs and manages all modules)</p>
 <pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
 prompt-suite install --from ./prompt-suite-{{VERSION}}
-prompt-suite init --apply &amp;&amp; prompt-suite on &amp;&amp; prompt-suite doctor</pre>
+prompt-suite init --apply &amp;&amp; prompt-suite on &amp;&amp; prompt-suite doctor
+prompt-suite dashboard --open</pre>
 <p><strong>Prompt Router, Claude Code</strong> (version 2.1.275 or later)</p>
 <pre>claude --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}</pre>
 <p><strong>Prompt Router, GitHub Copilot CLI</strong></p>
