@@ -28,6 +28,8 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <p class="lead">Prompt Suite routes each prompt to the cheapest model tier that can do the job, and writes requests in short, plain Simplified Technical English (STE) to save tokens. It also records every prompt locally with its model, tokens and latency, so you can monitor usage and keep evidence of which prompt was run by whom, and when. It works with Claude Code and GitHub Copilot.</p>
 
 <div class="grid">
+<div class="card"><h3>Prompt Suite CLI</h3>
+<p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and uninstall every module from one place.</p></div>
 <div class="card"><h3>Prompt Router</h3>
 <p>A plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier, using a pluggable Markdown strategy. Estimates savings.</p></div>
 <div class="card"><h3>Prompt Telemetry</h3>
@@ -40,7 +42,7 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <p class="note">All modules are independent: use any combination you need.</p>
 
 <h2>Download the latest release</h2>
-<p>One archive contains all modules: the router packages for Claude Code and Copilot, and the telemetry, compact, and library wheels and sdists.</p>
+<p>One archive contains all modules: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, and library wheels and sdists.</p>
 <ul class="dl">
 <li><a href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
 <li><a href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
@@ -53,8 +55,12 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <li>Download <code>prompt-suite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
 <li>Verify the download: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
 <li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code> or <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code></li>
-<li>Install the module you need from the unpacked folder:</li>
+<li>Install the module you need (or everything at once with <code>prompt-suite</code>) from the unpacked folder:</li>
 </ol>
+<p><strong>Prompt Suite CLI</strong> (Python 3.13 or later; installs and manages all modules)</p>
+<pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
+prompt-suite install --from ./prompt-suite-{{VERSION}}
+prompt-suite init --apply &amp;&amp; prompt-suite on &amp;&amp; prompt-suite doctor</pre>
 <p><strong>Prompt Router, Claude Code</strong> (version 2.1.275 or later)</p>
 <pre>claude --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}</pre>
 <p><strong>Prompt Router, GitHub Copilot CLI</strong></p>
@@ -73,6 +79,8 @@ prompt-compact init --apply &amp;&amp; prompt-compact on</pre>
 prompt-library sync --apply &amp;&amp; prompt-library list</pre>
 <p>Inside <code>prompt-suite-{{VERSION}}/</code>:</p>
 <ul>
+<li><code>prompt_suite-{{VERSION}}-py3-none-any.whl</code>: unified suite CLI (install this)</li>
+<li><code>prompt_suite-{{VERSION}}.tar.gz</code>: unified suite CLI source</li>
 <li><code>prompt-router-claude-{{VERSION}}/</code>: router plugin for Claude Code</li>
 <li><code>prompt-router-copilot-{{VERSION}}/</code>: router plugin for GitHub Copilot CLI</li>
 <li><code>prompt_telemetry-{{VERSION}}-py3-none-any.whl</code>: telemetry program (install this)</li>
@@ -87,7 +95,10 @@ prompt-library sync --apply &amp;&amp; prompt-library list</pre>
 <h2>Upgrade and uninstall</h2>
 <h3>Upgrade</h3>
 <p>Download the new release, then:</p>
-<pre># Router (Claude Code and Copilot CLI): extract the new zip, then start with the new folder
+<pre># Unified Suite CLI (upgrades all modules + refreshes hooks and sync)
+uv tool install --force ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
+prompt-suite upgrade --from ./prompt-suite-{{VERSION}} --apply
+# Router (Claude Code and Copilot CLI): extract the new zip, then start with the new folder
 claude  --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}
 copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}
 # Telemetry
@@ -103,6 +114,9 @@ prompt-library sync --apply</pre>
 <p class="note">For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</p>
 <p class="note">Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</p>
 <h3>Uninstall</h3>
+<p><strong>Prompt Suite CLI</strong> (removes hooks, synced files, staged router, and sibling packages; keeps data unless <code>--purge</code> is passed)</p>
+<pre>prompt-suite uninstall
+uv tool uninstall prompt-suite</pre>
 <p><strong>Prompt Router</strong></p>
 <p>Stop passing <code>--plugin-dir</code> (and remove it from any shell alias), then delete the extracted router folder. The router stores nothing outside that folder.</p>
 <p><strong>Prompt Telemetry</strong>: remove the hooks first, then the program. <code>prompt-telemetry uninstall</code> removes the hooks from Claude Code and GitHub Copilot, whichever are installed, and keeps your data.</p>

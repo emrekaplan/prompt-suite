@@ -1,0 +1,376 @@
+"""CLI entrypoint and human-readable formatters for `prompt-suite`."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from typing import Any
+
+from . import __version__, ops, paths, registry, sources
+
+
+def utf8_stdio() -> None:
+    """Configure UTF-8 stdio on Windows pipes."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure and (getattr(stream, "encoding", "") or "").lower().replace("-", "") != "utf8":
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):  # pragma: no cover - stream already in use
+                pass
+
+
+def _print_info(*, as_json: bool = False) -> int:
+    _, data = ops.run_status(list(registry.ALL_MODULES))
+    local = paths.detect_local_source()
+    info = {
+        "version": __version__,
+        "python": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
+        "suite_home": data["suite_home"],
+        "dashboard": data["dashboard"],
+        "local_source": {"kind": local[0], "path": str(local[1])} if local else None,
+        "modules": {
+            mod: {
+                "installed": mdata["installed"],
+                "version": mdata["version"],
+            }
+            for mod, mdata in data["modules"].items()
+        },
+    }
+    if as_json:
+        print(json.dumps(info, indent=2))
+        return 0
+    print(f"prompt-suite {__version__} (python {info['python']})")
+    print(f"suite home:   {info['suite_home']}")
+    print(f"local source: {info['local_source']['kind']} ({info['local_source']['path']})" if local else "local source: (none)")
+    for mod, mdata in data["modules"].items():
+        ver = mdata["version"] or "-"
+        state = "installed" if mdata["installed"] else "not installed"
+        print(f"  {mod:<10} {state:<14} {ver}")
+    return 0
+
+
+def _print_status(data: dict[str, Any]) -> None:
+    print(f"Prompt Suite {data['suite_version']}  (home: {data['suite_home']})")
+    print(f"{'Module':<11} {'Installed':<10} {'Version':<10} {'Details'}")
+    print("-" * 74)
+    for mod, info in data["modules"].items():
+        inst = "yes" if info["installed"] else "no"
+        ver = info["version"] or "-"
+        if mod == "router":
+            c_ok = info["staged"]["claude"]["staged"] or info["hosts"]["claude_code"]["detected"]
+            p_ok = info["staged"]["copilot"]["staged"] or info["hosts"]["copilot_cli"]["detected"]
+            routed = info["routed_prompts"]
+            detail = f"claude={'yes' if c_ok else 'no'}, copilot={'yes' if p_ok else 'no'}"
+            if routed is not None:
+                detail += f", routed={routed}"
+        elif mod == "telemetry":
+            detail = (
+                f"recording={'on' if info['enabled'] else 'off'}, "
+                f"claude={info['hooks']['claude_code']['status']}, "
+                f"copilot={info['hooks']['copilot_cli']['status']}"
+            )
+        elif mod == "compact":
+            detail = (
+                f"compaction={'on' if info['enabled'] else 'off'} ({info['preset']}), "
+                f"guard={'on' if info['guard_enabled'] else 'off'}, "
+                f"claude={info['hooks']['claude_code']['status']}"
+            )
+        else:
+            detail = (
+                f"user={info['user_templates']}, project={info['project_templates']}, "
+                f"synced={info['synced_total']} (missing={info['missing_synced']})"
+            )
+        print(f"{mod:<11} {inst:<10} {ver:<10} {detail}")
+
+
+def _print_doctor(data: dict[str, Any]) -> None:
+    env = data["environment"]
+    print(
+        f"Prompt Suite Doctor {data['suite_version']} "
+        f"(python={env['python']['version']}, uv={'yes' if env['uv'] else 'no'}, "
+        f"claude={'yes' if env['claude'] else 'no'}, copilot={'yes' if env['copilot'] else 'no'})"
+    )
+    for mod, info in data["modules"].items():
+        badge = "OK" if info["ok"] else "FAIL"
+        ver = info["version"] or "-"
+        print(f"  [{badge}] {mod} (installed={info['installed']}, version={ver})")
+        for issue in info["issues"]:
+            print(f"      ! {issue}")
+    for warn in data["warnings"]:
+        print(f"  warning: {warn}")
+
+
+def _print_install_or_upgrade(data: dict[str, Any], verb: str) -> None:
+    if "error" in data:
+        print(f"prompt-suite {verb}: {data['error']}", file=sys.stderr)
+        return
+    src = data["source"]
+    print(
+        f"prompt-suite {verb}: source={src['kind']} ({src['root']})"
+        + (f", installer={data['installer']}" if data["installer"] else "")
+        + (" [dry-run]" if data["dry_run"] else "")
+    )
+    for mod, info in data["modules"].items():
+        print(f"  {mod:<10} {info['status']}")
+        if info.get("error"):
+            print(f"    error: {info['error']}", file=sys.stderr)
+        if mod == "router":
+            for line in info.get("claude_instructions", []):
+                print(f"    Claude Code: {line}")
+        elif info.get("returncode") not in (None, 0) and info.get("stderr"):
+            print(f"    {info['stderr']}", file=sys.stderr)
+    for mod, ref in data.get("refreshed", {}).items():
+        print(f"  refreshed {mod} (exit {ref['returncode']})")
+    for step in data.get("next_steps", []):
+        print(f"Next: {step}")
+
+
+def _print_init(data: dict[str, Any]) -> None:
+    mode = "Applied" if data["apply"] else "Dry run (pass --apply to write)"
+    print(f"prompt-suite init ({mode}):")
+    for mod, info in data["modules"].items():
+        print(f"  {mod:<10} {info['status']}")
+        if info.get("stdout"):
+            for line in info["stdout"].splitlines():
+                print(f"    {line}")
+        if info.get("stderr"):
+            for line in info["stderr"].splitlines():
+                print(f"    {line}", file=sys.stderr)
+        if info.get("error"):
+            print(f"    {info['error']}", file=sys.stderr)
+        if mod == "router":
+            for line in info["claude_instructions"]:
+                print(f"    Claude:  {line}")
+            for line in info["copilot_instructions"]:
+                print(f"    Copilot: {line}")
+    for step in data["next_steps"]:
+        print(f"Next: {step}")
+
+
+def _print_toggle(data: dict[str, Any]) -> None:
+    print(f"prompt-suite {data['state']}:")
+    for mod, info in data["modules"].items():
+        print(f"  {mod:<10} {info['status']}")
+        if info.get("guard"):
+            g_ok = info["guard"]["returncode"] == 0
+            print(f"    guard: {data['state'] if g_ok else 'error'}")
+        if info.get("note"):
+            print(f"    {info['note']}")
+        if info.get("error"):
+            print(f"    {info['error']}", file=sys.stderr)
+
+
+def _print_uninstall(data: dict[str, Any]) -> None:
+    if data["purge_aborted"]:
+        print("Purge not confirmed (type DELETE or pass --yes); local data kept.")
+    for mod, info in data["modules"].items():
+        if mod == "router":
+            print(f"  router     stage_removed={info['removed_stage']}")
+            for line in info["claude_instructions"]:
+                print(f"    Claude: {line}")
+            continue
+        if not info["installed"]:
+            print(f"  {mod:<10} not installed (skipped)")
+            continue
+        hook_rc = info["hooks"]["returncode"] if info["hooks"] else "-"
+        pkg_rc = info["package"]["returncode"] if info["package"] else "kept"
+        print(f"  {mod:<10} hooks={hook_rc}, package={pkg_rc}")
+    print(f"Last step: {data['final_step']}")
+
+
+def _add_module_filters(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--only",
+        action="append",
+        metavar="MODS",
+        help="comma-separated or repeated subset of modules (router, telemetry, compact, library)",
+    )
+    parser.add_argument(
+        "--skip",
+        action="append",
+        metavar="MODS",
+        help="comma-separated or repeated modules to exclude",
+    )
+    parser.add_argument("--json", action="store_true", help="output JSON")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="prompt-suite",
+        description="Unified installer, lifecycle manager, and health checker for Prompt Suite.",
+    )
+    parser.add_argument("--version", "-V", action="store_true", help="print version and exit")
+    parser.add_argument("--info", action="store_true", help="print suite paths and module summary")
+    parser.add_argument("--json", action="store_true", help="JSON output for --info")
+
+    sub = parser.add_subparsers(dest="cmd")
+
+    for name, help_text in (
+        ("install", "install Python modules and stage Prompt Router bundles"),
+        ("upgrade", "force-upgrade modules from bundle, repo, or GitHub release"),
+    ):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("--from", dest="from_arg", metavar="PATH_OR_URL", help="bundle dir, archive, HTTPS URL, or repo")
+        p.add_argument(
+            "--github",
+            nargs="?",
+            const="__LATEST__",
+            default=None,
+            metavar="VERSION",
+            help="download and verify release bundle from GitHub Releases (latest or specified version)",
+        )
+        p.add_argument("--repo", default=None, help=f"GitHub owner/repo (default: {sources.DEFAULT_REPO})")
+        p.add_argument("--installer", choices=("auto", "uv", "pip"), default="auto")
+        p.add_argument("--dry-run", action="store_true", help="preview without installing or staging")
+        if name == "install":
+            p.add_argument("--force", action="store_true", help="force reinstall existing packages")
+        else:
+            p.add_argument("--apply", action="store_true", help="also refresh hooks and library sync after upgrade")
+        _add_module_filters(p)
+
+    p_init = sub.add_parser("init", help="initialize hooks and template sync across modules (dry-run by default)")
+    p_init.add_argument("--apply", action="store_true", help="write hook configs and synced template files")
+    p_init.add_argument("--claude", action="store_true", help="only Claude Code targets")
+    p_init.add_argument("--copilot", action="store_true", help="only GitHub Copilot targets")
+    p_init.add_argument("--target", choices=("user", "project"), default="user", help="library sync target scope")
+    p_init.add_argument("--prune", action="store_true", help="prune stale managed library sync files")
+    _add_module_filters(p_init)
+
+    p_status = sub.add_parser("status", help="show installed state, hooks, and config across all modules")
+    _add_module_filters(p_status)
+
+    p_doc = sub.add_parser("doctor", help="run health and version checks across all modules")
+    p_doc.add_argument("--strict", action="store_true", help="fail if any selected module is missing")
+    _add_module_filters(p_doc)
+
+    for name, help_text in (
+        ("on", "enable telemetry recording and compact PreToolUse compaction"),
+        ("off", "disable telemetry recording and compact PreToolUse compaction"),
+    ):
+        p_t = sub.add_parser(name, help=help_text)
+        p_t.add_argument("--guard", action="store_true", help="also toggle compact oversized-paste guardrail")
+        if name == "on":
+            p_t.add_argument("--max-tokens", type=int, default=None, help="set guardrail max tokens when enabling")
+        _add_module_filters(p_t)
+
+    p_un = sub.add_parser("uninstall", help="remove hooks/sync/staged router, then uninstall packages")
+    p_un.add_argument("--claude", action="store_true", help="only remove Claude Code hooks/files")
+    p_un.add_argument("--copilot", action="store_true", help="only remove Copilot hooks/files")
+    p_un.add_argument("--purge", action="store_true", help="also delete local module and suite data")
+    p_un.add_argument("--yes", action="store_true", help="skip DELETE confirmation when used with --purge")
+    p_un.add_argument("--keep-packages", action="store_true", help="remove hooks/sync only, keep Python packages")
+    p_un.add_argument("--installer", choices=("auto", "uv", "pip"), default="auto")
+    _add_module_filters(p_un)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    if os.name == "nt":  # pragma: no cover - exercised on Windows runner
+        utf8_stdio()
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.version:
+        print(f"prompt-suite {__version__}")
+        return 0
+    if args.info:
+        return _print_info(as_json=bool(args.json))
+    if not args.cmd:
+        parser.print_help()
+        return 0
+
+    try:
+        modules = registry.resolve_modules(args.only, args.skip)
+    except ValueError as exc:
+        print(f"prompt-suite: {exc}", file=sys.stderr)
+        return 2
+
+    as_json = bool(getattr(args, "json", False))
+
+    if args.cmd == "install":
+        gh_flag = args.github is not None
+        gh_ver = None if args.github in (None, "__LATEST__") else args.github
+        rc, data = ops.run_install(
+            modules,
+            from_arg=args.from_arg,
+            github=gh_flag,
+            github_version=gh_ver,
+            installer=args.installer,
+            force=args.force,
+            dry_run=args.dry_run,
+            repo=args.repo,
+        )
+        print(json.dumps(data, indent=2)) if as_json else _print_install_or_upgrade(data, "install")
+        return rc
+
+    if args.cmd == "upgrade":
+        gh_flag = args.github is not None
+        gh_ver = None if args.github in (None, "__LATEST__") else args.github
+        rc, data = ops.run_upgrade(
+            modules,
+            from_arg=args.from_arg,
+            github=gh_flag,
+            github_version=gh_ver,
+            installer=args.installer,
+            apply=args.apply,
+            dry_run=args.dry_run,
+            repo=args.repo,
+        )
+        print(json.dumps(data, indent=2)) if as_json else _print_install_or_upgrade(data, "upgrade")
+        return rc
+
+    if args.cmd == "init":
+        rc, data = ops.run_init(
+            modules,
+            apply=args.apply,
+            claude=args.claude,
+            copilot=args.copilot,
+            target=args.target,
+            prune=args.prune,
+        )
+        print(json.dumps(data, indent=2)) if as_json else _print_init(data)
+        return rc
+
+    if args.cmd == "status":
+        rc, data = ops.run_status(modules)
+        print(json.dumps(data, indent=2)) if as_json else _print_status(data)
+        return rc
+
+    if args.cmd == "doctor":
+        rc, data = ops.run_doctor(modules, strict=args.strict)
+        print(json.dumps(data, indent=2)) if as_json else _print_doctor(data)
+        return rc
+
+    if args.cmd in ("on", "off"):
+        enable = args.cmd == "on"
+        max_tok = getattr(args, "max_tokens", None)
+        if max_tok is not None and max_tok <= 0:
+            print("prompt-suite on: --max-tokens must be positive", file=sys.stderr)
+            return 2
+        rc, data = ops.run_toggle(
+            modules,
+            enable=enable,
+            guard=args.guard,
+            guard_max_tokens=max_tok,
+        )
+        print(json.dumps(data, indent=2)) if as_json else _print_toggle(data)
+        return rc
+
+    if args.cmd == "uninstall":
+        rc, data = ops.run_uninstall(
+            modules,
+            claude=args.claude,
+            copilot=args.copilot,
+            purge=args.purge,
+            yes=args.yes,
+            keep_packages=args.keep_packages,
+            installer=args.installer,
+        )
+        print(json.dumps(data, indent=2)) if as_json else _print_uninstall(data)
+        return rc
+
+    return 0  # pragma: no cover - subparsers cover every command
