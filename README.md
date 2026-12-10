@@ -16,18 +16,37 @@ Prompt Suite combines four features for cutting, compacting, reusing, and measur
 
 | Folder | What it is | Stack | Docs |
 |---|---|---|---|
+| [`modules/suite/`](modules/suite/) | **Prompt Suite CLI**: unified installer, lifecycle manager (`init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), and router bundle stager. | Python 3.13+, stdlib only | [README](modules/suite/README.md) |
 | [`modules/router/`](modules/router/) | **Prompt Router**: plugin that routes each prompt to an eco, balanced or smart model tier. | Markdown plugin, Node tests | [README](modules/router/README.md) |
 | [`modules/telemetry/`](modules/telemetry/) | **Prompt Telemetry**: local per-prompt token and latency tracking in SQLite. | Python 3.13+, stdlib only | [README](modules/telemetry/README.md) |
 | [`modules/compact/`](modules/compact/) | **Prompt Compact**: deterministic local compaction for tool outputs, pasted logs, and prompts. | Python 3.13+, stdlib only | [README](modules/compact/README.md) |
 | [`modules/library/`](modules/library/) | **Prompt Library**: plain-file Markdown prompt templates with variable rendering and Claude/Copilot sync. | Python 3.13+, stdlib only | [README](modules/library/README.md) |
 
-The router estimates savings. Telemetry measures real usage. Compact trims noisy tool outputs and pasted blobs locally with zero LLM calls. Library manages reusable Markdown templates and syncs them natively to Claude Code skills and Copilot prompts. None of the modules depend on each other.
+The router estimates savings. Telemetry measures real usage. Compact trims noisy tool outputs and pasted blobs locally with zero LLM calls. Library manages reusable Markdown templates and syncs them natively to Claude Code skills and Copilot prompts. None of the modules depend on each other; `prompt-suite` orchestrates them via their CLIs and read-only store checks.
 
 ## Install
 
-Get Prompt Suite from the `prompt-suite-<version>.zip` (or `.tar.gz`) asset of the latest [release](https://github.com/emrekaplan/prompt-suite/releases/latest). It is the only install asset and includes all four features: the router packages for Claude Code and Copilot, and the telemetry, compact, and library wheels and sdists.
+Get Prompt Suite from the `prompt-suite-<version>.zip` (or `.tar.gz`) asset of the latest [release](https://github.com/emrekaplan/prompt-suite/releases/latest). It is the only install asset and includes all modules: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, and library wheels and sdists.
 
 To check a download first, see [Verify a release download](#verify-a-release-download).
+
+### Prompt Suite CLI (recommended unified setup)
+
+Needs Python 3.13+ (stdlib only, no dependencies). Runs on Linux, macOS and Windows.
+
+```sh
+uv tool install ./prompt_suite-<suite-version>-py3-none-any.whl     # suite release wheel
+# or from source:
+git clone https://github.com/emrekaplan/prompt-suite.git && uv tool install ./prompt-suite/modules/suite
+
+prompt-suite install --from ./prompt-suite-<suite-version>  # or --github to fetch + verify SHA256SUMS
+prompt-suite init --apply       # initialize telemetry & compact hooks + sync library templates
+prompt-suite on                 # turn on telemetry recording + compact PreToolUse
+prompt-suite status             # unified status table across all modules
+prompt-suite doctor             # check environment, versions, and module health
+```
+
+All commands accept `--only <mods>`, `--skip <mods>`, and `--json`: see [suite commands](modules/suite/docs/commands.md).
 
 ### Prompt Router
 
@@ -97,6 +116,7 @@ Use the release zip, or a clone of this repository, without any plugin marketpla
 prompt-suite-<version>/
 ├── prompt-router-claude-<version>/     # Claude Code plugin
 ├── prompt-router-copilot-<version>/    # Copilot CLI plugin
+├── prompt_suite-<version>-py3-none-any.whl (+ .tar.gz)
 ├── prompt_telemetry-<version>-py3-none-any.whl (+ .tar.gz)
 ├── prompt_compact-<version>-py3-none-any.whl (+ .tar.gz)
 └── prompt_library-<version>-py3-none-any.whl (+ .tar.gz)
@@ -320,7 +340,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
   - To choose the version yourself, bump `VERSION` above the last tag in the pull request; it is released as is.
   - A deleted release stays reserved if immutable releases are on: GitHub refuses to create that tag again. On publish the `plan` job claims the tag on the validated commit and, when the name is reserved, takes the next patch instead (`v1.1.0` → `v1.1.1`).
 - **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag.
-- **Version files on `main`.** The release stamps `VERSION`, the router manifests, and the telemetry/compact/library `__version__` in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
+- **Version files on `main`.** The release stamps `VERSION`, the router manifests, and the suite/telemetry/compact/library `__version__` in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
 - **Skip a release:** put `[skip release]` in the merge commit message. A re-run of an already released commit does nothing.
 - **Pull requests** run the same validation (only for the modules they touch) and, when they touch versioned or release files, a release dry run that uploads the assets as a workflow artifact.
 - **Required check on `main`.** Apply [`.github/rulesets/main.json`](.github/rulesets/main.json) once (repository admin; private repositories need GitHub Pro, Team or Enterprise). It requires a pull request and the `validate` check, with the branch up to date:
@@ -334,6 +354,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
 ```text
 prompt-suite/
 ├── modules/                # every module of the suite lives here, one folder each
+│   ├── suite/              # Prompt Suite CLI (unified installer & lifecycle manager)
 │   ├── router/             # Prompt Router (Claude Code / Copilot plugin)
 │   ├── telemetry/          # Prompt Telemetry (Python package)
 │   ├── compact/            # Prompt Compact (Python package)
@@ -345,7 +366,7 @@ prompt-suite/
 ```
 
 - **All modules live in `modules/<name>/`.** A new module gets its own folder there, with its own README, CHANGELOG, tests and docs. See [Adding a module](#adding-a-module).
-- CI: [`ci.yml`](.github/workflows/ci.yml) calls one reusable workflow per module (`router-validate.yml`, `telemetry-ci.yml`, `compact-ci.yml`, `library-ci.yml`). On pull requests each runs only when `modules/<name>/**` changes; on `main` all run, then the release.
+- CI: [`ci.yml`](.github/workflows/ci.yml) calls one reusable workflow per module (`suite-ci.yml`, `router-validate.yml`, `telemetry-ci.yml`, `compact-ci.yml`, `library-ci.yml`). On pull requests each runs only when `modules/<name>/**` changes; on `main` all run, then the release.
 - Each module's package version matches `VERSION`.
 - History of both original repositories is preserved under `modules/router/` and `modules/telemetry/` (before the move they were at the repository root). PR numbers in old commit messages refer to the original repositories.
 

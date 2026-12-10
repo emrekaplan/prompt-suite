@@ -1,7 +1,8 @@
 # Changelog
 
 Prompt Suite releases use one shared version for every feature and package;
-feature changes are recorded in [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md),
+feature changes are recorded in [`modules/suite/CHANGELOG.md`](modules/suite/CHANGELOG.md),
+[`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md),
 [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md),
 [`modules/compact/CHANGELOG.md`](modules/compact/CHANGELOG.md), and
 [`modules/library/CHANGELOG.md`](modules/library/CHANGELOG.md). Versions follow
@@ -36,4 +37,4 @@ tags and releases were removed; this entry replaces the pre-restart history.
 - Telemetry records which user ran each prompt (`PROMPT_TELEMETRY_USER`, else
   the OS login).
 
-Feature history: [router](modules/router/CHANGELOG.md), [telemetry](modules/telemetry/CHANGELOG.md), [compact](modules/compact/CHANGELOG.md), [library](modules/library/CHANGELOG.md).
+Feature history: [suite](modules/suite/CHANGELOG.md), [router](modules/router/CHANGELOG.md), [telemetry](modules/telemetry/CHANGELOG.md), [compact](modules/compact/CHANGELOG.md), [library](modules/library/CHANGELOG.md).

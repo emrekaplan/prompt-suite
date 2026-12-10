@@ -10,6 +10,13 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 1.8.0 - 2026-12-10
+
+### Added
+
+- New module **Prompt Suite CLI** (`prompt-suite`): unified stdlib-only manager (`install`, `upgrade`, `init`, `status`, `doctor`, `on`/`off`, `uninstall`) across Prompt Router, Telemetry, Compact, and Library without coupling them together.
+- Supports auto-detected local release bundles/checkouts, `--from <path-or-url>`, and `--github [version]` with `SHA256SUMS` verification; stages Prompt Router bundles locally, delegates hooks and library sync safely, and supports `--only`, `--skip`, and `--json`.
+
 ## 1.7.0 - 2026-12-09
 
 ### Added
