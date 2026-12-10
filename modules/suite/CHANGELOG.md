@@ -2,6 +2,12 @@
 
 All notable changes to `modules/suite/` are documented here under the unified Prompt Suite version.
 
+## [1.9.0] - 2026-12-10
+
+- Added `prompt-suite dashboard`: unified single-page scrollable web dashboard aggregating read-only metrics from Telemetry, Router, Compact, and Library without exposing raw prompt text or coupling module internals.
+- Writes a self-contained static HTML snapshot (`0600`, offline, zero open ports) by default with `7d/14d/30d/90d` window switching, repository/search filtering, sortable breakdown tables, copyable CLI commands, system-aware light/dark theme toggle, and combined daily `Tokens used` vs `Tokens saved` SVG chart.
+- Added optional `--serve [--port N]` strictly read-only loopback server (`127.0.0.1`) with live auto-refresh, `Host` validation, `Sec-Fetch-Site` filtering, and per-request CSP nonces.
+
 ## [1.8.0] - 2026-12-10
 
 - Initial release of **Prompt Suite CLI** (`modules/suite/`, CLI `prompt-suite`).

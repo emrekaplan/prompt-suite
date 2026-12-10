@@ -64,6 +64,13 @@ status_after="$(prompt-suite status --json)"
 grep -q '"enabled": true' <<<"$status_after"
 prompt-suite doctor --strict >/dev/null
 
+# Unified dashboard snapshot and JSON output
+dash_json="$(prompt-suite dashboard --json --days 7)"
+grep -q '"effective_reduction_pct"' <<<"$dash_json"
+prompt-suite dashboard -o "$tmp/suite-dash.html" >/dev/null
+test -f "$tmp/suite-dash.html"
+grep -q '<title>Prompt Suite Dashboard</title>' "$tmp/suite-dash.html"
+
 prompt-suite off >/dev/null
 prompt-suite uninstall --purge --yes >/dev/null
 

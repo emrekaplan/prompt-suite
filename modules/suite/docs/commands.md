@@ -60,3 +60,14 @@ prompt-suite uninstall [--claude] [--copilot] [--purge] [--yes] [--keep-packages
 
 - **Two-stage removal:** First runs each selected module's `uninstall` to remove Claude/Copilot hooks and managed library sync files, plus removes staged router bundles (and runs `copilot plugin uninstall prompt-router` if installed). Then uninstalls sibling Python packages unless `--keep-packages` is set.
 - Local SQLite databases, templates, and configs are preserved unless `--purge` is passed and confirmed by typing `DELETE` (or `--yes` in scripts).
+
+## `dashboard`
+
+```sh
+prompt-suite dashboard [--days 7] [-o PATH] [--open] [--serve] [--port 0] [--json]
+```
+
+- **Default (static snapshot):** Writes a single self-contained HTML file (`0600` permissions) to `~/.local/share/prompt-suite/dashboard.html` (`%LOCALAPPDATA%\prompt-suite\dashboard.html` on Windows) or `-o PATH` with zero open ports and zero external network dependencies.
+- **Single-page overview:** Shows 4-module health cards (with copyable CLI setup commands), unified KPIs (tokens used, tokens saved, effective reduction %, cache hit ratio, routed share), a combined daily `Tokens used` vs `Tokens saved` SVG chart, per-module summary cards (`Telemetry`, `Router`, `Compact`, `Library`), and searchable, sortable breakdown tables for repositories, models, and compacted commands.
+- **Live read-only server (`--serve`):** Binds strictly to `127.0.0.1` (`--port 0` picks an ephemeral port), allows `GET`/`HEAD` only (`405` on writes), enforces strict `Host` validation, `Sec-Fetch-Site` filtering on `/api/data`, and per-request CSP nonces (`default-src 'none'`).
+- **Privacy:** Never exposes raw prompt text or secrets. Leaves `prompt-telemetry dashboard` unchanged.

@@ -44,6 +44,7 @@ prompt-suite init --apply       # initialize telemetry & compact hooks + sync li
 prompt-suite on                 # turn on telemetry recording + compact PreToolUse
 prompt-suite status             # unified status table across all modules
 prompt-suite doctor             # check environment, versions, and module health
+prompt-suite dashboard          # write unified single-page HTML dashboard (--serve for live 127.0.0.1 view)
 ```
 
 All commands accept `--only <mods>`, `--skip <mods>`, and `--json`: see [suite commands](modules/suite/docs/commands.md).
