@@ -24,6 +24,7 @@ class TestDashboardData(unittest.TestCase):
             "PROMPT_TELEMETRY_HOME": str(root / "tel"),
             "PROMPT_COMPACT_HOME": str(root / "cmp"),
             "PROMPT_LIBRARY_HOME": str(root / "lib"),
+            "PROMPT_SHIELD_HOME": str(root / "shd"),
             "CLAUDE_CONFIG_DIR": str(root / "claude"),
             "COPILOT_HOME": str(root / "copilot"),
         }
@@ -115,6 +116,26 @@ class TestDashboardData(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            # Shield config + JSONL events (including old/invalid lines for resilience)
+            (root / "shd").mkdir(parents=True)
+            (root / "shd" / "config.json").write_text(
+                json.dumps({"enabled": True, "preset": "balanced", "tool_action": "ask"}),
+                encoding="utf-8",
+            )
+            old_iso = (now_utc - timedelta(days=40)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            now_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+            (root / "shd" / "events.jsonl").write_text(
+                "\n"
+                + "{bad\n"
+                + "[1]\n"
+                + json.dumps({"ts": 123}) + "\n"
+                + json.dumps({"ts": "not-iso"}) + "\n"
+                + json.dumps({"ts": old_iso, "action": "block", "rule_id": "old_rule", "category": "secret"}) + "\n"
+                + json.dumps({"ts": now_iso, "action": "block", "rule_id": "aws_access_key", "category": "secret", "severity": "high"}) + "\n"
+                + json.dumps({"ts": now_iso, "action": "ask", "rule_id": "cmd_rm_rf_root", "category": "command", "severity": "high"}) + "\n",
+                encoding="utf-8",
+            )
+
             cli_json = json.dumps([
                 {"id": "code-review", "title": "Code Review", "scope": "builtin", "tags": ["review"], "tokens": 90},
                 {"id": "custom-check", "title": "Custom Check", "scope": "user", "tags": ["review"], "tokens": 20},
@@ -133,6 +154,10 @@ class TestDashboardData(unittest.TestCase):
             self.assertEqual(win7["kpis"]["prompts"], 3)
             self.assertEqual(win7["kpis"]["compact_runs"], 3)
             self.assertEqual(win7["kpis"]["tokens_saved"], 1000)
+            self.assertEqual(win7["kpis"]["shield_events"], 2)
+            self.assertEqual(win7["shield"]["by_action"]["block"], 1)
+            self.assertEqual(win7["shield"]["by_action"]["ask"], 1)
+            self.assertEqual(len(win7["shield"]["top_rules"]), 2)
             self.assertEqual(win7["telemetry"]["tool_failures"], 1)
             self.assertEqual(win7["telemetry"]["tool_failure_pct"], 50.0)
             self.assertEqual(win7["telemetry"]["failed_turns"], 1)

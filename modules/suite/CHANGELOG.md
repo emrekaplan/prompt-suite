@@ -2,6 +2,11 @@
 
 All notable changes to `modules/suite/` are documented here under the unified Prompt Suite version.
 
+## [1.10.0] - 2026-12-12
+
+- Registered **Prompt Shield** (`shield`, `prompt-shield`) across `prompt-suite` lifecycle commands (`install`, `upgrade`, `init`, `on`/`off`, `status`, `doctor`, `uninstall`).
+- Added read-only Prompt Shield health card and guardrails summary (event counts by action and top triggered rules from `events.jsonl`, zero raw secrets exposed) to `prompt-suite dashboard`.
+
 ## [1.9.0] - 2026-12-10
 
 - Added `prompt-suite dashboard`: unified single-page scrollable web dashboard aggregating read-only metrics from Telemetry, Router, Compact, and Library without exposing raw prompt text or coupling module internals.

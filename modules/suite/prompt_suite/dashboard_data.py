@@ -717,18 +717,88 @@ def _merge_repos(
     )
 
 
+def _collect_shield(days: int, mod_info: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "available": False,
+        "installed": bool(mod_info.get("installed")),
+        "enabled": bool(mod_info.get("enabled")),
+        "preset": mod_info.get("preset", "balanced"),
+        "tool_action": mod_info.get("tool_action", "ask"),
+        "fail_closed": bool(mod_info.get("fail_closed")),
+        "events": 0,
+        "by_action": {"block": 0, "ask": 0, "deny": 0, "override": 0},
+        "by_category": {},
+        "top_rules": [],
+    }
+    events_file = paths.shield_home() / "events.jsonl"
+    if not events_file.is_file():
+        return out
+    try:
+        raw = events_file.read_text(encoding="utf-8")
+    except OSError:
+        return out
+    out["available"] = True
+    cutoff = datetime.fromtimestamp(_local_day_cutoff_ts(days), tz=timezone.utc)
+    by_action: dict[str, int] = {"block": 0, "ask": 0, "deny": 0, "override": 0}
+    by_cat: dict[str, int] = {}
+    rule_counts: dict[str, dict[str, Any]] = {}
+    total = 0
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        ts_str = ev.get("ts")
+        if not isinstance(ts_str, str):
+            continue
+        try:
+            dt = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if dt < cutoff:
+            continue
+        total += 1
+        act = str(ev.get("action") or "unknown")
+        by_action[act] = by_action.get(act, 0) + 1
+        cat = str(ev.get("category") or "unknown")
+        by_cat[cat] = by_cat.get(cat, 0) + 1
+        rid = str(ev.get("rule_id") or "unknown")
+        ent = rule_counts.setdefault(
+            rid,
+            {
+                "rule_id": rid,
+                "count": 0,
+                "category": cat,
+                "severity": str(ev.get("severity") or "medium"),
+            },
+        )
+        ent["count"] += 1
+
+    out["events"] = total
+    out["by_action"] = by_action
+    out["by_category"] = by_cat
+    out["top_rules"] = sorted(rule_counts.values(), key=lambda x: (-x["count"], x["rule_id"]))[:8]
+    return out
+
+
 def collect_window_data(
     days: int,
     *,
     modules: dict[str, dict[str, Any]] | None = None,
     cwd: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Collect read-only Telemetry, Compact, and Router metrics for the last `days` local days."""
+    """Collect read-only Telemetry, Compact, Router, and Shield metrics for the last `days` local days."""
     if days < 1 or days > 365:
         raise ValueError("days must be between 1 and 365")
     mods = modules if modules is not None else registry.inspect_all(cwd=cwd)
     tel = _collect_telemetry(days, mods["telemetry"])
     cmp_data = _collect_compact(days, mods["compact"])
+    sh_data = _collect_shield(days, mods["shield"])
 
     axis = _date_axis(days)
     daily: list[dict[str, Any]] = []
@@ -758,6 +828,7 @@ def collect_window_data(
         "cache_hit_pct": tel["cache_hit_pct"],
         "prompts": tel["prompts"],
         "compact_runs": cmp_data["runs"],
+        "shield_events": sh_data["events"],
         "routed_pct": tel["router"]["routed_pct"],
         "active_modules": active_count,
         "total_modules": len(registry.ALL_MODULES),
@@ -770,6 +841,7 @@ def collect_window_data(
         "telemetry": tel,
         "compact": cmp_data,
         "router": {**tel["router"], "host": mods["router"]},
+        "shield": sh_data,
     }
 
 

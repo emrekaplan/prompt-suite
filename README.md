@@ -12,7 +12,7 @@
 
 
 
-Prompt Suite combines four features for cutting, compacting, reusing, and measuring prompts in AI coding assistants. All support Claude Code and GitHub Copilot.
+Prompt Suite combines five features for cutting, compacting, reusing, shielding, and measuring prompts in AI coding assistants. All support Claude Code and GitHub Copilot.
 
 | Folder | What it is | Stack | Docs |
 |---|---|---|---|
@@ -21,12 +21,13 @@ Prompt Suite combines four features for cutting, compacting, reusing, and measur
 | [`modules/telemetry/`](modules/telemetry/) | **Prompt Telemetry**: local per-prompt token and latency tracking in SQLite. | Python 3.13+, stdlib only | [README](modules/telemetry/README.md) |
 | [`modules/compact/`](modules/compact/) | **Prompt Compact**: deterministic local compaction for tool outputs, pasted logs, and prompts. | Python 3.13+, stdlib only | [README](modules/compact/README.md) |
 | [`modules/library/`](modules/library/) | **Prompt Library**: plain-file Markdown prompt templates with variable rendering and Claude/Copilot sync. | Python 3.13+, stdlib only | [README](modules/library/README.md) |
+| [`modules/shield/`](modules/shield/) | **Prompt Shield**: deterministic local secret/PII leak blocker and tool-call guardrail. | Python 3.13+, stdlib only | [README](modules/shield/README.md) |
 
-The router estimates savings. Telemetry measures real usage. Compact trims noisy tool outputs and pasted blobs locally with zero LLM calls. Library manages reusable Markdown templates and syncs them natively to Claude Code skills and Copilot prompts. None of the modules depend on each other; `prompt-suite` orchestrates them via their CLIs and read-only store checks.
+The router estimates savings. Telemetry measures real usage. Compact trims noisy tool outputs and pasted blobs locally with zero LLM calls. Library manages reusable Markdown templates and syncs them natively to Claude Code skills and Copilot prompts. Shield blocks leaked secrets/PII on outbound prompts and guards dangerous tool calls locally with zero raw secrets persisted. None of the modules depend on each other; `prompt-suite` orchestrates them via their CLIs and read-only store checks.
 
 ## Install
 
-Get Prompt Suite from the `prompt-suite-<version>.zip` (or `.tar.gz`) asset of the latest [release](https://github.com/emrekaplan/prompt-suite/releases/latest). It is the only install asset and includes all modules: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, and library wheels and sdists.
+Get Prompt Suite from the `prompt-suite-<version>.zip` (or `.tar.gz`) asset of the latest [release](https://github.com/emrekaplan/prompt-suite/releases/latest). It is the only install asset and includes all modules: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, and shield wheels and sdists.
 
 To check a download first, see [Verify a release download](#verify-a-release-download).
 
@@ -40,8 +41,8 @@ uv tool install ./prompt_suite-<suite-version>-py3-none-any.whl     # suite rele
 git clone https://github.com/emrekaplan/prompt-suite.git && uv tool install ./prompt-suite/modules/suite
 
 prompt-suite install --from ./prompt-suite-<suite-version>  # or --github to fetch + verify SHA256SUMS
-prompt-suite init --apply       # initialize telemetry & compact hooks + sync library templates
-prompt-suite on                 # turn on telemetry recording + compact PreToolUse
+prompt-suite init --apply       # initialize telemetry, compact & shield hooks + sync library templates
+prompt-suite on                 # turn on telemetry recording, compact PreToolUse & shield hooks
 prompt-suite status             # unified status table across all modules
 prompt-suite doctor             # check environment, versions, and module health
 prompt-suite dashboard          # write unified single-page HTML dashboard (--serve for live 127.0.0.1 view)
@@ -107,6 +108,21 @@ prompt-library sync --apply     # sync pl-<id> skills (Claude Code) & prompts (C
 prompt-library doctor           # verify templates and synced files
 ```
 
+### Prompt Shield
+
+Needs Python 3.13+ (stdlib only, no dependencies). Runs on Linux, macOS and Windows.
+
+```sh
+uv tool install ./prompt_shield-<suite-version>-py3-none-any.whl      # suite release wheel
+# or from source:
+git clone https://github.com/emrekaplan/prompt-suite.git && uv tool install ./prompt-suite/modules/shield
+# pip works too: pip install <wheel or folder>
+
+prompt-shield init --apply      # config + Claude Code and Copilot CLI prompt/tool hooks
+prompt-shield on                # enable prompt and tool-call shielding (off by default)
+prompt-shield doctor            # verify hooks, config, and PATH
+```
+
 ### Manual install (no marketplace)
 
 Use the release zip, or a clone of this repository, without any plugin marketplace.
@@ -120,7 +136,8 @@ prompt-suite-<version>/
 ├── prompt_suite-<version>-py3-none-any.whl (+ .tar.gz)
 ├── prompt_telemetry-<version>-py3-none-any.whl (+ .tar.gz)
 ├── prompt_compact-<version>-py3-none-any.whl (+ .tar.gz)
-└── prompt_library-<version>-py3-none-any.whl (+ .tar.gz)
+├── prompt_library-<version>-py3-none-any.whl (+ .tar.gz)
+└── prompt_shield-<version>-py3-none-any.whl (+ .tar.gz)
 ```
 
 ```sh
@@ -139,6 +156,10 @@ prompt-compact init --apply && prompt-compact on && prompt-compact doctor
 # Library
 uv tool install <extracted>/prompt_library-<version>-py3-none-any.whl     # or: pip install <the .whl>
 prompt-library sync --apply && prompt-library doctor
+
+# Shield
+uv tool install <extracted>/prompt_shield-<version>-py3-none-any.whl      # or: pip install <the .whl>
+prompt-shield init --apply && prompt-shield on && prompt-shield doctor
 ```
 
 **From a clone.**
@@ -150,6 +171,7 @@ copilot --plugin-dir ./prompt-suite/modules/router
 uv tool install ./prompt-suite/modules/telemetry
 uv tool install ./prompt-suite/modules/compact
 uv tool install ./prompt-suite/modules/library
+uv tool install ./prompt-suite/modules/shield
 ```
 
 Notes:
@@ -286,6 +308,19 @@ prompt-library export team.tar.gz && prompt-library import team.tar.gz
 
 All commands and template syntax: [library README](modules/library/README.md) and [format](modules/library/docs/format.md).
 
+### Prompt Shield
+
+```sh
+prompt-shield scan .                                      # scan files/dirs offline (exits 1 on findings)
+prompt-shield scan --staged                               # scan git staged diff (pre-commit check)
+prompt-shield scan src/ --sarif > shield.sarif            # SARIF 2.1.0 output for GitHub Code Scanning
+prompt-shield redact leak.log -o clean.log --stats        # typed deterministic IDs ([REDACTED:AWS_KEY:1])
+prompt-shield clip                                        # redact clipboard in-place (--dry-run to preview)
+prompt-shield stats --days 7 --by rule && prompt-shield tail -n 10
+```
+
+All commands, presets, and rules: [shield README](modules/shield/README.md) and [rules](modules/shield/docs/rules.md).
+
 ## Verify a release download
 
 Every release includes `SHA256SUMS` for `prompt-suite-<version>.zip` and `.tar.gz`. GitHub build-provenance attestations are created only when GitHub supports them for the repository (public, or owned by an organization); on a user-owned private repository the attestation commands below find nothing. To check a downloaded release before using it (needs the [GitHub CLI](https://cli.github.com/)):
@@ -321,17 +356,21 @@ it. On systems without `sha256sum`, use the platform's SHA-256 utility with
 | Compact: prompt preset | `balanced` | `prompt-compact config preset safe\|balanced\|aggressive` | — |
 | Library: host sync (`SKILL.md` / `.prompt.md`) | Explicit (`--apply`) | `prompt-library sync --apply` | `prompt-library unsync` (removes only managed files) |
 | Library: built-in pack in sync | On (`pl-` prefix) | `prompt-library config builtins on` | `prompt-library config builtins off` (or `--no-builtins`) |
+| Shield: prompt & tool-call hooks | **Off** | `prompt-shield on` | `prompt-shield off` (or `PROMPT_SHIELD=0` env bypass) |
+| Shield: `PreToolUse` action | `ask` | `prompt-shield config tool-action deny` | `prompt-shield config tool-action ask` |
+| Shield: detection preset | `balanced` | `prompt-shield config preset safe\|balanced\|strict` | — |
+| Shield: hook failure mode | Fail-open | `prompt-shield config fail-closed on` | `prompt-shield config fail-closed off` |
 
-Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE](modules/router/README.md#ste-style-writing), [telemetry: turning recording off](modules/telemetry/README.md#turning-recording-off), [compact](modules/compact/README.md), [library](modules/library/README.md).
+Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE](modules/router/README.md#ste-style-writing), [telemetry: turning recording off](modules/telemetry/README.md#turning-recording-off), [compact](modules/compact/README.md), [library](modules/library/README.md), [shield](modules/shield/README.md).
 
 ## Releases
 
-- One release for the suite, **"Prompt Suite <version>"**. Versioning is unified: the release and all packaged components use the version in [`VERSION`](VERSION). Feature-specific changelogs are in [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md), [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md), [`modules/compact/CHANGELOG.md`](modules/compact/CHANGELOG.md), and [`modules/library/CHANGELOG.md`](modules/library/CHANGELOG.md).
+- One release for the suite, **"Prompt Suite <version>"**. Versioning is unified: the release and all packaged components use the version in [`VERSION`](VERSION). Feature-specific changelogs are in [`modules/suite/CHANGELOG.md`](modules/suite/CHANGELOG.md), [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md), [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md), [`modules/compact/CHANGELOG.md`](modules/compact/CHANGELOG.md), [`modules/library/CHANGELOG.md`](modules/library/CHANGELOG.md), and [`modules/shield/CHANGELOG.md`](modules/shield/CHANGELOG.md).
 - **Upgrading from the old per-feature releases.** Before the suite, the features had their own versions (telemetry up to 2.x, router 1.5.1). The suite numbering restarted (first release 1.3.0), so package managers see the suite release as *older* and may skip it. Reinstall instead of upgrading, once:
   - Telemetry: `uv tool install --force <suite wheel>` or `pip install --force-reinstall <suite wheel>`. Your data and config are kept.
   - Router (Claude Code): if `/plugin update` finds nothing, run `/plugin uninstall prompt-router@prompt-suite`, then `/plugin install prompt-router@prompt-suite`. With `--plugin-dir`, just point it at the new folder.
 - **Every merge to `main` that passes validation is released automatically.** [`ci.yml`](.github/workflows/ci.yml) runs on each push to `main`:
-  1. **Validate:** router checks and telemetry/compact/library tests/coverage/lint run. The `validate` job passes only if all of them succeeded; on `main` a skipped job also fails it.
+  1. **Validate:** router checks and telemetry/compact/library/shield/suite tests/coverage/lint run. The `validate` job passes only if all of them succeeded; on `main` a skipped job also fails it.
   2. **Release** (`needs: validate`) calls [`release.yml`](.github/workflows/release.yml). It works out the version, stamps it into the build, builds `prompt-suite-<version>.zip` and `.tar.gz` with `SHA256SUMS`, attests them where GitHub allows, tags the commit `v<version>` and publishes the GitHub Release.
 - **Version.** The `plan` job in `release.yml` takes the highest `v<X.Y.Z>` tag and reads the commits since it:
   - Each commit since that tag (a merge commit counts as its pull request title) is typed, and the highest type wins: breaking → major, feature → minor, anything else → patch. Nothing needs a prefix.
@@ -341,7 +380,7 @@ Details: [router: turning it off](modules/router/README.md#turning-it-off), [STE
   - To choose the version yourself, bump `VERSION` above the last tag in the pull request; it is released as is.
   - A deleted release stays reserved if immutable releases are on: GitHub refuses to create that tag again. On publish the `plan` job claims the tag on the validated commit and, when the name is reserved, takes the next patch instead (`v1.1.0` → `v1.1.1`).
 - **Release notes:** the `## [<version>]` section of the suite and module changelogs when present (write it ahead under the version you expect), then the commits since the last tag.
-- **Version files on `main`.** The release stamps `VERSION`, the router manifests, and the suite/telemetry/compact/library `__version__` in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
+- **Version files on `main`.** The release stamps `VERSION`, the router manifests, and the suite/telemetry/compact/library/shield `__version__` in the build only, so `main` can lag the latest tag until someone bumps them. The tag is the source of truth.
 - **Skip a release:** put `[skip release]` in the merge commit message. A re-run of an already released commit does nothing.
 - **Pull requests** run the same validation (only for the modules they touch) and, when they touch versioned or release files, a release dry run that uploads the assets as a workflow artifact.
 - **Required check on `main`.** Apply [`.github/rulesets/main.json`](.github/rulesets/main.json) once (repository admin; private repositories need GitHub Pro, Team or Enterprise). It requires a pull request and the `validate` check, with the branch up to date:
@@ -359,7 +398,8 @@ prompt-suite/
 │   ├── router/             # Prompt Router (Claude Code / Copilot plugin)
 │   ├── telemetry/          # Prompt Telemetry (Python package)
 │   ├── compact/            # Prompt Compact (Python package)
-│   └── library/            # Prompt Library (Python package)
+│   ├── library/            # Prompt Library (Python package)
+│   └── shield/             # Prompt Shield (Python package)
 ├── .claude-plugin/         # Claude Code marketplace (points at modules/router)
 ├── .github/workflows/      # ci.yml (validate → release), per-module CI, release build
 ├── VERSION, CHANGELOG.md   # suite version and release notes
@@ -367,7 +407,7 @@ prompt-suite/
 ```
 
 - **All modules live in `modules/<name>/`.** A new module gets its own folder there, with its own README, CHANGELOG, tests and docs. See [Adding a module](#adding-a-module).
-- CI: [`ci.yml`](.github/workflows/ci.yml) calls one reusable workflow per module (`suite-ci.yml`, `router-validate.yml`, `telemetry-ci.yml`, `compact-ci.yml`, `library-ci.yml`). On pull requests each runs only when `modules/<name>/**` changes; on `main` all run, then the release.
+- CI: [`ci.yml`](.github/workflows/ci.yml) calls one reusable workflow per module (`suite-ci.yml`, `router-validate.yml`, `telemetry-ci.yml`, `compact-ci.yml`, `library-ci.yml`, `shield-ci.yml`). On pull requests each runs only when `modules/<name>/**` changes; on `main` all run, then the release.
 - Each module's package version matches `VERSION`.
 - History of both original repositories is preserved under `modules/router/` and `modules/telemetry/` (before the move they were at the repository root). PR numbers in old commit messages refer to the original repositories.
 

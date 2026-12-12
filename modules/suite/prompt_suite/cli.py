@@ -89,6 +89,12 @@ def _print_status(data: dict[str, Any]) -> None:
                 f"guard={'on' if info['guard_enabled'] else 'off'}, "
                 f"claude={info['hooks']['claude_code']['status']}"
             )
+        elif mod == "shield":
+            detail = (
+                f"shield={'on' if info['enabled'] else 'off'} ({info['preset']}, {info['tool_action']}), "
+                f"claude={info['hooks']['claude_code']['status']}, "
+                f"events={info['events_count']}"
+            )
         else:
             detail = (
                 f"user={info['user_templates']}, project={info['project_templates']}, "

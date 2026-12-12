@@ -57,6 +57,10 @@ def library_home() -> Path:
     return _platform_data_dir("prompt-library", "PROMPT_LIBRARY_HOME")
 
 
+def shield_home() -> Path:
+    return _platform_data_dir("prompt-shield", "PROMPT_SHIELD_HOME")
+
+
 def claude_config_dir() -> Path:
     override = os.environ.get("CLAUDE_CONFIG_DIR")
     return Path(override).expanduser() if override else Path.home() / ".claude"
@@ -94,6 +98,7 @@ def is_bundle_dir(path: Path) -> bool:
         "prompt_telemetry-*.whl",
         "prompt_compact-*.whl",
         "prompt_library-*.whl",
+        "prompt_shield-*.whl",
         "prompt_suite-*.whl",
     )
     return any(any(path.glob(pat)) for pat in patterns)
