@@ -18,16 +18,17 @@ class ConfigTests(IsolatedCase):
     def test_paths_and_overrides(self) -> None:
         self.assertEqual(config.data_dir(), self.data)
         with mock.patch.dict(os.environ, {"PROMPT_ESTIMATE_HOME": ""}):
-            with mock.patch.dict(os.environ, {"XDG_DATA_HOME": str(self.root / "xdg")}):
-                self.assertEqual(config.data_dir(), self.root / "xdg" / "prompt-estimate")
-            os.environ.pop("XDG_DATA_HOME", None)
-            self.assertEqual(config.data_dir(), self.home / ".local" / "share" / "prompt-estimate")
+            with mock.patch.object(sys, "platform", "linux"):
+                with mock.patch.dict(os.environ, {"XDG_DATA_HOME": str(self.root / "xdg")}):
+                    self.assertEqual(config.data_dir(), self.root / "xdg" / "prompt-estimate")
+                os.environ.pop("XDG_DATA_HOME", None)
+                self.assertEqual(config.data_dir(), Path.home() / ".local" / "share" / "prompt-estimate")
             with mock.patch.object(sys, "platform", "win32"):
                 with mock.patch.dict(os.environ, {"LOCALAPPDATA": str(self.root / "lad")}):
                     self.assertEqual(config.data_dir(), self.root / "lad" / "prompt-estimate")
                 os.environ.pop("LOCALAPPDATA", None)
                 self.assertEqual(
-                    config.data_dir(), self.home / "AppData" / "Local" / "prompt-estimate"
+                    config.data_dir(), Path.home() / "AppData" / "Local" / "prompt-estimate"
                 )
 
     def test_normalize_and_save_load(self) -> None:
