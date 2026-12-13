@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Writes tier models and default efforts from tiers.json into every file that names them.
+// Writes tier models and default efforts from tiers.json into every file that names them,
+// and regenerates the shared name, description and body of the eco/balanced/smart tier agents.
 //   node scripts/sync-tiers.js          rewrite the files
 //   node scripts/sync-tiers.js --check  list files that differ and exit 1 (used by the tests)
 'use strict';
@@ -44,6 +45,22 @@ function setKey(text, key, value, file) {
   return text.replace(re, `${key}: ${value}`);
 }
 
+// What every tier agent (eco, balanced, smart) shares across hosts. router.md is hand-written.
+const TIER_DESCRIPTIONS = {
+  eco: 'Handles simple, well-scoped tasks cheaply.',
+  balanced: 'Handles normal, well-scoped coding work.',
+  smart: 'Handles hard tasks that need deep or broad reasoning.',
+};
+const TIER_BODY = `
+You are a Prompt Router tier agent. Complete the task you were given fully,
+using whatever tools it needs. Return only the result for the user.
+
+If the task is clearly beyond what you can do reliably (needs deeper reasoning,
+broad multi-file design, or you are stuck), reply with exactly one line and
+nothing else:
+ESCALATE: <one-sentence reason>
+`;
+
 function frontmatter(text, host, tier, cfg, file) {
   const [, fm, body] = text.match(/^(---\n[\s\S]*?\n---\n)([\s\S]*)$/) || [];
   if (!fm) throw new Error(`${file}: no frontmatter`);
@@ -51,7 +68,10 @@ function frontmatter(text, host, tier, cfg, file) {
   for (const key of host === 'claude' ? ['effort'] : ['reasoningEffort', 'reasoning-effort']) {
     out = setKey(out, key, cfg[tier].effort, file);
   }
-  return out + body;
+  if (tier === 'router') return out + body;
+  out = setKey(out, 'name', `tier-${tier}`, file);
+  out = setKey(out, 'description', `Prompt Router ${tier} tier. ${TIER_DESCRIPTIONS[tier]}`, file);
+  return out + TIER_BODY;
 }
 
 // The routing table in a router agent: | Tier | Model | Default effort |
