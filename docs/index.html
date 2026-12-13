@@ -11,6 +11,9 @@
 body{margin:0;font:16px/1.6 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
 main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem}
 h1{font-size:2.2rem;margin:0 0 .25rem}h2{margin-top:2.5rem}
+.masthead{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.repo-link{display:inline-block;padding:.4rem .75rem;border:1px solid var(--bd);border-radius:6px;background:var(--card);font-weight:600;text-decoration:none}
+.repo-link:hover,.repo-link:focus-visible{border-color:var(--ac)}
 .lead{color:var(--mut);font-size:1.15rem}
 .grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:1rem 1.25rem}
@@ -24,7 +27,10 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 </head>
 <body>
 <main>
+<div class="masthead">
 <h1>PromptSuite</h1>
+<a class="repo-link" href="https://github.com/lunaai-lab/prompt-suite">View on GitHub</a>
+</div>
 <p class="lead">PromptSuite routes each prompt to the cheapest model tier that can do the job, and writes requests in short, plain Simplified Technical English (STE) to save tokens. It also records every prompt locally with its model, tokens and latency, so you can monitor usage and keep evidence of which prompt was run by whom, and when. It works with Claude Code and GitHub Copilot.</p>
 
 <div class="grid">
