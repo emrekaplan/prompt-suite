@@ -1,6 +1,6 @@
 # Changelog — Prompt Library
 
-All notable changes to `modules/library/` are documented here under the unified Prompt Suite version.
+All notable changes to `modules/library/` are documented here under the unified PromptSuite version.
 
 ## [1.7.0] - 2026-12-09
 

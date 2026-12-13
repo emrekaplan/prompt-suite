@@ -5,7 +5,7 @@ All notable changes to this plugin are listed here. Versions follow
 
 ## [1.3.0] - 2026-12-06
 
-First Prompt Suite release; the router uses the shared suite version. The
+First PromptSuite release; the router uses the shared suite version. The
 numbering restarted and replaces the suite-era entries.
 
 - Router for Claude Code and GitHub Copilot, packaged in the suite bundle with
@@ -19,7 +19,7 @@ Older versions below were released before the suite and are numbered separately.
 
 ## [1.5.1] (before the suite) - 2026-12-04
 
-Ships in Prompt Suite 1.3.0, the first router release; it also contains 1.5.0 (see below).
+Ships in PromptSuite 1.3.0, the first router release; it also contains 1.5.0 (see below).
 
 ### Docs
 
@@ -28,7 +28,7 @@ Ships in Prompt Suite 1.3.0, the first router release; it also contains 1.5.0 (s
 - The savings estimate defines effort factors for `xhigh` (2.2) and `max` (3.0),
   the other efforts `tiers.json` accepts. Like the others, they are estimates.
 - Install steps use `/plugin marketplace add` then `/plugin install
-  prompt-router@prompt-suite`, and release downloads point to the Prompt Suite
+  prompt-router@prompt-suite`, and release downloads point to the PromptSuite
   release.
 
 ### Fixed

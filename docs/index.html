@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prompt Suite</title>
-<meta name="description" content="Prompt Suite: route prompts to the right model tier and measure real token usage. Works with Claude Code and GitHub Copilot.">
+<title>PromptSuite</title>
+<meta name="description" content="PromptSuite: route prompts to the right model tier and measure real token usage. Works with Claude Code and GitHub Copilot.">
 <style>
 :root{color-scheme:light dark;--fg:#1b1f24;--bg:#fff;--mut:#59636e;--card:#f6f8fa;--bd:#d1d9e0;--ac:#6f42c1}
 @media(prefers-color-scheme:dark){:root{--fg:#e6edf3;--bg:#0d1117;--mut:#9198a1;--card:#151b23;--bd:#30363d;--ac:#b392f0}}
@@ -24,11 +24,11 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 </head>
 <body>
 <main>
-<h1>Prompt Suite</h1>
-<p class="lead">Prompt Suite routes each prompt to the cheapest model tier that can do the job, and writes requests in short, plain Simplified Technical English (STE) to save tokens. It also records every prompt locally with its model, tokens and latency, so you can monitor usage and keep evidence of which prompt was run by whom, and when. It works with Claude Code and GitHub Copilot.</p>
+<h1>PromptSuite</h1>
+<p class="lead">PromptSuite routes each prompt to the cheapest model tier that can do the job, and writes requests in short, plain Simplified Technical English (STE) to save tokens. It also records every prompt locally with its model, tokens and latency, so you can monitor usage and keep evidence of which prompt was run by whom, and when. It works with Claude Code and GitHub Copilot.</p>
 
 <div class="grid">
-<div class="card"><h3>Prompt Suite CLI</h3>
+<div class="card"><h3>PromptSuite CLI</h3>
 <p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and view a unified web dashboard across every module.</p></div>
 <div class="card"><h3>Prompt Router</h3>
 <p>A plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier, using a pluggable Markdown strategy. Estimates savings.</p></div>
@@ -59,7 +59,7 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code> or <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code></li>
 <li>Install the module you need (or everything at once with <code>prompt-suite</code>) from the unpacked folder:</li>
 </ol>
-<p><strong>Prompt Suite CLI</strong> (Python 3.13 or later; installs and manages all modules)</p>
+<p><strong>PromptSuite CLI</strong> (Python 3.13 or later; installs and manages all modules)</p>
 <pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
 prompt-suite install --from ./prompt-suite-{{VERSION}}
 prompt-suite init --apply &amp;&amp; prompt-suite on &amp;&amp; prompt-suite doctor
@@ -126,7 +126,7 @@ prompt-shield init --apply</pre>
 <p class="note">For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</p>
 <p class="note">Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</p>
 <h3>Uninstall</h3>
-<p><strong>Prompt Suite CLI</strong> (removes hooks, synced files, staged router, and sibling packages; keeps data unless <code>--purge</code> is passed)</p>
+<p><strong>PromptSuite CLI</strong> (removes hooks, synced files, staged router, and sibling packages; keeps data unless <code>--purge</code> is passed)</p>
 <pre>prompt-suite uninstall
 uv tool uninstall prompt-suite</pre>
 <p><strong>Prompt Router</strong></p>

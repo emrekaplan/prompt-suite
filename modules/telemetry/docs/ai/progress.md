@@ -20,7 +20,7 @@ python -m unittest discover -s tests
 
 - [ ] Verify on a real Copilot export fixture that `gen_ai.usage.input_tokens` includes cached tokens before relying on the current normalization.
 - [ ] Tune the waste/anomaly thresholds (`insights.py` constants) on a real multi-week database. Sessions with 1-hour cache writes now use a 1-hour lifetime (1.1.0).
-- [ ] Push the first suite tag (`v1.0.0`) and check the `Release Prompt Suite` run and its assets. Pushing tags is blocked from cloud sessions, so the maintainer does it.
+- [ ] Push the first suite tag (`v1.0.0`) and check the `Release PromptSuite` run and its assets. Pushing tags is blocked from cloud sessions, so the maintainer does it.
 - [ ] Check `ROUTE_RE` against real Prompt Router replies in a live Claude Code transcript (tests use hand-written lines that follow `router/agents/router.md`).
 - [x] Verify the Claude hook config in `cli.CLAUDE_HOOKS` (`args` array, `"async": true`) against the current Claude Code hooks docs (checked 2026-12-03: both are documented).
 - [x] Verify `cli.COPILOT_HOOKS` against GitHub's Copilot CLI hooks reference (checked 2026-12-03): `version: 1`, `~/.copilot/hooks/*.json`, `exec` + `args` (Copilot CLI only), `timeoutSec`, and the `userPromptSubmitted` / `agentStop` / `sessionEnd` events are all documented. The camelCase payloads carry no event name, so `copilot._infer_event` relies on `prompt` / `reason`; that matches the documented payloads.

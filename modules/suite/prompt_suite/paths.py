@@ -1,4 +1,4 @@
-"""Platform paths, atomic writes, and local source detection for Prompt Suite."""
+"""Platform paths, atomic writes, and local source detection for PromptSuite."""
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def atomic_write_text(path: Path, content: str, *, mode: int | None = 0o600) -> 
 
 
 def is_bundle_dir(path: Path) -> bool:
-    """Return True if `path` looks like an extracted Prompt Suite release bundle."""
+    """Return True if `path` looks like an extracted PromptSuite release bundle."""
     if not path.is_dir():
         return False
     patterns = (
@@ -105,7 +105,7 @@ def is_bundle_dir(path: Path) -> bool:
 
 
 def is_repo_dir(path: Path) -> bool:
-    """Return True if `path` looks like a Prompt Suite repository checkout."""
+    """Return True if `path` looks like a PromptSuite repository checkout."""
     if not (path / "VERSION").is_file():
         return False
     return all((path / "modules" / m).is_dir() for m in _REPO_MODULES)

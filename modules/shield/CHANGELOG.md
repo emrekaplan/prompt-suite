@@ -1,6 +1,6 @@
 # Changelog — Prompt Shield
 
-All notable changes to `modules/shield/` (`prompt-shield`) are recorded here under Prompt Suite's unified release versions.
+All notable changes to `modules/shield/` (`prompt-shield`) are recorded here under PromptSuite's unified release versions.
 
 ## [1.10.0] - 2026-12-12
 

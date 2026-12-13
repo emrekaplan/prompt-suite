@@ -1,4 +1,4 @@
-# Prompt Suite CLI Command Reference
+# PromptSuite CLI Command Reference
 
 All subcommands accept `--only <mods>`, `--skip <mods>`, and `--json`. Valid module names are `router`, `telemetry`, `compact`, `library`, and `shield`.
 

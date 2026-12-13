@@ -4,7 +4,7 @@
     "name": "Emre Kaplan"
   },
   "metadata": {
-    "description": "Prompt Suite: Prompt Router plugin for Claude Code."
+    "description": "PromptSuite: Prompt Router plugin for Claude Code."
   },
   "plugins": [
     {
