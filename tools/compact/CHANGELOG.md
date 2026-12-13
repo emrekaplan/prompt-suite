@@ -2,6 +2,14 @@
 
 All notable changes to `modules/compact/` are documented here under the unified PromptSuite version.
 
+## [1.12.0] - 2026-12-13
+
+- Opt-in **STE** (Simplified Technical English) prompt rewrite, off by default (`prompt-compact ste on|off`, `--model`, `--effort`, `--timeout`).
+- The Claude Code `UserPromptSubmit` hook sends the prompt to a small, low-effort model (default `haiku`, effort `low`) through your own `claude` CLI, then adds the rewritten request and an STE reply-style note as context. The original prompt is never replaced.
+- This is the only compact feature that calls a model, so it needs the `claude` CLI and network access. It fails open, skips slash commands, short prompts (< 60 chars) and pastes over 8,000 characters, and drops any rewrite that loses code, inline code, URLs or paths. Bypass with `PROMPT_COMPACT_STE=0`.
+- Claude Code hook timeout for `UserPromptSubmit` is now 30s (was 5s); run `prompt-compact init --apply` to refresh it. Copilot CLI is not supported (its prompt hook cannot add context).
+- Router's own STE feature is unchanged.
+
 ## [1.6.0] - 2026-12-09
 
 - Initial release of **Prompt Compact** (`modules/compact/`, CLI `prompt-compact`).

@@ -10,6 +10,13 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 1.12.0 - 2026-12-13
+
+### Added
+
+- **Prompt Compact** can now rewrite your prompts in Simplified Technical English (STE): short active sentences, one instruction each. It is opt-in and off by default (`prompt-compact ste on`).
+- A small, low-effort model (Haiku by default, through your own `claude` CLI) does the rewrite, so it needs network access and uses a little of your quota. If anything fails, your prompt goes through unchanged. Claude Code only. Router's STE setting is unchanged.
+
 ## 1.11.0 - 2026-12-13
 
 ### Added

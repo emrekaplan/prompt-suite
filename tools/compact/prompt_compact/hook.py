@@ -6,7 +6,7 @@ import json
 import sys
 from typing import Any
 
-from . import clipboard, config, rewrite, store
+from . import clipboard, config, rewrite, store, ste
 from . import text as text_mod
 from .tokens import estimate_tokens, format_tokens
 
@@ -62,6 +62,24 @@ def _handle_guard(prompt: str, cwd: str | None, cfg: dict[str, Any]) -> dict[str
     return {"decision": "block", "reason": reason}
 
 
+def _handle_ste(prompt: str, cfg: dict[str, Any]) -> dict[str, Any] | None:
+    """Opt-in STE rewrite (Claude Code only): add the rewritten request as context."""
+    ste_cfg = cfg.get("ste", {})
+    if config.env_ste_bypass() or not isinstance(ste_cfg, dict) or not ste_cfg.get("enabled"):
+        return None
+    if not ste.should_rewrite(prompt, ste_cfg):
+        return None
+    rewritten = ste.rewrite_prompt(prompt, ste_cfg)
+    if not rewritten or rewritten == prompt.strip():
+        return None
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": ste.build_context(prompt, rewritten),
+        }
+    }
+
+
 def handle_claude_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
     """Process a Claude Code hook JSON payload. Returns JSON response dict or None."""
     event = payload.get("hook_event_name")
@@ -97,7 +115,10 @@ def handle_claude_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
         prompt = payload.get("prompt")
         if not isinstance(prompt, str) or not prompt:
             return None
-        return _handle_guard(prompt, cwd, cfg)
+        block = _handle_guard(prompt, cwd, cfg)
+        if block is not None:
+            return block
+        return _handle_ste(prompt, cfg)
 
     return None
 

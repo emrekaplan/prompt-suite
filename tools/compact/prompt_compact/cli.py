@@ -51,6 +51,7 @@ def _print_info(as_json: bool = False) -> int:
         "enabled": bool(cfg["enabled"]),
         "preset": cfg["preset"],
         "guard": cfg["guard"],
+        "ste": cfg["ste"],
         "data_dir": str(ddir),
         "db_path": str(db_file),
         "db_bytes": db_file.stat().st_size if db_file.exists() else 0,
@@ -70,6 +71,8 @@ def _print_info(as_json: bool = False) -> int:
     print(f"preset:      {cfg['preset']}")
     guard = cfg["guard"]
     print(f"guardrail:   {'on' if guard['enabled'] else 'off'} (max_tokens={guard['max_tokens']}, copy={guard['copy']})")
+    ste_cfg = cfg["ste"]
+    print(f"STE:         {'on' if ste_cfg['enabled'] else 'off'} (model={ste_cfg['model']}, effort={ste_cfg['effort']})")
     print(f"data dir:    {ddir}")
     print(f"database:    {db_file} ({info['db_bytes']} bytes, schema={info['schema_version']})")
     print(f"runs:        {stats['runs']} (saved ~{format_tokens(stats['tokens_saved'])} tokens, {stats['pct_saved']:.1f}%)")
@@ -272,6 +275,33 @@ def _cmd_raw(args: argparse.Namespace) -> int:
     sys.stdout.write(content)
     if content and not content.endswith("\n"):
         sys.stdout.write("\n")
+    return 0
+
+
+def _cmd_ste(args: argparse.Namespace) -> int:
+    cfg = config.load_config()
+    ste_cfg = cfg["ste"]
+    changed = False
+    if args.action in ("on", "off"):
+        ste_cfg["enabled"] = args.action == "on"
+        changed = True
+    for key in ("model", "effort"):
+        val = getattr(args, key)
+        if val is not None:
+            ste_cfg[key] = val
+            changed = True
+    if args.timeout is not None:
+        if args.timeout <= 0:
+            print("prompt-compact ste: --timeout must be positive", file=sys.stderr)
+            return 2
+        ste_cfg["timeout"] = args.timeout
+        changed = True
+    if changed:
+        config.save_config(cfg)
+    print(
+        f"STE: {'on' if ste_cfg['enabled'] else 'off'} "
+        f"(model={ste_cfg['model']}, effort={ste_cfg['effort']}, timeout={ste_cfg['timeout']}s)"
+    )
     return 0
 
 
@@ -513,6 +543,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_raw.add_argument("raw_id", nargs="?", help="failure ID (defaults to latest)")
     p_raw.add_argument("--list", action="store_true", help="list cached failure outputs")
 
+    p_ste = sub.add_parser("ste", help="configure opt-in STE prompt rewrite (calls the claude CLI with a small model)")
+    p_ste.add_argument("action", nargs="?", choices=("status", "on", "off"), default="status")
+    p_ste.add_argument("--model", default=None, help="model alias for the rewrite (default: haiku)")
+    p_ste.add_argument("--effort", default=None, help="effort level for the rewrite (default: low)")
+    p_ste.add_argument("--timeout", type=int, default=None, help="seconds before the rewrite is skipped")
     p_guard = sub.add_parser("guard", help="configure opt-in UserPromptSubmit oversized-paste guardrail")
     p_guard.add_argument("action", nargs="?", choices=("status", "on", "off"), default="status")
     p_guard.add_argument("--max-tokens", type=int, default=None, help="token threshold to trigger guardrail")
@@ -597,6 +632,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_clip(args)
     if args.cmd == "raw":
         return _cmd_raw(args)
+    if args.cmd == "ste":
+        return _cmd_ste(args)
     if args.cmd == "guard":
         return _cmd_guard(args)
     if args.cmd == "config":

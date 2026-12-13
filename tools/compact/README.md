@@ -29,6 +29,17 @@ prompt-compact guard on --max-tokens 2000        # enable opt-in UserPromptSubmi
 prompt-compact guard off                         # disable guardrail (env bypass: PROMPT_COMPACT_GUARD=0)
 ```
 
+### STE rewrite (opt-in, calls a model)
+
+Off by default. Adds a Simplified Technical English version of your prompt as context in **Claude Code** (not Copilot CLI). Unlike the rest of Prompt Compact it calls a model: a small low-effort one through your own `claude` CLI, so it needs network access and uses a little quota.
+
+```sh
+prompt-compact ste on [--model haiku] [--effort low] [--timeout 20]   # enable (needs: prompt-compact init --apply)
+prompt-compact ste off                                                # disable (env bypass: PROMPT_COMPACT_STE=0)
+```
+
+Fails open, skips slash commands, short prompts and pastes over 8,000 characters, and drops a rewrite that changes code, URLs or paths. The original prompt is never replaced.
+
 ### Configuration
 
 User-only configuration lives in `~/.local/share/prompt-compact/config.json` (`%LOCALAPPDATA%\prompt-compact` on Windows); repo dotfiles are never auto-loaded.
