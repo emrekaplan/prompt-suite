@@ -76,4 +76,4 @@ prompt-shield stats --days 7 --by rule
 
 ---
 
-All tools share the unified version in [`VERSION`](VERSION). See [`CHANGELOG.md`](CHANGELOG.md), [GitHub Releases](https://github.com/lunaai-lab/prompt-suite/releases/latest), and [`LICENSE`](LICENSE) (MIT).
+See [`CHANGELOG.md`](CHANGELOG.md), [GitHub Releases](https://github.com/lunaai-lab/prompt-suite/releases/latest), and [`LICENSE`](LICENSE) (MIT).
