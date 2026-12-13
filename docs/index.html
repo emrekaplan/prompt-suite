@@ -2,142 +2,2159 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PromptSuite</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<script>try{const s=localStorage.getItem("ps-theme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}catch{}</script>
+<title>PromptSuite — Local-First Toolkit for Claude Code &amp; GitHub Copilot</title>
+<meta name="description" content="PromptSuite is a local-first toolkit for Claude Code and GitHub Copilot: route prompts, compact noisy context, manage templates, block secret and PII leaks, and measure local token usage offline with zero external Python dependencies.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
-<meta name="description" content="PromptSuite: route prompts to the right model tier and measure real token usage. Works with Claude Code and GitHub Copilot.">
 <style>
-:root{color-scheme:light dark;--fg:#1b1f24;--bg:#fff;--mut:#59636e;--card:#f6f8fa;--bd:#d1d9e0;--ac:#6f42c1}
-@media(prefers-color-scheme:dark){:root{--fg:#e6edf3;--bg:#0d1117;--mut:#9198a1;--card:#151b23;--bd:#30363d;--ac:#b392f0}}
-body{margin:0;font:16px/1.6 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
-main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem}
-h1{font-size:2.2rem;margin:0 0 .25rem}h2{margin-top:2.5rem}
-.masthead{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
-.repo-link{display:inline-flex;align-items:center;gap:.45rem;padding:.4rem .75rem;border:1px solid var(--bd);border-radius:6px;background:var(--card);font-weight:600;text-decoration:none}
-.repo-link svg{width:1.1rem;height:1.1rem;fill:currentColor}
-.repo-link:hover,.repo-link:focus-visible{border-color:var(--ac)}
-.lead{color:var(--mut);font-size:1.15rem}
-.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:1rem 1.25rem}
-.card h3{margin:.2rem 0}
-a{color:var(--ac)}code,pre{background:var(--card);border:1px solid var(--bd);border-radius:4px;font-size:.9em}
-code{padding:.1em .35em}pre{padding:.75rem 1rem;overflow:auto}
-ul.dl{list-style:none;padding:0}ul.dl li{margin:.4rem 0}
-h3{margin-top:1.75rem}ol{padding-left:1.25rem}.note{color:var(--mut);font-size:.9rem}
-footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
-/* Workbench */
-:root{--fg:#17243a;--bg:#f5f7f8;--mut:#44536a;--card:#e8eef5;--bd:#aebbd0;--ac:#284cd2;--button:#284cd2;--band:#17243a;--install:#dce7ff}
-@media(prefers-color-scheme:dark){:root{--fg:#edf2fc;--bg:#101927;--mut:#bdcbe0;--card:#1b2a3e;--bd:#7187a6;--ac:#aabfff;--button:#3658d7;--band:#263b60;--install:#213350}}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
-main{max-width:1400px;width:calc(100% - 96px);padding:0;margin:auto}
-.masthead{min-height:82px;border-bottom:1px solid var(--fg)}.masthead .brand{display:inline-flex;align-items:center;gap:8px;font-size:24px;font-weight:800;letter-spacing:-.05em;line-height:1}.brand-mark{display:block;flex:none}.brand-foot{display:inline-flex;align-items:center;gap:6px}
-.repo-link{border-radius:0;background:transparent;border-color:var(--fg);color:var(--fg)}
-.hero{display:grid;grid-template-columns:1fr 1.06fr;gap:5%;align-items:center;min-height:650px;padding:60px 0 74px}.hero h1{font-size:clamp(54px,6.3vw,94px);line-height:.98;letter-spacing:-.045em;margin:0 0 30px}.hero h1 span{color:var(--ac)}.lead{font-size:19px;max-width:570px}.actions{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:32px}.primary{display:inline-block;padding:15px 20px;background:var(--button);color:#fff;text-decoration:none;font-weight:700}.secondary{font-weight:700;text-underline-offset:5px}.hero-meta{margin-top:52px;padding-top:18px;border-top:1px solid var(--bd);font-size:13px;font-weight:700;color:var(--mut)}
-.blueprint{background:var(--card);border:1px solid var(--bd);padding:24px}.blueprint-head,.blueprint-foot{display:flex;justify-content:space-between;gap:10px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.blueprint-head{border-bottom:1px solid var(--bd);padding-bottom:15px}.blueprint-foot{border-top:1px solid var(--bd);padding-top:14px;color:var(--mut)}.map{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:stretch;padding:45px 0}.map-item{grid-column:span 2;border:1px solid var(--bd);padding:15px 10px;min-width:0}.map-item strong{display:block;font-size:17px}.map-item small{color:var(--mut)}.map-item.cli{grid-column:2 / span 4;background:var(--button);color:#fff;border-color:var(--button)}.map-item.cli small{color:#e3eaff}.map-item.router{grid-column:1 / span 3}.map-item.telemetry{grid-column:4 / span 3}
-.band{background:var(--band);color:#fff;padding:35px}.band h2{color:inherit;margin:0 0 8px;font-size:30px}.band p{margin:0;max-width:70ch}.section-title{font-size:clamp(38px,4vw,60px);letter-spacing:-.04em;line-height:1.04;margin:100px 0 35px}
-.grid{display:block;border-top:2px solid var(--fg)}.card{display:grid;grid-template-columns:1fr 1.5fr;gap:20px;align-items:baseline;background:none;border:0;border-bottom:1px solid var(--bd);border-radius:0;padding:24px 0}.card h3{margin:0;font-size:23px}.card p{margin:0;color:var(--mut)}
-.documentation{max-width:70rem}.documentation h2{font-size:clamp(30px,3vw,42px);line-height:1.1;letter-spacing:-.03em;margin-top:4rem}.documentation h3{margin-top:1.75rem}.download-section{background:var(--install);padding:35px;margin-top:60px}.download-section h2{margin-top:0}pre{padding:1rem}footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:35px 0;margin-top:4rem;border-top:1px solid var(--bd)}
-@media(max-width:850px){main{width:calc(100% - 40px)}.hero{grid-template-columns:1fr;min-height:0;gap:36px}.card{grid-template-columns:1fr;gap:8px}.section-title{margin-top:70px}}
-@media(max-width:480px){main{width:calc(100% - 32px)}.hero h1{font-size:49px}.blueprint{padding:14px}.blueprint-head,.blueprint-foot{font-size:9px}.map{gap:6px}.map-item{padding:10px 6px}.map-item strong{font-size:13px}.map-item small{font-size:10px}.download-section{padding:22px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@layer reset, tokens, base, layout, components, utilities;
+
+@layer reset {
+  html, body, header, nav, main, section, article, aside, footer,
+  div, figure, figcaption, ul, ol, li, pre, code, details, summary, dialog,
+  a, button, span, p, h1, h2, h3, h4 {
+    box-sizing: border-box;
+  }
+}
+
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* Tier 1: Literal color tokens */
+    --fg-light: #142033;
+    --bg-light: #f6f8fb;
+    --surface-light: #ebf0f7;
+    --surface-elevated-light: #ffffff;
+    --code-bg-light: #edf2f8;
+    --muted-light: #435269;
+    --border-subtle-light: #cbd5e4;
+    --border-ui-light: #7687a1;
+    --border-strong-light: #142033;
+    --accent-light: #2346c7;
+    --button-light: #284cd2;
+    --button-hover-light: #1e3eb3;
+    --band-bg-light: #142033;
+    --band-fg-light: #f6f8fb;
+    --band-muted-light: #c4d1e5;
+    --install-bg-light: #e2ebff;
+    --install-accent-light: #1e3eb3;
+    --scroll-thumb-light: #63738b;
+    --scroll-track-light: #e6ecf4;
+    --warn-bg-light: #fff6e5;
+    --warn-border-light: #b86e00;
+    --header-glass-light: rgb(246 248 251 / 0.92);
+    --shadow-light: 0 4px 18px rgb(20 32 51 / 0.08);
+    --shadow-scroll-edge-light: rgb(20 32 51 / 0.14);
+
+    --fg-dark: #eef3fc;
+    --bg-dark: #0d1522;
+    --surface-dark: #152234;
+    --surface-elevated-dark: #19283d;
+    --code-bg-dark: #121d2e;
+    --muted-dark: #b3c3da;
+    --border-subtle-dark: #253650;
+    --border-ui-dark: #6c82a3;
+    --border-strong-dark: #eef3fc;
+    --accent-dark: #96b3ff;
+    --button-dark: #3254d1;
+    --button-hover-dark: #4366e6;
+    --band-bg-dark: #1c2f4f;
+    --band-fg-dark: #eef3fc;
+    --band-muted-dark: #c9d7ec;
+    --install-bg-dark: #172740;
+    --install-accent-dark: #a3bdff;
+    --scroll-thumb-dark: #7b91b2;
+    --scroll-track-dark: #142033;
+    --warn-bg-dark: #2a2011;
+    --warn-border-dark: #e0a138;
+    --header-glass-dark: rgb(13 21 34 / 0.92);
+    --shadow-dark: 0 6px 22px rgb(0 0 0 / 0.35);
+    --shadow-scroll-edge-dark: rgb(0 0 0 / 0.35);
+
+    /* Tier 2: Semantic tokens (fallback to light before prefers-color-scheme / light-dark) */
+    --fg: var(--fg-light);
+    --bg: var(--bg-light);
+    --surface: var(--surface-light);
+    --surface-elevated: var(--surface-elevated-light);
+    --code-bg: var(--code-bg-light);
+    --muted: var(--muted-light);
+    --border-subtle: var(--border-subtle-light);
+    --border-ui: var(--border-ui-light);
+    --border-strong: var(--border-strong-light);
+    --accent: var(--accent-light);
+    --button: var(--button-light);
+    --button-hover: var(--button-hover-light);
+    --band-bg: var(--band-bg-light);
+    --band-fg: var(--band-fg-light);
+    --band-muted: var(--band-muted-light);
+    --install-bg: var(--install-bg-light);
+    --install-accent: var(--install-accent-light);
+    --scroll-thumb: var(--scroll-thumb-light);
+    --scroll-track: var(--scroll-track-light);
+    --warn-bg: var(--warn-bg-light);
+    --warn-border: var(--warn-border-light);
+    --header-glass: var(--header-glass-light);
+    --shadow: var(--shadow-light);
+    --shadow-scroll-edge: var(--shadow-scroll-edge-light);
+
+    /* Typography & Layout tokens */
+    --font-sans: "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --container-max: 86rem;
+    --gutter: clamp(1rem, 3.2vw, 3rem);
+    --header-height: 4.25rem;
+    --chevron-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='square'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6'/%3E%3C/svg%3E");
+
+    @media (prefers-color-scheme: dark) {
+      --fg: var(--fg-dark);
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface-elevated: var(--surface-elevated-dark);
+      --code-bg: var(--code-bg-dark);
+      --muted: var(--muted-dark);
+      --border-subtle: var(--border-subtle-dark);
+      --border-ui: var(--border-ui-dark);
+      --border-strong: var(--border-strong-dark);
+      --accent: var(--accent-dark);
+      --button: var(--button-dark);
+      --button-hover: var(--button-hover-dark);
+      --band-bg: var(--band-bg-dark);
+      --band-fg: var(--band-fg-dark);
+      --band-muted: var(--band-muted-dark);
+      --install-bg: var(--install-bg-dark);
+      --install-accent: var(--install-accent-dark);
+      --scroll-thumb: var(--scroll-thumb-dark);
+      --scroll-track: var(--scroll-track-dark);
+      --warn-bg: var(--warn-bg-dark);
+      --warn-border: var(--warn-border-dark);
+      --header-glass: var(--header-glass-dark);
+      --shadow: var(--shadow-dark);
+      --shadow-scroll-edge: var(--shadow-scroll-edge-dark);
+    }
+
+    @supports (color: light-dark(white, black)) {
+      --fg: light-dark(var(--fg-light), var(--fg-dark));
+      --bg: light-dark(var(--bg-light), var(--bg-dark));
+      --surface: light-dark(var(--surface-light), var(--surface-dark));
+      --surface-elevated: light-dark(var(--surface-elevated-light), var(--surface-elevated-dark));
+      --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
+      --muted: light-dark(var(--muted-light), var(--muted-dark));
+      --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+      --border-ui: light-dark(var(--border-ui-light), var(--border-ui-dark));
+      --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+      --accent: light-dark(var(--accent-light), var(--accent-dark));
+      --button: light-dark(var(--button-light), var(--button-dark));
+      --button-hover: light-dark(var(--button-hover-light), var(--button-hover-dark));
+      --band-bg: light-dark(var(--band-bg-light), var(--band-bg-dark));
+      --band-fg: light-dark(var(--band-fg-light), var(--band-fg-dark));
+      --band-muted: light-dark(var(--band-muted-light), var(--band-muted-dark));
+      --install-bg: light-dark(var(--install-bg-light), var(--install-bg-dark));
+      --install-accent: light-dark(var(--install-accent-light), var(--install-accent-dark));
+      --scroll-thumb: light-dark(var(--scroll-thumb-light), var(--scroll-thumb-dark));
+      --scroll-track: light-dark(var(--scroll-track-light), var(--scroll-track-dark));
+      --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+      --warn-border: light-dark(var(--warn-border-light), var(--warn-border-dark));
+      --header-glass: light-dark(var(--header-glass-light), var(--header-glass-dark));
+      --shadow: light-dark(var(--shadow-light), var(--shadow-dark));
+      --shadow-scroll-edge: light-dark(var(--shadow-scroll-edge-light), var(--shadow-scroll-edge-dark));
+    }
+
+    &:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+
+    &:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+  }
+}
+
+@layer base {
+  html {
+    font-size: 100%;
+    accent-color: var(--accent);
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+    scrollbar-gutter: stable;
+    scroll-padding-block-start: 5.5rem;
+    container-type: scroll-state;
+    container-name: root-scroll;
+
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
+  }
+
+  @supports not (scrollbar-color: auto) {
+    html::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+    html::-webkit-scrollbar-thumb {
+      background: var(--scroll-thumb);
+    }
+    html::-webkit-scrollbar-track {
+      background: var(--scroll-track);
+    }
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--fg);
+    background-color: var(--bg);
+    text-align: start;
+  }
+
+  ::selection {
+    background: var(--button);
+    color: #ffffff;
+  }
+
+  h1, h2, h3, h4 {
+    color: var(--fg);
+    text-wrap: balance;
+    margin-block-end: 0;
+  }
+
+  p, li {
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  a {
+    color: var(--accent);
+    text-underline-offset: 0.24em;
+    transition: color 140ms ease-out;
+  }
+
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  code, pre {
+    font-family: var(--font-mono);
+    background-color: var(--code-bg);
+    color: var(--fg);
+  }
+
+  code {
+    padding-block: 0.1em;
+    padding-inline: 0.35em;
+    border: 1px solid var(--border-subtle);
+    font-size: 0.875em;
+  }
+
+  pre {
+    margin: 0;
+    padding: 1rem 1.15rem;
+    border: 1px solid var(--border-ui);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    tab-size: 2;
+  }
+
+  pre code {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: inherit;
+  }
+
+  :where(a:any-link, button, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .svg-defs {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+}
+
+@layer layout {
+  .scroll-sentinel {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 1px;
+    block-size: 0.5rem;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .page-main,
+  .site-footer,
+  .header-inner {
+    inline-size: min(var(--container-max), calc(100% - (var(--gutter) * 2)));
+    margin-inline: auto;
+  }
+
+  .site-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 20;
+    container-type: scroll-state;
+    container-name: site-header;
+    background-color: transparent;
+    border-block-end: 1px solid var(--border-strong);
+    transition: border-color 180ms ease-out;
+  }
+
+  .site-header.is-measuring * {
+    transition: none !important;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    min-block-size: var(--header-height);
+    padding-block: 0.5rem;
+  }
+
+  .site-header:not(.is-wide) .header-inner {
+    flex-wrap: wrap;
+  }
+
+  .site-header.is-wide .header-inner {
+    flex-wrap: nowrap;
+  }
+
+  .header-inner > * {
+    flex-shrink: 0;
+  }
+
+  .header-chrome {
+    background-color: var(--bg);
+    transition: background-color 180ms ease-out, backdrop-filter 180ms ease-out, box-shadow 180ms ease-out;
+  }
+
+  @container site-header scroll-state(stuck: top) {
+    .header-chrome {
+      background-color: var(--header-glass);
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+    }
+  }
+
+  html.is-scrolled .site-header .header-chrome {
+    background-color: var(--header-glass);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--shadow);
+  }
+
+  :target {
+    scroll-margin-block-start: 5.5rem;
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+    gap: clamp(2rem, 4.5vw, 4.5rem);
+    align-items: center;
+    min-block-size: min(40rem, 84dvb);
+    padding-block: clamp(2.5rem, 6vw, 4.75rem) clamp(3rem, 7vw, 5.25rem);
+  }
+
+  @media (max-width: 58rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      min-block-size: auto;
+    }
+  }
+
+  .section {
+    padding-block-start: clamp(3.5rem, 7vw, 5.5rem);
+  }
+
+  .documentation {
+    max-inline-size: 72rem;
+    padding-block-start: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .doc-section {
+    margin-block-start: clamp(3rem, 6vw, 4.5rem);
+  }
+
+  .deferred-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 36rem;
+  }
+
+  .site-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem 1.75rem;
+    flex-wrap: wrap;
+    margin-block-start: clamp(4rem, 7vw, 6rem);
+    padding-block: 2.25rem 4.75rem;
+    border-block-start: 1px solid var(--border-ui);
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+}
+
+@layer components {
+  /* Scroll Progress Bar */
+  .scroll-progress {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 100%;
+    block-size: 3px;
+    background-color: var(--accent);
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      @keyframes grow-progress {
+        from { transform: scaleX(0); }
+        to { transform: scaleX(1); }
+      }
+      .scroll-progress {
+        animation: grow-progress auto linear;
+        animation-timeline: scroll(root block);
+      }
+    }
+  }
+
+  /* Brand & Header Actions */
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: clamp(1.1875rem, 1rem + 0.7vw, 1.5rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--fg);
+    text-decoration: none;
+    min-block-size: 2.5rem;
+    white-space: nowrap;
+  }
+
+  .brand:hover {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .brand-mark {
+    display: block;
+    flex: none;
+  }
+
+  .brand-foot {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--fg);
+    font-weight: 700;
+  }
+
+  .site-nav {
+    display: flex;
+    align-items: center;
+    margin-inline-start: auto;
+  }
+
+  .site-header.is-wide .site-nav {
+    margin-inline-start: 0;
+  }
+
+  .menu-button {
+    anchor-name: --menu-button;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    padding-block: 0.45rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .menu-button:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .menu-button:active {
+    scale: 0.97;
+  }
+
+  .site-menu {
+    list-style: none;
+    margin: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    box-shadow: var(--shadow);
+    scroll-target-group: auto;
+  }
+
+  .site-menu[popover] {
+    position: fixed;
+    inset: auto;
+    inset-block-start: calc(var(--header-height) + 0.5rem);
+    inset-block-start: anchor(--menu-button bottom);
+    inset-inline-end: var(--gutter);
+    inline-size: min(82dvw, 18rem);
+    max-inline-size: calc(100dvw - 2rem);
+    block-size: fit-content;
+    max-block-size: calc(100dvh - 6rem);
+    margin-block-start: 0.4rem;
+    overflow-y: auto;
+    transition: opacity 160ms ease-out, translate 160ms ease-out, display, overlay;
+    transition-behavior: allow-discrete;
+  }
+
+  @supports not selector(:popover-open) {
+    .site-menu[popover]:not(.\:popover-open) {
+      display: none;
+    }
+  }
+
+  .site-menu[popover]:is(:popover-open, .\:popover-open) {
+    display: grid;
+    gap: 0.15rem;
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -0.4rem;
+    }
+  }
+
+  .site-header:not(.is-wide) {
+    & .header-inner {
+      gap: 0.5rem 0.5rem;
+    }
+
+    & .brand {
+      gap: 0.4rem;
+      font-size: clamp(1.125rem, 1rem + 0.7vw, 1.5rem);
+    }
+
+    & .menu-button {
+      padding-inline: 0.55rem;
+      gap: 0.35rem;
+    }
+
+    & .header-actions .repo-link {
+      display: none;
+    }
+  }
+
+  .site-menu a {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: 2.5rem;
+    padding-block: 0.45rem;
+    padding-inline: 0.65rem;
+    color: var(--fg);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+    border-block-end: 3px solid transparent;
+    white-space: nowrap;
+  }
+
+  .site-menu a:hover {
+    color: var(--accent);
+    background-color: var(--surface);
+  }
+
+  .site-menu a:is(:target-current, .target-current) {
+    color: var(--accent);
+    border-block-end-color: var(--accent);
+  }
+
+  .site-header.is-wide {
+    & .menu-button {
+      display: none;
+    }
+
+    & .menu-repo-item {
+      display: none;
+    }
+
+    & .site-menu {
+      position: static;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      inline-size: auto;
+      max-inline-size: none;
+      block-size: auto;
+      max-block-size: none;
+      overflow: visible;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    & .site-menu::backdrop {
+      display: none;
+    }
+
+    & .site-menu a {
+      padding-inline: 0.6rem;
+      font-size: 0.9rem;
+    }
+
+    & .site-menu a:hover {
+      background-color: transparent;
+      border-block-end-color: var(--border-ui);
+    }
+
+    & .site-menu a:is(:target-current, .target-current) {
+      border-block-end-color: var(--accent);
+    }
+  }
+
+  .menu-repo-item {
+    margin-block-start: 0.35rem;
+    padding-block-start: 0.35rem;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    padding: 0.45rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .theme-toggle:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .theme-toggle:active {
+    scale: 0.95;
+  }
+
+  .theme-opt-to-dark {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .theme-opt-to-light {
+    display: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-opt-to-dark {
+      display: none;
+    }
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-opt-to-light {
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-opt-to-dark {
+    display: none;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-opt-to-light {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .repo-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 2.5rem;
+    padding-block: 0.45rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--border-strong);
+    background-color: transparent;
+    color: var(--fg);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+  }
+
+  .repo-link:hover {
+    background-color: var(--surface);
+    color: var(--fg);
+    text-decoration: none;
+  }
+
+  .repo-link svg {
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+    fill: currentColor;
+    flex: none;
+  }
+
+  /* Hero */
+  .hero-copy h1 {
+    font-size: clamp(2.85rem, 1.5rem + 4.4vw, 5.5rem);
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    margin: 0 0 1.5rem;
+  }
+
+  .hero-copy h1 span {
+    color: var(--accent);
+  }
+
+  .lead {
+    font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.25rem);
+    line-height: 1.55;
+    color: var(--muted);
+    max-inline-size: 56ch;
+    margin: 0;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem 1.5rem;
+    flex-wrap: wrap;
+    margin-block-start: 2rem;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 3rem;
+    padding-block: 0.75rem;
+    padding-inline: 1.35rem;
+    background-color: var(--button);
+    color: #ffffff;
+    border: 1px solid var(--button);
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 140ms ease-out, border-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .btn-primary:hover {
+    background-color: var(--button-hover);
+    border-color: var(--button-hover);
+    color: #ffffff;
+    text-decoration: none;
+  }
+
+  .btn-primary:active {
+    scale: 0.98;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: 2.75rem;
+    padding-block: 0.4rem;
+    font-weight: 700;
+    text-underline-offset: 0.32em;
+  }
+
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.35rem;
+    list-style: none;
+    margin: 2.75rem 0 0;
+    padding: 1rem 0 0;
+    border-block-start: 1px solid var(--border-ui);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .hero-meta li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .hero-meta li::before {
+    content: "";
+    inline-size: 0.42em;
+    block-size: 0.42em;
+    background-color: var(--accent);
+    flex: none;
+  }
+
+  /* Interactive System Map Blueprint */
+  .blueprint {
+    container: blueprint / inline-size;
+    margin: 0;
+    background-color: var(--surface);
+    border: 1px solid var(--border-ui);
+    padding: clamp(1rem, 2.5vw, 1.5rem);
+  }
+
+  .blueprint-head,
+  .blueprint-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .blueprint-head {
+    border-block-end: 1px solid var(--border-ui);
+    padding-block-end: 0.85rem;
+    color: var(--fg);
+  }
+
+  .blueprint-foot {
+    border-block-start: 1px solid var(--border-ui);
+    padding-block-start: 0.85rem;
+    color: var(--muted);
+  }
+
+  .map {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.65rem;
+    list-style: none;
+    margin: 0;
+    padding-block: clamp(1.5rem, 3.5vw, 2.5rem);
+    padding-inline: 0;
+  }
+
+  .map li {
+    grid-column: span 2;
+    display: flex;
+  }
+
+  .map li.cli {
+    grid-column: 2 / span 4;
+  }
+
+  .map li.router {
+    grid-column: 1 / span 3;
+  }
+
+  .map li.telemetry {
+    grid-column: 4 / span 3;
+  }
+
+  @container blueprint (inline-size < 28rem) {
+    .map {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .map li,
+    .map li.router,
+    .map li.telemetry {
+      grid-column: span 1;
+    }
+    .map li.cli {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .map-link {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    inline-size: 100%;
+    min-block-size: 4.5rem;
+    padding: 0.9rem 0.85rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    text-decoration: none;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, translate 140ms ease-out;
+  }
+
+  .map-link:hover {
+    border-color: var(--accent);
+    background-color: var(--bg);
+    text-decoration: none;
+    translate: 0 -2px;
+  }
+
+  .map-link strong {
+    display: block;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
+  .map-link small {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  .map li.cli .map-link {
+    background-color: var(--button);
+    border-color: var(--button);
+    color: #ffffff;
+  }
+
+  .map li.cli .map-link:hover {
+    background-color: var(--button-hover);
+    border-color: var(--button-hover);
+  }
+
+  .map li.cli .map-link small {
+    color: #e8eeff;
+  }
+
+  /* Statement Band */
+  .band {
+    background-color: var(--band-bg);
+    color: var(--band-fg);
+    border: 1px solid var(--border-ui);
+    padding: clamp(1.5rem, 3.5vw, 2.25rem);
+  }
+
+  .band h2 {
+    color: var(--band-fg);
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+
+  .band p {
+    color: var(--band-muted);
+    margin: 0;
+    max-inline-size: 65ch;
+  }
+
+  /* Tools Overview List */
+  .section-title {
+    font-size: clamp(2.1rem, 1.4rem + 2.6vw, 3.6rem);
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    margin: 0 0 2rem;
+  }
+
+  .tools-list {
+    container: tools / inline-size;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-block-start: 2px solid var(--border-strong);
+  }
+
+  .tool-row {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.6fr) auto;
+    gap: 0.75rem 1.5rem;
+    align-items: baseline;
+    padding-block: 1.5rem;
+    border-block-end: 1px solid var(--border-ui);
+  }
+
+  .tool-row h3 {
+    margin: 0;
+    font-size: 1.375rem;
+    letter-spacing: -0.02em;
+  }
+
+  .tool-row p {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .tool-row-link {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    white-space: nowrap;
+    padding-block: 0.35rem;
+  }
+
+  @container tools (inline-size < 44rem) {
+    .tool-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.5rem;
+    }
+  }
+
+  .note {
+    color: var(--muted);
+    font-size: 0.9375rem;
+    margin-block: 1rem 0;
+  }
+
+  /* Documentation Sections */
+  .documentation h2 {
+    font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.6rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    margin: 0 0 1rem;
+  }
+
+  .documentation h3 {
+    font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+    line-height: 1.25;
+    margin: 2rem 0 0.75rem;
+  }
+
+  .documentation h4 {
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    margin: 1.5rem 0 0.6rem;
+  }
+
+  .documentation p,
+  .documentation li {
+    max-inline-size: 68ch;
+  }
+
+  :where(.documentation) :is(ol, ul):not(.dl) {
+    padding-inline-start: 1.35rem;
+  }
+
+  :where(.documentation) :is(ol, ul):not(.dl) > li + li {
+    margin-block-start: 0.4rem;
+  }
+
+  /* Download Section */
+  .download-section {
+    background-color: var(--install-bg);
+    border: 1px solid var(--border-ui);
+    padding: clamp(1.5rem, 3.5vw, 2.25rem);
+  }
+
+  .download-section h2 {
+    margin-block-start: 0;
+  }
+
+  .download-section a {
+    color: var(--install-accent);
+  }
+
+  ul.dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    list-style: none;
+    padding: 0;
+    margin-block: 1.25rem;
+  }
+
+  ul.dl li {
+    margin: 0;
+  }
+
+  .dl-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 2.75rem;
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--install-accent);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out;
+  }
+
+  .dl-link:hover {
+    border-color: var(--install-accent);
+    background-color: var(--bg);
+    text-decoration: underline;
+  }
+
+  /* Accessible Code Blocks + Copy Buttons */
+  .code-block {
+    margin: 1.25rem 0;
+    border: 1px solid var(--border-ui);
+    background-color: var(--code-bg);
+  }
+
+  .code-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem 1rem;
+    flex-wrap: wrap;
+    padding: 0.65rem 1rem;
+    border-block-end: 1px solid var(--border-subtle);
+    background-color: var(--surface);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--fg);
+  }
+
+  .code-meta {
+    font-weight: 500;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  .code-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .code-body .copy {
+    flex: none;
+    order: 1;
+    position: relative;
+    padding: 0.5rem 0.5rem 0 0;
+  }
+
+  .code-body pre {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    border: 0;
+    background:
+      linear-gradient(to right, var(--code-bg) 30%, transparent) left / 1.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--code-bg) 30%, transparent) right / 1.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, var(--shadow-scroll-edge), transparent) left / 0.75rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--shadow-scroll-edge), transparent) right / 0.75rem 100% no-repeat scroll,
+      var(--code-bg);
+  }
+
+  .copy-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    padding: 0.45rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    cursor: pointer;
+    transition: opacity 150ms ease-out, border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .copy-button:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .copy-button:active {
+    scale: 0.94;
+  }
+
+  .copy-button .ic-check {
+    display: none;
+  }
+
+  .copy-button[data-copied] .ic-copy {
+    display: none;
+  }
+
+  .copy-button[data-copied] .ic-check {
+    display: block;
+    color: var(--accent);
+  }
+
+  .copy-button[data-copied] {
+    border-color: var(--accent);
+  }
+
+  .copy-button[data-failed] {
+    border-color: var(--warn-border);
+  }
+
+  .copy .tip {
+    position: absolute;
+    inset-inline-end: calc(100% + 0.45rem);
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    padding: 0.25rem 0.55rem;
+    background-color: var(--band-bg);
+    color: var(--band-fg);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 140ms ease-out;
+    z-index: 2;
+  }
+
+  .copy-button[data-copied] + .tip,
+  .copy-button[data-failed] + .tip {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    .code-body {
+      display: block;
+      position: relative;
+    }
+
+    .code-body .copy {
+      position: absolute;
+      inset-block-start: 0.5rem;
+      inset-inline-end: 0.5rem;
+      padding: 0;
+      z-index: 2;
+    }
+
+    .code-body pre {
+      padding-inline-end: 3.5rem;
+    }
+
+    .copy-button {
+      opacity: 0;
+    }
+
+    .copyable:hover .copy-button,
+    .copyable:focus-within .copy-button,
+    .copy-button:focus-visible,
+    .copy-button[data-copied],
+    .copy-button[data-failed] {
+      opacity: 1;
+    }
+  }
+
+  /* Accordions (<details> + <summary>) */
+  .accordion {
+    margin-block: 1.75rem;
+  }
+
+  .doc-section > .accordion:first-child {
+    margin-block-start: 0;
+  }
+
+  .accordion-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-block-end: 0.75rem;
+  }
+
+  .accordion-header :is(h2, h3, h4) {
+    margin: 0;
+  }
+
+  .toggle-all,
+  .dialog-button {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+    padding-block: 0.4rem;
+    padding-inline: 0.85rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .toggle-all:hover,
+  .dialog-button:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .toggle-all:active,
+  .dialog-button:active {
+    scale: 0.97;
+  }
+
+  .toggle-all[aria-expanded="true"] .expand,
+  .toggle-all[aria-expanded="false"] .collapse {
+    display: none;
+  }
+
+  .accordion details {
+    border-block-start: 1px solid var(--border-ui);
+  }
+
+  .accordion details:last-of-type {
+    border-block-end: 1px solid var(--border-ui);
+  }
+
+  .accordion summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    min-block-size: 3rem;
+    padding-block: 0.75rem;
+    padding-inline: 0.25rem;
+    font-weight: 700;
+    color: var(--fg);
+    cursor: pointer;
+    transition: background-color 140ms ease-out;
+  }
+
+  .accordion summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .accordion summary:hover {
+    background-color: var(--surface);
+  }
+
+  .accordion summary::before {
+    content: "";
+    inline-size: 0.95em;
+    block-size: 0.95em;
+    flex: none;
+    background-color: currentColor;
+    mask: var(--chevron-icon) no-repeat center / contain;
+    forced-color-adjust: none;
+    rotate: -90deg;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .accordion summary::before {
+      transition: rotate 200ms ease-out;
+    }
+  }
+
+  .accordion details[open] > summary::before {
+    rotate: 0deg;
+  }
+
+  .summary-title {
+    font-size: 1.05rem;
+  }
+
+  .summary-meta {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .details-body {
+    padding-block: 0.25rem 1.25rem;
+    padding-inline-start: 1.6rem;
+  }
+
+  .details-body > :first-child {
+    margin-block-start: 0.25rem;
+  }
+
+  .details-body h3 {
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    margin: 1.5rem 0 0.6rem;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    .accordion details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+    }
+
+    .accordion details:not([open])::details-content {
+      block-size: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .accordion details::details-content {
+        transition: block-size, content-visibility, display;
+        transition-duration: 0.28s;
+        transition-timing-function: ease-in-out;
+        transition-behavior: allow-discrete;
+      }
+    }
+  }
+
+  /* Callouts */
+  .callout-notes {
+    margin-block: 1.25rem;
+    padding: 1rem 1.25rem 1rem 2.25rem;
+    border-inline-start: 3px solid var(--accent);
+    background-color: var(--surface);
+  }
+
+  .callout-warn {
+    margin-block: 1rem 0;
+    padding: 0.95rem 1.15rem;
+    border-inline-start: 4px solid var(--warn-border);
+    background-color: var(--warn-bg);
+  }
+
+  .callout-warn p {
+    margin: 0;
+  }
+
+  /* What's new & How to use */
+  .release-latest > h3 {
+    margin-block-start: 0.5rem;
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+
+  .whats-new-body .details-body > p:first-child {
+    margin-block-start: 0.25rem;
+  }
+
+  .whats-new-body > h3 {
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .whats-new-body > h3:first-child {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+
+  /* Footer License Link & Modal Dialog */
+  .footer-link-button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding-block: 0.25rem;
+    padding-inline: 0;
+    font: inherit;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.24em;
+    cursor: pointer;
+    transition: color 140ms ease-out;
+  }
+
+  .footer-link-button:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .license-dialog {
+    inline-size: min(42rem, calc(100dvw - 2rem));
+    max-block-size: min(44rem, calc(100dvh - 3rem));
+    padding: 0;
+    margin: auto;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: scale(0.96);
+    }
+  }
+
+  .license-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .license-dialog::backdrop {
+    background-color: rgb(13 21 34 / 0);
+    backdrop-filter: blur(0px);
+    transition-property: background-color, backdrop-filter, display, overlay;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  .license-dialog[open]:where(:not([data-closing])) {
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: scale(1);
+
+      @starting-style {
+        transform: scale(0.96);
+      }
+    }
+
+    &::backdrop {
+      background-color: rgb(13 21 34 / 0.58);
+      backdrop-filter: blur(2px);
+
+      @starting-style {
+        background-color: rgb(13 21 34 / 0);
+        backdrop-filter: blur(0px);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .license-dialog,
+    .license-dialog::backdrop {
+      transition-duration: 0.1s;
+    }
+  }
+
+  .dialog-header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-block-end: 1px solid var(--border-ui);
+    background-color: var(--surface);
+  }
+
+  .dialog-header h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+
+  .dialog-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    padding: 0.45rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .dialog-close:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .dialog-close:active {
+    scale: 0.95;
+  }
+
+  .dialog-body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding: 1.25rem;
+    overflow-y: auto;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  .dialog-body p:first-child {
+    margin-block-start: 0;
+  }
+
+  .dialog-body p:last-child {
+    margin-block-end: 0;
+  }
+
+  .dialog-footer {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.85rem 1.25rem;
+    border-block-start: 1px solid var(--border-subtle);
+    background-color: var(--surface);
+  }
+
+  /* Back to Top Control */
+  .back-to-top {
+    position: fixed;
+    inset-block-end: 1.5rem;
+    inset-inline-end: 1.5rem;
+    z-index: 15;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-inline-size: 3rem;
+    min-block-size: 2.75rem;
+    padding-block: 0.5rem;
+    padding-inline: 0.9rem;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: var(--shadow);
+    transition: opacity 220ms ease-out, translate 220ms ease-out, visibility 220ms, background-color 140ms ease-out;
+  }
+
+  .back-to-top:hover {
+    background-color: var(--surface);
+    color: var(--accent);
+    border-color: var(--accent);
+    text-decoration: none;
+  }
+
+  @supports (container-type: scroll-state) {
+    .back-to-top {
+      visibility: hidden;
+      opacity: 0;
+      translate: 0 0.75rem;
+    }
+
+    @container root-scroll scroll-state(scrollable: top) {
+      .back-to-top {
+        visibility: visible;
+        opacity: 1;
+        translate: 0 0;
+      }
+    }
+  }
+
+  @supports not (container-type: scroll-state) {
+    html.has-scroll-observer:not(.is-scrolled) .back-to-top {
+      visibility: hidden;
+      opacity: 0;
+      translate: 0 0.75rem;
+    }
+  }
+}
+
+@layer utilities {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  .skip-link:focus-visible {
+    position: fixed;
+    inset-block-start: 0.75rem;
+    inset-inline-start: 0.75rem;
+    z-index: 40;
+    padding: 0.65rem 1rem;
+    background-color: var(--button);
+    color: #ffffff;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  @media (forced-colors: active) {
+    .band,
+    .download-section,
+    .blueprint,
+    .map-link,
+    .btn-primary,
+    .copy-button,
+    .back-to-top,
+    .menu-button,
+    .theme-toggle,
+    .repo-link,
+    .dl-link,
+    .toggle-all,
+    .dialog-button,
+    .dialog-close,
+    .license-dialog,
+    .code-block {
+      border: 1px solid ButtonBorder;
+    }
+
+    .site-menu a:is(:target-current, .target-current) {
+      border-block-end-color: Highlight;
+    }
+
+    :where(a:any-link, button, summary, [tabindex]):focus-visible {
+      outline: 3px solid Highlight;
+    }
+  }
+}
 </style>
+<noscript><style>.theme-toggle,.copy,.toggle-all{display:none}</style></noscript>
 </head>
-<body>
-<main>
-<div class="masthead">
-<div class="brand"><svg class="brand-mark" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><g id="ps-logo-mark"><rect width="32" height="32" fill="var(--button)"/><path d="M6 8 L14 16 L6 24 V19.5 L9.5 16 L6 12.5 Z" fill="#fff"/><rect x="16" y="8" width="4" height="4" fill="#fff"/><rect x="22" y="8" width="4" height="4" fill="#fff"/><rect x="16" y="14" width="4" height="4" fill="#fff"/><rect x="22" y="14" width="4" height="4" fill="#fff"/><rect x="16" y="20" width="4" height="4" fill="#fff"/><rect x="22" y="20" width="4" height="4" fill="#fff"/></g></svg>PromptSuite</div>
-<a class="repo-link" href="https://github.com/lunaai-lab/prompt-suite"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.18.55-.39v-1.36c-2.23.5-2.7-1.1-2.7-1.1-.36-.95-.89-1.2-.89-1.2-.73-.51.06-.5.06-.5.81.06 1.24.85 1.24.85.72 1.26 1.88.9 2.34.69.07-.53.28-.9.51-1.11-1.78-.21-3.65-.91-3.65-4.02 0-.89.31-1.61.82-2.18-.08-.21-.36-1.03.08-2.15 0 0 .67-.22 2.2.83A7.4 7.4 0 0 1 8 4.93c.68 0 1.36.09 2 .27 1.53-1.05 2.2-.83 2.2-.83.44 1.12.16 1.94.08 2.15.51.57.82 1.29.82 2.18 0 3.12-1.87 3.81-3.65 4.02.29.25.54.73.54 1.47v2.18c0 .21.15.47.55.39C13.71 14.76 16 11.72 16 8.13 16 3.64 12.42 0 8 0Z"/></svg>View on GitHub</a>
-</div>
-<section class="hero"><div><h1>Better prompts.<br><span>On your terms.</span></h1>
-<p class="lead">PromptSuite is a local-first toolkit for Claude Code and GitHub Copilot. It routes prompts to the right model tier, compacts noisy context, manages reusable prompt templates, blocks secret and PII leaks, and measures local token usage — all offline with zero external Python dependencies.</p>
-<div class="actions"><a class="primary" href="#download">Get PromptSuite ↗</a><a class="secondary" href="#modules">Explore the modules ↓</a></div>
-<div class="hero-meta">Local-first · Works offline · Claude Code + Copilot</div></div>
-<div class="blueprint"><div class="blueprint-head"><span>PromptSuite / system map</span><span>6 independent modules</span></div>
-<div class="map" aria-label="Six independent PromptSuite modules"><div class="map-item cli"><strong>PromptSuite CLI</strong><small>Install · init · inspect</small></div><div class="map-item router"><strong>Router</strong><small>Choose a tier</small></div><div class="map-item telemetry"><strong>Telemetry</strong><small>Measure usage</small></div><div class="map-item"><strong>Compact</strong><small>Reduce context</small></div><div class="map-item"><strong>Library</strong><small>Reuse templates</small></div><div class="map-item"><strong>Shield</strong><small>Block leaks</small></div></div>
-<div class="blueprint-foot"><span>Made for your workflow</span><span>Local by design</span></div></div></section>
-<section class="band"><h2>More control. Less overhead.</h2><p>Keep the tools you need close to your work. Use any combination: all modules are independent.</p></section>
-<h2 class="section-title" id="modules">One toolkit.<br>Six independent parts.</h2>
+<body id="top">
+<svg class="svg-defs" aria-hidden="true">
+  <symbol id="ps-ic-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+    <rect x="5.5" y="5.5" width="8" height="8" rx="1"/>
+    <path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/>
+  </symbol>
+  <symbol id="ps-ic-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M3 8.5l3.2 3.2L13 4.8"/>
+  </symbol>
+</svg>
 
-<div class="grid">
-<div class="card"><h3>PromptSuite CLI</h3>
-<p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and view a dashboard across all tools.</p></div>
-<div class="card"><h3>Prompt Router</h3>
-<p>Markdown-only plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier with pluggable strategies and optional STE-style concise writing.</p></div>
-<div class="card"><h3>Prompt Telemetry</h3>
-<p>Local per-prompt token, latency, tool-call and router-tier tracking in SQLite, with budgets, anomaly alerts, PR summaries, MCP and an HTML dashboard.</p></div>
-<div class="card"><h3>Prompt Compact</h3>
-<p>Deterministic local compaction for shell tool outputs, pasted logs and prompts. Zero LLM calls, exact exit codes preserved, and a <code>0600</code> raw cache for failed runs.</p></div>
-<div class="card"><h3>Prompt Library</h3>
-<p>Plain-file Markdown prompt templates with declarative variables, CI linting, offline <code>.tar.gz</code> sharing, and safe native sync to Claude Code skills and Copilot prompts.</p></div>
-<div class="card"><h3>Prompt Shield</h3>
-<p>Deterministic local secret/PII leak blocker and tool-call guardrail. Stores zero raw secrets and supports offline/CI SARIF scanning.</p></div>
-</div>
-<p class="note">All tools are independent: use any combination you need.</p>
+<div class="scroll-progress" aria-hidden="true"></div>
+<div class="scroll-sentinel" aria-hidden="true"></div>
+<a class="skip-link visually-hidden" href="#main-content">Skip to main content</a>
 
-<h2>Download the latest release</h2>
-<p>One archive contains all tools: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, and shield wheels and sdists.</p>
-<div class="documentation"><section class="download-section" id="download"><h2>Download the latest release</h2>
-<p>One archive contains all modules: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, and shield wheels and sdists.</p>
-<ul class="dl">
-<li><a href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
-<li><a href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
-<li><a href="downloads/SHA256SUMS">SHA256SUMS</a></li>
-</ul>
-<p class="note">Current version: {{VERSION}} · Released {{RELEASE_DATE}}. These files are always the latest release.</p></section>
+<header class="site-header">
+  <div class="header-chrome">
+    <div class="header-inner">
+      <a class="brand" href="#top">
+        <svg class="brand-mark" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+          <g id="ps-logo-mark">
+            <rect width="32" height="32" fill="var(--button)"/>
+            <path d="M6 8 L14 16 L6 24 V19.5 L9.5 16 L6 12.5 Z" fill="#fff"/>
+            <rect x="16" y="8" width="4" height="4" fill="#fff"/>
+            <rect x="22" y="8" width="4" height="4" fill="#fff"/>
+            <rect x="16" y="14" width="4" height="4" fill="#fff"/>
+            <rect x="22" y="14" width="4" height="4" fill="#fff"/>
+            <rect x="16" y="20" width="4" height="4" fill="#fff"/>
+            <rect x="22" y="20" width="4" height="4" fill="#fff"/>
+          </g>
+        </svg>
+        <span>PromptSuite</span>
+      </a>
 
-<h2>Install from the release</h2>
-<ol>
-<li>Download <code>prompt-suite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
-<li>Verify the download: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
-<li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code> or <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code></li>
-<li>Install the tool you need (or everything at once with <code>prompt-suite</code>) from the unpacked folder:</li>
-</ol>
-<p><strong>PromptSuite CLI</strong> (Python 3.13 or later; installs and manages all tools)</p>
-<pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
+      <nav class="site-nav" aria-label="Primary">
+        <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M2 4h12M2 8h12M2 12h12"/>
+          </svg>
+          <span>Menu</span>
+        </button>
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="#tools">Tools</a></li>
+          <li><a href="#download">Download</a></li>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#upgrade">Upgrade</a></li>
+          <li><a href="#whats-new">What's new</a></li>
+          <li><a href="#how-to-use">How to use</a></li>
+          <li class="menu-repo-item"><a href="https://github.com/lunaai-lab/prompt-suite">View on GitHub <span aria-hidden="true">↗</span></a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" id="theme-toggle">
+          <span class="theme-opt-to-dark">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M13.5 9.8A5.8 5.8 0 0 1 6.2 2.5a6 6 0 1 0 7.3 7.3Z"/>
+            </svg>
+            <span class="visually-hidden">Switch to dark theme</span>
+          </span>
+          <span class="theme-opt-to-light">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <circle cx="8" cy="8" r="3.2"/>
+              <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/>
+            </svg>
+            <span class="visually-hidden">Switch to light theme</span>
+          </span>
+        </button>
+        <a class="repo-link" href="https://github.com/lunaai-lab/prompt-suite">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.18.55-.39v-1.36c-2.23.5-2.7-1.1-2.7-1.1-.36-.95-.89-1.2-.89-1.2-.73-.51.06-.5.06-.5.81.06 1.24.85 1.24.85.72 1.26 1.88.9 2.34.69.07-.53.28-.9.51-1.11-1.78-.21-3.65-.91-3.65-4.02 0-.89.31-1.61.82-2.18-.08-.21-.36-1.03.08-2.15 0 0 .67-.22 2.2.83A7.4 7.4 0 0 1 8 4.93c.68 0 1.36.09 2 .27 1.53-1.05 2.2-.83 2.2-.83.44 1.12.16 1.94.08 2.15.51.57.82 1.29.82 2.18 0 3.12-1.87 3.81-3.65 4.02.29.25.54.73.54 1.47v2.18c0 .21.15.47.55.39C13.71 14.76 16 11.72 16 8.13 16 3.64 12.42 0 8 0Z"/>
+          </svg>
+          <span>View on GitHub</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="page-main">
+  <section class="hero">
+    <div class="hero-copy">
+      <h1 id="main-content" tabindex="-1">Better prompts.<br><span>On your terms.</span></h1>
+      <p class="lead">PromptSuite is a local-first toolkit for Claude Code and GitHub Copilot. It routes prompts to the right model tier, compacts noisy context, manages reusable prompt templates, blocks secret and PII leaks, and measures local token usage — all offline with zero external Python dependencies.</p>
+      <div class="actions">
+        <a class="btn-primary" href="#download">Get PromptSuite <span aria-hidden="true">↗</span></a>
+        <a class="btn-secondary" href="#tools">Explore the tools <span aria-hidden="true">↓</span></a>
+      </div>
+      <ul class="hero-meta" role="list">
+        <li>Local-first</li>
+        <li>Works offline</li>
+        <li>Claude Code + Copilot</li>
+      </ul>
+    </div>
+
+    <figure class="blueprint">
+      <figcaption class="blueprint-head">
+        <span>PromptSuite / system map</span>
+        <span>6 independent tools</span>
+      </figcaption>
+      <ul class="map" role="list" aria-label="Six independent PromptSuite tools">
+        <li class="cli">
+          <a class="map-link" href="#install">
+            <strong>PromptSuite CLI</strong>
+            <small>Install · init · inspect</small>
+          </a>
+        </li>
+        <li class="router">
+          <a class="map-link" href="#use-router">
+            <strong>Router</strong>
+            <small>Choose a tier</small>
+          </a>
+        </li>
+        <li class="telemetry">
+          <a class="map-link" href="#use-telemetry">
+            <strong>Telemetry</strong>
+            <small>Measure usage</small>
+          </a>
+        </li>
+        <li>
+          <a class="map-link" href="#use-compact">
+            <strong>Compact</strong>
+            <small>Reduce context</small>
+          </a>
+        </li>
+        <li>
+          <a class="map-link" href="#use-library">
+            <strong>Library</strong>
+            <small>Reuse templates</small>
+          </a>
+        </li>
+        <li>
+          <a class="map-link" href="#use-shield">
+            <strong>Shield</strong>
+            <small>Block leaks</small>
+          </a>
+        </li>
+      </ul>
+      <div class="blueprint-foot">
+        <span>Made for your workflow</span>
+        <span>Local by design</span>
+      </div>
+    </figure>
+  </section>
+
+  <section class="band">
+    <h2>More control. Less overhead.</h2>
+    <p>Keep the tools you need close to your work. Use any combination: all tools are independent.</p>
+  </section>
+
+  <section id="tools" tabindex="-1" class="section">
+    <h2 class="section-title">One toolkit.<br>Six independent tools.</h2>
+    <ul class="tools-list" role="list">
+      <li class="tool-row">
+        <h3>PromptSuite CLI</h3>
+        <p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and view a dashboard across all tools.</p>
+        <a class="tool-row-link" href="#install">Install CLI <span aria-hidden="true">→</span></a>
+      </li>
+      <li class="tool-row">
+        <h3>Prompt Router</h3>
+        <p>Markdown-only plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier with pluggable strategies and optional STE-style concise writing.</p>
+        <a class="tool-row-link" href="#use-router">Router guide <span aria-hidden="true">→</span></a>
+      </li>
+      <li class="tool-row">
+        <h3>Prompt Telemetry</h3>
+        <p>Local per-prompt token, latency, tool-call and router-tier tracking in SQLite, with budgets, anomaly alerts, PR summaries, MCP and an HTML dashboard.</p>
+        <a class="tool-row-link" href="#use-telemetry">Telemetry guide <span aria-hidden="true">→</span></a>
+      </li>
+      <li class="tool-row">
+        <h3>Prompt Compact</h3>
+        <p>Deterministic local compaction for shell tool outputs, pasted logs and prompts. Zero LLM calls, exact exit codes preserved, and a <code>0600</code> raw cache for failed runs.</p>
+        <a class="tool-row-link" href="#use-compact">Compact guide <span aria-hidden="true">→</span></a>
+      </li>
+      <li class="tool-row">
+        <h3>Prompt Library</h3>
+        <p>Plain-file Markdown prompt templates with declarative variables, CI linting, offline <code>.tar.gz</code> sharing, and safe native sync to Claude Code skills and Copilot prompts.</p>
+        <a class="tool-row-link" href="#use-library">Library guide <span aria-hidden="true">→</span></a>
+      </li>
+      <li class="tool-row">
+        <h3>Prompt Shield</h3>
+        <p>Deterministic local secret/PII leak blocker and tool-call guardrail. Stores zero raw secrets and supports offline/CI SARIF scanning.</p>
+        <a class="tool-row-link" href="#use-shield">Shield guide <span aria-hidden="true">→</span></a>
+      </li>
+    </ul>
+    <p class="note">All tools are independent: use any combination you need.</p>
+  </section>
+
+  <div class="documentation">
+    <section id="download" tabindex="-1" class="download-section">
+      <h2>Download the latest release</h2>
+      <p>One archive contains all tools: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, and shield wheels and sdists.</p>
+      <ul class="dl">
+        <li><a class="dl-link" href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
+        <li><a class="dl-link" href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
+        <li><a class="dl-link" href="downloads/SHA256SUMS">SHA256SUMS</a></li>
+      </ul>
+      <p class="note">Current version: {{VERSION}} · Released {{RELEASE_DATE}}. These files are always the latest release.</p>
+    </section>
+
+    <section id="install" tabindex="-1" class="doc-section deferred-section">
+      <h2>Install from the release</h2>
+      <ol>
+        <li>Download <code>prompt-suite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
+        <li>Verify the download: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
+        <li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code> or <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code></li>
+        <li>Install the tool you need (or everything at once with <code>prompt-suite</code>) from the unpacked folder:</li>
+      </ol>
+
+      <figure class="code-block copyable">
+        <figcaption id="cap-install-cli" class="code-head">
+          <span>PromptSuite CLI</span>
+          <span class="code-meta">Python 3.13 or later; installs and manages all tools</span>
+        </figcaption>
+        <div class="code-body">
+          <span class="copy">
+            <button type="button" class="copy-button" command="--copy" commandfor="code-install-cli" aria-label="Copy PromptSuite CLI install commands">
+              <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+              <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+            </button>
+            <span class="tip" role="status"></span>
+          </span>
+          <pre role="region" aria-labelledby="cap-install-cli" tabindex="0"><code id="code-install-cli">uv tool install ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
 prompt-suite install --from ./prompt-suite-{{VERSION}}
 prompt-suite init --apply &amp;&amp; prompt-suite on &amp;&amp; prompt-suite doctor
-prompt-suite dashboard --open</pre>
-<p><strong>Prompt Router, Claude Code</strong> (version 2.1.275 or later)</p>
-<pre>claude --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}</pre>
-<p><strong>Prompt Router, GitHub Copilot CLI</strong></p>
-<pre>copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}</pre>
-<p><strong>Prompt Telemetry</strong> (Python 3.13 or later; Linux, macOS, Windows)</p>
-<pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
-# or: pip install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
-prompt-telemetry --help</pre>
-<p><strong>Prompt Compact</strong> (Python 3.13 or later; Linux, macOS, Windows)</p>
-<pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
-# or: pip install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
-prompt-compact init --apply &amp;&amp; prompt-compact on</pre>
-<p><strong>Prompt Library</strong> (Python 3.13 or later; Linux, macOS, Windows)</p>
-<pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
-# or: pip install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
-prompt-library sync --apply &amp;&amp; prompt-library list</pre>
-<p><strong>Prompt Shield</strong> (Python 3.13 or later; Linux, macOS, Windows)</p>
-<pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
-# or: pip install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
-prompt-shield init --apply &amp;&amp; prompt-shield on</pre>
-<p>Inside <code>prompt-suite-{{VERSION}}/</code>:</p>
-<ul>
-<li><code>prompt_suite-{{VERSION}}-py3-none-any.whl</code>: unified suite CLI (install this)</li>
-<li><code>prompt_suite-{{VERSION}}.tar.gz</code>: unified suite CLI source</li>
-<li><code>prompt-router-claude-{{VERSION}}/</code>: router plugin for Claude Code</li>
-<li><code>prompt-router-copilot-{{VERSION}}/</code>: router plugin for GitHub Copilot CLI</li>
-<li><code>prompt_telemetry-{{VERSION}}-py3-none-any.whl</code>: telemetry program (install this)</li>
-<li><code>prompt_telemetry-{{VERSION}}.tar.gz</code>: telemetry source</li>
-<li><code>prompt_compact-{{VERSION}}-py3-none-any.whl</code>: compact program (install this)</li>
-<li><code>prompt_compact-{{VERSION}}.tar.gz</code>: compact source</li>
-<li><code>prompt_library-{{VERSION}}-py3-none-any.whl</code>: library program (install this)</li>
-<li><code>prompt_library-{{VERSION}}.tar.gz</code>: library source</li>
-<li><code>prompt_shield-{{VERSION}}-py3-none-any.whl</code>: shield program (install this)</li>
-<li><code>prompt_shield-{{VERSION}}.tar.gz</code>: shield source</li>
-</ul>
-<p class="note">With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
+prompt-suite dashboard --open</code></pre>
+        </div>
+      </figure>
 
-<h2>Upgrade and uninstall</h2>
-<h3>Upgrade</h3>
-<p>Download the new release, then:</p>
-<pre># Unified Suite CLI (upgrades all tools + refreshes hooks and sync)
+      <div class="accordion" id="install-accordion">
+        <div class="accordion-header">
+          <h3>Install individual tools &amp; archive contents</h3>
+          <button type="button" class="toggle-all" commandfor="install-accordion" command="--toggle-all" aria-expanded="false">
+            <span class="expand">Expand all</span>
+            <span class="collapse">Collapse all</span>
+          </button>
+        </div>
+
+        <details>
+          <summary><span class="summary-title">Prompt Router, Claude Code</span><span class="summary-meta">version 2.1.275 or later</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-install-router-claude" class="code-head">
+                <span>Prompt Router, Claude Code</span>
+                <span class="code-meta">version 2.1.275 or later</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-router-claude" aria-label="Copy Prompt Router Claude Code install command">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-install-router-claude" tabindex="0"><code id="code-install-router-claude">claude --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}</code></pre>
+              </div>
+            </figure>
+            <p class="note">With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Prompt Router, GitHub Copilot CLI</span><span class="summary-meta">plugin directory</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-install-router-copilot" class="code-head">
+                <span>Prompt Router, GitHub Copilot CLI</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-router-copilot" aria-label="Copy Prompt Router Copilot CLI install command">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-install-router-copilot" tabindex="0"><code id="code-install-router-copilot">copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}</code></pre>
+              </div>
+            </figure>
+            <p class="note">With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Prompt Telemetry</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-install-telemetry" class="code-head">
+                <span>Prompt Telemetry</span>
+                <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-telemetry" aria-label="Copy Prompt Telemetry install commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-install-telemetry" tabindex="0"><code id="code-install-telemetry">uv tool install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
+# or: pip install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
+prompt-telemetry --help</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Prompt Compact</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-install-compact" class="code-head">
+                <span>Prompt Compact</span>
+                <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-compact" aria-label="Copy Prompt Compact install commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-install-compact" tabindex="0"><code id="code-install-compact">uv tool install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
+# or: pip install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
+prompt-compact init --apply &amp;&amp; prompt-compact on</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Prompt Library</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-install-library" class="code-head">
+                <span>Prompt Library</span>
+                <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-library" aria-label="Copy Prompt Library install commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-install-library" tabindex="0"><code id="code-install-library">uv tool install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
+# or: pip install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
+prompt-library sync --apply &amp;&amp; prompt-library list</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Prompt Shield</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-install-shield" class="code-head">
+                <span>Prompt Shield</span>
+                <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-shield" aria-label="Copy Prompt Shield install commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-install-shield" tabindex="0"><code id="code-install-shield">uv tool install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
+# or: pip install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
+prompt-shield init --apply &amp;&amp; prompt-shield on</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Inside <code>prompt-suite-{{VERSION}}/</code></span><span class="summary-meta">12 release files</span></summary>
+          <div class="details-body">
+            <ul>
+              <li><code>prompt_suite-{{VERSION}}-py3-none-any.whl</code>: unified suite CLI (install this)</li>
+              <li><code>prompt_suite-{{VERSION}}.tar.gz</code>: unified suite CLI source</li>
+              <li><code>prompt-router-claude-{{VERSION}}/</code>: router plugin for Claude Code</li>
+              <li><code>prompt-router-copilot-{{VERSION}}/</code>: router plugin for GitHub Copilot CLI</li>
+              <li><code>prompt_telemetry-{{VERSION}}-py3-none-any.whl</code>: telemetry program (install this)</li>
+              <li><code>prompt_telemetry-{{VERSION}}.tar.gz</code>: telemetry source</li>
+              <li><code>prompt_compact-{{VERSION}}-py3-none-any.whl</code>: compact program (install this)</li>
+              <li><code>prompt_compact-{{VERSION}}.tar.gz</code>: compact source</li>
+              <li><code>prompt_library-{{VERSION}}-py3-none-any.whl</code>: library program (install this)</li>
+              <li><code>prompt_library-{{VERSION}}.tar.gz</code>: library source</li>
+              <li><code>prompt_shield-{{VERSION}}-py3-none-any.whl</code>: shield program (install this)</li>
+              <li><code>prompt_shield-{{VERSION}}.tar.gz</code>: shield source</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="upgrade" tabindex="-1" class="doc-section deferred-section">
+      <div class="accordion" id="upgrade-accordion">
+        <div class="accordion-header">
+          <h2>Upgrade and uninstall</h2>
+          <button type="button" class="toggle-all" commandfor="upgrade-accordion" command="--toggle-all" aria-expanded="false">
+            <span class="expand">Expand all</span>
+            <span class="collapse">Collapse all</span>
+          </button>
+        </div>
+
+        <details>
+          <summary><span class="summary-title">Upgrade</span><span class="summary-meta">unified CLI or standalone tools</span></summary>
+          <div class="details-body">
+            <p>Download the new release, then:</p>
+            <figure class="code-block copyable">
+              <figcaption id="cap-upgrade-all" class="code-head">
+                <span>Upgrade commands</span>
+                <span class="code-meta">Unified CLI or standalone tools</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-upgrade-all" aria-label="Copy upgrade commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-upgrade-all" tabindex="0"><code id="code-upgrade-all"># Unified Suite CLI (upgrades all tools + refreshes hooks and sync)
 uv tool install --force ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
 prompt-suite upgrade --from ./prompt-suite-{{VERSION}} --apply
 # Router (Claude Code and Copilot CLI): extract the new zip, then start with the new folder
@@ -154,106 +2171,749 @@ uv tool install --force ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py
 prompt-library sync --apply
 # Shield
 uv tool install --force ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
-prompt-shield init --apply</pre>
-<p class="note">After upgrading from an earlier release, run <code>prompt-telemetry init --apply</code> again: the old <code>prompt_telemetry</code> command no longer exists, so older hooks must be rewritten.</p>
-<p class="note">For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</p>
-<p class="note">Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</p>
-<h3>Uninstall</h3>
-<p><strong>PromptSuite CLI</strong> (removes hooks, synced files, staged router, and sibling packages; keeps data unless <code>--purge</code> is passed)</p>
-<pre>prompt-suite uninstall
-uv tool uninstall prompt-suite</pre>
-<p><strong>Prompt Router</strong></p>
-<p>Stop passing <code>--plugin-dir</code> (and remove it from any shell alias), then delete the extracted router folder. The router stores nothing outside that folder.</p>
-<p><strong>Prompt Telemetry</strong>: remove the hooks first, then the program. <code>prompt-telemetry uninstall</code> removes the hooks from Claude Code and GitHub Copilot, whichever are installed, and keeps your data.</p>
-<pre>prompt-telemetry uninstall
-uv tool uninstall prompt-telemetry   # or: pip uninstall prompt-telemetry</pre>
-<p><strong>Optional, permanent:</strong> <code>prompt-telemetry uninstall --purge</code> (it asks you to type DELETE) or deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>prompt-telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
-<p><strong>Prompt Compact</strong>: remove the hooks first, then uninstall the package.</p>
-<pre>prompt-compact uninstall
-uv tool uninstall prompt-compact     # or: pip uninstall prompt-compact</pre>
-<p><strong>Prompt Library</strong>: remove managed synced files first, then uninstall the package (keeps your user templates unless <code>--purge</code> is passed).</p>
-<pre>prompt-library uninstall
-uv tool uninstall prompt-library     # or: pip uninstall prompt-library</pre>
-<p><strong>Prompt Shield</strong>: remove hooks first, then uninstall the package (keeps config and <code>events.jsonl</code> unless <code>--purge</code> is passed).</p>
-<pre>prompt-shield uninstall
-uv tool uninstall prompt-shield      # or: pip uninstall prompt-shield</pre>
+prompt-shield init --apply</code></pre>
+              </div>
+            </figure>
 
-<h2>What's new</h2>
+            <ul class="callout-notes">
+              <li>After upgrading from an earlier release, run <code>prompt-telemetry init --apply</code> again: the old <code>prompt_telemetry</code> command no longer exists, so older hooks must be rewritten.</li>
+              <li>For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</li>
+              <li>Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Uninstall — PromptSuite CLI</span><span class="summary-meta">removes hooks, synced files, staged router, and sibling packages</span></summary>
+          <div class="details-body">
+            <p>Removes hooks, synced files, staged router, and sibling packages; keeps data unless <code>--purge</code> is passed.</p>
+            <figure class="code-block copyable">
+              <figcaption id="cap-uninstall-cli" class="code-head">
+                <span>PromptSuite CLI</span>
+                <span class="code-meta">Keeps data unless --purge is passed</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-cli" aria-label="Copy PromptSuite CLI uninstall commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-uninstall-cli" tabindex="0"><code id="code-uninstall-cli">prompt-suite uninstall
+uv tool uninstall prompt-suite</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Uninstall — Prompt Router</span><span class="summary-meta">stop passing --plugin-dir</span></summary>
+          <div class="details-body">
+            <p>Stop passing <code>--plugin-dir</code> (and remove it from any shell alias), then delete the extracted router folder. The router stores nothing outside that folder.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Uninstall — Prompt Telemetry</span><span class="summary-meta">remove hooks first, then program</span></summary>
+          <div class="details-body">
+            <p>Remove the hooks first, then the program. <code>prompt-telemetry uninstall</code> removes the hooks from Claude Code and GitHub Copilot, whichever are installed, and keeps your data.</p>
+            <figure class="code-block copyable">
+              <figcaption id="cap-uninstall-telemetry" class="code-head"><span>Prompt Telemetry uninstall</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-telemetry" aria-label="Copy Prompt Telemetry uninstall commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-uninstall-telemetry" tabindex="0"><code id="code-uninstall-telemetry">prompt-telemetry uninstall
+uv tool uninstall prompt-telemetry   # or: pip uninstall prompt-telemetry</code></pre>
+              </div>
+            </figure>
+            <div class="callout-warn">
+              <p><strong>Optional, permanent:</strong> <code>prompt-telemetry uninstall --purge</code> (it asks you to type DELETE) or deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>prompt-telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
+            </div>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Uninstall — Prompt Compact</span><span class="summary-meta">remove hooks first, then package</span></summary>
+          <div class="details-body">
+            <p>Remove the hooks first, then uninstall the package.</p>
+            <figure class="code-block copyable">
+              <figcaption id="cap-uninstall-compact" class="code-head"><span>Prompt Compact uninstall</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-compact" aria-label="Copy Prompt Compact uninstall commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-uninstall-compact" tabindex="0"><code id="code-uninstall-compact">prompt-compact uninstall
+uv tool uninstall prompt-compact     # or: pip uninstall prompt-compact</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Uninstall — Prompt Library</span><span class="summary-meta">keeps user templates unless --purge</span></summary>
+          <div class="details-body">
+            <p>Remove managed synced files first, then uninstall the package (keeps your user templates unless <code>--purge</code> is passed).</p>
+            <figure class="code-block copyable">
+              <figcaption id="cap-uninstall-library" class="code-head"><span>Prompt Library uninstall</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-library" aria-label="Copy Prompt Library uninstall commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-uninstall-library" tabindex="0"><code id="code-uninstall-library">prompt-library uninstall
+uv tool uninstall prompt-library     # or: pip uninstall prompt-library</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Uninstall — Prompt Shield</span><span class="summary-meta">keeps config and events.jsonl unless --purge</span></summary>
+          <div class="details-body">
+            <p>Remove hooks first, then uninstall the package (keeps config and <code>events.jsonl</code> unless <code>--purge</code> is passed).</p>
+            <figure class="code-block copyable">
+              <figcaption id="cap-uninstall-shield" class="code-head"><span>Prompt Shield uninstall</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-shield" aria-label="Copy Prompt Shield uninstall commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-uninstall-shield" tabindex="0"><code id="code-uninstall-shield">prompt-shield uninstall
+uv tool uninstall prompt-shield      # or: pip uninstall prompt-shield</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="whats-new" tabindex="-1" class="doc-section deferred-section">
+      <h2>What's new</h2>
+      <div class="whats-new-body">
 {{WHATS_NEW}}
+      </div>
+    </section>
 
-<h2>How to use</h2>
-<h3>Prompt Router</h3>
-<ul>
-<li><strong>Routing:</strong> with the plugin on, a small router agent reads each prompt and sends it to an <em>eco</em> (Haiku), <em>balanced</em> (Sonnet) or <em>smart</em> (Opus) tier on Claude Code. Copilot uses GPT-6 Luna, GPT-6.1 Terra or GPT-6.1 Sol for those tiers.</li>
-<li><strong>Routing line:</strong> every reply ends with <code>↳ strategy → tier · model · effort · reason</code> and an estimate of tokens saved.</li>
-<li><strong>Copilot:</strong> start with <code>copilot --agent prompt-router</code>, or choose <code>/agent</code>. In VS Code pick <strong>prompt-router</strong> in the agents dropdown.</li>
-<li><strong>Strategy:</strong> <code>/prompt-router:strategy</code> lists them; <code>/prompt-router:strategy eco</code> switches for the session. Options: <code>balanced</code> (default), <code>eco</code>, <code>smart</code>. On Copilot the commands have no prefix, e.g. <code>/strategy eco</code>.</li>
-<li><strong>One tier only:</strong> <code>/prompt-router:eco &lt;task&gt;</code>, <code>:balanced</code> or <code>:smart</code>.</li>
-<li><strong>STE writing:</strong> on by default; <code>/prompt-router:ste off</code> turns it off.</li>
-<li><strong>Off:</strong> <code>/prompt-router:off</code> sends everything to the balanced tier for the session.</li>
-</ul>
-<h3>Prompt Telemetry</h3>
-<pre>prompt-telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
+    <section id="how-to-use" tabindex="-1" class="doc-section deferred-section">
+      <div class="accordion" id="how-to-use-accordion">
+        <div class="accordion-header">
+          <h2>How to use</h2>
+          <button type="button" class="toggle-all" commandfor="how-to-use-accordion" command="--toggle-all" aria-expanded="false">
+            <span class="expand">Expand all</span>
+            <span class="collapse">Collapse all</span>
+          </button>
+        </div>
+
+        <details id="use-router">
+          <summary><span class="summary-title">Prompt Router</span><span class="summary-meta">model tier routing, strategies, STE writing</span></summary>
+          <div class="details-body">
+            <ul>
+              <li><strong>Routing:</strong> with the plugin on, a small router agent reads each prompt and sends it to an <em>eco</em> (Haiku), <em>balanced</em> (Sonnet) or <em>smart</em> (Opus) tier on Claude Code. Copilot uses GPT-6 Luna, GPT-6.1 Terra or GPT-6.1 Sol for those tiers.</li>
+              <li><strong>Routing line:</strong> every reply ends with <code>↳ strategy → tier · model · effort · reason</code> and an estimate of tokens saved.</li>
+              <li><strong>Copilot:</strong> start with <code>copilot --agent prompt-router</code>, or choose <code>/agent</code>. In VS Code pick <strong>prompt-router</strong> in the agents dropdown.</li>
+              <li><strong>Strategy:</strong> <code>/prompt-router:strategy</code> lists them; <code>/prompt-router:strategy eco</code> switches for the session. Options: <code>balanced</code> (default), <code>eco</code>, <code>smart</code>. On Copilot the commands have no prefix, e.g. <code>/strategy eco</code>.</li>
+              <li><strong>One tier only:</strong> <code>/prompt-router:eco &lt;task&gt;</code>, <code>:balanced</code> or <code>:smart</code>.</li>
+              <li><strong>STE writing:</strong> on by default; <code>/prompt-router:ste off</code> turns it off.</li>
+              <li><strong>Off:</strong> <code>/prompt-router:off</code> sends everything to the balanced tier for the session.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details id="use-telemetry">
+          <summary><span class="summary-title">Prompt Telemetry</span><span class="summary-meta">local SQLite tracking, budgets, dashboards</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-use-telemetry" class="code-head"><span>Quick start commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-telemetry" aria-label="Copy Prompt Telemetry usage commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-telemetry" tabindex="0"><code id="code-use-telemetry">prompt-telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
 prompt-telemetry on             # start recording (off by default)
 prompt-telemetry doctor         # check the setup
-prompt-telemetry tail           # recent prompts</pre>
-<ul>
-<li><code>prompt-telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client, tier or session.</li>
-<li><code>prompt-telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
-<li><code>prompt-telemetry tools</code>: tool-call outcomes.</li>
-<li><code>prompt-telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
-<li><code>prompt-telemetry routing</code>: real tokens per router tier.</li>
-<li><code>prompt-telemetry budget set --daily 2M --monthly 40M</code>: configure local usage budgets and anomaly alerts.</li>
-<li><code>prompt-telemetry dashboard -o report.html</code>: a local HTML report.</li>
-<li><code>prompt-telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>
-<li><code>prompt-telemetry --version</code> shows the program and database versions; <code>prompt-telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
-<li><code>prompt-telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
-</ul>
-<h3>What is recorded (and what is not)</h3>
-<p>Telemetry records only AI tools that run <strong>on this machine</strong> and call the local hooks.</p>
-<ul>
-<li><strong>Recorded:</strong> Claude Code (terminal, IDE extensions and the desktop app's Claude Code all use the hooks in <code>~/.claude/settings.json</code>) and GitHub Copilot CLI.</li>
-<li><strong>Not recorded:</strong> claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions, Copilot in the browser or IDE chat without the CLI hooks, and anything on another machine.</li>
-<li><strong>Copilot tokens</strong> need <code>COPILOT_OTEL_FILE_EXPORTER_PATH</code>. Without it, prompts still appear after about 10 minutes, without token data.</li>
-<li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>prompt-telemetry tail</code>; if it is empty, run <code>prompt-telemetry doctor</code>.</li>
-</ul>
-<p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
+prompt-telemetry tail           # recent prompts</code></pre>
+              </div>
+            </figure>
+            <ul>
+              <li><code>prompt-telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client, tier or session.</li>
+              <li><code>prompt-telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
+              <li><code>prompt-telemetry tools</code>: tool-call outcomes.</li>
+              <li><code>prompt-telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
+              <li><code>prompt-telemetry routing</code>: real tokens per router tier.</li>
+              <li><code>prompt-telemetry budget set --daily 2M --monthly 40M</code>: configure local usage budgets and anomaly alerts.</li>
+              <li><code>prompt-telemetry dashboard -o report.html</code>: a local HTML report.</li>
+              <li><code>prompt-telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>
+              <li><code>prompt-telemetry --version</code> shows the program and database versions; <code>prompt-telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
+              <li><code>prompt-telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
+            </ul>
 
-<h3>Prompt Compact</h3>
-<pre>prompt-compact init --apply     # add PreToolUse and opt-in guardrail hooks
+            <h3>What is recorded (and what is not)</h3>
+            <p>Telemetry records only AI tools that run <strong>on this machine</strong> and call the local hooks.</p>
+            <ul>
+              <li><strong>Recorded:</strong> Claude Code (terminal, IDE extensions and the desktop app's Claude Code all use the hooks in <code>~/.claude/settings.json</code>) and GitHub Copilot CLI.</li>
+              <li><strong>Not recorded:</strong> claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions, Copilot in the browser or IDE chat without the CLI hooks, and anything on another machine.</li>
+              <li><strong>Copilot tokens</strong> need <code>COPILOT_OTEL_FILE_EXPORTER_PATH</code>. Without it, prompts still appear after about 10 minutes, without token data.</li>
+              <li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>prompt-telemetry tail</code>; if it is empty, run <code>prompt-telemetry doctor</code>.</li>
+            </ul>
+            <p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
+          </div>
+        </details>
+
+        <details id="use-compact">
+          <summary><span class="summary-title">Prompt Compact</span><span class="summary-meta">deterministic command, log, and prompt compaction</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-use-compact" class="code-head"><span>Quick start commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-compact" aria-label="Copy Prompt Compact usage commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-compact" tabindex="0"><code id="code-use-compact">prompt-compact init --apply     # add PreToolUse and opt-in guardrail hooks
 prompt-compact on               # enable PreToolUse command compaction (off by default)
 prompt-compact doctor           # verify hooks and database
-prompt-compact stats --by command</pre>
-<ul>
-<li><code>prompt-compact run -- pytest -q</code>: compact noisy command output deterministically while preserving exact exit codes.</li>
-<li><code>prompt-compact raw</code> / <code>raw --list</code>: inspect full raw output saved from the last 20 failed commands (<code>0600</code> permissions; passing commands write nothing to disk).</li>
-<li><code>prompt-compact text</code> and <code>prompt-compact clip</code>: compact prompts, stack traces, logs, diffs, and JSON with <code>safe</code>, <code>balanced</code>, or <code>aggressive</code> presets while keeping code blocks, paths, flags, and quotes untouched.</li>
-<li><code>prompt-compact guard on --max-tokens 2000</code>: opt-in oversized-paste guardrail that blocks once with a compacted version ready to paste (submitting unchanged again auto-allows).</li>
-</ul>
+prompt-compact stats --by command</code></pre>
+              </div>
+            </figure>
+            <ul>
+              <li><code>prompt-compact run -- pytest -q</code>: compact noisy command output deterministically while preserving exact exit codes.</li>
+              <li><code>prompt-compact raw</code> / <code>raw --list</code>: inspect full raw output saved from the last 20 failed commands (<code>0600</code> permissions; passing commands write nothing to disk).</li>
+              <li><code>prompt-compact text</code> and <code>prompt-compact clip</code>: compact prompts, stack traces, logs, diffs, and JSON with <code>safe</code>, <code>balanced</code>, or <code>aggressive</code> presets while keeping code blocks, paths, flags, and quotes untouched.</li>
+              <li><code>prompt-compact guard on --max-tokens 2000</code>: opt-in oversized-paste guardrail that blocks once with a compacted version ready to paste (submitting unchanged again auto-allows).</li>
+            </ul>
+          </div>
+        </details>
 
-<h3>Prompt Library</h3>
-<pre>prompt-library list                       # inspect resolved templates (project &gt; user &gt; built-ins)
+        <details id="use-library">
+          <summary><span class="summary-title">Prompt Library</span><span class="summary-meta">layered Markdown templates, lint, sync, sharing</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-use-library" class="code-head"><span>Quick start commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-library" aria-label="Copy Prompt Library usage commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-library" tabindex="0"><code id="code-use-library">prompt-library list                       # inspect resolved templates (project &gt; user &gt; built-ins)
 git diff | prompt-library render code-review
 prompt-library sync --apply               # write pl-&lt;id&gt; skills (Claude) and prompts (Copilot)
-prompt-library lint --strict              # validate frontmatter, conditionals, vars and token budgets</pre>
-<ul>
-<li><strong>Layered plain files:</strong> project (<code>.prompt-library/</code>) overrides user (<code>~/.local/share/prompt-library/templates/</code>) overrides the 8 built-in starter templates.</li>
-<li><strong>Declarative rendering:</strong> supports <code>{{var}}</code>, <code>{{var|default}}</code>, <code>{{#if var}}...{{/if}}</code>, <code>--var</code>, <code>--var-file</code>, stdin binding, and <code>--clip</code>.</li>
-<li><strong>Safe sync &amp; offline sharing:</strong> managed markers ensure hand-authored skills/prompts are never overwritten; share packs offline via <code>export</code> / <code>import</code> (<code>.tar.gz</code> or folder).</li>
-</ul>
+prompt-library lint --strict              # validate frontmatter, conditionals, vars and token budgets</code></pre>
+              </div>
+            </figure>
+            <ul>
+              <li><strong>Layered plain files:</strong> project (<code>.prompt-library/</code>) overrides user (<code>~/.local/share/prompt-library/templates/</code>) overrides the 8 built-in starter templates.</li>
+              <li><strong>Declarative rendering:</strong> supports <code>{{var}}</code>, <code>{{var|default}}</code>, <code>{{#if var}}...{{/if}}</code>, <code>--var</code>, <code>--var-file</code>, stdin binding, and <code>--clip</code>.</li>
+              <li><strong>Safe sync &amp; offline sharing:</strong> managed markers ensure hand-authored skills/prompts are never overwritten; share packs offline via <code>export</code> / <code>import</code> (<code>.tar.gz</code> or folder).</li>
+            </ul>
+          </div>
+        </details>
 
-<h3>Prompt Shield</h3>
-<pre>prompt-shield init --apply                # install prompt and tool-call guardrail hooks
+        <details id="use-shield">
+          <summary><span class="summary-title">Prompt Shield</span><span class="summary-meta">secret/PII blocking, tool guardrails, SARIF scan</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-use-shield" class="code-head"><span>Quick start commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-shield" aria-label="Copy Prompt Shield usage commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-shield" tabindex="0"><code id="code-use-shield">prompt-shield init --apply                # install prompt and tool-call guardrail hooks
 prompt-shield on                          # enable prompt + tool-call shielding (off by default)
 prompt-shield scan --staged --sarif       # scan git staged diff with SARIF 2.1.0 output
-prompt-shield redact leak.log -o clean.log</pre>
-<ul>
-<li><strong>Outbound prompt blocking:</strong> blocks leaked secrets (explicit override) and optional PII (60s re-submit override), saving a <code>0600</code> redacted copy with typed deterministic IDs (<code>[REDACTED:AWS_KEY:1]</code>).</li>
-<li><strong>Tool-call guardrails:</strong> flags dangerous/exfiltration shell commands, sensitive paths (<code>.env</code>, <code>~/.ssh</code>, keys), and secret-bearing writes with <code>ask</code> confirmation by default (opt-in <code>deny</code>).</li>
-<li><strong>Zero raw secrets stored:</strong> user-only config and an append-only <code>0600</code> <code>events.jsonl</code> metadata log with keyed HMAC fingerprints power <code>stats</code>, <code>tail</code>, and the unified dashboard.</li>
-</ul>
-
-</div><footer><strong class="brand-foot"><svg class="brand-mark" width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><use href="#ps-logo-mark"/></svg>PromptSuite</strong><span>MIT licensed · Developed by LunaAI Lab 2027.</span><span>Site updated: {{SITE_UPDATED}}</span><a href="https://github.com/lunaai-lab/prompt-suite">View on GitHub ↗</a></footer>
+prompt-shield redact leak.log -o clean.log</code></pre>
+              </div>
+            </figure>
+            <ul>
+              <li><strong>Outbound prompt blocking:</strong> blocks leaked secrets (explicit override) and optional PII (60s re-submit override), saving a <code>0600</code> redacted copy with typed deterministic IDs (<code>[REDACTED:AWS_KEY:1]</code>).</li>
+              <li><strong>Tool-call guardrails:</strong> flags dangerous/exfiltration shell commands, sensitive paths (<code>.env</code>, <code>~/.ssh</code>, keys), and secret-bearing writes with <code>ask</code> confirmation by default (opt-in <code>deny</code>).</li>
+              <li><strong>Zero raw secrets stored:</strong> user-only config and an append-only <code>0600</code> <code>events.jsonl</code> metadata log with keyed HMAC fingerprints power <code>stats</code>, <code>tail</code>, and the unified dashboard.</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </section>
+  </div>
 </main>
+
+<a class="back-to-top" href="#top">
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+    <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/>
+  </svg>
+  <span class="visually-hidden">Back to </span>Top
+</a>
+
+<footer class="site-footer">
+  <strong class="brand-foot">
+    <svg class="brand-mark" width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><use href="#ps-logo-mark"/></svg>
+    PromptSuite
+  </strong>
+  <span><button type="button" class="footer-link-button" command="show-modal" commandfor="license-dialog">MIT licensed</button> · Developed by LunaAI Lab 2027.</span>
+  <span>Site updated: {{SITE_UPDATED}}</span>
+  <a href="https://github.com/lunaai-lab/prompt-suite">View on GitHub <span aria-hidden="true">↗</span></a>
+</footer>
+
+<dialog id="license-dialog" class="license-dialog" closedby="any" aria-labelledby="license-dialog-title">
+  <div class="dialog-header">
+    <h1 id="license-dialog-title">MIT License</h1>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Close MIT License dialog" autofocus>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5"/>
+        </svg>
+      </button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <p>Copyright (c) 2026 Emre Kaplan</p>
+    <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the &quot;Software&quot;), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+    <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+    <p>THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+  </div>
+  <div class="dialog-footer">
+    <form method="dialog">
+      <button type="submit" class="dialog-button">Close</button>
+    </form>
+  </div>
+</dialog>
+
+<script type="module">
+const THEME_KEY = "ps-theme";
+const meta = document.querySelector('meta[name="color-scheme"]');
+const themeToggle = document.getElementById("theme-toggle");
+
+const systemScheme = () => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+const activeScheme = () => {
+  const c = meta?.content;
+  return c === "dark" || c === "light" ? c : systemScheme();
+};
+
+if (themeToggle && meta) {
+  themeToggle.addEventListener("click", () => {
+    const target = activeScheme() === "dark" ? "light" : "dark";
+    const sys = systemScheme();
+    if (target === sys) {
+      try { localStorage.removeItem(THEME_KEY); } catch {}
+      meta.content = "light dark";
+    } else {
+      try { localStorage.setItem(THEME_KEY, target); } catch {}
+      meta.content = target;
+    }
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === THEME_KEY) {
+      meta.content = e.newValue === "light" || e.newValue === "dark" ? e.newValue : "light dark";
+    }
+  });
+}
+
+// Responsive navigation (inline when fits, popover when narrow)
+const header = document.querySelector(".site-header");
+const headerInner = header?.querySelector(".header-inner");
+const siteMenu = document.getElementById("site-menu");
+const menuBtn = header?.querySelector(".menu-button");
+const nativePopover = Object.hasOwn(HTMLElement.prototype, "popover");
+
+if (header && headerInner && siteMenu && menuBtn) {
+  let lastFailedWidth = 0;
+  let measuring = false;
+
+  const isMenuOpen = () =>
+    siteMenu.matches(":popover-open") || siteMenu.classList.contains(":popover-open");
+
+  const closeMenu = () => {
+    if (nativePopover && siteMenu.hasAttribute("popover")) {
+      try { if (siteMenu.matches(":popover-open")) siteMenu.hidePopover(); } catch {}
+    } else {
+      siteMenu.classList.remove(":popover-open");
+      menuBtn.setAttribute("aria-expanded", "false");
+    }
+  };
+
+  const updateNavLayout = (force = false) => {
+    if (measuring) return;
+    const currentlyWide = header.classList.contains("is-wide");
+    const currentWidth = header.clientWidth;
+    if (!force && !currentlyWide && lastFailedWidth && currentWidth <= lastFailedWidth) {
+      return;
+    }
+
+    measuring = true;
+    const wasOpen = isMenuOpen();
+    header.classList.add("is-measuring", "is-wide");
+    siteMenu.classList.remove(":popover-open");
+    siteMenu.removeAttribute("popover");
+
+    const fits = headerInner.scrollWidth <= headerInner.clientWidth;
+
+    if (fits) {
+      lastFailedWidth = 0;
+      menuBtn.setAttribute("aria-expanded", "false");
+    } else {
+      lastFailedWidth = currentWidth;
+      header.classList.remove("is-wide");
+      siteMenu.setAttribute("popover", "auto");
+      if (wasOpen) {
+        if (nativePopover) {
+          try { siteMenu.showPopover(); } catch {}
+        } else {
+          siteMenu.classList.add(":popover-open");
+          menuBtn.setAttribute("aria-expanded", "true");
+        }
+      }
+    }
+
+    requestAnimationFrame(() => {
+      header.classList.remove("is-measuring");
+      measuring = false;
+    });
+  };
+
+  if (!nativePopover) {
+    menuBtn.setAttribute("aria-expanded", "false");
+    menuBtn.addEventListener("click", () => {
+      if (header.classList.contains("is-wide")) return;
+      const open = siteMenu.classList.toggle(":popover-open");
+      menuBtn.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && siteMenu.classList.contains(":popover-open")) {
+        closeMenu();
+        menuBtn.focus();
+      }
+    });
+    document.addEventListener("click", (e) => {
+      if (!header.classList.contains("is-wide") && siteMenu.classList.contains(":popover-open")) {
+        if (!siteMenu.contains(e.target) && !menuBtn.contains(e.target)) {
+          closeMenu();
+        }
+      }
+    });
+  }
+
+  siteMenu.addEventListener("click", (e) => {
+    if (e.target.closest("a") && !header.classList.contains("is-wide")) {
+      closeMenu();
+    }
+  });
+
+  const ro = new ResizeObserver(() => updateNavLayout(false));
+  ro.observe(header);
+  updateNavLayout(true);
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(() => updateNavLayout(true));
+  }
+}
+
+// Copy buttons (Invoker Commands + click fallback)
+const copyTimers = new WeakMap();
+let lastCopyMessage = "";
+
+function reportCopy(button, ok) {
+  const tip = button.nextElementSibling;
+  clearTimeout(copyTimers.get(button));
+  button.removeAttribute("data-copied");
+  button.removeAttribute("data-failed");
+  let message = ok ? "Copied" : "Copy failed";
+  if (message === lastCopyMessage) message += "\u00A0";
+  lastCopyMessage = message;
+  if (tip) tip.textContent = "";
+  void button.offsetWidth;
+  button.setAttribute(ok ? "data-copied" : "data-failed", "");
+  requestAnimationFrame(() => {
+    if (tip) tip.textContent = message;
+  });
+  copyTimers.set(button, setTimeout(() => {
+    button.removeAttribute("data-copied");
+    button.removeAttribute("data-failed");
+    if (tip) tip.textContent = "";
+  }, 2000));
+}
+
+function legacyCopy(text) {
+  const previousFocus = document.activeElement;
+  const field = Object.assign(document.createElement("textarea"), { value: text });
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
+  document.body.append(field);
+  field.select();
+  try {
+    return document.execCommand("copy");
+  } finally {
+    field.remove();
+    previousFocus?.focus({ preventScroll: true });
+  }
+}
+
+async function copyTarget(button, target) {
+  const text = target.matches("input, textarea") ? target.value : target.innerText.trim();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    reportCopy(button, true);
+  } catch {
+    if (legacyCopy(text)) {
+      reportCopy(button, true);
+    } else {
+      reportCopy(button, false);
+    }
+  }
+}
+
+function toggleAccordionAll(button, accordion) {
+  const expand = button.getAttribute("aria-expanded") !== "true";
+  for (const details of accordion.querySelectorAll(":scope > details")) {
+    details.open = expand;
+  }
+  button.setAttribute("aria-expanded", String(expand));
+}
+
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
+    return false;
+  }
+  const probe = document.createElement("div");
+  probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = "none";
+  supportsDisplayTransition = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return Boolean(window.CSS?.supports?.("overlay", "auto") && canTransitionDisplay());
+}
+
+async function closeTopLayer(dialog) {
+  if (!dialog.open) return;
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute("data-closing", "");
+    const animations = dialog.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+    }
+    if (!dialog.hasAttribute("data-closing")) return;
+    dialog.removeAttribute("data-closing");
+  }
+  dialog.close();
+}
+
+if ("commandForElement" in HTMLButtonElement.prototype) {
+  const wiredTargets = new Set();
+  for (const button of document.querySelectorAll('button[command^="--"][commandfor]')) {
+    const target = button.commandForElement || document.getElementById(button.getAttribute("commandfor") || "");
+    if (!target || wiredTargets.has(target)) continue;
+    wiredTargets.add(target);
+    target.addEventListener("command", (event) => {
+      if (event.command === "--copy") {
+        copyTarget(event.source, target);
+      } else if (event.command === "--toggle-all") {
+        toggleAccordionAll(event.source, target);
+      }
+    });
+  }
+} else {
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented) return;
+    const button = event.target.closest("button[command][commandfor]");
+    if (!button) return;
+    const target = document.getElementById(button.getAttribute("commandfor") || "");
+    if (!target) return;
+    const cmd = button.getAttribute("command");
+    if (cmd === "--copy") {
+      copyTarget(button, target);
+    } else if (cmd === "--toggle-all") {
+      toggleAccordionAll(button, target);
+    } else if (cmd === "show-modal" && target instanceof HTMLDialogElement && !target.open) {
+      target.showModal();
+    } else if (cmd === "close" && target instanceof HTMLDialogElement && target.open) {
+      closeTopLayer(target);
+    }
+  });
+}
+
+document.addEventListener("toggle", (event) => {
+  if (!event.target.matches(".accordion > details")) return;
+  const accordion = event.target.parentElement;
+  const button = accordion?.querySelector('.toggle-all[command="--toggle-all"]');
+  if (!button) return;
+  const items = accordion.querySelectorAll(":scope > details");
+  const allOpen = Array.prototype.every.call(items, (d) => d.open);
+  button.setAttribute("aria-expanded", String(allOpen));
+}, true);
+
+// Auto-open collapsed <details> when navigated via hash links (hero map & tool list)
+function openTargetDetails(hash) {
+  if (!hash || hash.length < 2) return;
+  let id;
+  try {
+    id = decodeURIComponent(hash.slice(1));
+  } catch {
+    return;
+  }
+  const target = document.getElementById(id);
+  const details = target?.closest("details");
+  if (details && !details.open) {
+    details.open = true;
+  }
+}
+
+openTargetDetails(location.hash);
+window.addEventListener("hashchange", () => openTargetDetails(location.hash));
+document.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link) return;
+  openTargetDetails(link.getAttribute("href"));
+});
+
+// License modal dialog fallback behaviors (light-dismiss + exit transition + clean returnValue)
+const licenseDialog = document.getElementById("license-dialog");
+if (licenseDialog instanceof HTMLDialogElement) {
+  licenseDialog.addEventListener("close", () => {
+    licenseDialog.removeAttribute("data-closing");
+    licenseDialog.returnValue = "";
+  });
+
+  licenseDialog.addEventListener("cancel", (event) => {
+    if (!supportsTopLayerExit()) {
+      event.preventDefault();
+      closeTopLayer(licenseDialog);
+    }
+  });
+
+  licenseDialog.addEventListener("submit", (event) => {
+    if (event.target.closest('form[method="dialog"]') && !supportsTopLayerExit()) {
+      event.preventDefault();
+      closeTopLayer(licenseDialog);
+    }
+  });
+
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const isOutside = (event) => {
+      const r = licenseDialog.getBoundingClientRect();
+      return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    licenseDialog.addEventListener("pointerdown", (event) => {
+      pressedOutside = isOutside(event);
+    });
+    licenseDialog.addEventListener("pointerup", (event) => {
+      if (pressedOutside && isOutside(event)) {
+        closeTopLayer(licenseDialog);
+      }
+      pressedOutside = false;
+    });
+  }
+}
+
+// Scrollspy (CSS :target-current + aria-current sync, with IntersectionObserver fallback)
+const navLinks = Array.from(document.querySelectorAll('.site-menu a[href^="#"]'));
+if (navLinks.length) {
+  if (CSS.supports("scroll-target-group: auto")) {
+    const syncAriaCurrent = () => {
+      const currentLink = document.querySelector(".site-menu a:target-current");
+      for (const link of navLinks) {
+        link.setAttribute("aria-current", link === currentLink ? "true" : "false");
+      }
+    };
+    requestAnimationFrame(() => requestAnimationFrame(syncAriaCurrent));
+    window.addEventListener("load", () => requestAnimationFrame(syncAriaCurrent), { once: true });
+    setTimeout(syncAriaCurrent, 120);
+    siteMenu?.addEventListener("toggle", syncAriaCurrent);
+    document.addEventListener("scrollend", syncAriaCurrent);
+    let spyTimer;
+    document.addEventListener("scroll", () => {
+      clearTimeout(spyTimer);
+      spyTimer = setTimeout(syncAriaCurrent, 80);
+    }, { passive: true });
+  } else {
+    const sectionMap = new Map();
+    for (const link of navLinks) {
+      const id = link.getAttribute("href")?.slice(1);
+      const section = id ? document.getElementById(id) : null;
+      if (section) sectionMap.set(section, link);
+    }
+    const visible = new Set();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      if (!visible.size) return;
+      const activeSection = Array.from(visible).reduce((a, b) =>
+        Math.abs(a.getBoundingClientRect().top - 88) < Math.abs(b.getBoundingClientRect().top - 88) ? a : b
+      );
+      const activeLink = sectionMap.get(activeSection);
+      for (const link of navLinks) {
+        const isActive = link === activeLink;
+        link.classList.toggle("target-current", isActive);
+        link.setAttribute("aria-current", isActive ? "true" : "false");
+      }
+    }, { rootMargin: "-20% 0px -55% 0px", threshold: 0 });
+    for (const section of sectionMap.keys()) observer.observe(section);
+  }
+}
+
+// Scroll-state fallback + focus preservation for back-to-top
+const backToTop = document.querySelector(".back-to-top");
+const mainHeading = document.getElementById("main-content");
+if (backToTop && mainHeading) {
+  backToTop.addEventListener("focusout", (event) => {
+    if (!event.relatedTarget && getComputedStyle(backToTop).visibility === "hidden") {
+      mainHeading.focus({ preventScroll: true });
+    }
+  });
+}
+
+if (!CSS.supports("container-type: scroll-state")) {
+  const sentinel = document.querySelector(".scroll-sentinel");
+  if (sentinel) {
+    document.documentElement.classList.add("has-scroll-observer");
+    const sentinelObserver = new IntersectionObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      document.documentElement.classList.toggle("is-scrolled", !entry.isIntersecting);
+    });
+    sentinelObserver.observe(sentinel);
+  }
+}
+</script>
 </body>
 </html>
