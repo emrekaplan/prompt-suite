@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config
+from .tokens import CompactionResult
 
 SCHEMA_VERSION = 1
 RAW_RING_LIMIT = 20
@@ -127,6 +128,33 @@ def record_event(
         return int(cur.lastrowid or 0)
     finally:
         conn.close()
+
+
+def record_result(
+    result: CompactionResult,
+    *,
+    surface: str,
+    command: str,
+    preset: str,
+    repo: str,
+    exit_code: int | None = None,
+    raw_id: str | None = None,
+) -> int:
+    """Record one event from a CompactionResult's measured sizes (see `record_event`)."""
+    return record_event(
+        surface=surface,
+        command=command,
+        preset=preset,
+        chars_in=result.chars_in,
+        chars_out=result.chars_out,
+        lines_in=result.lines_in,
+        lines_out=result.lines_out,
+        tokens_in=result.tokens_in,
+        tokens_out=result.tokens_out,
+        repo=repo,
+        exit_code=exit_code,
+        raw_id=raw_id,
+    )
 
 
 def fetch_tail(limit: int = 20) -> list[dict[str, Any]]:

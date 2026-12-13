@@ -200,16 +200,11 @@ def _cmd_text(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
     if not args.no_record:
-        store.record_event(
+        store.record_result(
+            result,
             surface="text",
             command=f"text:{preset}",
             preset=preset,
-            chars_in=result.chars_in,
-            chars_out=result.chars_out,
-            lines_in=result.lines_in,
-            lines_out=result.lines_out,
-            tokens_in=result.tokens_in,
-            tokens_out=result.tokens_out,
             repo=config.detect_repo(),
         )
     return 0
@@ -250,16 +245,11 @@ def _cmd_clip(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
     if not args.dry_run:
-        store.record_event(
+        store.record_result(
+            result,
             surface="clip",
             command=f"clip:{preset}",
             preset=preset,
-            chars_in=result.chars_in,
-            chars_out=result.chars_out,
-            lines_in=result.lines_in,
-            lines_out=result.lines_out,
-            tokens_in=result.tokens_in,
-            tokens_out=result.tokens_out,
             repo=config.detect_repo(),
         )
     return 0

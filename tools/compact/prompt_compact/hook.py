@@ -42,16 +42,11 @@ def _handle_guard(prompt: str, cwd: str | None, cfg: dict[str, Any]) -> dict[str
             copied = False
 
     try:
-        store.record_event(
+        store.record_result(
+            result,
             surface="guard",
             command="guard",
             preset=preset,
-            chars_in=result.chars_in,
-            chars_out=result.chars_out,
-            lines_in=result.lines_in,
-            lines_out=result.lines_out,
-            tokens_in=result.tokens_in,
-            tokens_out=result.tokens_out,
             repo=config.detect_repo(cwd),
         )
     except Exception:  # noqa: BLE001 - never fail the hook on stats write
