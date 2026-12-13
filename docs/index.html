@@ -24,15 +24,38 @@ code{padding:.1em .35em}pre{padding:.75rem 1rem;overflow:auto}
 ul.dl{list-style:none;padding:0}ul.dl li{margin:.4rem 0}
 h3{margin-top:1.75rem}ol{padding-left:1.25rem}.note{color:var(--mut);font-size:.9rem}
 footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
+/* Workbench */
+:root{--fg:#17243a;--bg:#f5f7f8;--mut:#44536a;--card:#e8eef5;--bd:#aebbd0;--ac:#284cd2;--button:#284cd2;--band:#17243a;--install:#dce7ff}
+@media(prefers-color-scheme:dark){:root{--fg:#edf2fc;--bg:#101927;--mut:#bdcbe0;--card:#1b2a3e;--bd:#7187a6;--ac:#aabfff;--button:#3658d7;--band:#263b60;--install:#213350}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+main{max-width:1400px;width:calc(100% - 96px);padding:0;margin:auto}
+.masthead{min-height:82px;border-bottom:1px solid var(--fg)}.masthead .brand{font-size:24px;font-weight:800;letter-spacing:-.05em}.brand:before{content:"✳";display:inline-grid;place-items:center;background:var(--button);color:white;width:30px;height:30px;margin-right:8px;font-size:18px}
+.repo-link{border-radius:0;background:transparent;border-color:var(--fg);color:var(--fg)}
+.hero{display:grid;grid-template-columns:1fr 1.06fr;gap:5%;align-items:center;min-height:650px;padding:60px 0 74px}.hero h1{font-size:clamp(54px,6.3vw,94px);line-height:.98;letter-spacing:-.045em;margin:0 0 30px}.hero h1 span{color:var(--ac)}.lead{font-size:19px;max-width:570px}.actions{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:32px}.primary{display:inline-block;padding:15px 20px;background:var(--button);color:#fff;text-decoration:none;font-weight:700}.secondary{font-weight:700;text-underline-offset:5px}.hero-meta{margin-top:52px;padding-top:18px;border-top:1px solid var(--bd);font-size:13px;font-weight:700;color:var(--mut)}
+.blueprint{background:var(--card);border:1px solid var(--bd);padding:24px}.blueprint-head,.blueprint-foot{display:flex;justify-content:space-between;gap:10px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.blueprint-head{border-bottom:1px solid var(--bd);padding-bottom:15px}.blueprint-foot{border-top:1px solid var(--bd);padding-top:14px;color:var(--mut)}.map{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:stretch;padding:45px 0}.map-item{grid-column:span 2;border:1px solid var(--bd);padding:15px 10px;min-width:0}.map-item strong{display:block;font-size:17px}.map-item small{color:var(--mut)}.map-item.cli{grid-column:2 / span 4;background:var(--button);color:#fff;border-color:var(--button)}.map-item.cli small{color:#e3eaff}.map-item.router{grid-column:1 / span 3}.map-item.telemetry{grid-column:4 / span 3}
+.band{background:var(--band);color:#fff;padding:35px}.band h2{color:inherit;margin:0 0 8px;font-size:30px}.band p{margin:0;max-width:70ch}.section-title{font-size:clamp(38px,4vw,60px);letter-spacing:-.04em;line-height:1.04;margin:100px 0 35px}
+.grid{display:block;border-top:2px solid var(--fg)}.card{display:grid;grid-template-columns:1fr 1.5fr;gap:20px;align-items:baseline;background:none;border:0;border-bottom:1px solid var(--bd);border-radius:0;padding:24px 0}.card h3{margin:0;font-size:23px}.card p{margin:0;color:var(--mut)}
+.documentation{max-width:70rem}.documentation h2{font-size:clamp(30px,3vw,42px);line-height:1.1;letter-spacing:-.03em;margin-top:4rem}.documentation h3{margin-top:1.75rem}.download-section{background:var(--install);padding:35px;margin-top:60px}.download-section h2{margin-top:0}pre{padding:1rem}footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:35px 0;margin-top:4rem;border-top:1px solid var(--bd)}
+@media(max-width:850px){main{width:calc(100% - 40px)}.hero{grid-template-columns:1fr;min-height:0;gap:36px}.card{grid-template-columns:1fr;gap:8px}.section-title{margin-top:70px}}
+@media(max-width:480px){main{width:calc(100% - 32px)}.hero h1{font-size:49px}.blueprint{padding:14px}.blueprint-head,.blueprint-foot{font-size:9px}.map{gap:6px}.map-item{padding:10px 6px}.map-item strong{font-size:13px}.map-item small{font-size:10px}.download-section{padding:22px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <main>
 <div class="masthead">
-<h1>PromptSuite</h1>
+<div class="brand">PromptSuite</div>
 <a class="repo-link" href="https://github.com/lunaai-lab/prompt-suite"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.18.55-.39v-1.36c-2.23.5-2.7-1.1-2.7-1.1-.36-.95-.89-1.2-.89-1.2-.73-.51.06-.5.06-.5.81.06 1.24.85 1.24.85.72 1.26 1.88.9 2.34.69.07-.53.28-.9.51-1.11-1.78-.21-3.65-.91-3.65-4.02 0-.89.31-1.61.82-2.18-.08-.21-.36-1.03.08-2.15 0 0 .67-.22 2.2.83A7.4 7.4 0 0 1 8 4.93c.68 0 1.36.09 2 .27 1.53-1.05 2.2-.83 2.2-.83.44 1.12.16 1.94.08 2.15.51.57.82 1.29.82 2.18 0 3.12-1.87 3.81-3.65 4.02.29.25.54.73.54 1.47v2.18c0 .21.15.47.55.39C13.71 14.76 16 11.72 16 8.13 16 3.64 12.42 0 8 0Z"/></svg>View on GitHub</a>
 </div>
+<section class="hero"><div><h1>Better prompts.<br><span>On your terms.</span></h1>
 <p class="lead">PromptSuite is a local-first toolkit for Claude Code and GitHub Copilot. It routes prompts to the right model tier, compacts noisy context, manages reusable prompt templates, blocks secret and PII leaks, and measures local token usage — all offline with zero external Python dependencies.</p>
+<div class="actions"><a class="primary" href="#download">Get PromptSuite ↗</a><a class="secondary" href="#modules">Explore the modules ↓</a></div>
+<div class="hero-meta">Local-first · Works offline · Claude Code + Copilot</div></div>
+<div class="blueprint"><div class="blueprint-head"><span>PromptSuite / system map</span><span>6 independent modules</span></div>
+<div class="map" aria-label="Six independent PromptSuite modules"><div class="map-item cli"><strong>PromptSuite CLI</strong><small>Install · init · inspect</small></div><div class="map-item router"><strong>Router</strong><small>Choose a tier</small></div><div class="map-item telemetry"><strong>Telemetry</strong><small>Measure usage</small></div><div class="map-item"><strong>Compact</strong><small>Reduce context</small></div><div class="map-item"><strong>Library</strong><small>Reuse templates</small></div><div class="map-item"><strong>Shield</strong><small>Block leaks</small></div></div>
+<div class="blueprint-foot"><span>Made for your workflow</span><span>Local by design</span></div></div></section>
+<section class="band"><h2>More control. Less overhead.</h2><p>Keep the tools you need close to your work. Use any combination: all modules are independent.</p></section>
+<h2 class="section-title" id="modules">One toolkit.<br>Six independent parts.</h2>
 
 <div class="grid">
 <div class="card"><h3>PromptSuite CLI</h3>
@@ -50,14 +73,14 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 </div>
 <p class="note">All modules are independent: use any combination you need.</p>
 
-<h2>Download the latest release</h2>
+<div class="documentation"><section class="download-section" id="download"><h2>Download the latest release</h2>
 <p>One archive contains all modules: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, and shield wheels and sdists.</p>
 <ul class="dl">
 <li><a href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
 <li><a href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
 <li><a href="downloads/SHA256SUMS">SHA256SUMS</a></li>
 </ul>
-<p class="note">Current version: {{VERSION}}. These files are always the latest release; the site is rebuilt on every release.</p>
+<p class="note">Current version: {{VERSION}} · Released {{RELEASE_DATE}}. These files are always the latest release.</p></section>
 
 <h2>Install from the release</h2>
 <ol>
@@ -227,7 +250,7 @@ prompt-shield redact leak.log -o clean.log</pre>
 <li><strong>Zero raw secrets stored:</strong> user-only config and an append-only <code>0600</code> <code>events.jsonl</code> metadata log with keyed HMAC fingerprints power <code>stats</code>, <code>tail</code>, and the unified dashboard.</li>
 </ul>
 
-<footer>MIT licensed</footer>
+</div><footer><strong>✳ PromptSuite</strong><span>MIT licensed · Developed by LunaAI Lab 2027.</span><span>Site updated: {{SITE_UPDATED}}</span><a href="https://github.com/lunaai-lab/prompt-suite">View on GitHub ↗</a></footer>
 </main>
 </body>
 </html>
