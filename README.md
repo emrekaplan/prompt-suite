@@ -10,7 +10,7 @@
 
 [Project website](https://lunaai-lab.github.io/prompt-suite/)
 
-A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut model costs, trim noisy context, standardize reusable prompts, prevent secret/PII leaks, and measure real token usage — all offline with zero external Python dependencies. Every tool lives under [`tools/`](tools/), runs independently on Linux, macOS, and Windows, and ships together in each [PromptSuite release](https://github.com/lunaai-lab/prompt-suite/releases/latest).
+A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut model costs, trim noisy context, standardize reusable prompts, prevent secret/PII leaks, and forecast and measure real token usage — all offline with zero external Python dependencies. Every tool lives under [`tools/`](tools/), runs independently on Linux, macOS, and Windows, and ships together in each [PromptSuite release](https://github.com/lunaai-lab/prompt-suite/releases/latest).
 
 ## Tools
 
@@ -72,6 +72,16 @@ Deterministic local secret/PII leak blocker (`UserPromptSubmit`), dangerous tool
 prompt-shield init --apply && prompt-shield on
 prompt-shield scan --staged && prompt-shield redact leak.log -o clean.log
 prompt-shield stats --days 7 --by rule
+```
+
+### [Prompt Estimate](tools/estimate/README.md)
+
+Deterministic local pre-flight full-turn token estimator: cached vs fresh input, a predicted output and tool-loop range, and projected context-window fill, with advisory-only hooks (off by default), self-calibration from your own actuals, and CI gates. Tokens and percentages only, no prompt text stored. See [tool README](tools/estimate/README.md) for details.
+
+```sh
+prompt-estimate init --apply && prompt-estimate on
+prompt-estimate calculate "refactor @src/app.py" --effort high --max-context-pct 60
+prompt-estimate context --host both && prompt-estimate accuracy --days 30 --by task
 ```
 
 ---

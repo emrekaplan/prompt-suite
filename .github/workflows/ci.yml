@@ -32,6 +32,7 @@ jobs:
       compact: ${{ steps.diff.outputs.compact }}
       library: ${{ steps.diff.outputs.library }}
       shield: ${{ steps.diff.outputs.shield }}
+      estimate: ${{ steps.diff.outputs.estimate }}
       suite: ${{ steps.diff.outputs.suite }}
       release: ${{ steps.diff.outputs.release }}
     steps:
@@ -45,7 +46,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             # main, merge queue and manual runs validate everything.
-            printf 'router=true\ntelemetry=true\ncompact=true\nlibrary=true\nshield=true\nsuite=true\nrelease=true\n' >> "$GITHUB_OUTPUT"
+            printf 'router=true\ntelemetry=true\ncompact=true\nlibrary=true\nshield=true\nestimate=true\nsuite=true\nrelease=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE"...HEAD)
@@ -59,8 +60,9 @@ jobs:
             echo "compact=$(has "^tools/compact/|$py_shared|$shared")"
             echo "library=$(has "^tools/library/|$py_shared|$shared")"
             echo "shield=$(has "^tools/shield/|$py_shared|$shared")"
+            echo "estimate=$(has "^tools/estimate/|$py_shared|$shared")"
             echo "suite=$(has "^tools/suite/|$py_shared|$shared")"
-            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|tools/[^/]+/CHANGELOG\.md|tools/router/(\.claude-plugin/)?plugin\.json|tools/telemetry/prompt_telemetry/__init__\.py|tools/telemetry/pyproject\.toml|tools/compact/prompt_compact/__init__\.py|tools/compact/pyproject\.toml|tools/library/prompt_library/__init__\.py|tools/library/pyproject\.toml|tools/shield/prompt_shield/__init__\.py|tools/shield/pyproject\.toml|tools/suite/prompt_suite/__init__\.py|tools/suite/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/)|$shared")"
+            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|tools/[^/]+/CHANGELOG\.md|tools/router/(\.claude-plugin/)?plugin\.json|tools/telemetry/prompt_telemetry/__init__\.py|tools/telemetry/pyproject\.toml|tools/compact/prompt_compact/__init__\.py|tools/compact/pyproject\.toml|tools/library/prompt_library/__init__\.py|tools/library/pyproject\.toml|tools/shield/prompt_shield/__init__\.py|tools/shield/pyproject\.toml|tools/estimate/prompt_estimate/__init__\.py|tools/estimate/pyproject\.toml|tools/suite/prompt_suite/__init__\.py|tools/suite/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/)|$shared")"
           } >> "$GITHUB_OUTPUT"
 
   router:
@@ -97,6 +99,13 @@ jobs:
     with:
       tool: shield
 
+  estimate:
+    needs: changes
+    if: needs.changes.outputs.estimate == 'true'
+    uses: ./.github/workflows/python-tool-ci.yml
+    with:
+      tool: estimate
+
   suite:
     needs: changes
     if: needs.changes.outputs.suite == 'true'
@@ -115,7 +124,7 @@ jobs:
   # The gate. Fails if any validation job failed or was cancelled, and on main
   # also if one was skipped, so `release` never runs on partly validated code.
   validate:
-    needs: [changes, router, telemetry, compact, library, shield, suite, release-dry-run]
+    needs: [changes, router, telemetry, compact, library, shield, estimate, suite, release-dry-run]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -17,6 +17,8 @@ stays in the module changelogs.
 - New module **Prompt Shield** (`prompt-shield`): deterministic local secret/PII leak blocker and tool-call guardrail for Claude Code and GitHub Copilot CLI (Python 3.13+, stdlib only, zero external dependencies).
 - Blocks leaked secrets and optional PII before prompts leave your machine (`UserPromptSubmit`), saving a `0600` redacted copy with typed per-run IDs (`[REDACTED:AWS_KEY:1]`), and guards dangerous/exfiltration shell commands, sensitive paths (`.env`, `~/.ssh`, keys), and secret-bearing `Write`/`Edit` tool calls (`PreToolUse`, forcing `ask` by default with opt-in `deny`).
 - Offline & CI utilities (`prompt-shield scan`, `scan --staged`, `--sarif`, `redact`, `clip`), append-only `0600` `events.jsonl` metadata logging with keyed HMAC fingerprints (zero raw secrets stored), and full integration into `prompt-suite` CLI and unified web dashboard.
+- New module **Prompt Estimate** (`prompt-estimate`): a pre-flight full-turn token estimator for Claude Code and GitHub Copilot CLI. It forecasts cached vs fresh input, a predicted output and tool-loop range, and projected context-window fill, using only tokens and percentages (no prices).
+- Advisory-only hooks (installed off, never blocking) warn before an expensive turn, then learn from your own actuals to improve later estimates; `prompt-estimate calculate` and `context` offer CI gates (`--max-tokens`, `--max-context-pct`). No prompt text is stored, and a new Estimate accuracy card appears in the `prompt-suite` dashboard.
 
 ## 1.9.0 - 2026-12-10
 

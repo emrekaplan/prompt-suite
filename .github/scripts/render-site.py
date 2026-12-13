@@ -47,7 +47,7 @@ def inline(s):
 
 
 UNDER_THE_HOOD = "Under-the-hood improvements: no visible changes in this release."
-SCOPES = {"telemetry": "Telemetry", "router": "Router", "compact": "Compact", "library": "Library", "shield": "Shield", "suite": "Suite"}
+SCOPES = {"telemetry": "Telemetry", "router": "Router", "compact": "Compact", "library": "Library", "shield": "Shield", "estimate": "Estimate", "suite": "Suite"}
 
 
 def classify(subjects):

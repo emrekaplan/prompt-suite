@@ -136,6 +136,7 @@ jobs:
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/compact/prompt_compact/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/library/prompt_library/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/shield/prompt_shield/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/estimate/prompt_estimate/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/suite/prompt_suite/__init__.py
 
       - name: Check versions agree
@@ -147,6 +148,7 @@ jobs:
           compact=$(cd tools/compact && python -c 'import prompt_compact; print(prompt_compact.__version__)')
           library=$(cd tools/library && python -c 'import prompt_library; print(prompt_library.__version__)')
           shield=$(cd tools/shield && python -c 'import prompt_shield; print(prompt_shield.__version__)')
+          estimate=$(cd tools/estimate && python -c 'import prompt_estimate; print(prompt_estimate.__version__)')
           suite_pkg=$(cd tools/suite && python -c 'import prompt_suite; print(prompt_suite.__version__)')
           [ "$suite" = "$VERSION" ] || fail "VERSION ($suite) differs from the planned version ($VERSION)"
           [ "$(jq -r .version tools/router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
@@ -155,11 +157,12 @@ jobs:
           [ "$compact" = "$suite" ] || fail "compact version ($compact) differs from suite version ($suite)"
           [ "$library" = "$suite" ] || fail "library version ($library) differs from suite version ($suite)"
           [ "$shield" = "$suite" ] || fail "shield version ($shield) differs from suite version ($suite)"
+          [ "$estimate" = "$suite" ] || fail "estimate version ($estimate) differs from suite version ($suite)"
           [ "$suite_pkg" = "$suite" ] || fail "suite package version ($suite_pkg) differs from suite version ($suite)"
 
       - name: Build the suite bundle (one .zip and one .tar.gz)
         # Only the bundle is published; it holds the router host packages plus
-        # the telemetry, compact, library, shield, and suite wheels and sdists.
+        # the telemetry, compact, library, shield, estimate, and suite wheels and sdists.
         run: |
           bundle="prompt-suite-${VERSION}"
           stage="$RUNNER_TEMP/$bundle"
@@ -170,6 +173,7 @@ jobs:
           (cd tools/compact && python -m build --outdir "$stage")
           (cd tools/library && python -m build --outdir "$stage")
           (cd tools/shield && python -m build --outdir "$stage")
+          (cd tools/estimate && python -m build --outdir "$stage")
           (cd tools/suite && python -m build --outdir "$stage")
 
           cd tools/router
@@ -205,6 +209,8 @@ jobs:
                       "prompt_library-${VERSION}.tar.gz" \
                       "prompt_shield-${VERSION}-py3-none-any.whl" \
                       "prompt_shield-${VERSION}.tar.gz" \
+                      "prompt_estimate-${VERSION}-py3-none-any.whl" \
+                      "prompt_estimate-${VERSION}.tar.gz" \
                       "prompt_suite-${VERSION}-py3-none-any.whl" \
                       "prompt_suite-${VERSION}.tar.gz"; do
             grep -qxF "prompt-suite-${VERSION}/$want" <<<"$listing" || { echo "::error::bundle is missing $want"; exit 1; }
@@ -228,7 +234,8 @@ jobs:
             echo "| Prompt Compact | $VERSION | \`prompt_compact-$VERSION\` wheel and sdist |"
             echo "| Prompt Library | $VERSION | \`prompt_library-$VERSION\` wheel and sdist |"
             echo "| Prompt Shield | $VERSION | \`prompt_shield-$VERSION\` wheel and sdist |"
-            for m in suite:"PromptSuite CLI" router:"Prompt Router" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library" shield:"Prompt Shield"; do
+            echo "| Prompt Estimate | $VERSION | \`prompt_estimate-$VERSION\` wheel and sdist |"
+            for m in suite:"PromptSuite CLI" router:"Prompt Router" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library" shield:"Prompt Shield" estimate:"Prompt Estimate"; do
               body=$(section "tools/${m%%:*}/CHANGELOG.md" "$VERSION")
               [ -n "$body" ] && printf '\n## %s %s\n%s\n' "${m#*:}" "$VERSION" "$body"
             done

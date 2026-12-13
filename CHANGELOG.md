@@ -5,8 +5,9 @@ feature changes are recorded in [`tools/suite/CHANGELOG.md`](tools/suite/CHANGEL
 [`tools/router/CHANGELOG.md`](tools/router/CHANGELOG.md),
 [`tools/telemetry/CHANGELOG.md`](tools/telemetry/CHANGELOG.md),
 [`tools/compact/CHANGELOG.md`](tools/compact/CHANGELOG.md),
-[`tools/library/CHANGELOG.md`](tools/library/CHANGELOG.md), and
-[`tools/shield/CHANGELOG.md`](tools/shield/CHANGELOG.md). Versions follow
+[`tools/library/CHANGELOG.md`](tools/library/CHANGELOG.md),
+[`tools/shield/CHANGELOG.md`](tools/shield/CHANGELOG.md), and
+[`tools/estimate/CHANGELOG.md`](tools/estimate/CHANGELOG.md). Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `v<version>`
 (the version in [`VERSION`](VERSION)). Every merge to `main` that passes
 validation is released automatically.

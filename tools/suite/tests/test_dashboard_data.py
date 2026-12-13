@@ -25,6 +25,7 @@ class TestDashboardData(unittest.TestCase):
             "PROMPT_COMPACT_HOME": str(root / "cmp"),
             "PROMPT_LIBRARY_HOME": str(root / "lib"),
             "PROMPT_SHIELD_HOME": str(root / "shd"),
+            "PROMPT_ESTIMATE_HOME": str(root / "est"),
             "CLAUDE_CONFIG_DIR": str(root / "claude"),
             "COPILOT_HOME": str(root / "copilot"),
         }

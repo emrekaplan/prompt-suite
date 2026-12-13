@@ -136,6 +136,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         "compact": "Prompt Compact",
         "library": "Prompt Library",
         "shield": "Prompt Shield",
+        "estimate": "Prompt Estimate",
     }
     title = titles[tool]
     ver = f"v{info['version']}" if info.get("version") else "—"
@@ -184,6 +185,17 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-shield on"
+    elif tool == "estimate":
+        detail = (
+            f"Advisories: {'on' if info['enabled'] else 'off'} ({info['preset']}, {info['advisory']}) · "
+            f"Estimates: {info['estimates_count']}"
+        )
+        if not installed:
+            badge_cls, badge_text = "miss", "Not Installed"
+            setup_cmd = "prompt-suite install --only estimate && prompt-suite init --apply --only estimate"
+        elif not info["enabled"]:
+            badge_cls, badge_text = "warn", "Installed (Off)"
+            setup_cmd = "prompt-estimate on"
     else:
         total_tpl = info["user_templates"] + info["project_templates"]
         detail = f"Custom: {total_tpl} · Synced: {info['synced_total']} (missing: {info['missing_synced']})"
@@ -775,6 +787,7 @@ _JS = r"""
     const t = win.telemetry || {};
     const c = win.compact || {};
     const r = win.router || {};
+    const e = win.estimate || {};
 
     setText('kpi-used', fmtTok(k.tokens_used));
     setText('kpi-saved', fmtTok(k.tokens_saved));
@@ -798,6 +811,12 @@ _JS = r"""
     setText('cmp-saved', fmtTok(c.tokens_saved));
     setText('cmp-pct', fmtPct(c.reduction_pct));
     setText('cmp-raw', fmtInt(c.raw_failures));
+
+    setText('est-n', fmtInt(e.estimates));
+    setText('est-done', fmtInt(e.completed));
+    setText('est-turn', fmtTok(e.avg_turn_tokens));
+    setText('est-err', fmtPct(e.mean_abs_err_pct));
+    setText('est-warned', fmtInt(e.warned));
 
     const repoSel = document.getElementById('repo-select');
     if (repoSel) {
@@ -929,6 +948,22 @@ def _render_shield_rules(sh_data: dict[str, Any]) -> str:
     return f'<ol class="bars">{"".join(items)}</ol>'
 
 
+def _render_estimate_tasks(est_data: dict[str, Any]) -> str:
+    by_task = est_data.get("by_task", {})
+    if not by_task:
+        return '<p class="empty">No Prompt Estimate predictions recorded in this window.</p>'
+    peak = max(by_task.values()) or 1
+    items = []
+    for name, n in list(by_task.items())[:6]:
+        w = 100.0 * n / peak
+        items.append(
+            f'<li><div class="bar-label"><span>{html.escape(str(name))}</span>'
+            f'<strong>{_fmt_num(n)} turns</strong></div>'
+            f'<div class="track"><span style="width:{w:.1f}%"></span></div></li>'
+        )
+    return f'<ol class="bars">{"".join(items)}</ol>'
+
+
 def render_html(
     payload: dict[str, Any],
     *,
@@ -951,6 +986,10 @@ def render_html(
             "by_action": {"block": 0, "ask": 0, "deny": 0, "override": 0},
             "top_rules": [],
         },
+    )
+    est_data = win.get(
+        "estimate",
+        {"estimates": 0, "completed": 0, "warned": 0, "avg_turn_tokens": None, "mean_abs_err_pct": None, "by_task": {}},
     )
     lib = payload["library"]
     tools = payload["tools"]
@@ -976,7 +1015,7 @@ def render_html(
     )
 
     tool_cards = "".join(
-        _tool_card(t, tools[t]) for t in ("router", "telemetry", "compact", "library", "shield") if t in tools
+        _tool_card(t, tools[t]) for t in ("router", "telemetry", "compact", "library", "shield", "estimate") if t in tools
     )
     tags_html = (
         "".join(
@@ -1165,6 +1204,19 @@ def render_html(
     </div>
     {_render_shield_rules(sh_data)}
     <div class="hints">{_copy_snippet("hint-sh", "prompt-shield stats --days 7 --by rule && prompt-shield tail -n 10", "Copy shield CLI commands")}</div>
+  </article>
+
+  <article class="card">
+    <h2>Estimate accuracy</h2>
+    <div class="kv-list">
+      <div class="kv"><div class="k">Predictions</div><div class="v" id="est-n">{_fmt_num(est_data['estimates'])}</div></div>
+      <div class="kv"><div class="k">Calibrated turns</div><div class="v" id="est-done">{_fmt_num(est_data['completed'])}</div></div>
+      <div class="kv"><div class="k">Avg predicted turn</div><div class="v" id="est-turn">{_fmt_compact_tokens(est_data['avg_turn_tokens'] or 0)}</div></div>
+      <div class="kv"><div class="k">Mean abs error</div><div class="v" id="est-err">{_fmt_pct(est_data['mean_abs_err_pct'])}</div></div>
+      <div class="kv"><div class="k">Warned</div><div class="v" id="est-warned">{_fmt_num(est_data['warned'])}</div></div>
+    </div>
+    {_render_estimate_tasks(est_data)}
+    <div class="hints">{_copy_snippet("hint-est", "prompt-estimate accuracy --days 7 --by task && prompt-estimate calibration show", "Copy estimate CLI commands")}</div>
   </article>
 </section>
 

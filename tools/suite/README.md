@@ -1,6 +1,6 @@
 # PromptSuite CLI
 
-Unified installer, lifecycle manager, health checker, and single-page dashboard for all PromptSuite tools (`router`, `telemetry`, `compact`, `library`, `shield`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
+Unified installer, lifecycle manager, health checker, and single-page dashboard for all PromptSuite tools (`router`, `telemetry`, `compact`, `library`, `shield`, `estimate`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
 
 ## Usage
 
@@ -19,16 +19,16 @@ prompt-suite --info                      # show versions, data dir, and detected
 Hooks and recording remain **off** after `init --apply` until enabled.
 
 ```sh
-prompt-suite on                          # enable telemetry recording, compact PreToolUse, and shield hooks
+prompt-suite on                          # enable telemetry recording, compact PreToolUse, shield, and estimate hooks
 prompt-suite on --guard --max-tokens 2000  # also enable compact oversized-paste guardrail
-prompt-suite off                         # disable recording, compaction, and shield hooks (--guard for guardrail)
+prompt-suite off                         # disable recording, compaction, shield, and estimate hooks (--guard for guardrail)
 ```
 
 ### Configuration
 
 All subcommands accept tool filters and output flags:
 
-- `--only <mods>` / `--skip <mods>`: target specific tools (`router`, `telemetry`, `compact`, `library`, `shield`).
+- `--only <mods>` / `--skip <mods>`: target specific tools (`router`, `telemetry`, `compact`, `library`, `shield`, `estimate`).
 - `--claude` / `--copilot`: limit `init` or `uninstall` to one host; `--target user|project` and `--prune` control `library` sync.
 - `--installer auto|uv|pip`, `--dry-run`, and `--json` for scripting.
 - Suite data & staged router bundles live in `~/.local/share/prompt-suite` (`%LOCALAPPDATA%\prompt-suite` on Windows).
@@ -40,7 +40,7 @@ All subcommands accept tool filters and output flags:
 ```sh
 uv tool install ./prompt_suite-<version>-py3-none-any.whl   # or: uv tool install ./tools/suite (pip also works)
 prompt-suite install                                        # auto-detect local bundle/repo, or use --from PATH / --github
-prompt-suite init --apply                                   # write hooks (telemetry, compact, shield) & sync library templates
+prompt-suite init --apply                                   # write hooks (telemetry, compact, shield, estimate) & sync library templates
 prompt-suite on && prompt-suite doctor
 ```
 
