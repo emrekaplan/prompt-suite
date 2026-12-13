@@ -4,12 +4,12 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
+from support import HomeCase
 
 from prompt_telemetry import cli, db, redact
 
@@ -18,15 +18,8 @@ POSIX = os.name != "nt"
 ROOT = Path(__file__).resolve().parent.parent
 
 
-class HomeTestCase(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
-        patcher = mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(self.tmp / "home")})
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        os.environ.pop("PROMPT_TELEMETRY_CAPTURE", None)
+class HomeTestCase(HomeCase):
+    DROP_ENV = ("PROMPT_TELEMETRY_CAPTURE",)
 
 
 class RedactionTests(unittest.TestCase):

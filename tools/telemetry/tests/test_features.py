@@ -4,12 +4,12 @@ import io
 import json
 import os
 import sqlite3
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
+from support import HomeCase
 
 from prompt_telemetry import claude, cli, db, insights, install, mcp_server
 
@@ -18,18 +18,16 @@ POSIX = os.name != "nt"
 ROUTE = "Done.\n\n↳ balanced → eco · Haiku 5.5 · medium · rename only · saved ~96% in / ~97% out (est.)"
 
 
-class SandboxCase(unittest.TestCase):
+class SandboxCase(HomeCase):
     """Data home, Claude config dir and Copilot home all inside a temp dir."""
 
+    HOME_DIR = "data"
+
+    def extra_env(self):
+        return {"CLAUDE_CONFIG_DIR": str(self.tmp / "claude"), "COPILOT_HOME": str(self.tmp / "copilot")}
+
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
-        env = {"PROMPT_TELEMETRY_HOME": str(self.tmp / "data"), "CLAUDE_CONFIG_DIR": str(self.tmp / "claude"),
-               "COPILOT_HOME": str(self.tmp / "copilot")}
-        patcher = mock.patch.dict(os.environ, env)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        super().setUp()
         self.settings = self.tmp / "claude" / "settings.json"
         self.copilot = self.tmp / "copilot" / "hooks" / "prompt_telemetry.json"
 
