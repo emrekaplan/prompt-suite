@@ -2,7 +2,7 @@
 
 All notable changes to `tools/estimate/` (`prompt-estimate`) are recorded here under PromptSuite's unified release versions.
 
-## [Unreleased]
+## [1.11.0] - 2026-12-13
 
 ### Added
 

@@ -2,7 +2,7 @@
 
 All notable changes to `modules/suite/` are documented here under the unified PromptSuite version.
 
-## [Unreleased]
+## [1.11.0] - 2026-12-13
 
 - Registered **Prompt Estimate** (`estimate`, `prompt-estimate`) across `prompt-suite` lifecycle commands (`install`, `upgrade`, `init`, `on`/`off`, `status`, `doctor`, `uninstall`) and the release bundle.
 - Added a read-only Prompt Estimate health card and **Estimate accuracy** card (prediction counts, calibrated turns, mean absolute error, warned turns, and task mix from the local SQLite database; numbers only, no prompt text) to `prompt-suite dashboard`, plus an `estimates` KPI in `--json`.
