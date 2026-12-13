@@ -23,7 +23,14 @@ released = [{"v": "1.2.1", "date": "d", "subjects": ["ci: x"]},
 html = rs.render(rs.merge(rels, released, "1.2.1", 5), "1.2.1", 5)
 assert "Under-the-hood" in html and "Curated" in html and "ignored" not in html and "A bug" in html
 assert html.index("1.2.1") < html.index("1.2.0") < html.index("1.1.0")
+assert '<div class="release-latest">' in html
+assert '<div class="accordion" id="whats-new-accordion">' in html
+assert "<h3>Earlier releases</h3>" in html and 'commandfor="whats-new-accordion"' in html
+assert html.index('<div class="release-latest">') < html.index("1.2.1") < html.index('id="whats-new-accordion"') < html.index("<details>") < html.index("1.2.0")
 assert "1.2.1" not in rs.render(rs.merge(rels, released, "1.2.0", 5), "1.2.0", 5)
+single = rs.render(rels, "1.2.0", 5)
+assert '<div class="release-latest">' in single and "whats-new-accordion" not in single and "<details>" not in single
+assert rs.render([], "1.2.0", 5) == "<p>No release notes yet.</p>"
 first, release = rs.site_metadata("page {{SITE_UPDATED}}", "2026-12-13T10:19:59Z", "2026-12-14T01:00:00Z")
 assert release == "2026-12-13" and first["site_updated"] == "2026-12-14"
 same, _ = rs.site_metadata("page {{SITE_UPDATED}}", "2026-12-13T10:19:59Z", "2026-12-15T01:00:00Z", first)

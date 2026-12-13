@@ -106,21 +106,53 @@ def merge(curated, released, version, limit):
     return [e for e in entries if vkey(e["v"]) <= vkey(version)]
 
 
+def render_release_body(r):
+    body = []
+    if r.get("text"):
+        body.append(f'<p>{inline(r["text"])}</p>')
+    if r.get("generated") and not r["sec"]:
+        body.append(f"<p>{UNDER_THE_HOOD}</p>")
+    for name in ("Added", "Changed", "Fixed"):
+        items = r["sec"].get(name)
+        if items:
+            body.append(f"<p><strong>{name}</strong></p><ul>" + "".join(f"<li>{inline(i)}</li>" for i in items) + "</ul>")
+    return "\n".join(body)
+
+
 def render(rels, version, limit):
     shown = sorted((r for r in rels if vkey(r["v"]) <= vkey(version)),
                    key=lambda r: vkey(r["v"]), reverse=True)[:limit]
-    out = []
-    for r in shown:
-        out.append(f'<h3>{r["v"]}' + (f' <span class="note">({html.escape(r["date"])})</span>' if r["date"] else "") + "</h3>")
-        if r.get("text"):
-            out.append(f'<p>{inline(r["text"])}</p>')
-        if r.get("generated") and not r["sec"]:
-            out.append(f"<p>{UNDER_THE_HOOD}</p>")
-        for name in ("Added", "Changed", "Fixed"):
-            items = r["sec"].get(name)
-            if items:
-                out.append(f"<p><strong>{name}</strong></p><ul>" + "".join(f"<li>{inline(i)}</li>" for i in items) + "</ul>")
-    return "\n".join(out) or "<p>No release notes yet.</p>"
+    if not shown:
+        return "<p>No release notes yet.</p>"
+    latest = shown[0]
+    date_html = f' <span class="note">({html.escape(latest["date"])})</span>' if latest["date"] else ""
+    out = [
+        '<div class="release-latest">',
+        f'<h3>{latest["v"]}{date_html}</h3>',
+        render_release_body(latest),
+        "</div>",
+    ]
+    if len(shown) > 1:
+        out.extend([
+            '<div class="accordion" id="whats-new-accordion">',
+            '<div class="accordion-header">',
+            '<h3>Earlier releases</h3>',
+            '<button type="button" class="toggle-all" commandfor="whats-new-accordion" command="--toggle-all" aria-expanded="false">',
+            '<span class="expand">Expand all</span>',
+            '<span class="collapse">Collapse all</span>',
+            "</button>",
+            "</div>",
+        ])
+        for r in shown[1:]:
+            meta = f'<span class="summary-meta">{html.escape(r["date"])}</span>' if r["date"] else ""
+            out.extend([
+                "<details>",
+                f'<summary><span class="summary-title">{r["v"]}</span>{meta}</summary>',
+                f'<div class="details-body">{render_release_body(r)}</div>',
+                "</details>",
+            ])
+        out.append("</div>")
+    return "\n".join(line for line in out if line)
 
 
 def utc_date(timestamp):
@@ -182,7 +214,6 @@ def main():
     if left:
         sys.exit(f"unfilled placeholders: {sorted(set(left))}")
     page.write_text(s, encoding="utf-8")
-
 
 
 if __name__ == "__main__":
