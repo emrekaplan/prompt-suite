@@ -1,0 +1,115 @@
+"""Tests for the opt-in STE rewrite (ste module, hook wiring, CLI)."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
+
+from prompt_compact import cli, config, hook, ste
+
+LONG = "Please could you kindly look at `src/app.py` and then fix the bug that crashes when the list is empty."
+STE_TEXT = "Look at `src/app.py`. Fix the crash on an empty list."
+
+
+def _proc(out: str = STE_TEXT, rc: int = 0) -> subprocess.CompletedProcess:
+    return subprocess.CompletedProcess(args=[], returncode=rc, stdout=out, stderr="")
+
+
+class TestSte(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        env = mock.patch.dict(
+            os.environ,
+            {
+                "PROMPT_COMPACT_HOME": os.path.join(self.tmp.name, "data"),
+                "PROMPT_COMPACT": "",
+                "PROMPT_COMPACT_STE": "",
+                ste.CHILD_ENV: "",
+            },
+            clear=False,
+        )
+        env.start()
+        self.addCleanup(env.stop)
+        self.cfg = config.default_config()["ste"]
+
+    def test_should_rewrite(self) -> None:
+        self.assertTrue(ste.should_rewrite(LONG, self.cfg))
+        self.assertFalse(ste.should_rewrite("short", self.cfg))
+        self.assertFalse(ste.should_rewrite("/compact " + LONG, self.cfg))
+        self.assertFalse(ste.should_rewrite("x" * (ste.MAX_PROMPT_CHARS + 1), self.cfg))
+        with mock.patch.dict(os.environ, {ste.CHILD_ENV: "1"}):
+            self.assertFalse(ste.should_rewrite(LONG, self.cfg))
+
+    def test_rewrite_prompt(self) -> None:
+        with mock.patch("subprocess.run", return_value=_proc()) as run:
+            self.assertEqual(ste.rewrite_prompt(LONG, self.cfg), STE_TEXT)
+        argv = run.call_args.args[0]
+        self.assertIn("haiku", argv)
+        self.assertIn("low", argv)
+        self.assertEqual(run.call_args.kwargs["env"][ste.CHILD_ENV], "1")
+        # Lost protected token, failure, empty output, missing binary, timeout.
+        with mock.patch("subprocess.run", return_value=_proc("Fix the crash.")):
+            self.assertIsNone(ste.rewrite_prompt(LONG, self.cfg))
+        with mock.patch("subprocess.run", return_value=_proc(rc=1)):
+            self.assertIsNone(ste.rewrite_prompt(LONG, self.cfg))
+        with mock.patch("subprocess.run", return_value=_proc("")):
+            self.assertIsNone(ste.rewrite_prompt(LONG, self.cfg))
+        for exc in (FileNotFoundError(), subprocess.TimeoutExpired("claude", 1)):
+            with mock.patch("subprocess.run", side_effect=exc):
+                self.assertIsNone(ste.rewrite_prompt(LONG, self.cfg))
+
+    def test_hook_off_by_default_and_on(self) -> None:
+        payload = {"hook_event_name": "UserPromptSubmit", "prompt": LONG, "cwd": self.tmp.name}
+        with mock.patch("subprocess.run", return_value=_proc()) as run:
+            self.assertIsNone(hook.handle_claude_payload(payload))
+            run.assert_not_called()
+            cfg = config.load_config()
+            cfg["ste"]["enabled"] = True
+            config.save_config(cfg)
+            out = hook.handle_claude_payload(payload)
+            ctx = out["hookSpecificOutput"]["additionalContext"]
+            self.assertIn(STE_TEXT, ctx)
+            self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
+            with mock.patch.dict(os.environ, {"PROMPT_COMPACT_STE": "0"}):
+                self.assertIsNone(hook.handle_claude_payload(payload))
+            with mock.patch.dict(os.environ, {"PROMPT_COMPACT": "0"}):
+                self.assertIsNone(hook.handle_claude_payload(payload))
+        # Unchanged rewrite adds nothing; failure fails open.
+        with mock.patch("subprocess.run", return_value=_proc(LONG)):
+            self.assertIsNone(hook.handle_claude_payload(payload))
+        with mock.patch("subprocess.run", side_effect=OSError):
+            self.assertIsNone(hook.handle_claude_payload(payload))
+        # Run through run_hook end to end.
+        with mock.patch("subprocess.run", return_value=_proc()), redirect_stdout(io.StringIO()) as buf:
+            hook.run_hook(["claude"], json.dumps(payload))
+        self.assertIn("ste-request", buf.getvalue())
+
+    def test_config_merge_and_cli(self) -> None:
+        merged = config._merge_defaults(
+            {"ste": {"enabled": True, "model": " sonnet ", "effort": "", "timeout": 9, "min_chars": True}}
+        )["ste"]
+        self.assertEqual((merged["enabled"], merged["model"], merged["effort"]), (True, "sonnet", "low"))
+        self.assertEqual((merged["timeout"], merged["min_chars"]), (9, 60))
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(["ste"]), 0)
+            self.assertEqual(cli.main(["ste", "on", "--model", "haiku", "--effort", "low", "--timeout", "10"]), 0)
+        self.assertIn("STE: on", out.getvalue())
+        self.assertTrue(config.load_config()["ste"]["enabled"])
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["ste", "off"]), 0)
+            self.assertEqual(cli.main(["status"]), 0)
+            self.assertEqual(cli.main(["--info", "--json"]), 0)
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["ste", "--timeout", "0"]), 2)
+        self.assertFalse(config.load_config()["ste"]["enabled"])
+
+
+if __name__ == "__main__":
+    unittest.main()

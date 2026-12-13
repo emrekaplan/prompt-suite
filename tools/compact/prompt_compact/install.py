@@ -43,7 +43,7 @@ CLAUDE_HOOKS: dict[str, Any] = {
                         "type": "command",
                         "command": CURRENT,
                         "args": ["hook", "claude"],
-                        "timeout": 5,
+                        "timeout": 30,
                     }
                 ],
             }

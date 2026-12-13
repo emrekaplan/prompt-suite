@@ -34,6 +34,14 @@ def default_config() -> dict[str, Any]:
             "copy": False,
             "preset": "balanced",
         },
+        "ste": {
+            "enabled": False,
+            "model": "haiku",
+            "effort": "low",
+            "command": "claude",
+            "timeout": 20,
+            "min_chars": 60,
+        },
         "repos": {},
     }
 
@@ -98,6 +106,18 @@ def _merge_defaults(raw: Any) -> dict[str, Any]:
             g["copy"] = guard["copy"]
         if guard.get("preset") in PRESETS:
             g["preset"] = guard["preset"]
+    ste = raw.get("ste")
+    if isinstance(ste, dict):
+        t = cfg["ste"]
+        if isinstance(ste.get("enabled"), bool):
+            t["enabled"] = ste["enabled"]
+        for key in ("model", "effort", "command"):
+            if isinstance(ste.get(key), str) and ste[key].strip():
+                t[key] = ste[key].strip()
+        for key in ("timeout", "min_chars"):
+            val = ste.get(key)
+            if isinstance(val, int) and not isinstance(val, bool) and val > 0:
+                t[key] = val
     repos = raw.get("repos")
     if isinstance(repos, dict):
         clean_repos: dict[str, dict[str, Any]] = {}
@@ -184,6 +204,13 @@ def env_guard_bypass() -> bool:
         return True
     val = os.environ.get("PROMPT_COMPACT_GUARD", "").strip().lower()
     return val in _FALSE_VALUES
+
+
+def env_ste_bypass() -> bool:
+    """Return True when PROMPT_COMPACT or PROMPT_COMPACT_STE disables STE."""
+    if env_bypass():
+        return True
+    return os.environ.get("PROMPT_COMPACT_STE", "").strip().lower() in _FALSE_VALUES
 
 
 def effective_config(cfg: dict[str, Any], repo: str | None = None) -> dict[str, Any]:
