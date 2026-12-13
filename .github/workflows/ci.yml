@@ -142,11 +142,14 @@ jobs:
       publish: true
       fallback-bump: patch # no Conventional Commits: +1 on the last digit of X.Y.Z
 
-  # Mirrors the new release's assets onto the public GitHub Pages site.
+  # Publish validated main changes, using the new or latest release's assets.
   pages:
-    needs: release
-    # !cancelled(): the dry run upstream is skipped on main, which would otherwise skip this job too.
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.version != '' }}
+    needs: [validate, release]
+    if: >-
+      !cancelled()
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.validate.result == 'success'
+      && (needs.release.result == 'success' || needs.release.result == 'skipped')
     permissions:
       contents: read
       pages: write
