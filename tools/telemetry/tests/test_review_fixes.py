@@ -2,13 +2,11 @@
 import contextlib
 import io
 import json
-import os
-import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
+from support import HomeCase
 
 from prompt_telemetry import (
     __version__,
@@ -22,16 +20,8 @@ from prompt_telemetry import (
 )
 
 
-class HomeTestCase(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
-        patcher = mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(self.tmp / "home")})
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.conn = db.connect()
-        self.addCleanup(self.conn.close)
+class HomeTestCase(HomeCase):
+    CONNECT = True
 
 
 def assistant(mid, ts, tools=(), out=5):

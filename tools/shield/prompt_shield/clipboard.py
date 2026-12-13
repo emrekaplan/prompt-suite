@@ -1,3 +1,4 @@
+# Vendored from tools/_shared/clipboard.py. Edit that file, then run `python tools/_shared/sync.py`.
 """Cross-platform stdlib clipboard read/write helpers."""
 
 from __future__ import annotations

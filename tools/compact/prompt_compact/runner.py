@@ -66,16 +66,11 @@ def run_command(
         sys.stdout.flush()
 
     try:
-        store.record_event(
+        store.record_result(
+            result,
             surface="tool",
             command=cmd_key,
             preset=str(cfg["preset"]),
-            chars_in=result.chars_in,
-            chars_out=result.chars_out,
-            lines_in=result.lines_in,
-            lines_out=result.lines_out,
-            tokens_in=result.tokens_in,
-            tokens_out=result.tokens_out,
             exit_code=proc.returncode,
             repo=repo,
             raw_id=raw_id,

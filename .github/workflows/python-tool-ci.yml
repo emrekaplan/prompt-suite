@@ -68,6 +68,8 @@ jobs:
       - name: Install dev tools
         # Pinned so a new ruff or mypy release cannot turn CI red without a code change.
         run: pip install -e . ruff==0.16.9 mypy==2.3.1
+      - name: Vendored copies match tools/_shared
+        run: python ../_shared/sync.py --check
       - name: Ruff
         run: ruff check .
       - name: Mypy

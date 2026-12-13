@@ -1,14 +1,12 @@
 import contextlib
 import io
 import json
-import os
 import sqlite3
-import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
+from support import HomeCase
 
 from prompt_telemetry import cli, db, insights
 from prompt_telemetry.mcp_server import call_tool
@@ -168,14 +166,8 @@ class AnomalyTests(InsightTestCase):
         self.assertIsNone(insights.percentile([], 0.95))
 
 
-class SurfaceTests(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        patcher = mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(Path(tmp.name) / "home")})
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        os.environ.pop("COPILOT_OTEL_FILE_EXPORTER_PATH", None)
+class SurfaceTests(HomeCase):
+    DROP_ENV = ("COPILOT_OTEL_FILE_EXPORTER_PATH",)
 
     def run_cli(self, *argv):
         out = io.StringIO()

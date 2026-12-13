@@ -4,28 +4,20 @@ import csv
 import io
 import json
 import os
-import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
+from support import HomeCase
 
 from prompt_telemetry import cli, db, manage, statusline
 
 POSIX = os.name != "nt"
 
 
-class DataCase(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
-        patcher = mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(self.tmp / "data")})
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.conn = db.connect()
-        self.addCleanup(self.conn.close)
+class DataCase(HomeCase):
+    HOME_DIR = "data"
+    CONNECT = True
 
     def prompt(self, pid, started, session="s1", client="claude-code", preview="hello", route=None, aiu=None):
         db.upsert_session(self.conn, session, client, started, repo="repo-a")
