@@ -2,17 +2,21 @@
 """Render docs/ into the site: fill {{VERSION}} and the What's new chapter.
 
 usage: render-site.py <version> <site-dir> <whats-new.md> [max-releases] [--repo OWNER/NAME]
+       [--release-published-at TIMESTAMP --updated-at TIMESTAMP]
+       [--previous-metadata PATH]
 Runs at deploy time so the page needs no JavaScript.
 
 Every published release gets a What's new entry. A curated section in
 whats-new.md wins; with --repo, any release without one is generated from the
 commit titles between its tag and the previous release (needs the gh CLI).
 """
-import json
-import subprocess
+import hashlib
 import html
+import json
 import re
+import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -119,13 +123,43 @@ def render(rels, version, limit):
     return "\n".join(out) or "<p>No release notes yet.</p>"
 
 
+def utc_date(timestamp):
+    value = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    if value.tzinfo is None:
+        raise ValueError("timestamp must include a timezone")
+    return value.astimezone(timezone.utc).date().isoformat()
+
+
+def site_metadata(page, release_published_at, updated_at, previous=None):
+    """Keep the last update date on redeploys of identical rendered content."""
+    release_date = utc_date(release_published_at)
+    digest = hashlib.sha256(page.replace("{{RELEASE_DATE}}", release_date).encode("utf-8")).hexdigest()
+    candidate_date = utc_date(updated_at)
+    if previous is not None:
+        if not isinstance(previous, dict) or not re.fullmatch(r"[a-f0-9]{64}", previous.get("content_sha256", "")):
+            raise ValueError("invalid previous site metadata")
+        previous_date = previous.get("site_updated")
+        if not isinstance(previous_date, str) or datetime.strptime(previous_date, "%Y-%m-%d").date().isoformat() != previous_date:
+            raise ValueError("invalid previous site update date")
+        if previous["content_sha256"] == digest:
+            candidate_date = previous_date
+    return {"content_sha256": digest, "site_updated": candidate_date}, release_date
+
+
 def main():
     args = sys.argv[1:]
-    repo = None
-    if "--repo" in args:
-        i = args.index("--repo")
-        repo = args[i + 1]
+    def option(name):
+        if name not in args:
+            return None
+        i = args.index(name)
+        value = args[i + 1]
         del args[i:i + 2]
+        return value
+
+    repo = option("--repo")
+    published_at = option("--release-published-at")
+    updated_at = option("--updated-at")
+    previous_path = option("--previous-metadata")
     version, site, notes = args[0], Path(args[1]), Path(args[2])
     limit = int(args[3]) if len(args) > 3 else 5
     page = site / "index.html"
@@ -135,6 +169,15 @@ def main():
         rels = merge(rels, fetch_releases(repo, limit), version, limit)
     s = s.replace("{{WHATS_NEW}}", render(rels, version, limit))
     s = s.replace("{{VERSION}}", version)
+    if bool(published_at) != bool(updated_at):
+        raise ValueError("release publication and update timestamps must be supplied together")
+    if published_at:
+        previous = json.loads(Path(previous_path).read_text(encoding="utf-8")) if previous_path else None
+        metadata, release_date = site_metadata(s, published_at, updated_at, previous)
+        s = s.replace("{{RELEASE_DATE}}", release_date).replace("{{SITE_UPDATED}}", metadata["site_updated"])
+        (site / "site-metadata.json").write_text(json.dumps(metadata) + "\n", encoding="utf-8")
+    else:
+        s = s.replace("{{RELEASE_DATE}}", "unavailable").replace("{{SITE_UPDATED}}", "unavailable")
     left = re.findall(r"\{\{[A-Z_]+\}\}", s)
     if left:
         sys.exit(f"unfilled placeholders: {sorted(set(left))}")

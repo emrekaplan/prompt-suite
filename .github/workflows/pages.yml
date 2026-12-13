@@ -54,7 +54,19 @@ jobs:
             "$VERSION" > _site/badges/release.json
           # Fill {{VERSION}} and the What's new chapter (docs/whats-new.md) at build
           # time, so the page works without JavaScript and for crawlers.
-          python3 .github/scripts/render-site.py "$VERSION" _site docs/whats-new.md 5 --repo "$GITHUB_REPOSITORY"
+          RELEASE_PUBLISHED_AT=$(gh release view "v${VERSION}" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq .publishedAt)
+          UPDATED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          STATUS=$(curl --silent --show-error --location --output "$RUNNER_TEMP/previous-site-metadata.json" --write-out '%{http_code}' "$SITE_URL/site-metadata.json")
+          previous=()
+          if [ "$STATUS" = 200 ]; then
+            previous=(--previous-metadata "$RUNNER_TEMP/previous-site-metadata.json")
+          elif [ "$STATUS" != 404 ]; then
+            echo "::error::Could not retrieve previous site metadata (HTTP $STATUS)"
+            exit 1
+          fi
+          python3 .github/scripts/render-site.py "$VERSION" _site docs/whats-new.md 5 --repo "$GITHUB_REPOSITORY" \
+            --release-published-at "$RELEASE_PUBLISHED_AT" --updated-at "$UPDATED_AT" "${previous[@]}"
           rm -f _site/whats-new.md
           touch _site/.nojekyll
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # actions/configure-pages@v5
