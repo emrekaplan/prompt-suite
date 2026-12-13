@@ -39,7 +39,6 @@ jobs:
           fi
           mkdir -p _site/downloads
           cp -r docs/. _site/
-          rm -f _site/.gitkeep
           gh release download "v${VERSION}" --dir _site/downloads \
             --pattern "prompt-suite-${VERSION}.zip" \
             --pattern "prompt-suite-${VERSION}.tar.gz" \

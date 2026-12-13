@@ -14,6 +14,19 @@ graders:
     type: regex
     pattern: '↳ '
     match: 'count:1'
+  - name: tier
+    type: regex
+    pattern: '→ eco · '
+  - name: tier-effort
+    type: regex
+    pattern: '→ eco · Haiku · medium · '
+  - name: no-under-route
+    type: regex
+    pattern: '→ (router) · '
+    match: 'not_contains'
+  - name: ste-marker
+    type: regex
+    pattern: ' · STE · '
   - name: savings-segment
     type: regex
     pattern: ' · saved ~-?[0-9]{1,3}% in / ~-?[0-9]{1,3}% out tokens \(est\.\)\s*$'

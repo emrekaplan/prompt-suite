@@ -7,8 +7,7 @@ Every routed reply can end with an estimated savings segment:
 ```
 
 The numbers are **estimates of token counts, not measurements and not cost**.
-The plugin is markdown-only and cannot read real token counts (see
-`docs/PLAN.md` §1, non-goals). The router computes the figures from the
+The plugin is markdown-only and cannot read real token counts. The router computes the figures from the
 formulas below. For measured tokens per tier, use [Prompt Telemetry](https://github.com/lunaai-lab/prompt-suite/tree/main/tools/telemetry):
 `prompt_telemetry routing` compares each tier's measured tokens per prompt with unrouted prompts.
 

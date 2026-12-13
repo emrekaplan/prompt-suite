@@ -16,18 +16,18 @@ assert rs.classify(["feat(telemetry): add --info", "feat(compact): add guard", "
     "Added": ["Telemetry: add --info", "Compact: add guard", "Library: add sync", "Suite: add cli"], "Fixed": ["Stop crash"]}
 assert rs.classify(["ci: pin actions", "chore: x", "test: y", "refactor: z", "docs: w", "build: v"]) == {}
 
-rels = [{"v": "1.2.0", "date": "d", "intro": [], "sec": {"Added": ["Curated"]}}]
+rels = [{"v": "1.2.0", "date": "d", "sec": {"Added": ["Curated"]}}]
 released = [{"v": "1.2.1", "date": "d", "subjects": ["ci: x"]},
             {"v": "1.2.0", "date": "d", "subjects": ["feat: ignored"]},
             {"v": "1.1.0", "date": "d", "subjects": ["fix: a bug"]}]
-html = rs.render(rs.merge(rels, released, "1.2.1", 5), "1.2.1", 5)
+html = rs.render(rs.merge(rels, released, "1.2.1"), "1.2.1", 5)
 assert "Under-the-hood" in html and "Curated" in html and "ignored" not in html and "A bug" in html
 assert html.index("1.2.1") < html.index("1.2.0") < html.index("1.1.0")
 assert '<div class="release-latest">' in html
 assert '<div class="accordion" id="whats-new-accordion">' in html
 assert "<h3>Earlier releases</h3>" in html and 'commandfor="whats-new-accordion"' in html
 assert html.index('<div class="release-latest">') < html.index("1.2.1") < html.index('id="whats-new-accordion"') < html.index("<details>") < html.index("1.2.0")
-assert "1.2.1" not in rs.render(rs.merge(rels, released, "1.2.0", 5), "1.2.0", 5)
+assert "1.2.1" not in rs.render(rs.merge(rels, released, "1.2.0"), "1.2.0", 5)
 single = rs.render(rels, "1.2.0", 5)
 assert '<div class="release-latest">' in single and "whats-new-accordion" not in single and "<details>" not in single
 assert rs.render([], "1.2.0", 5) == "<p>No release notes yet.</p>"

@@ -29,15 +29,15 @@ def parse(text):
     for line in text.splitlines():
         m = re.match(r"##\s+(\d+\.\d+\.\d+)\s*(?:-\s*(\S+))?\s*$", line)
         if m:
-            cur = {"v": m[1], "date": m[2] or "", "intro": [], "sec": {}}
+            cur = {"v": m[1], "date": m[2] or "", "sec": {}}
             rels.append(cur)
             sec = None
         elif cur and (m := re.match(r"###\s+(\w+)\s*$", line)):
             sec = cur["sec"].setdefault(m[1], [])
         elif cur and line.startswith("- "):
-            (sec if sec is not None else cur["intro"]).append(line[2:].strip())
+            if sec is not None:
+                sec.append(line[2:].strip())
         elif cur and line.strip() and sec is None:
-            cur["intro"].append(None)
             cur["text"] = line.strip()
     return rels
 
@@ -92,7 +92,7 @@ def fetch_releases(repo, limit):
     return out
 
 
-def merge(curated, released, version, limit):
+def merge(curated, released, version):
     """Curated entries win; every other release is generated from its commits."""
     by_v = {r["v"]: r for r in curated}
     entries = []
@@ -100,7 +100,7 @@ def merge(curated, released, version, limit):
         if rel["v"] in by_v:
             entries.append(by_v.pop(rel["v"]))
         else:
-            entries.append({"v": rel["v"], "date": rel["date"], "intro": [],
+            entries.append({"v": rel["v"], "date": rel["date"],
                             "sec": classify(rel["subjects"]), "generated": True})
     entries += by_v.values()  # curated-only (e.g. not fetched): still shown
     return [e for e in entries if vkey(e["v"]) <= vkey(version)]
@@ -198,7 +198,7 @@ def main():
     s = page.read_text(encoding="utf-8")
     rels = parse(notes.read_text(encoding="utf-8"))
     if repo:
-        rels = merge(rels, fetch_releases(repo, limit), version, limit)
+        rels = merge(rels, fetch_releases(repo, limit), version)
     s = s.replace("{{WHATS_NEW}}", render(rels, version, limit))
     s = s.replace("{{VERSION}}", version)
     if bool(published_at) != bool(updated_at):
