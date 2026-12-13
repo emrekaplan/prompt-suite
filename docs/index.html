@@ -12,7 +12,8 @@ body{margin:0;font:16px/1.6 system-ui,sans-serif;color:var(--fg);background:var(
 main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem}
 h1{font-size:2.2rem;margin:0 0 .25rem}h2{margin-top:2.5rem}
 .masthead{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
-.repo-link{display:inline-block;padding:.4rem .75rem;border:1px solid var(--bd);border-radius:6px;background:var(--card);font-weight:600;text-decoration:none}
+.repo-link{display:inline-flex;align-items:center;gap:.45rem;padding:.4rem .75rem;border:1px solid var(--bd);border-radius:6px;background:var(--card);font-weight:600;text-decoration:none}
+.repo-link svg{width:1.1rem;height:1.1rem;fill:currentColor}
 .repo-link:hover,.repo-link:focus-visible{border-color:var(--ac)}
 .lead{color:var(--mut);font-size:1.15rem}
 .grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
@@ -29,23 +30,23 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <main>
 <div class="masthead">
 <h1>PromptSuite</h1>
-<a class="repo-link" href="https://github.com/lunaai-lab/prompt-suite">View on GitHub</a>
+<a class="repo-link" href="https://github.com/lunaai-lab/prompt-suite"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.18.55-.39v-1.36c-2.23.5-2.7-1.1-2.7-1.1-.36-.95-.89-1.2-.89-1.2-.73-.51.06-.5.06-.5.81.06 1.24.85 1.24.85.72 1.26 1.88.9 2.34.69.07-.53.28-.9.51-1.11-1.78-.21-3.65-.91-3.65-4.02 0-.89.31-1.61.82-2.18-.08-.21-.36-1.03.08-2.15 0 0 .67-.22 2.2.83A7.4 7.4 0 0 1 8 4.93c.68 0 1.36.09 2 .27 1.53-1.05 2.2-.83 2.2-.83.44 1.12.16 1.94.08 2.15.51.57.82 1.29.82 2.18 0 3.12-1.87 3.81-3.65 4.02.29.25.54.73.54 1.47v2.18c0 .21.15.47.55.39C13.71 14.76 16 11.72 16 8.13 16 3.64 12.42 0 8 0Z"/></svg>View on GitHub</a>
 </div>
-<p class="lead">PromptSuite routes each prompt to the cheapest model tier that can do the job, and writes requests in short, plain Simplified Technical English (STE) to save tokens. It also records every prompt locally with its model, tokens and latency, so you can monitor usage and keep evidence of which prompt was run by whom, and when. It works with Claude Code and GitHub Copilot.</p>
+<p class="lead">PromptSuite is a local-first toolkit for Claude Code and GitHub Copilot. It routes prompts to the right model tier, compacts noisy context, manages reusable prompt templates, blocks secret and PII leaks, and measures local token usage — all offline with zero external Python dependencies.</p>
 
 <div class="grid">
 <div class="card"><h3>PromptSuite CLI</h3>
-<p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and view a unified web dashboard across every module.</p></div>
+<p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and view a dashboard across all modules.</p></div>
 <div class="card"><h3>Prompt Router</h3>
-<p>A plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier, using a pluggable Markdown strategy. Estimates savings.</p></div>
+<p>Markdown-only plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier with pluggable strategies and optional STE-style concise writing.</p></div>
 <div class="card"><h3>Prompt Telemetry</h3>
-<p>Local per-prompt token and latency tracking in SQLite. Python 3.13+, standard library only, on Linux, macOS and Windows. Measures real usage.</p></div>
+<p>Local per-prompt token, latency, tool-call and router-tier tracking in SQLite, with budgets, anomaly alerts, PR summaries, MCP and an HTML dashboard.</p></div>
 <div class="card"><h3>Prompt Compact</h3>
-<p>Deterministic local compaction for tool outputs, pasted logs, and prompts. Zero LLM calls, Python 3.13+ stdlib only, with failure raw recovery.</p></div>
+<p>Deterministic local compaction for shell tool outputs, pasted logs and prompts. Zero LLM calls, exact exit codes preserved, and a <code>0600</code> raw cache for failed runs.</p></div>
 <div class="card"><h3>Prompt Library</h3>
-<p>Plain-file Markdown prompt templates with declarative <code>{{variables}}</code>, 8 built-in coding templates, CI linting, and safe native sync to Claude Code skills and Copilot prompts.</p></div>
+<p>Plain-file Markdown prompt templates with declarative variables, CI linting, offline <code>.tar.gz</code> sharing, and safe native sync to Claude Code skills and Copilot prompts.</p></div>
 <div class="card"><h3>Prompt Shield</h3>
-<p>Deterministic local secret/PII leak blocker and tool-call guardrail. Zero raw secrets stored, Python 3.13+ stdlib only, with offline/CI SARIF scanning.</p></div>
+<p>Deterministic local secret/PII leak blocker and tool-call guardrail. Stores zero raw secrets and supports offline/CI SARIF scanning.</p></div>
 </div>
 <p class="note">All modules are independent: use any combination you need.</p>
 
@@ -157,7 +158,7 @@ uv tool uninstall prompt-shield      # or: pip uninstall prompt-shield</pre>
 <h2>How to use</h2>
 <h3>Prompt Router</h3>
 <ul>
-<li><strong>Routing:</strong> with the plugin on, a small router agent reads each prompt and sends it to an <em>eco</em> (Haiku), <em>balanced</em> (Sonnet) or <em>smart</em> (Opus) tier on Claude Code. Copilot uses its own model per tier.</li>
+<li><strong>Routing:</strong> with the plugin on, a small router agent reads each prompt and sends it to an <em>eco</em> (Haiku), <em>balanced</em> (Sonnet) or <em>smart</em> (Opus) tier on Claude Code. Copilot uses GPT-6 Luna, GPT-6.1 Terra or GPT-6.1 Sol for those tiers.</li>
 <li><strong>Routing line:</strong> every reply ends with <code>↳ strategy → tier · model · effort · reason</code> and an estimate of tokens saved.</li>
 <li><strong>Copilot:</strong> start with <code>copilot --agent prompt-router</code>, or choose <code>/agent</code>. In VS Code pick <strong>prompt-router</strong> in the agents dropdown.</li>
 <li><strong>Strategy:</strong> <code>/prompt-router:strategy</code> lists them; <code>/prompt-router:strategy eco</code> switches for the session. Options: <code>balanced</code> (default), <code>eco</code>, <code>smart</code>. On Copilot the commands have no prefix, e.g. <code>/strategy eco</code>.</li>
@@ -165,8 +166,6 @@ uv tool uninstall prompt-shield      # or: pip uninstall prompt-shield</pre>
 <li><strong>STE writing:</strong> on by default; <code>/prompt-router:ste off</code> turns it off.</li>
 <li><strong>Off:</strong> <code>/prompt-router:off</code> sends everything to the balanced tier for the session.</li>
 </ul>
-<p class="note">Claude Code is tested end to end. Copilot routing loads in Copilot CLI but has not been run live yet.</p>
-
 <h3>Prompt Telemetry</h3>
 <pre>prompt-telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
 prompt-telemetry on             # start recording (off by default)
@@ -178,7 +177,9 @@ prompt-telemetry tail           # recent prompts</pre>
 <li><code>prompt-telemetry tools</code>: tool-call outcomes.</li>
 <li><code>prompt-telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
 <li><code>prompt-telemetry routing</code>: real tokens per router tier.</li>
+<li><code>prompt-telemetry budget set --daily 2M --monthly 40M</code>: configure local usage budgets and anomaly alerts.</li>
 <li><code>prompt-telemetry dashboard -o report.html</code>: a local HTML report.</li>
+<li><code>prompt-telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>
 <li><code>prompt-telemetry --version</code> shows the program and database versions; <code>prompt-telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
 <li><code>prompt-telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
 </ul>
