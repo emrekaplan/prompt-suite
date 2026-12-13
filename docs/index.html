@@ -1825,9 +1825,9 @@
     <figure class="blueprint">
       <figcaption class="blueprint-head">
         <span>PromptSuite / system map</span>
-        <span>6 independent tools</span>
+        <span>7 independent tools</span>
       </figcaption>
-      <ul class="map" role="list" aria-label="Six independent PromptSuite tools">
+      <ul class="map" role="list" aria-label="Seven independent PromptSuite tools">
         <li class="cli">
           <a class="map-link" href="#install">
             <strong>PromptSuite CLI</strong>
@@ -1864,6 +1864,12 @@
             <small>Block leaks</small>
           </a>
         </li>
+        <li>
+          <a class="map-link" href="#use-estimate">
+            <strong>Estimate</strong>
+            <small>Forecast turns</small>
+          </a>
+        </li>
       </ul>
       <div class="blueprint-foot">
         <span>Made for your workflow</span>
@@ -1878,7 +1884,7 @@
   </section>
 
   <section id="tools" tabindex="-1" class="section">
-    <h2 class="section-title">One toolkit.<br>Six independent tools.</h2>
+    <h2 class="section-title">One toolkit.<br>Seven independent tools.</h2>
     <ul class="tools-list" role="list">
       <li class="tool-row">
         <h3>PromptSuite CLI</h3>
@@ -1910,6 +1916,11 @@
         <p>Deterministic local secret/PII leak blocker and tool-call guardrail. Stores zero raw secrets and supports offline/CI SARIF scanning.</p>
         <a class="tool-row-link" href="#use-shield">Shield guide <span aria-hidden="true">→</span></a>
       </li>
+      <li class="tool-row">
+        <h3>Prompt Estimate</h3>
+        <p>Pre-flight full-turn token estimator. Forecasts cached vs fresh input, output and tool-loop range, and context-window fill; advisory hooks learn from your actuals, and CI gates exit 1 on breach.</p>
+        <a class="tool-row-link" href="#use-estimate">Estimate guide <span aria-hidden="true">→</span></a>
+      </li>
     </ul>
     <p class="note">All tools are independent: use any combination you need.</p>
   </section>
@@ -1917,7 +1928,7 @@
   <div class="documentation">
     <section id="download" tabindex="-1" class="download-section">
       <h2>Download the latest release</h2>
-      <p>One archive contains all tools: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, and shield wheels and sdists.</p>
+      <p>One archive contains all tools: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, shield, and estimate wheels and sdists.</p>
       <ul class="dl">
         <li><a class="dl-link" href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
         <li><a class="dl-link" href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
@@ -2106,7 +2117,31 @@ prompt-shield init --apply &amp;&amp; prompt-shield on</code></pre>
         </details>
 
         <details>
-          <summary><span class="summary-title">Inside <code>prompt-suite-{{VERSION}}/</code></span><span class="summary-meta">12 release files</span></summary>
+          <summary><span class="summary-title">Prompt Estimate</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-install-estimate" class="code-head">
+                <span>Prompt Estimate</span>
+                <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-estimate" aria-label="Copy Prompt Estimate install commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-install-estimate" tabindex="0"><code id="code-install-estimate">uv tool install ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
+# or: pip install ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
+prompt-estimate init --apply &amp;&amp; prompt-estimate on</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Inside <code>prompt-suite-{{VERSION}}/</code></span><span class="summary-meta">14 release files</span></summary>
           <div class="details-body">
             <ul>
               <li><code>prompt_suite-{{VERSION}}-py3-none-any.whl</code>: unified suite CLI (install this)</li>
@@ -2121,6 +2156,8 @@ prompt-shield init --apply &amp;&amp; prompt-shield on</code></pre>
               <li><code>prompt_library-{{VERSION}}.tar.gz</code>: library source</li>
               <li><code>prompt_shield-{{VERSION}}-py3-none-any.whl</code>: shield program (install this)</li>
               <li><code>prompt_shield-{{VERSION}}.tar.gz</code>: shield source</li>
+              <li><code>prompt_estimate-{{VERSION}}-py3-none-any.whl</code>: estimate program (install this)</li>
+              <li><code>prompt_estimate-{{VERSION}}.tar.gz</code>: estimate source</li>
             </ul>
           </div>
         </details>
@@ -2171,7 +2208,10 @@ uv tool install --force ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py
 prompt-library sync --apply
 # Shield
 uv tool install --force ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
-prompt-shield init --apply</code></pre>
+prompt-shield init --apply
+# Estimate
+uv tool install --force ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
+prompt-estimate init --apply</code></pre>
               </div>
             </figure>
 
@@ -2296,6 +2336,27 @@ uv tool uninstall prompt-library     # or: pip uninstall prompt-library</code></
                 </span>
                 <pre role="region" aria-labelledby="cap-uninstall-shield" tabindex="0"><code id="code-uninstall-shield">prompt-shield uninstall
 uv tool uninstall prompt-shield      # or: pip uninstall prompt-shield</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Uninstall — Prompt Estimate</span><span class="summary-meta">keeps config and calibration data unless --purge</span></summary>
+          <div class="details-body">
+            <p>Remove hooks first, then uninstall the package (keeps config and calibration data unless <code>--purge</code> is passed).</p>
+            <figure class="code-block copyable">
+              <figcaption id="cap-uninstall-estimate" class="code-head"><span>Prompt Estimate uninstall</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-estimate" aria-label="Copy Prompt Estimate uninstall commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-uninstall-estimate" tabindex="0"><code id="code-uninstall-estimate">prompt-estimate uninstall
+uv tool uninstall prompt-estimate      # or: pip uninstall prompt-estimate</code></pre>
               </div>
             </figure>
           </div>
@@ -2457,6 +2518,33 @@ prompt-shield redact leak.log -o clean.log</code></pre>
               <li><strong>Outbound prompt blocking:</strong> blocks leaked secrets (explicit override) and optional PII (60s re-submit override), saving a <code>0600</code> redacted copy with typed deterministic IDs (<code>[REDACTED:AWS_KEY:1]</code>).</li>
               <li><strong>Tool-call guardrails:</strong> flags dangerous/exfiltration shell commands, sensitive paths (<code>.env</code>, <code>~/.ssh</code>, keys), and secret-bearing writes with <code>ask</code> confirmation by default (opt-in <code>deny</code>).</li>
               <li><strong>Zero raw secrets stored:</strong> user-only config and an append-only <code>0600</code> <code>events.jsonl</code> metadata log with keyed HMAC fingerprints power <code>stats</code>, <code>tail</code>, and the unified dashboard.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details id="use-estimate">
+          <summary><span class="summary-title">Prompt Estimate</span><span class="summary-meta">pre-flight token forecast, advisory hooks, CI gates</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-use-estimate" class="code-head"><span>Quick start commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-estimate" aria-label="Copy Prompt Estimate usage commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-estimate" tabindex="0"><code id="code-use-estimate">prompt-estimate calculate "refactor @src/app.py" --effort high   # on-demand forecast
+prompt-estimate calculate "..." --max-tokens 40000 --json         # CI gate: exit 1 on breach
+prompt-estimate init --apply &amp;&amp; prompt-estimate on               # advisory hooks (installed off)
+prompt-estimate accuracy --days 30 --by task                      # predictions vs actuals</code></pre>
+              </div>
+            </figure>
+            <ul>
+              <li><strong>Full-turn forecast:</strong> cached vs fresh input, a low/mid/high output and tool-loop range, and projected context-window fill. Tokens and percentages only, no prices.</li>
+              <li><strong>Advisory hooks:</strong> a banner warns before an expensive turn and never blocks. <code>PROMPT_ESTIMATE=0</code> bypasses them.</li>
+              <li><strong>Self-calibrating, private:</strong> learns from your own actuals; stores no raw prompt text in a <code>0600</code> local SQLite database.</li>
             </ul>
           </div>
         </details>

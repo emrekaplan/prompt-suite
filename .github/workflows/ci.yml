@@ -53,7 +53,7 @@ jobs:
           printf '%s\n' "$files"
           has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
           shared='^\.github/workflows/ci\.yml'
-          py_shared='^\.github/(workflows/python-tool-ci\.yml|scripts/check_coverage\.py)'
+          py_shared='^(\.github/(workflows/python-tool-ci\.yml|scripts/check_coverage\.py)|tools/_shared/)'
           {
             echo "router=$(has "^(tools/router/|\.claude-plugin/|\.github/workflows/router-validate\.yml)|$shared")"
             echo "telemetry=$(has "^tools/telemetry/|$py_shared|$shared")"
