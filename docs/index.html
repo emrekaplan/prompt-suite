@@ -36,7 +36,7 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 
 <div class="grid">
 <div class="card"><h3>PromptSuite CLI</h3>
-<p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and view a dashboard across all modules.</p></div>
+<p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and view a dashboard across all tools.</p></div>
 <div class="card"><h3>Prompt Router</h3>
 <p>Markdown-only plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier with pluggable strategies and optional STE-style concise writing.</p></div>
 <div class="card"><h3>Prompt Telemetry</h3>
@@ -48,10 +48,10 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <div class="card"><h3>Prompt Shield</h3>
 <p>Deterministic local secret/PII leak blocker and tool-call guardrail. Stores zero raw secrets and supports offline/CI SARIF scanning.</p></div>
 </div>
-<p class="note">All modules are independent: use any combination you need.</p>
+<p class="note">All tools are independent: use any combination you need.</p>
 
 <h2>Download the latest release</h2>
-<p>One archive contains all modules: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, and shield wheels and sdists.</p>
+<p>One archive contains all tools: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, and shield wheels and sdists.</p>
 <ul class="dl">
 <li><a href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
 <li><a href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
@@ -64,9 +64,9 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <li>Download <code>prompt-suite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
 <li>Verify the download: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
 <li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code> or <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code></li>
-<li>Install the module you need (or everything at once with <code>prompt-suite</code>) from the unpacked folder:</li>
+<li>Install the tool you need (or everything at once with <code>prompt-suite</code>) from the unpacked folder:</li>
 </ol>
-<p><strong>PromptSuite CLI</strong> (Python 3.13 or later; installs and manages all modules)</p>
+<p><strong>PromptSuite CLI</strong> (Python 3.13 or later; installs and manages all tools)</p>
 <pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
 prompt-suite install --from ./prompt-suite-{{VERSION}}
 prompt-suite init --apply &amp;&amp; prompt-suite on &amp;&amp; prompt-suite doctor
@@ -111,7 +111,7 @@ prompt-shield init --apply &amp;&amp; prompt-shield on</pre>
 <h2>Upgrade and uninstall</h2>
 <h3>Upgrade</h3>
 <p>Download the new release, then:</p>
-<pre># Unified Suite CLI (upgrades all modules + refreshes hooks and sync)
+<pre># Unified Suite CLI (upgrades all tools + refreshes hooks and sync)
 uv tool install --force ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
 prompt-suite upgrade --from ./prompt-suite-{{VERSION}} --apply
 # Router (Claude Code and Copilot CLI): extract the new zip, then start with the new folder

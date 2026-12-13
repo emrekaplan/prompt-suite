@@ -3,7 +3,7 @@ name: CI
 # One pipeline for pull requests and main:
 #   changes -> router / telemetry / release-dry-run -> validate -> release -> pages
 # `validate` is the single required status check for main (see .github/rulesets/main.json).
-# On pull requests, module jobs run only when their paths change (skipped counts as passed).
+# On pull requests, tool jobs run only when their paths change (skipped counts as passed).
 # On push to main, every job must run and pass; only then does `release` publish.
 on:
   pull_request:
@@ -53,13 +53,13 @@ jobs:
           has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
           shared='^\.github/workflows/ci\.yml'
           {
-            echo "router=$(has "^(modules/router/|\.claude-plugin/|\.github/workflows/router-validate\.yml)|$shared")"
-            echo "telemetry=$(has "^(modules/telemetry/|\.github/workflows/telemetry-ci\.yml)|$shared")"
-            echo "compact=$(has "^(modules/compact/|\.github/workflows/compact-ci\.yml)|$shared")"
-            echo "library=$(has "^(modules/library/|\.github/workflows/library-ci\.yml)|$shared")"
-            echo "shield=$(has "^(modules/shield/|\.github/workflows/shield-ci\.yml)|$shared")"
-            echo "suite=$(has "^(modules/suite/|\.github/workflows/suite-ci\.yml)|$shared")"
-            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|modules/[^/]+/CHANGELOG\.md|modules/router/(\.claude-plugin/)?plugin\.json|modules/telemetry/prompt_telemetry/__init__\.py|modules/telemetry/pyproject\.toml|modules/compact/prompt_compact/__init__\.py|modules/compact/pyproject\.toml|modules/library/prompt_library/__init__\.py|modules/library/pyproject\.toml|modules/shield/prompt_shield/__init__\.py|modules/shield/pyproject\.toml|modules/suite/prompt_suite/__init__\.py|modules/suite/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/)|$shared")"
+            echo "router=$(has "^(tools/router/|\.claude-plugin/|\.github/workflows/router-validate\.yml)|$shared")"
+            echo "telemetry=$(has "^(tools/telemetry/|\.github/workflows/telemetry-ci\.yml)|$shared")"
+            echo "compact=$(has "^(tools/compact/|\.github/workflows/compact-ci\.yml)|$shared")"
+            echo "library=$(has "^(tools/library/|\.github/workflows/library-ci\.yml)|$shared")"
+            echo "shield=$(has "^(tools/shield/|\.github/workflows/shield-ci\.yml)|$shared")"
+            echo "suite=$(has "^(tools/suite/|\.github/workflows/suite-ci\.yml)|$shared")"
+            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|tools/[^/]+/CHANGELOG\.md|tools/router/(\.claude-plugin/)?plugin\.json|tools/telemetry/prompt_telemetry/__init__\.py|tools/telemetry/pyproject\.toml|tools/compact/prompt_compact/__init__\.py|tools/compact/pyproject\.toml|tools/library/prompt_library/__init__\.py|tools/library/pyproject\.toml|tools/shield/prompt_shield/__init__\.py|tools/shield/pyproject\.toml|tools/suite/prompt_suite/__init__\.py|tools/suite/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/)|$shared")"
           } >> "$GITHUB_OUTPUT"
 
   router:
