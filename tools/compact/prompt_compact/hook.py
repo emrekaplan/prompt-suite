@@ -6,7 +6,7 @@ import json
 import sys
 from typing import Any
 
-from . import clipboard, config, rewrite, store, ste
+from . import clipboard, config, rewrite, ste, store
 from . import text as text_mod
 from .tokens import estimate_tokens, format_tokens
 
