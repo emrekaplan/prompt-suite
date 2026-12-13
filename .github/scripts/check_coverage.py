@@ -63,8 +63,11 @@ def _code_branch_arcs(code: CodeType, path: Path):
         if isinstance(instruction.argval, int):
             destinations.append(_line_at(instructions, instruction.argval) or -1)
         fallthrough = next(
-            (line for i in instructions[index + 1:]
-             if (line := _line_at(instructions, i.offset)) != source),
+            (
+                line
+                for i in instructions[index + 1 :]
+                if (line := _line_at(instructions, i.offset)) != source
+            ),
             -1,
         )
         destinations.append(fallthrough)
@@ -105,21 +108,51 @@ class BranchTrace(trace.Trace):
         return self.localtrace_branch
 
 
-def branch_denominator(package_root):
+def branch_denominator(package_root: Path):
     arcs = set()
     for path in sorted(package_root.glob("*.py")):
-        code = compile(path.read_text(), str(path), "exec")
+        if path.name == "__main__.py":
+            continue
+        code = compile(path.read_text(encoding="utf-8"), str(path), "exec")
         arcs.update(_code_branch_arcs(code, path.resolve()))
     return arcs
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--report-only", action="store_true",
-                        help="report line and branch coverage without failing their gates")
+    parser.add_argument(
+        "project_dir",
+        nargs="?",
+        default=".",
+        help="tool directory containing tests/ and the target package (default: current directory)",
+    )
+    parser.add_argument(
+        "--package",
+        help="Python package directory name (default: prompt_<tool_dir_name>)",
+    )
+    parser.add_argument(
+        "--report-only",
+        action="store_true",
+        help="report line and branch coverage without failing their gates",
+    )
+    parser.add_argument(
+        "--show-missed",
+        action="store_true",
+        help="print missed lines per file",
+    )
     args = parser.parse_args()
-    project_root = Path(__file__).resolve().parents[1]
+    project_root = Path(args.project_dir).resolve()
+    package = args.package or f"prompt_{project_root.name}"
+    package_root = project_root / package
+    if not package_root.is_dir():
+        print(f"Package directory not found: {package_root}")
+        return 1
+
+    label = project_root.name.capitalize()
     os.chdir(project_root)
+    tests_dir = project_root / "tests"
+    if tests_dir.is_dir():
+        sys.path.insert(0, str(tests_dir))
     sys.path.insert(0, str(project_root))
     tracer = BranchTrace(count=True, trace=False, ignoredirs=[sys.prefix, sys.exec_prefix])
     results = []
@@ -146,31 +179,46 @@ def main():
             print(f"No coverage reports generated in {report_dir}")
             return 1
         reports = [
-            report for report in all_reports
-            if ".prompt_telemetry." in report.name or report.name.startswith("prompt_telemetry.")
+            report
+            for report in all_reports
+            if (f".{package}." in report.name or report.name.startswith(f"{package}."))
+            and not report.name.endswith("__main__.cover")
         ]
         if not reports:
-            print(f"No telemetry package reports found: {[report.name for report in all_reports]}")
+            print(
+                f"No {project_root.name} package reports found: "
+                f"{[report.name for report in all_reports]}"
+            )
             return 1
-        for report in reports:
-            for line in report.read_text().splitlines():
+        for report in sorted(reports):
+            missed_lines = []
+            for lineno, line in enumerate(report.read_text(encoding="utf-8").splitlines(), 1):
                 if re.match(r"^\s*\d+:", line):
                     covered += 1
                 elif line.startswith(">>>>>>"):
                     missed += 1
+                    missed_lines.append((lineno, line))
+            if args.show_missed and missed_lines:
+                print(f"MISSED in {report.name}:")
+                for ln, txt in missed_lines:
+                    print(f"  L{ln}: {txt}")
     finally:
         shutil.rmtree(report_dir, ignore_errors=True)
 
     total = covered + missed
     percentage = 100 * covered / total if total else 0
-    possible_branches = branch_denominator(project_root / "prompt_telemetry")
+    possible_branches = branch_denominator(package_root)
     taken_branches = possible_branches & tracer.branch_arcs
     branch_total = len(possible_branches)
     branch_percentage = 100 * len(taken_branches) / branch_total if branch_total else 0
-    print(f"Telemetry package line coverage:   {percentage:.2f}% ({covered}/{total}) "
-          f"[threshold {MIN_COVERAGE:.2f}%]")
-    print(f"Telemetry package branch coverage: {branch_percentage:.2f}% "
-          f"({len(taken_branches)}/{branch_total}) [threshold {MIN_BRANCH_COVERAGE:.2f}%]")
+    print(
+        f"{label} package line coverage:   {percentage:.2f}% ({covered}/{total}) "
+        f"[threshold {MIN_COVERAGE:.2f}%]"
+    )
+    print(
+        f"{label} package branch coverage: {branch_percentage:.2f}% "
+        f"({len(taken_branches)}/{branch_total}) [threshold {MIN_BRANCH_COVERAGE:.2f}%]"
+    )
     if args.report_only:
         return 0
     failures = []

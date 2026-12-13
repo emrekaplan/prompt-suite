@@ -218,8 +218,6 @@ jobs:
           {
             section CHANGELOG.md "$VERSION"
             echo
-            echo "| Component | Version | Assets |"
-            echo "|---|---|---|"
             echo "Download \`prompt-suite-$VERSION.zip\` or \`prompt-suite-$VERSION.tar.gz\`. Each contains:"
             echo
             echo "| Component | Version | In the bundle |"

@@ -52,13 +52,14 @@ jobs:
           printf '%s\n' "$files"
           has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
           shared='^\.github/workflows/ci\.yml'
+          py_shared='^\.github/(workflows/python-tool-ci\.yml|scripts/check_coverage\.py)'
           {
             echo "router=$(has "^(tools/router/|\.claude-plugin/|\.github/workflows/router-validate\.yml)|$shared")"
-            echo "telemetry=$(has "^(tools/telemetry/|\.github/workflows/telemetry-ci\.yml)|$shared")"
-            echo "compact=$(has "^(tools/compact/|\.github/workflows/compact-ci\.yml)|$shared")"
-            echo "library=$(has "^(tools/library/|\.github/workflows/library-ci\.yml)|$shared")"
-            echo "shield=$(has "^(tools/shield/|\.github/workflows/shield-ci\.yml)|$shared")"
-            echo "suite=$(has "^(tools/suite/|\.github/workflows/suite-ci\.yml)|$shared")"
+            echo "telemetry=$(has "^tools/telemetry/|$py_shared|$shared")"
+            echo "compact=$(has "^tools/compact/|$py_shared|$shared")"
+            echo "library=$(has "^tools/library/|$py_shared|$shared")"
+            echo "shield=$(has "^tools/shield/|$py_shared|$shared")"
+            echo "suite=$(has "^tools/suite/|$py_shared|$shared")"
             echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|tools/[^/]+/CHANGELOG\.md|tools/router/(\.claude-plugin/)?plugin\.json|tools/telemetry/prompt_telemetry/__init__\.py|tools/telemetry/pyproject\.toml|tools/compact/prompt_compact/__init__\.py|tools/compact/pyproject\.toml|tools/library/prompt_library/__init__\.py|tools/library/pyproject\.toml|tools/shield/prompt_shield/__init__\.py|tools/shield/pyproject\.toml|tools/suite/prompt_suite/__init__\.py|tools/suite/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/)|$shared")"
           } >> "$GITHUB_OUTPUT"
 
@@ -70,27 +71,39 @@ jobs:
   telemetry:
     needs: changes
     if: needs.changes.outputs.telemetry == 'true'
-    uses: ./.github/workflows/telemetry-ci.yml
+    uses: ./.github/workflows/python-tool-ci.yml
+    with:
+      tool: telemetry
 
   compact:
     needs: changes
     if: needs.changes.outputs.compact == 'true'
-    uses: ./.github/workflows/compact-ci.yml
+    uses: ./.github/workflows/python-tool-ci.yml
+    with:
+      tool: compact
 
   library:
     needs: changes
     if: needs.changes.outputs.library == 'true'
-    uses: ./.github/workflows/library-ci.yml
+    uses: ./.github/workflows/python-tool-ci.yml
+    with:
+      tool: library
+      e2e-name: End-to-end smoke (uv tool install, built-ins, render, sync/unsync)
 
   shield:
     needs: changes
     if: needs.changes.outputs.shield == 'true'
-    uses: ./.github/workflows/shield-ci.yml
+    uses: ./.github/workflows/python-tool-ci.yml
+    with:
+      tool: shield
 
   suite:
     needs: changes
     if: needs.changes.outputs.suite == 'true'
-    uses: ./.github/workflows/suite-ci.yml
+    uses: ./.github/workflows/python-tool-ci.yml
+    with:
+      tool: suite
+      e2e-name: End-to-end smoke (uv tool install, install/init/on/status/doctor/off/uninstall)
 
   release-dry-run:
     needs: changes

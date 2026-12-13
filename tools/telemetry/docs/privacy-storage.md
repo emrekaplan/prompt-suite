@@ -17,7 +17,7 @@ prompt-telemetry on       # resume
 
 `prune --older-than DAYS` is the only command that deletes telemetry. It does not touch the source files: `rescan --all` would import pruned prompts again from Claude transcripts and Copilot exports that are still on disk.
 
-## Privacy and storage
+## Storage and privacy details
 
 - Data dir: `$PROMPT_TELEMETRY_HOME`, else `~/.local/share/prompt-telemetry` (Linux, macOS) or `%LOCALAPPDATA%\prompt-telemetry` (Windows). Set `PROMPT_TELEMETRY_CAPTURE=off` (or `{"capture": "off"}` in `config.json`) to store only a prompt hash (HMAC-SHA256 keyed by a random per-install `hash_salt` file, so short prompts can't be confirmed by dictionary attack).
 - Prompt previews are 200 chars, redacted before truncation. Redaction covers common API keys and tokens (Anthropic, OpenAI-style, GitHub, AWS, Google API keys and OAuth tokens, Slack tokens and webhooks, Hugging Face, npm, Stripe, GitLab), JWTs, bearer and basic `Authorization` headers, private keys, credentials in URLs, and `password`/`token`/`secret`/`api_key` assignments including quoted values. Answer text is never stored.

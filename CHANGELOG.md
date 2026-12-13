@@ -1,15 +1,15 @@
 # Changelog
 
 PromptSuite releases use one shared version for every feature and package;
-feature changes are recorded in [`modules/suite/CHANGELOG.md`](modules/suite/CHANGELOG.md),
-[`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md),
-[`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md),
-[`modules/compact/CHANGELOG.md`](modules/compact/CHANGELOG.md),
-[`modules/library/CHANGELOG.md`](modules/library/CHANGELOG.md), and
-[`modules/shield/CHANGELOG.md`](modules/shield/CHANGELOG.md). Versions follow
+feature changes are recorded in [`tools/suite/CHANGELOG.md`](tools/suite/CHANGELOG.md),
+[`tools/router/CHANGELOG.md`](tools/router/CHANGELOG.md),
+[`tools/telemetry/CHANGELOG.md`](tools/telemetry/CHANGELOG.md),
+[`tools/compact/CHANGELOG.md`](tools/compact/CHANGELOG.md),
+[`tools/library/CHANGELOG.md`](tools/library/CHANGELOG.md), and
+[`tools/shield/CHANGELOG.md`](tools/shield/CHANGELOG.md). Versions follow
 [Semantic Versioning](https://semver.org/). Releases are tagged `v<version>`
 (the version in [`VERSION`](VERSION)). Every merge to `main` that passes
-validation is released automatically; see "Releases" in the README.
+validation is released automatically.
 
 ## [1.3.0] - 2026-12-06
 
@@ -37,5 +37,3 @@ tags and releases were removed; this entry replaces the pre-restart history.
 - Modules live under `modules/` (`modules/router/`, `modules/telemetry/`).
 - Telemetry records which user ran each prompt (`PROMPT_TELEMETRY_USER`, else
   the OS login).
-
-Feature history: [suite](modules/suite/CHANGELOG.md), [router](modules/router/CHANGELOG.md), [telemetry](modules/telemetry/CHANGELOG.md), [compact](modules/compact/CHANGELOG.md), [library](modules/library/CHANGELOG.md), [shield](modules/shield/CHANGELOG.md).

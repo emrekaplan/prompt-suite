@@ -1,7 +1,5 @@
 # MCP server
 
-## MCP server
-
 `prompt-telemetry mcp` speaks MCP over stdio and reads the same local database. Register it in your MCP client as a command server, for example:
 
 ```json

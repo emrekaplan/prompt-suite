@@ -28,7 +28,6 @@ SQLite version by Python source (typical versions; `prompt-telemetry doctor` pri
 - **Minimum: SQLite 3.25** (UPSERT needs 3.24, window functions 3.25).
 - **3.35+** drops legacy money columns in place; older SQLite versions rebuild those two tables instead (same result).
 - Distro Pythons link the system SQLite, so a distro row shows that release's SQLite. uv and python.org Pythons ship their own.
-- No `sqlite3` module at all (some pyenv builds): see [No SQLite](troubleshooting.md#no-sqlite).
 
 1. Get the package, either:
    - **Release:** download `prompt_telemetry-<suite-version>-py3-none-any.whl` from the [PromptSuite release](https://github.com/lunaai-lab/prompt-suite/releases/latest), or
@@ -134,7 +133,7 @@ Send one prompt in each client, then run `prompt-telemetry tail` to see it recor
 
 ## Upgrade and uninstall
 
-- **Upgrade:** `uv tool install --force <new wheel or folder>` (or `pip install --force-reinstall <wheel>`), then `prompt-telemetry init --apply` (safe to repeat; it adds only missing hooks). Use the forced form: the suite numbering restarted, so a plain upgrade can skip the new release. The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`). Token counts are kept. SQLite 3.35+ drops legacy columns in place; older SQLite rebuilds those tables instead.
+- **Upgrade:** `uv tool install --force <new wheel or folder>` (or `pip install --force-reinstall <wheel>`), then `prompt-telemetry init --apply` (safe to repeat; it adds only missing hooks). Use the forced form: the suite numbering restarted, so a plain upgrade can skip the new release. The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`), and token counts are kept.
 - **Uninstall:** `prompt-telemetry uninstall` removes the hooks and status line from Claude Code settings and the Copilot CLI hooks file, for whichever are installed, and leaves your other hooks alone (a backup of each changed file is written). Then run `uv tool uninstall prompt-telemetry` (or `pip uninstall prompt-telemetry`). Also unset `COPILOT_OTEL_FILE_EXPORTER_PATH` and remove any OTel and MCP settings you added; `uninstall` does not edit your shell profile or VS Code. Data is kept unless you add `--purge`.
 - **Removed alias:** the `prompt_telemetry` command no longer exists. Hooks that still call it stop working until you run `prompt-telemetry init --apply`, which rewrites them in place (`uninstall` also removes them under either name).
 - **Delete the data (optional, permanent):** `prompt-telemetry uninstall --purge` (asks you to type `DELETE`; `--yes` skips that) or delete the folder by hand. Details: the data folder (`~/.local/share/prompt-telemetry`, `%LOCALAPPDATA%\prompt-telemetry` on Windows, or `$PROMPT_TELEMETRY_HOME`) holds all prompt records and the evidence of who ran what. Uninstalling leaves it in place; delete it only if you are sure, after `prompt-telemetry export` if you may need the data.

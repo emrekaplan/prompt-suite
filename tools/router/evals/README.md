@@ -3,7 +3,7 @@
 Labeled prompts that check where the router sends each prompt under the
 `balanced` strategy. They run with Claude Code's built-in
 [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals)
-(Claude Code 2.1.312 or later). Design: `.10x/adrs/001-routing-evals-with-plugin-eval.md`.
+(Claude Code 2.1.312 or later).
 
 ## Layout
 
@@ -50,10 +50,10 @@ All graders are free (no judge model) and read the reply's routing line,
 
 ## STE cases
 
-`evals/ste/` checks the STE style, which is on by default (tag `ste`, 9 cases).
+`evals/ste/` checks the STE style, which is on by default (tag `ste`, 8 cases).
 Most prompts start with the marker line `Prompt Router STE for this session: on`
 (or `off`), which the router reads like the `/prompt-router:ste` command output.
-`default-on-eco-rename` has no marker and checks the default. They check:
+`savings-line` has no marker and checks default-on STE along with the savings segment. They check:
 
 - the same tier and effort as without STE;
 - ` · STE · ` in the routing line (and not when off), including with no marker;
@@ -121,8 +121,9 @@ Runs that ended on an API error have no grader results; they are counted in
 
 ## Savings case
 
-`evals/ste/savings-line` (tags `ste`, `savings`) checks that the routing line
-ends with ` · saved ~<in>% in / ~<out>% out tokens (est.)` and that an eco rename
-(one tier call, medium effort, STE on by default) shows about -50% to -100% input
-and 15% output token savings (`calculation_details.md`). It checks the format and
-the range, not the exact arithmetic.
+`evals/ste/savings-line` (tags `ste`, `savings`, `eco`) has no marker and checks
+default-on STE routing/marker (`→ eco · ... · STE · `) along with the trailing
+` · saved ~<in>% in / ~<out>% out tokens (est.)` segment, verifying that an eco
+rename (one tier call, medium effort, STE on by default) shows about -50% to
+-100% input and 15% output token savings (`calculation_details.md`). It checks
+the format and the range, not the exact arithmetic.
