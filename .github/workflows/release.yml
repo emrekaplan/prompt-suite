@@ -135,6 +135,7 @@ jobs:
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/telemetry/prompt_telemetry/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/compact/prompt_compact/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/library/prompt_library/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/shield/prompt_shield/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/suite/prompt_suite/__init__.py
 
       - name: Check versions agree
@@ -145,6 +146,7 @@ jobs:
           telemetry=$(cd modules/telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
           compact=$(cd modules/compact && python -c 'import prompt_compact; print(prompt_compact.__version__)')
           library=$(cd modules/library && python -c 'import prompt_library; print(prompt_library.__version__)')
+          shield=$(cd modules/shield && python -c 'import prompt_shield; print(prompt_shield.__version__)')
           suite_pkg=$(cd modules/suite && python -c 'import prompt_suite; print(prompt_suite.__version__)')
           [ "$suite" = "$VERSION" ] || fail "VERSION ($suite) differs from the planned version ($VERSION)"
           [ "$(jq -r .version modules/router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
@@ -152,11 +154,12 @@ jobs:
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
           [ "$compact" = "$suite" ] || fail "compact version ($compact) differs from suite version ($suite)"
           [ "$library" = "$suite" ] || fail "library version ($library) differs from suite version ($suite)"
+          [ "$shield" = "$suite" ] || fail "shield version ($shield) differs from suite version ($suite)"
           [ "$suite_pkg" = "$suite" ] || fail "suite package version ($suite_pkg) differs from suite version ($suite)"
 
       - name: Build the suite bundle (one .zip and one .tar.gz)
         # Only the bundle is published; it holds the router host packages plus
-        # the telemetry, compact, library, and suite wheels and sdists.
+        # the telemetry, compact, library, shield, and suite wheels and sdists.
         run: |
           bundle="prompt-suite-${VERSION}"
           stage="$RUNNER_TEMP/$bundle"
@@ -166,6 +169,7 @@ jobs:
           (cd modules/telemetry && python -m build --outdir "$stage")
           (cd modules/compact && python -m build --outdir "$stage")
           (cd modules/library && python -m build --outdir "$stage")
+          (cd modules/shield && python -m build --outdir "$stage")
           (cd modules/suite && python -m build --outdir "$stage")
 
           cd modules/router
@@ -199,6 +203,8 @@ jobs:
                       "prompt_compact-${VERSION}.tar.gz" \
                       "prompt_library-${VERSION}-py3-none-any.whl" \
                       "prompt_library-${VERSION}.tar.gz" \
+                      "prompt_shield-${VERSION}-py3-none-any.whl" \
+                      "prompt_shield-${VERSION}.tar.gz" \
                       "prompt_suite-${VERSION}-py3-none-any.whl" \
                       "prompt_suite-${VERSION}.tar.gz"; do
             grep -qxF "prompt-suite-${VERSION}/$want" <<<"$listing" || { echo "::error::bundle is missing $want"; exit 1; }
@@ -223,7 +229,8 @@ jobs:
             echo "| Prompt Telemetry | $VERSION | \`prompt_telemetry-$VERSION\` wheel and sdist |"
             echo "| Prompt Compact | $VERSION | \`prompt_compact-$VERSION\` wheel and sdist |"
             echo "| Prompt Library | $VERSION | \`prompt_library-$VERSION\` wheel and sdist |"
-            for m in suite:"Prompt Suite CLI" router:"Prompt Router" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library"; do
+            echo "| Prompt Shield | $VERSION | \`prompt_shield-$VERSION\` wheel and sdist |"
+            for m in suite:"Prompt Suite CLI" router:"Prompt Router" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library" shield:"Prompt Shield"; do
               body=$(section "modules/${m%%:*}/CHANGELOG.md" "$VERSION")
               [ -n "$body" ] && printf '\n## %s %s\n%s\n' "${m#*:}" "$VERSION" "$body"
             done

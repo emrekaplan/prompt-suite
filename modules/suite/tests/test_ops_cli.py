@@ -18,7 +18,7 @@ from prompt_suite import __version__, cli, ops
 
 def _make_bundle(bundle: Path, version: str = __version__) -> None:
     bundle.mkdir(parents=True, exist_ok=True)
-    for stem in ("prompt_telemetry", "prompt_compact", "prompt_library"):
+    for stem in ("prompt_telemetry", "prompt_compact", "prompt_library", "prompt_shield"):
         (bundle / f"{stem}-{version}-py3-none-any.whl").write_bytes(b"whl")
     c_dir = bundle / f"prompt-router-claude-{version}" / ".claude-plugin"
     c_dir.mkdir(parents=True)

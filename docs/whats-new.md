@@ -10,6 +10,14 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 1.10.0 - 2026-12-12
+
+### Added
+
+- New module **Prompt Shield** (`prompt-shield`): deterministic local secret/PII leak blocker and tool-call guardrail for Claude Code and GitHub Copilot CLI (Python 3.13+, stdlib only, zero external dependencies).
+- Blocks leaked secrets and optional PII before prompts leave your machine (`UserPromptSubmit`), saving a `0600` redacted copy with typed per-run IDs (`[REDACTED:AWS_KEY:1]`), and guards dangerous/exfiltration shell commands, sensitive paths (`.env`, `~/.ssh`, keys), and secret-bearing `Write`/`Edit` tool calls (`PreToolUse`, forcing `ask` by default with opt-in `deny`).
+- Offline & CI utilities (`prompt-shield scan`, `scan --staged`, `--sarif`, `redact`, `clip`), append-only `0600` `events.jsonl` metadata logging with keyed HMAC fingerprints (zero raw secrets stored), and full integration into `prompt-suite` CLI and unified web dashboard.
+
 ## 1.9.0 - 2026-12-10
 
 ### Added

@@ -12,8 +12,8 @@ from typing import Any
 
 from . import paths
 
-ALL_MODULES = ("router", "telemetry", "compact", "library")
-PYTHON_MODULES = ("telemetry", "compact", "library")
+ALL_MODULES = ("router", "telemetry", "compact", "library", "shield")
+PYTHON_MODULES = ("telemetry", "compact", "library", "shield")
 
 MODULE_META: dict[str, dict[str, str]] = {
     "router": {
@@ -40,6 +40,12 @@ MODULE_META: dict[str, dict[str, str]] = {
         "wheel": "prompt_library",
         "description": "Markdown prompt template library with Claude/Copilot sync",
     },
+    "shield": {
+        "package": "prompt-shield",
+        "cli": "prompt-shield",
+        "wheel": "prompt_shield",
+        "description": "Deterministic local secret/PII leak blocker and tool-call guardrail",
+    },
 }
 
 _VERSION_RE = re.compile(r"\b(\d+\.\d+\.\d+(?:[.\w+-]*)?)\b")
@@ -47,6 +53,8 @@ _TELEMETRY_CLAUDE_EVENTS = ("UserPromptSubmit", "Stop", "StopFailure", "Subagent
 _TELEMETRY_COPILOT_EVENTS = ("userPromptSubmitted", "agentStop", "sessionEnd")
 _COMPACT_CLAUDE_EVENTS = ("PreToolUse", "UserPromptSubmit")
 _COMPACT_COPILOT_EVENTS = ("preToolUse", "userPromptSubmitted")
+_SHIELD_CLAUDE_EVENTS = ("UserPromptSubmit", "PreToolUse")
+_SHIELD_COPILOT_EVENTS = ("userPromptSubmitted", "preToolUse")
 
 
 def _parse_module_items(items: list[str] | None) -> set[str]:
@@ -418,6 +426,44 @@ def inspect_router() -> dict[str, Any]:
     }
 
 
+def inspect_shield() -> dict[str, Any]:
+    """Inspect Prompt Shield installation, config, JSONL event log, and hooks read-only."""
+    cli = probe_cli("prompt-shield")
+    home = paths.shield_home()
+    cfg, cfg_err = _read_json_obj(home / "config.json")
+    events_file = home / "events.jsonl"
+    events_count = 0
+    if events_file.is_file():
+        try:
+            events_count = sum(1 for ln in events_file.read_text(encoding="utf-8").splitlines() if ln.strip())
+        except OSError:
+            events_count = 0
+    enabled = bool(cfg.get("enabled", False)) if cfg else False
+    preset = str(cfg.get("preset", "balanced")) if cfg else "balanced"
+    tool_action = str(cfg.get("tool_action", "ask")) if cfg else "ask"
+    fail_closed = bool(cfg.get("fail_closed", False)) if cfg else False
+    claude_hooks = _claude_hook_status(_SHIELD_CLAUDE_EVENTS, ("prompt-shield",))
+    copilot_hooks = _copilot_hook_status(
+        "prompt_shield.json", _SHIELD_COPILOT_EVENTS, ("prompt-shield",)
+    )
+    issues = [f"config.json: {cfg_err}"] if cfg_err else []
+    return {
+        "module": "shield",
+        "installed": cli["installed"],
+        "path": cli["path"],
+        "version": cli["version"],
+        "enabled": enabled,
+        "preset": preset,
+        "tool_action": tool_action,
+        "fail_closed": fail_closed,
+        "data_dir": str(home),
+        "events_exists": events_file.exists(),
+        "events_count": events_count,
+        "hooks": {"claude_code": claude_hooks, "copilot_cli": copilot_hooks},
+        "issues": issues,
+    }
+
+
 def inspect_all(
     modules: list[str] | None = None, *, cwd: str | Path | None = None
 ) -> dict[str, dict[str, Any]]:
@@ -433,4 +479,6 @@ def inspect_all(
             out[mod] = inspect_compact()
         elif mod == "library":
             out[mod] = inspect_library(cwd=cwd)
+        elif mod == "shield":
+            out[mod] = inspect_shield()
     return out

@@ -207,6 +207,26 @@ class TestDashboardHTML(unittest.TestCase):
                 {"installed": True, "version": "1.9.0", "user_templates": 1, "project_templates": 0, "synced_total": 4, "missing_synced": 0},
             )
             self.assertIn("Active", card_lib_ok)
+            card_sh_miss = dashboard_html._module_card(
+                "shield",
+                {"installed": False, "version": None, "enabled": False, "preset": "balanced", "tool_action": "ask", "events_count": 0},
+            )
+            self.assertIn("Not Installed", card_sh_miss)
+            card_sh_off = dashboard_html._module_card(
+                "shield",
+                {"installed": True, "version": "1.10.0", "enabled": False, "preset": "balanced", "tool_action": "ask", "events_count": 0},
+            )
+            self.assertIn("Installed (Off)", card_sh_off)
+            card_sh_on = dashboard_html._module_card(
+                "shield",
+                {"installed": True, "version": "1.10.0", "enabled": True, "preset": "strict", "tool_action": "deny", "events_count": 3},
+            )
+            self.assertIn("Active", card_sh_on)
+            sh_bars = dashboard_html._render_shield_rules(
+                {"top_rules": [{"rule_id": "aws_access_key", "category": "secret", "count": 4}]}
+            )
+            self.assertIn("aws_access_key", sh_bars)
+            self.assertIn("No Prompt Shield events", dashboard_html._render_shield_rules({"top_rules": []}))
             sparse_svg = dashboard_html._initial_chart_svg([
                 {"day": "2026-12-09", "tokens_used": 100, "tokens_saved": 0},
                 {"day": "2026-12-10", "tokens_used": 0, "tokens_saved": 50},

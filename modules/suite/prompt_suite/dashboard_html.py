@@ -135,6 +135,7 @@ def _module_card(mod: str, info: dict[str, Any]) -> str:
         "telemetry": "Prompt Telemetry",
         "compact": "Prompt Compact",
         "library": "Prompt Library",
+        "shield": "Prompt Shield",
     }
     title = titles[mod]
     ver = f"v{info['version']}" if info.get("version") else "—"
@@ -172,6 +173,17 @@ def _module_card(mod: str, info: dict[str, Any]) -> str:
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-compact on"
+    elif mod == "shield":
+        detail = (
+            f"Shield: {'on' if info['enabled'] else 'off'} ({info['preset']}, {info['tool_action']}) · "
+            f"Events: {info['events_count']}"
+        )
+        if not installed:
+            badge_cls, badge_text = "miss", "Not Installed"
+            setup_cmd = "prompt-suite install --only shield && prompt-suite init --apply --only shield"
+        elif not info["enabled"]:
+            badge_cls, badge_text = "warn", "Installed (Off)"
+            setup_cmd = "prompt-shield on"
     else:
         total_tpl = info["user_templates"] + info["project_templates"]
         detail = f"Custom: {total_tpl} · Synced: {info['synced_total']} (missing: {info['missing_synced']})"
@@ -900,6 +912,23 @@ def _render_compact_surfaces(cmp_data: dict[str, Any]) -> str:
     return f'<ol class="bars">{"".join(items)}</ol>'
 
 
+def _render_shield_rules(sh_data: dict[str, Any]) -> str:
+    top_rules = sh_data.get("top_rules", [])
+    if not top_rules:
+        return '<p class="empty">No Prompt Shield events recorded in this window.</p>'
+    peak = max((r["count"] for r in top_rules), default=1) or 1
+    items = []
+    for r in top_rules[:6]:
+        w = 100.0 * r["count"] / peak
+        items.append(
+            f'<li><div class="bar-label"><span>{html.escape(str(r["rule_id"]))} '
+            f'({html.escape(str(r["category"]))})</span>'
+            f'<strong>{_fmt_num(r["count"])} hits</strong></div>'
+            f'<div class="track"><span style="width:{w:.1f}%"></span></div></li>'
+        )
+    return f'<ol class="bars">{"".join(items)}</ol>'
+
+
 def render_html(
     payload: dict[str, Any],
     *,
@@ -913,6 +942,16 @@ def render_html(
     tel = win["telemetry"]
     cmp_data = win["compact"]
     rtr = win["router"]
+    sh_data = win.get(
+        "shield",
+        {
+            "events": 0,
+            "preset": "balanced",
+            "tool_action": "ask",
+            "by_action": {"block": 0, "ask": 0, "deny": 0, "override": 0},
+            "top_rules": [],
+        },
+    )
     lib = payload["library"]
     mods = payload["modules"]
 
@@ -936,7 +975,9 @@ def render_html(
         else ""
     )
 
-    module_cards = "".join(_module_card(m, mods[m]) for m in ("router", "telemetry", "compact", "library"))
+    module_cards = "".join(
+        _module_card(m, mods[m]) for m in ("router", "telemetry", "compact", "library", "shield") if m in mods
+    )
     tags_html = (
         "".join(
             f'<span class="tag">{html.escape(t["tag"])} ({t["count"]})</span>'
@@ -1012,6 +1053,7 @@ def render_html(
         ],
     )
 
+    sh_act = sh_data.get("by_action", {})
     embed_payload = {**payload, "serve_mode": serve_mode}
     return f"""<!doctype html>
 <html lang="en">
@@ -1112,6 +1154,18 @@ def render_html(
     <div class="tags">{tags_html}</div>
     <div class="hints">{_copy_snippet("hint-lib", "prompt-library list && prompt-library doctor", "Copy library CLI commands")}</div>
   </article>
+
+  <article class="card">
+    <h2>Shield guardrails</h2>
+    <div class="kv-list">
+      <div class="kv"><div class="k">Events</div><div class="v" id="sh-events">{_fmt_num(sh_data['events'])}</div></div>
+      <div class="kv"><div class="k">Blocked</div><div class="v" id="sh-block">{_fmt_num(sh_act.get('block', 0))}</div></div>
+      <div class="kv"><div class="k">Asked / Denied</div><div class="v" id="sh-tool">{_fmt_num(sh_act.get('ask', 0))} / {_fmt_num(sh_act.get('deny', 0))}</div></div>
+      <div class="kv"><div class="k">Preset / Action</div><div class="v">{html.escape(str(sh_data.get('preset', 'balanced')))} / {html.escape(str(sh_data.get('tool_action', 'ask')))}</div></div>
+    </div>
+    {_render_shield_rules(sh_data)}
+    <div class="hints">{_copy_snippet("hint-sh", "prompt-shield stats --days 7 --by rule && prompt-shield tail -n 10", "Copy shield CLI commands")}</div>
+  </article>
 </section>
 
 <section class="card" aria-label="Repository totals">
@@ -1123,7 +1177,7 @@ def render_html(
   <article class="card">{commands_table}</article>
 </section>
 
-<footer>Read-only local report &middot; Zero raw prompt text exposed &middot; Works offline</footer>
+<footer>Read-only local report &middot; Zero raw prompt text or secrets exposed &middot; Works offline</footer>
 </main>
 <script type="application/json" id="suite-data">{_safe_json_embed(embed_payload)}</script>
 <script{nonce_attr}>{_JS}</script>

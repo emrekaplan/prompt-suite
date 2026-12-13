@@ -1,10 +1,10 @@
 # Prompt Suite CLI
 
-Unified installer, lifecycle manager, and health checker for all Prompt Suite modules (`router`, `telemetry`, `compact`, `library`).
+Unified installer, lifecycle manager, and health checker for all Prompt Suite modules (`router`, `telemetry`, `compact`, `library`, `shield`).
 
 - **Zero external dependencies, zero hidden side effects:** Python 3.13+ standard library only, cross-platform (Linux, macOS, Windows).
-- **Module independence preserved:** `prompt-suite` orchestrates installed sibling CLIs (`prompt-telemetry`, `prompt-compact`, `prompt-library`) via subprocesses and inspects local stores read-only without introducing Python package dependencies between modules.
-- **Safe defaults:** `init` is dry-run unless `--apply` is passed; `telemetry` recording and `compact` `PreToolUse` compaction remain off until `prompt-suite on`; `uninstall` removes hooks, synced host files, and staged router bundles before removing packages, and keeps local data unless `--purge` is confirmed with `DELETE` (or `--yes`).
+- **Module independence preserved:** `prompt-suite` orchestrates installed sibling CLIs (`prompt-telemetry`, `prompt-compact`, `prompt-library`, `prompt-shield`) via subprocesses and inspects local stores read-only without introducing Python package dependencies between modules.
+- **Safe defaults:** `init` is dry-run unless `--apply` is passed; `telemetry` recording, `compact` `PreToolUse` compaction, and `shield` hooks remain off until `prompt-suite on`; `uninstall` removes hooks, synced host files, and staged router bundles before removing packages, and keeps local data unless `--purge` is confirmed with `DELETE` (or `--yes`).
 
 ## Install
 

@@ -38,11 +38,13 @@ footer{margin-top:3rem;color:var(--mut);font-size:.9rem}
 <p>Deterministic local compaction for tool outputs, pasted logs, and prompts. Zero LLM calls, Python 3.13+ stdlib only, with failure raw recovery.</p></div>
 <div class="card"><h3>Prompt Library</h3>
 <p>Plain-file Markdown prompt templates with declarative <code>{{variables}}</code>, 8 built-in coding templates, CI linting, and safe native sync to Claude Code skills and Copilot prompts.</p></div>
+<div class="card"><h3>Prompt Shield</h3>
+<p>Deterministic local secret/PII leak blocker and tool-call guardrail. Zero raw secrets stored, Python 3.13+ stdlib only, with offline/CI SARIF scanning.</p></div>
 </div>
 <p class="note">All modules are independent: use any combination you need.</p>
 
 <h2>Download the latest release</h2>
-<p>One archive contains all modules: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, and library wheels and sdists.</p>
+<p>One archive contains all modules: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, and shield wheels and sdists.</p>
 <ul class="dl">
 <li><a href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
 <li><a href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
@@ -78,6 +80,10 @@ prompt-compact init --apply &amp;&amp; prompt-compact on</pre>
 <pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
 # or: pip install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
 prompt-library sync --apply &amp;&amp; prompt-library list</pre>
+<p><strong>Prompt Shield</strong> (Python 3.13 or later; Linux, macOS, Windows)</p>
+<pre>uv tool install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
+# or: pip install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
+prompt-shield init --apply &amp;&amp; prompt-shield on</pre>
 <p>Inside <code>prompt-suite-{{VERSION}}/</code>:</p>
 <ul>
 <li><code>prompt_suite-{{VERSION}}-py3-none-any.whl</code>: unified suite CLI (install this)</li>
@@ -90,6 +96,8 @@ prompt-library sync --apply &amp;&amp; prompt-library list</pre>
 <li><code>prompt_compact-{{VERSION}}.tar.gz</code>: compact source</li>
 <li><code>prompt_library-{{VERSION}}-py3-none-any.whl</code>: library program (install this)</li>
 <li><code>prompt_library-{{VERSION}}.tar.gz</code>: library source</li>
+<li><code>prompt_shield-{{VERSION}}-py3-none-any.whl</code>: shield program (install this)</li>
+<li><code>prompt_shield-{{VERSION}}.tar.gz</code>: shield source</li>
 </ul>
 <p class="note">With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
 
@@ -110,7 +118,10 @@ uv tool install --force ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py
 prompt-compact init --apply
 # Library
 uv tool install --force ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
-prompt-library sync --apply</pre>
+prompt-library sync --apply
+# Shield
+uv tool install --force ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
+prompt-shield init --apply</pre>
 <p class="note">After upgrading from an earlier release, run <code>prompt-telemetry init --apply</code> again: the old <code>prompt_telemetry</code> command no longer exists, so older hooks must be rewritten.</p>
 <p class="note">For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</p>
 <p class="note">Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</p>
@@ -130,6 +141,9 @@ uv tool uninstall prompt-compact     # or: pip uninstall prompt-compact</pre>
 <p><strong>Prompt Library</strong>: remove managed synced files first, then uninstall the package (keeps your user templates unless <code>--purge</code> is passed).</p>
 <pre>prompt-library uninstall
 uv tool uninstall prompt-library     # or: pip uninstall prompt-library</pre>
+<p><strong>Prompt Shield</strong>: remove hooks first, then uninstall the package (keeps config and <code>events.jsonl</code> unless <code>--purge</code> is passed).</p>
+<pre>prompt-shield uninstall
+uv tool uninstall prompt-shield      # or: pip uninstall prompt-shield</pre>
 
 <h2>What's new</h2>
 {{WHATS_NEW}}
@@ -193,6 +207,17 @@ prompt-library lint --strict              # validate frontmatter, conditionals, 
 <li><strong>Layered plain files:</strong> project (<code>.prompt-library/</code>) overrides user (<code>~/.local/share/prompt-library/templates/</code>) overrides the 8 built-in starter templates.</li>
 <li><strong>Declarative rendering:</strong> supports <code>{{var}}</code>, <code>{{var|default}}</code>, <code>{{#if var}}...{{/if}}</code>, <code>--var</code>, <code>--var-file</code>, stdin binding, and <code>--clip</code>.</li>
 <li><strong>Safe sync &amp; offline sharing:</strong> managed markers ensure hand-authored skills/prompts are never overwritten; share packs offline via <code>export</code> / <code>import</code> (<code>.tar.gz</code> or folder).</li>
+</ul>
+
+<h3>Prompt Shield</h3>
+<pre>prompt-shield init --apply                # install prompt and tool-call guardrail hooks
+prompt-shield on                          # enable prompt + tool-call shielding (off by default)
+prompt-shield scan --staged --sarif       # scan git staged diff with SARIF 2.1.0 output
+prompt-shield redact leak.log -o clean.log</pre>
+<ul>
+<li><strong>Outbound prompt blocking:</strong> blocks leaked secrets (explicit override) and optional PII (60s re-submit override), saving a <code>0600</code> redacted copy with typed deterministic IDs (<code>[REDACTED:AWS_KEY:1]</code>).</li>
+<li><strong>Tool-call guardrails:</strong> flags dangerous/exfiltration shell commands, sensitive paths (<code>.env</code>, <code>~/.ssh</code>, keys), and secret-bearing writes with <code>ask</code> confirmation by default (opt-in <code>deny</code>).</li>
+<li><strong>Zero raw secrets stored:</strong> user-only config and an append-only <code>0600</code> <code>events.jsonl</code> metadata log with keyed HMAC fingerprints power <code>stats</code>, <code>tail</code>, and the unified dashboard.</li>
 </ul>
 
 <footer>MIT licensed</footer>

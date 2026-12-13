@@ -1,6 +1,6 @@
 # Prompt Suite CLI Command Reference
 
-All subcommands accept `--only <mods>`, `--skip <mods>`, and `--json`. Valid module names are `router`, `telemetry`, `compact`, and `library`.
+All subcommands accept `--only <mods>`, `--skip <mods>`, and `--json`. Valid module names are `router`, `telemetry`, `compact`, `library`, and `shield`.
 
 ## Top-level flags
 
@@ -28,8 +28,8 @@ prompt-suite init [--apply] [--claude] [--copilot] [--target user|project] [--pr
   [--only MODS] [--skip MODS] [--json]
 ```
 
-- Dry-run by default. With `--apply`, runs `prompt-telemetry init --apply`, `prompt-compact init --apply`, and `prompt-library sync --apply`.
-- Telemetry recording and Compact `PreToolUse` compaction stay **off** after `init --apply`.
+- Dry-run by default. With `--apply`, runs `prompt-telemetry init --apply`, `prompt-compact init --apply`, `prompt-shield init --apply`, and `prompt-library sync --apply`.
+- Telemetry recording, Compact `PreToolUse` compaction, and Shield hooks stay **off** after `init --apply`.
 
 ## `on` & `off`
 
@@ -38,7 +38,7 @@ prompt-suite on [--guard] [--max-tokens N] [--only MODS] [--skip MODS] [--json]
 prompt-suite off [--guard] [--only MODS] [--skip MODS] [--json]
 ```
 
-- Toggles `prompt-telemetry` recording and `prompt-compact` `PreToolUse` rewriting.
+- Toggles `prompt-telemetry` recording, `prompt-compact` `PreToolUse` rewriting, and `prompt-shield` prompt/tool-call guarding.
 - Pass `--guard` (and optional `--max-tokens` on `on`) to toggle Compact's `UserPromptSubmit` oversized-paste guardrail simultaneously.
 
 ## `status` & `doctor`
@@ -48,7 +48,7 @@ prompt-suite status [--only MODS] [--skip MODS] [--json]
 prompt-suite doctor [--strict] [--only MODS] [--skip MODS] [--json]
 ```
 
-- `status` is strictly read-only and reports installed state, versions, hook coverage, synced template counts, and detected/staged router status.
+- `status` is strictly read-only and reports installed state, versions, hook coverage, synced template counts, shield event counts, and detected/staged router status.
 - `doctor` checks Python 3.13+, `uv`/`claude`/`copilot` availability, config parse health, version alignment against `prompt-suite`, and runs each installed module's `doctor` command. Pass `--strict` to exit `1` if any selected module is missing.
 
 ## `uninstall`
@@ -59,7 +59,7 @@ prompt-suite uninstall [--claude] [--copilot] [--purge] [--yes] [--keep-packages
 ```
 
 - **Two-stage removal:** First runs each selected module's `uninstall` to remove Claude/Copilot hooks and managed library sync files, plus removes staged router bundles (and runs `copilot plugin uninstall prompt-router` if installed). Then uninstalls sibling Python packages unless `--keep-packages` is set.
-- Local SQLite databases, templates, and configs are preserved unless `--purge` is passed and confirmed by typing `DELETE` (or `--yes` in scripts).
+- Local SQLite databases, JSONL event logs, templates, and configs are preserved unless `--purge` is passed and confirmed by typing `DELETE` (or `--yes` in scripts).
 
 ## `dashboard`
 
@@ -68,6 +68,6 @@ prompt-suite dashboard [--days 7] [-o PATH] [--open] [--serve] [--port 0] [--jso
 ```
 
 - **Default (static snapshot):** Writes a single self-contained HTML file (`0600` permissions) to `~/.local/share/prompt-suite/dashboard.html` (`%LOCALAPPDATA%\prompt-suite\dashboard.html` on Windows) or `-o PATH` with zero open ports and zero external network dependencies.
-- **Single-page overview:** Shows 4-module health cards (with copyable CLI setup commands), unified KPIs (tokens used, tokens saved, effective reduction %, cache hit ratio, routed share), a combined daily `Tokens used` vs `Tokens saved` SVG chart, per-module summary cards (`Telemetry`, `Router`, `Compact`, `Library`), and searchable, sortable breakdown tables for repositories, models, and compacted commands.
+- **Single-page overview:** Shows 5-module health cards (with copyable CLI setup commands), unified KPIs (tokens used, tokens saved, effective reduction %, cache hit ratio, routed share), a combined daily `Tokens used` vs `Tokens saved` SVG chart, per-module summary cards (`Telemetry`, `Router`, `Compact`, `Library`, `Shield`), and searchable, sortable breakdown tables for repositories, models, and compacted commands.
 - **Live read-only server (`--serve`):** Binds strictly to `127.0.0.1` (`--port 0` picks an ephemeral port), allows `GET`/`HEAD` only (`405` on writes), enforces strict `Host` validation, `Sec-Fetch-Site` filtering on `/api/data`, and per-request CSP nonces (`default-src 'none'`).
 - **Privacy:** Never exposes raw prompt text or secrets. Leaves `prompt-telemetry dashboard` unchanged.
