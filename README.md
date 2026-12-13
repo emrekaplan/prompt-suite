@@ -8,6 +8,8 @@
 [![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](.github/workflows/ci.yml)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](modules/suite/pyproject.toml)
 
+[Project website](https://lunaai-lab.github.io/prompt-suite/)
+
 A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut model costs, trim noisy context, standardize reusable prompts, prevent secret/PII leaks, and measure real token usage — all offline with zero external Python dependencies. Every module lives under [`modules/`](modules/), runs independently on Linux, macOS, and Windows, and ships together in each [PromptSuite release](https://github.com/emrekaplan/prompt-suite/releases/latest).
 
 ## Modules
