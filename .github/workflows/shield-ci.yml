@@ -1,6 +1,6 @@
 name: Shield CI
 
-# Called by ci.yml, which runs it on pull requests that touch modules/shield/**
+# Called by ci.yml, which runs it on pull requests that touch tools/shield/**
 # and on every push to main (the release gate). Can also be run by hand.
 on:
   workflow_call:
@@ -11,7 +11,7 @@ permissions:
 
 defaults:
   run:
-    working-directory: modules/shield
+    working-directory: tools/shield
 
 jobs:
   test:

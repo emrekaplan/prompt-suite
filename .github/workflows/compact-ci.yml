@@ -1,6 +1,6 @@
 name: Compact CI
 
-# Called by ci.yml, which runs it on pull requests that touch modules/compact/**
+# Called by ci.yml, which runs it on pull requests that touch tools/compact/**
 # and on every push to main (the release gate). Can also be run by hand.
 on:
   workflow_call:
@@ -11,7 +11,7 @@ permissions:
 
 defaults:
   run:
-    working-directory: modules/compact
+    working-directory: tools/compact
 
 jobs:
   test:

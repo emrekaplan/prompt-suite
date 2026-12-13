@@ -131,25 +131,25 @@ jobs:
         run: |
           echo "$VERSION" > VERSION
           sed -i -E "0,/\"version\": *\"[^\"]*\"/s//\"version\": \"$VERSION\"/" \
-            modules/router/plugin.json modules/router/.claude-plugin/plugin.json
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/telemetry/prompt_telemetry/__init__.py
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/compact/prompt_compact/__init__.py
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/library/prompt_library/__init__.py
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/shield/prompt_shield/__init__.py
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" modules/suite/prompt_suite/__init__.py
+            tools/router/plugin.json tools/router/.claude-plugin/plugin.json
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/telemetry/prompt_telemetry/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/compact/prompt_compact/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/library/prompt_library/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/shield/prompt_shield/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/suite/prompt_suite/__init__.py
 
       - name: Check versions agree
         run: |
           fail() { echo "::error::$1"; exit 1; }
           suite=$(tr -d '[:space:]' < VERSION)
-          router=$(jq -r .version modules/router/.claude-plugin/plugin.json)
-          telemetry=$(cd modules/telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
-          compact=$(cd modules/compact && python -c 'import prompt_compact; print(prompt_compact.__version__)')
-          library=$(cd modules/library && python -c 'import prompt_library; print(prompt_library.__version__)')
-          shield=$(cd modules/shield && python -c 'import prompt_shield; print(prompt_shield.__version__)')
-          suite_pkg=$(cd modules/suite && python -c 'import prompt_suite; print(prompt_suite.__version__)')
+          router=$(jq -r .version tools/router/.claude-plugin/plugin.json)
+          telemetry=$(cd tools/telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
+          compact=$(cd tools/compact && python -c 'import prompt_compact; print(prompt_compact.__version__)')
+          library=$(cd tools/library && python -c 'import prompt_library; print(prompt_library.__version__)')
+          shield=$(cd tools/shield && python -c 'import prompt_shield; print(prompt_shield.__version__)')
+          suite_pkg=$(cd tools/suite && python -c 'import prompt_suite; print(prompt_suite.__version__)')
           [ "$suite" = "$VERSION" ] || fail "VERSION ($suite) differs from the planned version ($VERSION)"
-          [ "$(jq -r .version modules/router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
+          [ "$(jq -r .version tools/router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
           [ "$router" = "$suite" ] || fail "router version ($router) differs from suite version ($suite)"
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
           [ "$compact" = "$suite" ] || fail "compact version ($compact) differs from suite version ($suite)"
@@ -166,13 +166,13 @@ jobs:
           mkdir -p "$stage" dist
 
           pip install build==1.6.1
-          (cd modules/telemetry && python -m build --outdir "$stage")
-          (cd modules/compact && python -m build --outdir "$stage")
-          (cd modules/library && python -m build --outdir "$stage")
-          (cd modules/shield && python -m build --outdir "$stage")
-          (cd modules/suite && python -m build --outdir "$stage")
+          (cd tools/telemetry && python -m build --outdir "$stage")
+          (cd tools/compact && python -m build --outdir "$stage")
+          (cd tools/library && python -m build --outdir "$stage")
+          (cd tools/shield && python -m build --outdir "$stage")
+          (cd tools/suite && python -m build --outdir "$stage")
 
-          cd modules/router
+          cd tools/router
           claude="$stage/prompt-router-claude-${VERSION}"
           mkdir -p "$claude/.claude-plugin"
           cp .claude-plugin/plugin.json "$claude/.claude-plugin/"
@@ -231,7 +231,7 @@ jobs:
             echo "| Prompt Library | $VERSION | \`prompt_library-$VERSION\` wheel and sdist |"
             echo "| Prompt Shield | $VERSION | \`prompt_shield-$VERSION\` wheel and sdist |"
             for m in suite:"PromptSuite CLI" router:"Prompt Router" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library" shield:"Prompt Shield"; do
-              body=$(section "modules/${m%%:*}/CHANGELOG.md" "$VERSION")
+              body=$(section "tools/${m%%:*}/CHANGELOG.md" "$VERSION")
               [ -n "$body" ] && printf '\n## %s %s\n%s\n' "${m#*:}" "$VERSION" "$body"
             done
             echo

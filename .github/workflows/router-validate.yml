@@ -1,6 +1,6 @@
 name: Validate router plugin
 
-# Called by ci.yml, which runs it on pull requests that touch modules/router/**
+# Called by ci.yml, which runs it on pull requests that touch tools/router/**
 # or .claude-plugin/**, and on every push to main (the release gate). Can also be run by hand.
 on:
   workflow_call:
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: modules/router
+        working-directory: tools/router
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout@v4
