@@ -13,7 +13,7 @@
 | `m4-evals-release` | Phase 6 Delivery complete | Released as router 1.0.0 in the old repository (tag `v1.0.0` there) |
 | `ste-style` | Phase 6 Delivery complete | Released as router 1.1.0 in the old repository (tag `v1.1.0` there) |
 | `token-savings` | Delivered (router 1.2.0); reworked to token-only by ADR-006 | Optional: compare estimates with `prompt_telemetry routing` |
-| `ste-default` | Merged (old PR #18); router 1.4.0 | Shipped in Prompt Suite 1.0.0 with router 1.5.x; no separate router release |
+| `ste-default` | Merged (old PR #18); router 1.4.0 | Shipped in PromptSuite 1.0.0 with router 1.5.x; no separate router release |
 | `router-design-review` | Decided (ADR-005) | None: pinned model IDs, savings estimate kept, layout unchanged |
 
 ## Milestones (docs/PLAN.md §9)

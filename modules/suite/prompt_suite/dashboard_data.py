@@ -1,4 +1,4 @@
-"""Read-only cross-module data collector for the unified Prompt Suite dashboard."""
+"""Read-only cross-module data collector for the unified PromptSuite dashboard."""
 
 from __future__ import annotations
 

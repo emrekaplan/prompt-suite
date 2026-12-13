@@ -1,4 +1,4 @@
-"""Strictly read-only loopback HTTP server (`127.0.0.1`) for live Prompt Suite dashboard."""
+"""Strictly read-only loopback HTTP server (`127.0.0.1`) for live PromptSuite dashboard."""
 
 from __future__ import annotations
 
@@ -198,7 +198,7 @@ def serve_dashboard(
     """Start the read-only local dashboard server on 127.0.0.1 until Ctrl+C."""
     server = create_server(port=port, default_days=days, cwd=cwd)
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"Prompt Suite Dashboard listening on {url} (read-only; Ctrl+C to stop)", flush=True)
+    print(f"PromptSuite Dashboard listening on {url} (read-only; Ctrl+C to stop)", flush=True)
     if open_browser:
         webbrowser.open(url)
     try:

@@ -1,6 +1,6 @@
 # Changelog — Prompt Compact
 
-All notable changes to `modules/compact/` are documented here under the unified Prompt Suite version.
+All notable changes to `modules/compact/` are documented here under the unified PromptSuite version.
 
 ## [1.6.0] - 2026-12-09
 

@@ -1,7 +1,7 @@
 # Changelog
 
 All notable changes to Prompt Telemetry are listed here. Versions follow
-[Semantic Versioning](https://semver.org/). Releases ship in the Prompt Suite release (tag `v<suite-version>`); before the suite they were tagged `telemetry-v<version>`.
+[Semantic Versioning](https://semver.org/). Releases ship in the PromptSuite release (tag `v<suite-version>`); before the suite they were tagged `telemetry-v<version>`.
 
 ## Unreleased
 
@@ -56,7 +56,7 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ## [1.3.0] - 2026-12-06
 
-First Prompt Suite release; telemetry uses the shared suite version. The
+First PromptSuite release; telemetry uses the shared suite version. The
 numbering restarted and replaces the suite-era entries.
 
 ### Added
@@ -92,7 +92,7 @@ Older versions below were released before the suite and are numbered separately.
 
 ## [2.2.0] (before the suite) - 2026-12-04
 
-Ships in Prompt Suite 1.3.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 and the older sections below).
+Ships in PromptSuite 1.3.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 and the older sections below).
 
 ### Added
 
@@ -107,7 +107,7 @@ Ships in Prompt Suite 1.3.0 (with 2.1.0 and everything since 1.6.0; see 2.1.0 an
 
 ## [2.1.0] (before the suite) - 2026-12-04
 
-First release since 1.6.0 (shipped in Prompt Suite 1.3.0 as 2.2.0); it also contains 1.7.0 through 2.0.1 (see their sections below). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
+First release since 1.6.0 (shipped in PromptSuite 1.3.0 as 2.2.0); it also contains 1.7.0 through 2.0.1 (see their sections below). **Upgrading from 1.x is breaking:** tokens are the only usage metric and budgets are token caps (see 2.0.0).
 
 ### Added
 
@@ -222,7 +222,7 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 
 ### Changed
 
-- GitHub Releases are titled under the suite: "Prompt Suite · Telemetry <version>" (tags stay `telemetry-v<version>`).
+- GitHub Releases are titled under the suite: "PromptSuite · Telemetry <version>" (tags stay `telemetry-v<version>`).
 - Schema version 6: tool calls store the tool name (Claude `tool_use.name`, Copilot `gen_ai.tool.name`). Older rows show as `(unnamed)` until `rescan --all`.
 
 ## [1.3.1] (before the suite) - 2026-12-04
@@ -283,4 +283,4 @@ Tokens are now the only usage metric. Every money figure, the price table and pr
 
 ## Monorepo import
 
-The original telemetry package version was imported into the Prompt Suite monorepo and was never published as a GitHub Release.
+The original telemetry package version was imported into the PromptSuite monorepo and was never published as a GitHub Release.

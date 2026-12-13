@@ -1,6 +1,6 @@
 # Changelog
 
-Prompt Suite releases use one shared version for every feature and package;
+PromptSuite releases use one shared version for every feature and package;
 feature changes are recorded in [`modules/suite/CHANGELOG.md`](modules/suite/CHANGELOG.md),
 [`modules/router/CHANGELOG.md`](modules/router/CHANGELOG.md),
 [`modules/telemetry/CHANGELOG.md`](modules/telemetry/CHANGELOG.md),
@@ -13,10 +13,10 @@ validation is released automatically; see "Releases" in the README.
 
 ## [1.3.0] - 2026-12-06
 
-First Prompt Suite release. The numbering was restarted (the next release is 1.3.0, above the earlier names GitHub keeps reserved) and earlier
+First PromptSuite release. The numbering was restarted (the next release is 1.3.0, above the earlier names GitHub keeps reserved) and earlier
 tags and releases were removed; this entry replaces the pre-restart history.
 
-- One GitHub Release, "Prompt Suite <version>", from a `v<version>` tag, with the
+- One GitHub Release, "PromptSuite <version>", from a `v<version>` tag, with the
   suite bundle (`prompt-suite-<version>.zip` and `.tar.gz`) and `SHA256SUMS`.
   The bundle holds both features: the router host packages and the telemetry
   wheel and sdist.

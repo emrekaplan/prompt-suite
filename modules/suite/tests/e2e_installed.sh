@@ -71,7 +71,7 @@ grep -q '"effective_reduction_pct"' <<<"$dash_json"
 grep -q '"shield_events"' <<<"$dash_json"
 prompt-suite dashboard -o "$tmp/suite-dash.html" >/dev/null
 test -f "$tmp/suite-dash.html"
-grep -q '<title>Prompt Suite Dashboard</title>' "$tmp/suite-dash.html"
+grep -q '<title>PromptSuite Dashboard</title>' "$tmp/suite-dash.html"
 grep -q 'Shield guardrails' "$tmp/suite-dash.html"
 
 prompt-suite off >/dev/null

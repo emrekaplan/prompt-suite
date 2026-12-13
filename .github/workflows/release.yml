@@ -1,4 +1,4 @@
-name: Release Prompt Suite
+name: Release PromptSuite
 
 # Reusable: called by ci.yml only after the `validate` job passed.
 #   publish: true   push to main -> tag v<version> on that commit, GitHub Release, attestations
@@ -224,13 +224,13 @@ jobs:
             echo
             echo "| Component | Version | In the bundle |"
             echo "|---|---|---|"
-            echo "| Prompt Suite CLI | $VERSION | \`prompt_suite-$VERSION\` wheel and sdist |"
+            echo "| PromptSuite CLI | $VERSION | \`prompt_suite-$VERSION\` wheel and sdist |"
             echo "| Prompt Router | $VERSION | \`prompt-router-claude-$VERSION/\`, \`prompt-router-copilot-$VERSION/\` |"
             echo "| Prompt Telemetry | $VERSION | \`prompt_telemetry-$VERSION\` wheel and sdist |"
             echo "| Prompt Compact | $VERSION | \`prompt_compact-$VERSION\` wheel and sdist |"
             echo "| Prompt Library | $VERSION | \`prompt_library-$VERSION\` wheel and sdist |"
             echo "| Prompt Shield | $VERSION | \`prompt_shield-$VERSION\` wheel and sdist |"
-            for m in suite:"Prompt Suite CLI" router:"Prompt Router" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library" shield:"Prompt Shield"; do
+            for m in suite:"PromptSuite CLI" router:"Prompt Router" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library" shield:"Prompt Shield"; do
               body=$(section "modules/${m%%:*}/CHANGELOG.md" "$VERSION")
               [ -n "$body" ] && printf '\n## %s %s\n%s\n' "${m#*:}" "$VERSION" "$body"
             done
@@ -271,7 +271,7 @@ jobs:
           fi
           # Creates the tag on the validated commit, then the release.
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
-            --title "Prompt Suite $VERSION" --notes-file notes.md --latest
+            --title "PromptSuite $VERSION" --notes-file notes.md --latest
 
       - name: Remove the unused tag if publishing failed
         # The plan job created the tag. Without a release it would block the retry

@@ -1,4 +1,4 @@
-"""Resolve Prompt Suite install sources (bundle, repo, HTTPS archive, GitHub release) and stage router files."""
+"""Resolve PromptSuite install sources (bundle, repo, HTTPS archive, GitHub release) and stage router files."""
 
 from __future__ import annotations
 
@@ -204,7 +204,7 @@ def _resolve_bundle(bundle_dir: Path) -> ResolvedSource:
     router_claude = claude_dirs[-1] if claude_dirs else None
     router_copilot = copilot_dirs[-1] if copilot_dirs else None
     if not wheels and not router_claude and not router_copilot:
-        raise SourceError(f"directory {bundle_dir} contains no Prompt Suite packages or router bundles")
+        raise SourceError(f"directory {bundle_dir} contains no PromptSuite packages or router bundles")
     version: str | None = None
     if router_claude:
         m = _DIR_VER_RE.search(router_claude.name)
@@ -281,7 +281,7 @@ def resolve_source(
     detected = paths.detect_local_source(cwd)
     if detected is None:
         raise SourceError(
-            "could not detect a local Prompt Suite bundle or repository checkout; "
+            "could not detect a local PromptSuite bundle or repository checkout; "
             "pass `--from <path-or-url>` or `--github [version]`"
         )
     kind, root = detected

@@ -1,4 +1,4 @@
-"""Single-page scrollable HTML/CSS/JS renderer for the unified Prompt Suite dashboard."""
+"""Single-page scrollable HTML/CSS/JS renderer for the unified PromptSuite dashboard."""
 
 from __future__ import annotations
 
@@ -935,7 +935,7 @@ def render_html(
     serve_mode: bool = False,
     nonce: str | None = None,
 ) -> str:
-    """Render the self-contained single-page scrollable Prompt Suite dashboard HTML."""
+    """Render the self-contained single-page scrollable PromptSuite dashboard HTML."""
     days = int(payload.get("default_days", 7))
     win = payload["windows"][str(days)]
     k = win["kpis"]
@@ -1062,14 +1062,14 @@ def render_html(
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <script{nonce_attr}>try{{const s=localStorage.getItem("ps-theme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}}catch{{}}</script>
-<title>Prompt Suite Dashboard</title>
+<title>PromptSuite Dashboard</title>
 <style>{_CSS}</style>
 </head>
 <body>
 <main>
 <header class="topbar">
   <div>
-    <h1>Prompt Suite Dashboard</h1>
+    <h1>PromptSuite Dashboard</h1>
     <p class="meta" id="meta-line">{html.escape(meta_text)}</p>
   </div>
   <div class="controls">

@@ -1,92 +1,74 @@
 # Prompt Telemetry
 
-Local-first usage telemetry for Claude Code and GitHub Copilot. Python 3.13+, standard library only; nothing listens on a port and nothing leaves the machine.
+Local-first per-prompt token, latency, tool-call, and router-tier telemetry for **Claude Code** and **GitHub Copilot**, stored in local SQLite (`0600`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows with no server or outbound traffic.
 
-## About
+## Usage
 
-`prompt-telemetry` records prompts, model calls, tool calls, tokens, Copilot AI units, latency and repository context in a local SQLite database. Prompt previews are redacted and optional. Reports include daily statistics, per-session timelines, tool outcomes, cache-waste insights, alerts and a self-contained dashboard. MCP clients can query the same local data over stdio.
-
-Supported platforms: Linux, macOS and Windows. See [installation and setup](docs/setup.md) for platform paths, Python/SQLite requirements and client configuration.
-
-## Install
-
-Install the wheel from the latest Prompt Suite release or from this module:
+### Basics
 
 ```sh
-uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl
-uv tool install ./prompt-suite/modules/telemetry    # from source
-# or: pip install ./prompt-suite/modules/telemetry
+prompt-telemetry tail [-n 20]                         # recent prompts with tokens and latency
+prompt-telemetry stats --days 7 --by day              # totals (--by day|repo|model|client|tier|session|user)
+prompt-telemetry timeline <session_id>                # chronological prompts, model calls, and tools
+prompt-telemetry show <prompt_id>                     # full breakdown for one prompt
+prompt-telemetry routing                              # measured tokens per Prompt Router tier vs. unrouted
+prompt-telemetry dashboard [--days 7] [-o path]       # generate static self-contained HTML report
+prompt-telemetry pr-summary                           # AI usage on the current branch for PR notes
+prompt-telemetry doctor                               # check hooks, OTel files, permissions, and budgets
 ```
 
-Confirm the command is available with `prompt-telemetry --help`. Hooks and the status line must be able to find it on `PATH`.
+Records only local Claude Code and GitHub Copilot CLI sessions using local hooks (not web/cloud chats).
 
-## Quick start
+### On / Off
+
+Recording is **off** by default. Prompts during off periods are skipped and never backfilled.
 
 ```sh
-prompt-telemetry init --apply
-prompt-telemetry on
-prompt-telemetry doctor
-prompt-telemetry tail
-prompt-telemetry timeline <session_id>
+prompt-telemetry on                      # start recording
+prompt-telemetry off                     # pause recording (hooks stay installed)
+prompt-telemetry status                  # show recording state and storage backend
 ```
 
-`init --apply` safely merges the Claude Code and Copilot CLI hooks with backups. Copilot OTel file export still needs the platform-specific shell or VS Code setting shown in [setup](docs/setup.md#2-copilot-cli-turn-on-the-otel-file-export).
+### Configuration
 
-## What is recorded (and what is not)
+- **Data folder:** `~/.local/share/prompt-telemetry` (`%LOCALAPPDATA%\prompt-telemetry` on Windows; override with `PROMPT_TELEMETRY_HOME`).
+- **Disable prompt previews:** set `PROMPT_TELEMETRY_CAPTURE=off` or `{"capture": "off"}` in `config.json` (stores keyed HMAC hash only).
+- **Budgets & auto summaries:** `prompt-telemetry budget set --daily 2M --monthly 40M` (`budget clear`) and `prompt-telemetry summary --auto md,json|off`.
+- **Copilot tokens, status line, MCP:** Copilot token counts require `COPILOT_OTEL_FILE_EXPORTER_PATH` (or VS Code OTel settings); optional Claude Code status line and stdio MCP server (`prompt-telemetry mcp`) are documented in [setup](docs/setup.md).
 
-Telemetry records only AI tools that run **on this machine** and call the local hooks:
+## Install, update, and uninstall
 
-- **Recorded:** Claude Code (terminal, IDE extensions and the desktop app's Claude Code all read `~/.claude/settings.json` hooks) and GitHub Copilot CLI.
-- **Not recorded:** claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions (they do not read your local settings), Copilot in the browser or IDE chat that does not run the Copilot CLI hooks, and anything on another machine.
-- **Copilot tokens** need `COPILOT_OTEL_FILE_EXPORTER_PATH`. Without it, Copilot prompts still appear (after about 10 minutes) but without token data.
-- **30-second check:** run `claude -p "say hi"`, then `prompt-telemetry tail`. If it is empty, run `prompt-telemetry doctor`.
+### Install
 
-## Commands
+```sh
+uv tool install ./prompt_telemetry-<version>-py3-none-any.whl   # or: uv tool install ./modules/telemetry (pip also works)
+prompt-telemetry init --apply                                   # create DB + merge Claude Code and Copilot CLI hooks
+prompt-telemetry on && prompt-telemetry doctor
+```
 
-| Task | Command |
-|---|---|
-| Usage totals | `stats [--days 7] [--by day\|repo\|model\|client\|tier\|session]` |
-| Recent prompts (with user and time) | `tail [-n 20]` |
-| Session events in time order | `timeline <session_id> [--json]` |
-| One prompt in detail | `show <prompt_id> [--json]` |
-| Tool outcomes | `tools [--days 7] [--json]` |
-| Local HTML report | `dashboard [--days 7] [-o path]` |
-| Export or manage data | `export`, `prune`, `rescan --all` |
-| Inspect with SQL | `sql "SELECT ..." [--format table\|csv\|json\|md]` |
+Use `init --claude --apply` or `init --copilot --apply` to configure one host only.
 
-Run `prompt-telemetry <command> --help`. The complete [command and report reference](docs/commands.md) covers windows, output formats, summaries, budgets, insights, ratings and examples.
+### Update
 
-## Documentation
+```sh
+uv tool install --force ./prompt_telemetry-<version>-py3-none-any.whl   # or: pip install --force-reinstall ...
+prompt-telemetry init --apply                                           # refresh hooks safely
+```
 
-<a id="set-up"></a>
-<a id="1-create-the-database-and-hooks"></a>
-- **[Installation and setup](docs/setup.md):** platforms, Python/SQLite, hooks, Copilot OTel, status line, upgrade and uninstall.
+The SQLite schema upgrades automatically on first run; `--force` ensures upgrades across suite version renumbering.
 
-<a id="usage-examples"></a>
-<a id="dashboard"></a>
-<a id="waste-detector-and-anomaly-alerts"></a>
-<a id="pr-usage-summary"></a>
-<a id="summaries"></a>
-<a id="budgets"></a>
-<a id="prompt-router-tiers"></a>
-- **[Commands and reports](docs/commands.md):** command reference, examples, dashboard, insights, summaries, budgets and Prompt Router tiers.
+### Uninstall
 
-<a id="sql-views"></a>
-- **[Schema and SQL](docs/schema.md):** stable views, event columns and supported query examples.
+Remove hooks first, then uninstall the package:
 
-<a id="mcp-server"></a>
-- **[MCP server](docs/mcp.md):** registration and tool reference.
+```sh
+prompt-telemetry uninstall               # removes Claude/Copilot hooks & status line, keeps data (--claude|--copilot)
+prompt-telemetry uninstall --purge       # also deletes local DB/data (asks for DELETE; --yes skips)
+uv tool uninstall prompt-telemetry       # or: pip uninstall prompt-telemetry
+```
 
-<a id="turning-recording-off"></a>
-<a id="retention"></a>
-<a id="notes"></a>
-- **[Privacy and storage](docs/privacy-storage.md):** recording controls, redaction, local files, retention and status meanings.
+Manually unset `COPILOT_OTEL_FILE_EXPORTER_PATH` and remove any VS Code OTel or MCP config you added.
 
-<a id="no-sqlite"></a>
-- **[Troubleshooting](docs/troubleshooting.md):** doctor, missing data and the JSONL fallback.
+## Docs
 
-<a id="development"></a>
-- **[Development](docs/development.md):** tests, line/branch coverage, linting and typing.
-
-<a id="upgrade-and-uninstall"></a>
-Release notes are in [`CHANGELOG.md`](CHANGELOG.md); contributor context is in [`docs/ai/progress.md`](docs/ai/progress.md).
+[Setup](docs/setup.md) · [Commands](docs/commands.md) · [Privacy & storage](docs/privacy-storage.md) · [Schema](docs/schema.md) · [MCP](docs/mcp.md) · [Integrity](docs/integrity.md) · [Troubleshooting](docs/troubleshooting.md) · [`CHANGELOG.md`](CHANGELOG.md)

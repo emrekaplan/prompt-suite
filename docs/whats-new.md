@@ -29,7 +29,7 @@ stays in the module changelogs.
 
 ### Added
 
-- New module **Prompt Suite CLI** (`prompt-suite`): unified stdlib-only manager (`install`, `upgrade`, `init`, `status`, `doctor`, `on`/`off`, `uninstall`) across Prompt Router, Telemetry, Compact, and Library without coupling them together.
+- New module **PromptSuite CLI** (`prompt-suite`): unified stdlib-only manager (`install`, `upgrade`, `init`, `status`, `doctor`, `on`/`off`, `uninstall`) across Prompt Router, Telemetry, Compact, and Library without coupling them together.
 - Supports auto-detected local release bundles/checkouts, `--from <path-or-url>`, and `--github [version]` with `SHA256SUMS` verification; stages Prompt Router bundles locally, delegates hooks and library sync safely, and supports `--only`, `--skip`, and `--json`.
 
 ## 1.7.0 - 2026-12-09
@@ -79,7 +79,7 @@ stays in the module changelogs.
 
 ## 1.3.0 - 2026-12-06
 
-First Prompt Suite release.
+First PromptSuite release.
 
 ### Added
 

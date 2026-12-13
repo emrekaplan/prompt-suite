@@ -64,7 +64,7 @@ def _print_info(*, as_json: bool = False) -> int:
 
 
 def _print_status(data: dict[str, Any]) -> None:
-    print(f"Prompt Suite {data['suite_version']}  (home: {data['suite_home']})")
+    print(f"PromptSuite {data['suite_version']}  (home: {data['suite_home']})")
     print(f"{'Module':<11} {'Installed':<10} {'Version':<10} {'Details'}")
     print("-" * 74)
     for mod, info in data["modules"].items():
@@ -106,7 +106,7 @@ def _print_status(data: dict[str, Any]) -> None:
 def _print_doctor(data: dict[str, Any]) -> None:
     env = data["environment"]
     print(
-        f"Prompt Suite Doctor {data['suite_version']} "
+        f"PromptSuite Doctor {data['suite_version']} "
         f"(python={env['python']['version']}, uv={'yes' if env['uv'] else 'no'}, "
         f"claude={'yes' if env['claude'] else 'no'}, copilot={'yes' if env['copilot'] else 'no'})"
     )
@@ -217,7 +217,7 @@ def _add_module_filters(parser: argparse.ArgumentParser) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="prompt-suite",
-        description="Unified installer, lifecycle manager, and health checker for Prompt Suite.",
+        description="Unified installer, lifecycle manager, and health checker for PromptSuite.",
     )
     parser.add_argument("--version", "-V", action="store_true", help="print version and exit")
     parser.add_argument("--info", action="store_true", help="print suite paths and module summary")

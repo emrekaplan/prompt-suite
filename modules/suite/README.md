@@ -1,50 +1,70 @@
-# Prompt Suite CLI
+# PromptSuite CLI
 
-Unified installer, lifecycle manager, and health checker for all Prompt Suite modules (`router`, `telemetry`, `compact`, `library`, `shield`).
+Unified installer, lifecycle manager, health checker, and single-page dashboard for all PromptSuite modules (`router`, `telemetry`, `compact`, `library`, `shield`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between modules.
 
-- **Zero external dependencies, zero hidden side effects:** Python 3.13+ standard library only, cross-platform (Linux, macOS, Windows).
-- **Module independence preserved:** `prompt-suite` orchestrates installed sibling CLIs (`prompt-telemetry`, `prompt-compact`, `prompt-library`, `prompt-shield`) via subprocesses and inspects local stores read-only without introducing Python package dependencies between modules.
-- **Safe defaults:** `init` is dry-run unless `--apply` is passed; `telemetry` recording, `compact` `PreToolUse` compaction, and `shield` hooks remain off until `prompt-suite on`; `uninstall` removes hooks, synced host files, and staged router bundles before removing packages, and keeps local data unless `--purge` is confirmed with `DELETE` (or `--yes`).
+## Usage
 
-## Install
+### Basics
 
 ```sh
-uv tool install ./prompt_suite-<suite-version>-py3-none-any.whl
-# or from source:
-uv tool install ./modules/suite
-# pip works too: pip install ./modules/suite
+prompt-suite status                      # read-only status across all modules (--json)
+prompt-suite doctor                      # check Python, PATH, versions, and module health (--strict)
+prompt-suite dashboard                   # write static 0600 HTML dashboard (--open)
+prompt-suite dashboard --serve           # optional read-only live view on 127.0.0.1
+prompt-suite --info                      # show versions, data dir, and detected local source
 ```
 
-## Quick start
+### On / Off
+
+Hooks and recording remain **off** after `init --apply` until enabled.
 
 ```sh
-# Install all sibling modules from an extracted release bundle, repo checkout, or GitHub Releases
-prompt-suite install                          # auto-detect local bundle or repo clone
-prompt-suite install --from ./prompt-suite-<version>
-prompt-suite install --github                 # download + verify SHA256SUMS from GitHub Releases
-
-# Inspect, initialize hooks & host sync, enable, check health, and generate dashboard
-prompt-suite status                           # unified status table (--json supported)
-prompt-suite init                             # dry-run preview
-prompt-suite init --apply                     # initialize telemetry/compact hooks + sync library
-prompt-suite on                               # turn on telemetry recording + compact PreToolUse
-prompt-suite on --guard --max-tokens 2000     # also enable compact paste guardrail
-prompt-suite doctor                           # run health and version alignment checks
-prompt-suite dashboard                        # write self-contained static HTML dashboard (0600)
-prompt-suite dashboard --serve                # optional read-only live view on 127.0.0.1
+prompt-suite on                          # enable telemetry recording, compact PreToolUse, and shield hooks
+prompt-suite on --guard --max-tokens 2000  # also enable compact oversized-paste guardrail
+prompt-suite off                         # disable recording, compaction, and shield hooks (--guard for guardrail)
 ```
 
-## Commands
+### Configuration
 
-| Command | Purpose |
-|---|---|
-| `install` | Install Python modules (`uv` or `pip`) and stage Prompt Router bundles |
-| `upgrade` | Force-reinstall modules (`--apply` refreshes hooks and library sync) |
-| `init` | Dry-run or `--apply` hook initialization (`telemetry`, `compact`) and host sync (`library`) |
-| `status` | Read-only status matrix across all modules (`--json`) |
-| `doctor` | Environment, version alignment, and per-module health checks (`--strict`, `--json`) |
-| `on` / `off` | Toggle telemetry recording and compact `PreToolUse` (plus `--guard`) |
-| `dashboard` | Unified single-page scrollable HTML report (static `0600` by default, or read-only `--serve` on `127.0.0.1`) |
-| `uninstall` | Remove hooks, synced files, and staged router first, then packages (`--purge` deletes data) |
+All subcommands accept module filters and output flags:
 
-Every subcommand accepts `--only` and `--skip` (comma-separated or repeated) to target specific modules, plus `--json` for machine-readable output. See [commands reference](docs/commands.md) for all flags and details.
+- `--only <mods>` / `--skip <mods>`: target specific modules (`router`, `telemetry`, `compact`, `library`, `shield`).
+- `--claude` / `--copilot`: limit `init` or `uninstall` to one host; `--target user|project` and `--prune` control `library` sync.
+- `--installer auto|uv|pip`, `--dry-run`, and `--json` for scripting.
+- Suite data & staged router bundles live in `~/.local/share/prompt-suite` (`%LOCALAPPDATA%\prompt-suite` on Windows).
+
+## Install, update, and uninstall
+
+### Install
+
+```sh
+uv tool install ./prompt_suite-<version>-py3-none-any.whl   # or: uv tool install ./modules/suite (pip also works)
+prompt-suite install                                        # auto-detect local bundle/repo, or use --from PATH / --github
+prompt-suite init --apply                                   # write hooks (telemetry, compact, shield) & sync library templates
+prompt-suite on && prompt-suite doctor
+```
+
+`install` stages Prompt Router bundles locally, installs Copilot CLI router if `copilot` is on `PATH`, and prints the exact Claude Code `/plugin` or `--plugin-dir` command.
+
+### Update
+
+```sh
+uv tool install --force ./prompt_suite-<version>-py3-none-any.whl
+prompt-suite upgrade --github --apply    # or --from ./prompt-suite-<version> --apply
+```
+
+`--apply` refreshes hooks and library sync files after force-reinstalling sibling modules.
+
+### Uninstall
+
+```sh
+prompt-suite uninstall                   # removes hooks, synced files, staged router, then sibling packages
+prompt-suite uninstall --purge           # also deletes local data (asks for DELETE; --yes skips)
+uv tool uninstall prompt-suite           # or: pip uninstall prompt-suite
+```
+
+Pass `--keep-packages` to remove hooks and synced files without uninstalling Python packages.
+
+## Docs
+
+[Command reference](docs/commands.md) · [`CHANGELOG.md`](CHANGELOG.md)

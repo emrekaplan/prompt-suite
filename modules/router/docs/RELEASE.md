@@ -60,8 +60,8 @@ claude plugin validate --strict .claude-plugin/plugin.json
 - [ ] Merge to `main`. The `CI` workflow validates, then tags the merge commit
       `v<suite-version>` and releases it; no manual tag.
 
-After validation, the `release` job calls the `Release Prompt Suite` workflow. It publishes one GitHub
-Release, "Prompt Suite <version>", with two assets, `prompt-suite-<version>.zip`
+After validation, the `release` job calls the `Release PromptSuite` workflow. It publishes one GitHub
+Release, "PromptSuite <version>", with two assets, `prompt-suite-<version>.zip`
 and `prompt-suite-<version>.tar.gz`, plus `SHA256SUMS`. Both bundles contain
 `prompt-router-claude-<version>/`, `prompt-router-copilot-<version>/` and the
 telemetry wheel and sdist. Each router folder contains only that host's install
