@@ -26,6 +26,7 @@ class EnvSandboxMixin:
             "PROMPT_COMPACT_HOME": "",
             "PROMPT_LIBRARY_HOME": "",
             "PROMPT_SHIELD_HOME": "",
+            "PROMPT_ESTIMATE_HOME": "",
         }
 
 
@@ -47,6 +48,7 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
                 self.assertEqual(paths.compact_home(), root / "xdg" / "prompt-compact")
                 self.assertEqual(paths.library_home(), root / "xdg" / "prompt-library")
                 self.assertEqual(paths.shield_home(), root / "xdg" / "prompt-shield")
+                self.assertEqual(paths.estimate_home(), root / "xdg" / "prompt-estimate")
                 self.assertEqual(paths.claude_config_dir(), root / "claude")
                 self.assertEqual(paths.copilot_home_dir(), root / "copilot")
 
@@ -112,7 +114,7 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
     def test_resolve_tools(self) -> None:
         self.assertEqual(
             registry.resolve_tools(),
-            ["router", "telemetry", "compact", "library", "shield"],
+            ["router", "telemetry", "compact", "library", "shield", "estimate"],
         )
         self.assertEqual(
             registry.resolve_tools(only=["library, router"], skip=["router"]),

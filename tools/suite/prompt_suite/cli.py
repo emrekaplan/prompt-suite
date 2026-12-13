@@ -95,6 +95,12 @@ def _print_status(data: dict[str, Any]) -> None:
                 f"claude={info['hooks']['claude_code']['status']}, "
                 f"events={info['events_count']}"
             )
+        elif mod == "estimate":
+            detail = (
+                f"estimate={'on' if info['enabled'] else 'off'} ({info['preset']}, {info['advisory']}), "
+                f"claude={info['hooks']['claude_code']['status']}, "
+                f"estimates={info['estimates_count']}"
+            )
         else:
             detail = (
                 f"user={info['user_templates']}, project={info['project_templates']}, "
@@ -203,7 +209,7 @@ def _add_tool_filters(parser: argparse.ArgumentParser) -> None:
         "--only",
         action="append",
         metavar="MODS",
-        help="comma-separated or repeated subset of tools (router, telemetry, compact, library, shield)",
+        help="comma-separated or repeated subset of tools (router, telemetry, compact, library, shield, estimate)",
     )
     parser.add_argument(
         "--skip",

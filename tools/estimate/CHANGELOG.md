@@ -1,0 +1,14 @@
+# Changelog — Prompt Estimate
+
+All notable changes to `tools/estimate/` (`prompt-estimate`) are recorded here under PromptSuite's unified release versions.
+
+## [Unreleased]
+
+### Added
+
+- Initial **Prompt Estimate** tool (`tools/estimate/`, CLI `prompt-estimate`): Python 3.13+ stdlib-only, offline, deterministic pre-flight full-turn token estimator for Claude Code and GitHub Copilot CLI.
+- `calculate` (prompt text, stdin, `@file` mentions, `--file`, `--glob`, `--diff`, `--staged`, `--profile`, `--effort`) and `context` forecasts with cached vs fresh input, a low/mid/high output and tool-loop range, and projected % of the context window; `--max-tokens`, `--max-context-pct`, `--json`, and `--config` give CI gates that exit 1 on breach.
+- Always-on context discovery: `CLAUDE.md` variants, `.claude/rules` (honoring `paths:`), `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions` (honoring `applyTo:`), skill and agent frontmatter, and MCP server counts (labelled `est.`, never spawned). Live session fill comes from the latest `usage` entry in the Claude transcript.
+- Advisory-only hooks that install OFF and always exit 0: Claude `UserPromptSubmit` banner (`systemMessage`, never `additionalContext`), `Stop` / `StopFailure` calibration; Copilot `userPromptSubmitted`, `agentStop` / `sessionEnd` with read-only OTel calibration. `PROMPT_ESTIMATE=0` bypasses them.
+- Self-calibration (`accuracy`, `calibration show|reset`) with global, host, and repo scopes shrunk toward defaults; token factor clamped to [0.65, 1.50].
+- User-only config with `relaxed` / `balanced` / `strict` presets, numeric and per-repo overrides, `0600` SQLite WAL storage with keyed HMAC hashes and no raw prompt text, opt-in `statusline` that never overwrites an existing `statusLine`, `doctor`, and safe `init` / `uninstall` with backups.

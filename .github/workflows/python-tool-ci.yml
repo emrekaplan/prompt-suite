@@ -22,6 +22,7 @@ on:
         required: true
         options:
           - compact
+          - estimate
           - library
           - shield
           - suite

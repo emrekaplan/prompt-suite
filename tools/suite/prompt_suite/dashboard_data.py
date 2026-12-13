@@ -786,19 +786,70 @@ def _collect_shield(days: int, mod_info: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _collect_estimate(days: int, mod_info: dict[str, Any]) -> dict[str, Any]:
+    """Summarize Prompt Estimate predictions vs actuals (numbers only, read-only)."""
+    out: dict[str, Any] = {
+        "available": False,
+        "installed": bool(mod_info.get("installed")),
+        "enabled": bool(mod_info.get("enabled")),
+        "preset": mod_info.get("preset", "balanced"),
+        "advisory": mod_info.get("advisory", "warn"),
+        "estimates": 0,
+        "completed": 0,
+        "warned": 0,
+        "avg_turn_tokens": None,
+        "mean_abs_err_pct": None,
+        "by_task": {},
+    }
+    db_file = paths.estimate_home() / "prompt-estimate.db"
+    if not db_file.is_file():
+        return out
+    cutoff = datetime.fromtimestamp(_local_day_cutoff_ts(days), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        conn = sqlite3.connect(f"{db_file.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)
+    except sqlite3.Error:
+        return out
+    try:
+        head = conn.execute(
+            "SELECT COUNT(*), COALESCE(SUM(warned), 0), AVG(pred_turn) FROM estimates WHERE ts >= ?",
+            (cutoff,),
+        ).fetchone()
+        done = conn.execute(
+            "SELECT COUNT(*), AVG(ABS(err_pct)) FROM estimates WHERE status = 'done' AND ts >= ?",
+            (cutoff,),
+        ).fetchone()
+        tasks = conn.execute(
+            "SELECT task, COUNT(*) FROM estimates WHERE ts >= ? GROUP BY task ORDER BY COUNT(*) DESC, task",
+            (cutoff,),
+        ).fetchall()
+    except sqlite3.Error:
+        return out
+    finally:
+        conn.close()
+    out["available"] = True
+    out["estimates"] = int(head[0])
+    out["warned"] = int(head[1])
+    out["avg_turn_tokens"] = round(head[2]) if head[2] is not None else None
+    out["completed"] = int(done[0])
+    out["mean_abs_err_pct"] = round(done[1], 1) if done[1] is not None else None
+    out["by_task"] = {str(t): int(n) for t, n in tasks}
+    return out
+
+
 def collect_window_data(
     days: int,
     *,
     tools: dict[str, dict[str, Any]] | None = None,
     cwd: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Collect read-only Telemetry, Compact, Router, and Shield metrics for the last `days` local days."""
+    """Collect read-only Telemetry, Compact, Router, Shield, and Estimate metrics for the last `days` local days."""
     if days < 1 or days > 365:
         raise ValueError("days must be between 1 and 365")
     tool_map = tools if tools is not None else registry.inspect_all(cwd=cwd)
     tel = _collect_telemetry(days, tool_map["telemetry"])
     cmp_data = _collect_compact(days, tool_map["compact"])
     sh_data = _collect_shield(days, tool_map["shield"])
+    est_data = _collect_estimate(days, tool_map["estimate"])
 
     axis = _date_axis(days)
     daily: list[dict[str, Any]] = []
@@ -829,6 +880,7 @@ def collect_window_data(
         "prompts": tel["prompts"],
         "compact_runs": cmp_data["runs"],
         "shield_events": sh_data["events"],
+        "estimates": est_data["estimates"],
         "routed_pct": tel["router"]["routed_pct"],
         "active_tools": active_count,
         "total_tools": len(registry.ALL_TOOLS),
@@ -842,6 +894,7 @@ def collect_window_data(
         "compact": cmp_data,
         "router": {**tel["router"], "host": tool_map["router"]},
         "shield": sh_data,
+        "estimate": est_data,
     }
 
 

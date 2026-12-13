@@ -1,6 +1,6 @@
 # PromptSuite CLI Command Reference
 
-All subcommands accept `--only <mods>`, `--skip <mods>`, and `--json`. Valid tool names are `router`, `telemetry`, `compact`, `library`, and `shield`.
+All subcommands accept `--only <mods>`, `--skip <mods>`, and `--json`. Valid tool names are `router`, `telemetry`, `compact`, `library`, `shield`, and `estimate`.
 
 ## Top-level flags
 
@@ -28,8 +28,8 @@ prompt-suite init [--apply] [--claude] [--copilot] [--target user|project] [--pr
   [--only MODS] [--skip MODS] [--json]
 ```
 
-- Dry-run by default. With `--apply`, runs `prompt-telemetry init --apply`, `prompt-compact init --apply`, `prompt-shield init --apply`, and `prompt-library sync --apply`.
-- Telemetry recording, Compact `PreToolUse` compaction, and Shield hooks stay **off** after `init --apply`.
+- Dry-run by default. With `--apply`, runs `prompt-telemetry init --apply`, `prompt-compact init --apply`, `prompt-shield init --apply`, `prompt-estimate init --apply`, and `prompt-library sync --apply`.
+- Telemetry recording, Compact `PreToolUse` compaction, Shield hooks, and Estimate hooks stay **off** after `init --apply`.
 
 ## `on` & `off`
 
@@ -38,7 +38,7 @@ prompt-suite on [--guard] [--max-tokens N] [--only MODS] [--skip MODS] [--json]
 prompt-suite off [--guard] [--only MODS] [--skip MODS] [--json]
 ```
 
-- Toggles `prompt-telemetry` recording, `prompt-compact` `PreToolUse` rewriting, and `prompt-shield` prompt/tool-call guarding.
+- Toggles `prompt-telemetry` recording, `prompt-compact` `PreToolUse` rewriting, and `prompt-shield` prompt/tool-call guarding, plus `prompt-estimate` advisory hooks.
 - Pass `--guard` (and optional `--max-tokens` on `on`) to toggle Compact's `UserPromptSubmit` oversized-paste guardrail simultaneously.
 
 ## `status` & `doctor`
@@ -68,6 +68,6 @@ prompt-suite dashboard [--days 7] [-o PATH] [--open] [--serve] [--port 0] [--jso
 ```
 
 - **Default (static snapshot):** Writes a single self-contained HTML file (`0600` permissions) to `~/.local/share/prompt-suite/dashboard.html` (`%LOCALAPPDATA%\prompt-suite\dashboard.html` on Windows) or `-o PATH` with zero open ports and zero external network dependencies.
-- **Single-page overview:** Shows 5-tool health cards (with copyable CLI setup commands), unified KPIs (tokens used, tokens saved, effective reduction %, cache hit ratio, routed share), a combined daily `Tokens used` vs `Tokens saved` SVG chart, per-tool summary cards (`Telemetry`, `Router`, `Compact`, `Library`, `Shield`), and searchable, sortable breakdown tables for repositories, models, and compacted commands.
+- **Single-page overview:** Shows 6-tool health cards (with copyable CLI setup commands), unified KPIs (tokens used, tokens saved, effective reduction %, cache hit ratio, routed share), a combined daily `Tokens used` vs `Tokens saved` SVG chart, per-tool summary cards (`Telemetry`, `Router`, `Compact`, `Library`, `Shield`, `Estimate`), and searchable, sortable breakdown tables for repositories, models, and compacted commands.
 - **Live read-only server (`--serve`):** Binds strictly to `127.0.0.1` (`--port 0` picks an ephemeral port), allows `GET`/`HEAD` only (`405` on writes), enforces strict `Host` validation, `Sec-Fetch-Site` filtering on `/api/data`, and per-request CSP nonces (`default-src 'none'`).
 - **Privacy:** Never exposes raw prompt text or secrets. Leaves `prompt-telemetry dashboard` unchanged.

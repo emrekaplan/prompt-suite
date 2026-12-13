@@ -12,8 +12,8 @@ from typing import Any
 
 from . import paths
 
-ALL_TOOLS = ("router", "telemetry", "compact", "library", "shield")
-PYTHON_TOOLS = ("telemetry", "compact", "library", "shield")
+ALL_TOOLS = ("router", "telemetry", "compact", "library", "shield", "estimate")
+PYTHON_TOOLS = ("telemetry", "compact", "library", "shield", "estimate")
 
 TOOL_META: dict[str, dict[str, str]] = {
     "router": {
@@ -46,6 +46,12 @@ TOOL_META: dict[str, dict[str, str]] = {
         "wheel": "prompt_shield",
         "description": "Deterministic local secret/PII leak blocker and tool-call guardrail",
     },
+    "estimate": {
+        "package": "prompt-estimate",
+        "cli": "prompt-estimate",
+        "wheel": "prompt_estimate",
+        "description": "Deterministic local pre-flight full-turn token estimator",
+    },
 }
 
 _VERSION_RE = re.compile(r"\b(\d+\.\d+\.\d+(?:[.\w+-]*)?)\b")
@@ -55,6 +61,8 @@ _COMPACT_CLAUDE_EVENTS = ("PreToolUse", "UserPromptSubmit")
 _COMPACT_COPILOT_EVENTS = ("preToolUse", "userPromptSubmitted")
 _SHIELD_CLAUDE_EVENTS = ("UserPromptSubmit", "PreToolUse")
 _SHIELD_COPILOT_EVENTS = ("userPromptSubmitted", "preToolUse")
+_ESTIMATE_CLAUDE_EVENTS = ("UserPromptSubmit", "Stop", "StopFailure")
+_ESTIMATE_COPILOT_EVENTS = ("userPromptSubmitted", "agentStop", "sessionEnd")
 
 
 def _parse_tool_items(items: list[str] | None) -> set[str]:
@@ -464,6 +472,50 @@ def inspect_shield() -> dict[str, Any]:
     }
 
 
+def _estimate_row_count(db_file: Path) -> int | None:
+    if not db_file.exists():
+        return None
+    try:
+        conn = sqlite3.connect(f"{db_file.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)
+    except sqlite3.Error:
+        return None
+    try:
+        row = conn.execute("SELECT COUNT(*) FROM estimates").fetchone()
+        return int(row[0]) if row else 0
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+
+
+def inspect_estimate() -> dict[str, Any]:
+    """Inspect Prompt Estimate installation, config, database, and hooks read-only."""
+    cli = probe_cli("prompt-estimate")
+    home = paths.estimate_home()
+    cfg, cfg_err = _read_json_obj(home / "config.json")
+    db_file = home / "prompt-estimate.db"
+    count = _estimate_row_count(db_file)
+    claude_hooks = _claude_hook_status(_ESTIMATE_CLAUDE_EVENTS, ("prompt-estimate",))
+    copilot_hooks = _copilot_hook_status(
+        "prompt_estimate.json", _ESTIMATE_COPILOT_EVENTS, ("prompt-estimate",)
+    )
+    issues = [f"config.json: {cfg_err}"] if cfg_err else []
+    return {
+        "tool": "estimate",
+        "installed": cli["installed"],
+        "path": cli["path"],
+        "version": cli["version"],
+        "enabled": bool(cfg.get("enabled", False)) if cfg else False,
+        "preset": str(cfg.get("preset", "balanced")) if cfg else "balanced",
+        "advisory": str(cfg.get("advisory", "warn")) if cfg else "warn",
+        "data_dir": str(home),
+        "db_exists": db_file.exists(),
+        "estimates_count": count or 0,
+        "hooks": {"claude_code": claude_hooks, "copilot_cli": copilot_hooks},
+        "issues": issues,
+    }
+
+
 def inspect_all(
     tools: list[str] | None = None, *, cwd: str | Path | None = None
 ) -> dict[str, dict[str, Any]]:
@@ -481,4 +533,6 @@ def inspect_all(
             out[tool] = inspect_library(cwd=cwd)
         elif tool == "shield":
             out[tool] = inspect_shield()
+        elif tool == "estimate":
+            out[tool] = inspect_estimate()
     return out
