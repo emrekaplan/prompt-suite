@@ -21,33 +21,12 @@ from . import config
 
 CURRENT = "prompt-shield"
 
+_CLAUDE_GROUP: dict[str, Any] = {
+    "hooks": [{"type": "command", "command": CURRENT, "args": ["hook", "claude"], "timeout": 5}],
+}
+
 CLAUDE_HOOKS: dict[str, Any] = {
-    "hooks": {
-        "UserPromptSubmit": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": CURRENT,
-                        "args": ["hook", "claude"],
-                        "timeout": 5,
-                    }
-                ],
-            }
-        ],
-        "PreToolUse": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": CURRENT,
-                        "args": ["hook", "claude"],
-                        "timeout": 5,
-                    }
-                ],
-            }
-        ],
-    }
+    "hooks": {ev: [copy.deepcopy(_CLAUDE_GROUP)] for ev in ("UserPromptSubmit", "PreToolUse")},
 }
 
 COPILOT_HOOKS: dict[str, Any] = {
@@ -122,6 +101,17 @@ def _write_json(path: str, data: dict[str, Any]) -> str | None:
     return backup
 
 
+def _hooks_object(data: dict[str, Any], target: str) -> dict[str, Any]:
+    """Return data["hooks"], creating it when absent; refuse to touch a non-object value."""
+    hooks = data.get("hooks")
+    if hooks is None:
+        hooks = {}
+        data["hooks"] = hooks
+    if not isinstance(hooks, dict):
+        raise ApplyError(f"{target}: 'hooks' is not a JSON object; edit by hand")
+    return hooks
+
+
 def _claude_has_event(settings: dict[str, Any], event: str) -> bool:
     groups = settings.get("hooks", {}).get(event, [])
     if not isinstance(groups, list):
@@ -159,12 +149,7 @@ def apply_claude(path: str | None = None) -> tuple[bool, list[str], str | None]:
     data = _read_json(target)
     if data is None:
         data = {}
-    hooks = data.get("hooks")
-    if hooks is None:
-        hooks = {}
-        data["hooks"] = hooks
-    if not isinstance(hooks, dict):
-        raise ApplyError(f"{target}: 'hooks' is not a JSON object; edit by hand")
+    hooks = _hooks_object(data, target)
 
     added: list[str] = []
     for ev, desired_groups in CLAUDE_HOOKS["hooks"].items():
@@ -191,12 +176,7 @@ def apply_copilot(path: str | None = None) -> tuple[bool, list[str], str | None]
     data = _read_json(target)
     if data is None:
         data = {"version": 1, "hooks": {}}
-    hooks = data.get("hooks")
-    if hooks is None:
-        hooks = {}
-        data["hooks"] = hooks
-    if not isinstance(hooks, dict):
-        raise ApplyError(f"{target}: 'hooks' is not a JSON object; edit by hand")
+    hooks = _hooks_object(data, target)
 
     added: list[str] = []
     for ev, desired in COPILOT_HOOKS["hooks"].items():

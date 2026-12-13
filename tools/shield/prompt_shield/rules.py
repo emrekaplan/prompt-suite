@@ -99,7 +99,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="PRIVATE_KEY",
         description="PEM private key block",
         pattern=re.compile(r"-----BEGIN [A-Z0-9 ]{0,32}PRIVATE KEY-----[\s\S]{0,8192}?(?:-----END [A-Z0-9 ]{0,32}PRIVATE KEY-----|$)"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="anthropic_key",
@@ -108,7 +107,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="ANTHROPIC_KEY",
         description="Anthropic API key",
         pattern=re.compile(r"\bsk-ant-[A-Za-z0-9_\-]{12,}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="openai_key",
@@ -117,7 +115,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="OPENAI_KEY",
         description="OpenAI API key",
         pattern=re.compile(r"\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="github_token",
@@ -126,7 +123,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="GITHUB_TOKEN",
         description="GitHub personal or OAuth token",
         pattern=re.compile(r"\b(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="aws_access_key",
@@ -135,7 +131,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="AWS_KEY",
         description="AWS access key ID",
         pattern=re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="google_api_key",
@@ -144,7 +139,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="GOOGLE_API_KEY",
         description="Google API key",
         pattern=re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="google_oauth_token",
@@ -153,7 +147,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="GOOGLE_OAUTH",
         description="Google OAuth access token",
         pattern=re.compile(r"\bya29\.[0-9A-Za-z_\-]{20,}"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="slack_token",
@@ -162,7 +155,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="SLACK_TOKEN",
         description="Slack API or app token",
         pattern=re.compile(r"\b(?:xox[abprs]|xapp)-[A-Za-z0-9\-]{10,}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="slack_webhook",
@@ -171,7 +163,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="SLACK_WEBHOOK",
         description="Slack incoming webhook URL",
         pattern=re.compile(r"https://hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]{12,}"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="stripe_key",
@@ -180,7 +171,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="STRIPE_KEY",
         description="Stripe API key",
         pattern=re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="gitlab_token",
@@ -189,7 +179,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="GITLAB_TOKEN",
         description="GitLab personal access token",
         pattern=re.compile(r"\bglpat-[A-Za-z0-9_\-]{20,}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="npm_token",
@@ -198,7 +187,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="NPM_TOKEN",
         description="npm access token",
         pattern=re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="hf_token",
@@ -207,7 +195,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="HF_TOKEN",
         description="Hugging Face access token",
         pattern=re.compile(r"\bhf_[A-Za-z0-9]{30,}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="jwt_token",
@@ -216,7 +203,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="JWT",
         description="JSON Web Token",
         pattern=re.compile(r"\beyJ[A-Za-z0-9_\-]{5,}\.eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{8,}\b"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="auth_header",
@@ -225,7 +211,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="AUTH_HEADER",
         description="HTTP Authorization Basic/Bearer credential",
         pattern=re.compile(r"(?i)\bAuthorization\s*:\s*(?:Basic|Bearer)\s+[A-Za-z0-9._~+/=\-]{8,}"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="url_credentials",
@@ -234,7 +219,6 @@ _TEXT_RULES: tuple[Rule, ...] = (
         label="URL_CREDS",
         description="Credentials embedded in URL",
         pattern=re.compile(r"(?i)\b[a-z][a-z0-9+.\-]{0,31}://[^\s/:@]{1,128}:[^\s/@]{1,128}@"),
-        presets=("safe", "balanced", "strict"),
     ),
     Rule(
         id="generic_secret_assign",
