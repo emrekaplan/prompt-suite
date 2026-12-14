@@ -3,6 +3,10 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the PromptSuite release (tag `v<suite-version>`); before the suite they were tagged `telemetry-v<version>`.
 
+## [Unreleased]
+
+- Static dashboard now carries a restrictive meta Content-Security-Policy (no scripts, no network), and a test covers escaping of untrusted repo and model names.
+
 ## [1.5.2] - 2026-12-06
 
 ### Fixed
