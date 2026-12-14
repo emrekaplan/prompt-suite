@@ -16,7 +16,7 @@ A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut
 
 ### [PromptSuite CLI](tools/suite/README.md)
 
-Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), router bundle stager, and Mission Control (`prompt-suite control`, web or terminal UI) across all tools. See [tool README](tools/suite/README.md) for details.
+Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), router bundle stager, and Mission Control (`prompt-suite control`, web or terminal UI) across all tools. Mission Control starts read-only and unlocks actions with a one-time code. See [tool README](tools/suite/README.md) for details.
 
 ```sh
 prompt-suite install --github && prompt-suite init --apply && prompt-suite on
@@ -46,7 +46,7 @@ prompt-telemetry routing && prompt-telemetry dashboard
 
 ### [Prompt Compact](tools/compact/README.md)
 
-Deterministic local compaction for shell tool outputs (`PreToolUse`), pasted logs, and prompts — zero LLM calls, exact exit codes preserved, and a `0600` raw cache for failed runs. See [tool README](tools/compact/README.md) for details.
+Deterministic local compaction for shell tool outputs (`PreToolUse`), pasted logs, and prompts — zero LLM calls, exact exit codes preserved, and a `0600` raw cache for failed runs. An optional STE rewrite (`prompt-compact ste on`) calls a small model and is off by default. See [tool README](tools/compact/README.md) for details.
 
 ```sh
 prompt-compact init --apply && prompt-compact on

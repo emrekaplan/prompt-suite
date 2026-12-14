@@ -1888,7 +1888,7 @@
     <ul class="tools-list" role="list">
       <li class="tool-row">
         <h3>PromptSuite CLI</h3>
-        <p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle, inspect, and watch or manage all tools from Mission Control (web or terminal UI).</p>
+        <p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle and inspect every tool. Mission Control (web or terminal UI) runs the same jobs from one screen.</p>
         <a class="tool-row-link" href="#install">Install CLI <span aria-hidden="true">→</span></a>
       </li>
       <li class="tool-row">
@@ -2381,6 +2381,33 @@ uv tool uninstall prompt-estimate      # or: pip uninstall prompt-estimate</code
           </button>
         </div>
 
+        <details id="use-suite">
+          <summary><span class="summary-title">PromptSuite CLI</span><span class="summary-meta">status, toggles, diagnostics and Mission Control</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-use-suite" class="code-head"><span>Quick start commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-suite" aria-label="Copy PromptSuite CLI usage commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-suite" tabindex="0"><code id="code-use-suite">prompt-suite status             # read-only view of every tool
+prompt-suite on                   # enable recording, compaction, shield and estimate hooks
+prompt-suite doctor               # check Python, PATH, versions and tool health
+prompt-suite control --open       # Mission Control in your browser (read-only until unlocked)</code></pre>
+              </div>
+            </figure>
+            <ul>
+              <li><code>prompt-suite control --tui</code>: the same controls in your terminal.</li>
+              <li><code>prompt-suite control --snapshot out.html</code>: a static, read-only HTML page you can archive or share.</li>
+              <li><code>prompt-suite on --guard --max-tokens 2000</code>: also enables Compact's oversized-paste guardrail.</li>
+            </ul>
+          </div>
+        </details>
+
         <details id="use-router">
           <summary><span class="summary-title">Prompt Router</span><span class="summary-meta">model tier routing, strategies, STE writing</span></summary>
           <div class="details-body">
@@ -2464,6 +2491,7 @@ prompt-compact stats --by command</code></pre>
               <li><code>prompt-compact raw</code> / <code>raw --list</code>: inspect full raw output saved from the last 20 failed commands (<code>0600</code> permissions; passing commands write nothing to disk).</li>
               <li><code>prompt-compact text</code> and <code>prompt-compact clip</code>: compact prompts, stack traces, logs, diffs, and JSON with <code>safe</code>, <code>balanced</code>, or <code>aggressive</code> presets while keeping code blocks, paths, flags, and quotes untouched.</li>
               <li><code>prompt-compact guard on --max-tokens 2000</code>: opt-in oversized-paste guardrail that blocks once with a compacted version ready to paste (submitting unchanged again auto-allows).</li>
+              <li><code>prompt-compact ste on</code>: optional rewrite of your prompt in Simplified Technical English. It calls a small model through your own <code>claude</code> CLI, so it needs network access and uses a little quota. Off by default.</li>
             </ul>
           </div>
         </details>
@@ -2517,7 +2545,7 @@ prompt-shield redact leak.log -o clean.log</code></pre>
             <ul>
               <li><strong>Outbound prompt blocking:</strong> blocks leaked secrets (explicit override) and optional PII (60s re-submit override), saving a <code>0600</code> redacted copy with typed deterministic IDs (<code>[REDACTED:AWS_KEY:1]</code>).</li>
               <li><strong>Tool-call guardrails:</strong> flags dangerous/exfiltration shell commands, sensitive paths (<code>.env</code>, <code>~/.ssh</code>, keys), and secret-bearing writes with <code>ask</code> confirmation by default (opt-in <code>deny</code>).</li>
-              <li><strong>Zero raw secrets stored:</strong> user-only config and an append-only <code>0600</code> <code>events.jsonl</code> metadata log with keyed HMAC fingerprints power <code>stats</code>, <code>tail</code>, and the unified dashboard.</li>
+              <li><strong>Zero raw secrets stored:</strong> user-only config and an append-only <code>0600</code> <code>events.jsonl</code> metadata log with keyed HMAC fingerprints power <code>stats</code>, <code>tail</code>, and Mission Control.</li>
             </ul>
           </div>
         </details>

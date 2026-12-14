@@ -14,7 +14,7 @@ prompt-library new my-check --scope project --tags review     # scaffold .prompt
 prompt-library lint --strict --max-tokens 400                 # validate frontmatter, vars, and token budget
 prompt-library export team.tar.gz && prompt-library import team.tar.gz --scope project
 prompt-library status [--json]                                # locations, counts, sync info
-prompt-library doctor                                         # verify templates, lint, and synced files
+prompt-library doctor [--json]                                # verify templates, lint, and synced files
 ```
 
 ### On / Off

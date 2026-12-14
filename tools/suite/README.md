@@ -10,10 +10,14 @@ Unified installer, lifecycle manager, health checker, and Mission Control (web a
 prompt-suite status                      # read-only status across all tools (--json)
 prompt-suite doctor                      # check Python, PATH, versions, and tool health (--strict)
 prompt-suite control                     # Mission Control web UI on 127.0.0.1 (--open, --tui, --read-only, --writable)
-prompt-suite control --snapshot out.html # static read-only HTML snapshot (replaces the old dashboard export)
-prompt-suite control --json              # status JSON (replaces `dashboard --json`)
+prompt-suite control --tui               # terminal UI (also: --open, --port, --read-only, --writable)
+prompt-suite control --snapshot out.html # static read-only HTML snapshot
+prompt-suite control --json              # status JSON for scripts
+prompt-suite -V                          # print the suite version
 prompt-suite --info                      # show versions, data dir, and detected local source
 ```
+
+Mission Control's web UI starts read-only. Enter the one-time 8-digit code printed in the terminal to unlock actions, or pass `--writable` on a trusted machine. Details are in [docs/commands.md](docs/commands.md#control).
 
 ### On / Off
 

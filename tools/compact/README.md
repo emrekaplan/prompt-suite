@@ -12,7 +12,7 @@ prompt-compact raw --list && prompt-compact raw  # inspect full 0600 raw output 
 prompt-compact text "Could you please ..."       # compact a prompt, stack trace, log, diff, or JSON
 prompt-compact text -f crash.log --diff          # preview compaction diff from a file (or stdin)
 prompt-compact clip [--dry-run]                  # compact clipboard contents in-place
-prompt-compact stats --days 7 --by command       # local token-savings breakdown (also: tail, doctor)
+prompt-compact stats --days 7 --by command       # local token-savings breakdown (also: tail, doctor [--json])
 ```
 
 `PreToolUse` rewrites only conservative allowlisted read/test/search/lint/build commands (never pipes, redirects, or unknown commands) and preserves normal host permission checks.
