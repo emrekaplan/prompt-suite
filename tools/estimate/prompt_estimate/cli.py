@@ -145,15 +145,19 @@ def _cmd_stats(args: argparse.Namespace) -> int:
 
 
 def _cmd_tail(args: argparse.Namespace) -> int:
-    for r in _with_db(lambda c: store.tail(c, args.n)):
+    rows = _with_db(lambda c: store.tail(c, args.limit))
+    if args.json:
+        _emit(rows)
+        return 0
+    for r in rows:
         act = r["act_out"] if r["act_out"] is not None else "-"
         print(f"{r['ts']} {r['host']:<7} {r['repo']} {r['task']}/{r['effort']} pred_turn={r['pred_turn']} act_out={act} err={r['err_pct']} [{r['status']}]")
     return 0
 
 
 def _cmd_prune(args: argparse.Namespace) -> int:
-    n = _with_db(lambda c: store.prune(c, args.days))
-    print(f"Pruned {n} estimate(s) older than {args.days} days.")
+    n = _with_db(lambda c: store.prune(c, args.older_than))
+    print(f"Pruned {n} estimate(s) older than {args.older_than} days.")
     return 0
 
 
@@ -316,11 +320,14 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         _with_db(store.stats)
     except Exception as exc:  # noqa: BLE001
         problems.append(f"database: {exc}")
+    errors = store.read_recent_errors(3)
+    if getattr(args, "json", False):
+        _emit({"ok": not problems, "problems": problems, "notes": notes, "recent_errors": list(errors)})
+        return 1 if problems else 0
     for line in notes:
         print(line)
     for line in problems:
         print(f"PROBLEM: {line}")
-    errors = store.read_recent_errors(3)
     for line in errors:
         print(f"recent error: {line}")
     print("OK" if not problems else "Problems found.")
@@ -379,8 +386,9 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="prompt-estimate", description="Pre-flight full-turn token estimator.")
-    p.add_argument("--version", action="store_true", help="print version")
+    p.add_argument("-V", "--version", action="store_true", help="print version")
     p.add_argument("--info", action="store_true", help="print install and data info")
+    p.add_argument("--json", action="store_true", help="JSON output for --info")
     sub = p.add_subparsers(dest="cmd")
 
     def common(sp: argparse.ArgumentParser) -> None:
@@ -418,9 +426,10 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("stats", help="count stored estimates")
     st.add_argument("--json", action="store_true")
     tl = sub.add_parser("tail", help="show recent estimates")
-    tl.add_argument("-n", type=int, default=10)
+    tl.add_argument("-n", "--limit", type=int, default=10)
+    tl.add_argument("--json", action="store_true", help="print JSON instead of a table")
     pr = sub.add_parser("prune", help="delete estimates older than N days")
-    pr.add_argument("--days", type=int, default=90)
+    pr.add_argument("--older-than", dest="older_than", type=int, default=90, metavar="DAYS")
 
     init = sub.add_parser("init", help="install hooks (dry-run by default)")
     init.add_argument("--apply", action="store_true")
@@ -443,7 +452,8 @@ def build_parser() -> argparse.ArgumentParser:
     repo.add_argument("value")
 
     sub.add_parser("statusline", help="print a one-line estimate for a Claude statusLine")
-    sub.add_parser("doctor", help="check health")
+    doc = sub.add_parser("doctor", help="check health")
+    doc.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print JSON instead of text")
     un = sub.add_parser("uninstall", help="remove hooks (optionally purge data)")
     un.add_argument("--claude", action="store_true")
     un.add_argument("--copilot", action="store_true")
@@ -463,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"prompt-estimate {__version__}")
         return 0
     if args.info:
-        return _cmd_info(False)
+        return _cmd_info(bool(args.json))
     handlers = {
         "calculate": lambda: _cmd_calculate(args),
         "context": lambda: _cmd_context(args),

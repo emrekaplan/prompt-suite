@@ -5,6 +5,8 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ## [Unreleased]
 
+- `tail --limit N` is accepted as a long form of `-n N`, and running `prompt-telemetry` with no subcommand now prints help and exits 0 (it used to exit 2), like the other tools.
+
 - Added `prompt-telemetry status --json` and `prompt-telemetry doctor --json` (`ok` plus the list of checks).
 
 ### Changed

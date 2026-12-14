@@ -31,6 +31,24 @@ class TestStatusJson(unittest.TestCase):
                 self.assertEqual(cli.main(["status"]), 0)
             self.assertIn("prompt-library", plain.getvalue())
 
+    def test_short_version_and_doctor_json(self) -> None:
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(
+            os.environ,
+            {"PROMPT_LIBRARY_HOME": os.path.join(td, "lib"), "CLAUDE_CONFIG_DIR": os.path.join(td, "c"),
+             "COPILOT_HOME": os.path.join(td, "p")},
+        ):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(cli.main(["-V"]), 0)
+            self.assertIn("prompt-library", out.getvalue())
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = cli.main(["doctor", "--json"])
+            data = json.loads(out.getvalue())
+            self.assertEqual(rc, 0 if data["ok"] else 1)
+            self.assertIn("templates", data)
+            self.assertIn("synced_entries", data)
+
 
 if __name__ == "__main__":
     unittest.main()

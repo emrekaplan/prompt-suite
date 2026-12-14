@@ -277,7 +277,7 @@ def main(argv=None):
     ap.add_argument("--version", "-V", action="store_true", help="show the app and database schema versions")
     ap.add_argument("--info", action="store_true",
                     help="show versions, install and data locations, size, record counts, hooks and anchor (add --json)")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub = ap.add_subparsers(dest="cmd")
     p = sub.add_parser("init", help="create the DB and print config snippets")
     p.add_argument("--claude", action="store_true")
     p.add_argument("--copilot", action="store_true")
@@ -309,7 +309,7 @@ def main(argv=None):
                    help="with 'last': the latest prompt of this client")
     p.add_argument("--clear", action="store_true", help="remove the rating")
     p = sub.add_parser("tail", help="last N prompts")
-    p.add_argument("-n", type=_positive_int, default=20)
+    p.add_argument("-n", "--limit", dest="n", type=_positive_int, default=20)
     p = sub.add_parser("timeline", help="chronological prompts, model calls and tools for one session")
     p.add_argument("session_id", help="session id or a unique prefix of one")
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
@@ -381,6 +381,9 @@ def main(argv=None):
     p.add_argument("--auto", metavar="FORMATS", help="keep summary.md / summary.json in the data directory "
                    "up to date after each turn: md, json, md,json or off")
     args = ap.parse_args(argv)
+    if args.cmd is None:
+        ap.print_help()
+        return 0
     if getattr(args, "since", None) and getattr(args, "until", None) and args.since > args.until:
         ap.error("--since is after --until")
 

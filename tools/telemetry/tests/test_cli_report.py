@@ -85,6 +85,15 @@ class CliReportTests(unittest.TestCase):
         self.assertIn("claude-code", out)
         self.assertIn("hello", out)
 
+    def test_tail_limit_alias_and_no_subcommand_prints_help(self):
+        run_cli(["init"])
+        self.seed_claude_prompt()
+        _, out = run_cli(["tail", "--limit", "5"])
+        self.assertIn("hello", out)
+        rc, out = run_cli([])
+        self.assertEqual(rc, 0)
+        self.assertIn("usage:", out)
+
     def test_tail_on_empty_db(self):
         run_cli(["init"])
         _, out = run_cli(["tail"])

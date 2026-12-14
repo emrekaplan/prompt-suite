@@ -17,7 +17,7 @@
 | `prompt-telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|tier\|session\|user]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first; `user` groups by who ran the prompts |
 | `prompt-telemetry tools [--days 7] [--since DATE] [--until DATE] [--limit 30] [--json]` | Tool calls per tool and client: calls, failures, failure rate, prompts. Older records may not include tool names |
 | `prompt-telemetry feedback <prompt_id\|last> <1-5> [--note TEXT] [--client C]` | Rate a prompt (`--clear` removes the rating). `last` is the latest prompt, of client `C` if given. Ratings show in `show`, `export` and the MCP tools |
-| `prompt-telemetry tail [-n 20]` | Last prompts, with an id prefix to pass to `show` or `feedback` |
+| `prompt-telemetry tail [-n|--limit 20]` | Last prompts, with an id prefix to pass to `show` or `feedback` |
 | `prompt-telemetry timeline <session_id> [--json]` | One session in chronological order: prompts, model calls and tool calls, with duration/status/error fields where recorded |
 | `prompt-telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with the tokens rebuilt |
 | `prompt-telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose token or tool/model-call count is far above your own p95 |

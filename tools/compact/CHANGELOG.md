@@ -4,6 +4,8 @@ All notable changes to `tools/compact/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+- Added `-V` as a short form of `--version` and `doctor --json` (CLI alignment across tools).
+
 - `prompt-compact status --json` prints the same machine-readable state as `--info --json`.
 
 ### Changed

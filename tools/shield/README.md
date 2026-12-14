@@ -12,7 +12,7 @@ prompt-shield scan --staged                      # scan git staged diff (pre-com
 prompt-shield scan src/ --sarif > shield.sarif   # SARIF 2.1.0 output (also --json, stdin)
 prompt-shield redact leak.log -o clean.log       # deterministic typed IDs ([REDACTED:AWS_KEY:1])
 prompt-shield clip [--dry-run]                   # redact clipboard contents in-place
-prompt-shield stats --days 7 --by rule           # event summary (also: tail, prune --days 30, doctor)
+prompt-shield stats --days 7 --by rule           # event summary (also: tail, prune --older-than 30, doctor)
 ```
 
 Active hooks guard outbound prompts (`UserPromptSubmit` blocks secrets/PII and saves a `0600` redacted copy) and tool calls (`PreToolUse` guards dangerous commands, sensitive paths, and secret writes using `ask` by default, never `allow`).

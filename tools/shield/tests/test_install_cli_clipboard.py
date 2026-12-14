@@ -353,8 +353,10 @@ class InstallCliClipboardTests(unittest.TestCase):
         self.assertEqual(self._run_cli(["stats", "--json"])[0], 0)
         self.assertEqual(self._run_cli(["tail", "-n", "5"])[0], 0)
         self.assertEqual(self._run_cli(["tail", "--json"])[0], 0)
-        self.assertEqual(self._run_cli(["prune", "--days", "-1"])[0], 2)
-        self.assertEqual(self._run_cli(["prune", "--days", "30"])[0], 0)
+        self.assertEqual(self._run_cli(["prune", "--older-than", "-1"])[0], 2)
+        self.assertEqual(self._run_cli(["prune", "--older-than", "30"])[0], 0)
+        with self.assertRaises(SystemExit):
+            self._run_cli(["prune", "--days", "30"])
         self.assertEqual(self._run_cli(["off"])[0], 0)
 
         # Error handling in CLI
