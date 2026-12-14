@@ -55,6 +55,13 @@ class StoreTests(IsolatedCase):
         with mock.patch.object(config, "ensure_data_dir", side_effect=OSError("ro")):
             store.log_error("x", ValueError("never raises"))
 
+    def test_errors_log_is_bounded(self) -> None:
+        config.ensure_data_dir()
+        config.errors_log_path().write_text("old line\n" * 20000, encoding="utf-8")  # 180 KB legacy log
+        store.log_error("here", ValueError("fresh"))
+        self.assertLessEqual(config.errors_log_path().stat().st_size, 64 * 1024)
+        self.assertIn("ValueError: fresh", store.read_recent_errors(1)[0])
+
     def test_complete_calibrate_and_accuracy(self) -> None:
         conn = store.connect()
         self.assertEqual(store.calibration_for(conn, "claude", "r")["scope"], "default")
@@ -204,7 +211,7 @@ class ActualsTests(IsolatedCase):
         self.assertNotIn("SECRET_PROMPT_LEAK_TOKEN_999", text)
         self.assertNotIn("SECRET_PATH_2", text)
         self.assertNotIn("SECOND_LINE_SECRET", text)
-        self.assertIn("[Errno 36] File name too long", text)
+        self.assertIn(f"[Errno {errno.ENAMETOOLONG}] File name too long", text)
         self.assertIn("plain os error", text)
         self.assertIn("X" * 120, text)
         self.assertNotIn("X" * 121, text)

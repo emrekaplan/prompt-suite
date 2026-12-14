@@ -2,6 +2,13 @@
 
 All notable changes to `modules/suite/` are documented here under the unified PromptSuite version.
 
+## [Unreleased]
+
+- Serialized mutating operations (`install`, `upgrade`, `init`, `on`/`off`, `uninstall`) with an `ops.lock` file in the suite home; a second concurrent run now fails fast with a clear message and stale locks are reclaimed.
+- Router staging now swaps directories with a backup and restores the previous bundle if the swap fails.
+- `uninstall` refuses to delete a symlinked or out-of-tree router stage directory, and `--purge` refuses when the suite home is a filesystem root or the user's home directory.
+- Dashboard server: CSP no longer allows `unsafe-inline` styles (nonce only; bar widths are applied by script), and `/api/data` rejects requests with a foreign or `null` `Origin`.
+
 ## [1.11.0] - 2026-12-13
 
 - Registered **Prompt Estimate** (`estimate`, `prompt-estimate`) across `prompt-suite` lifecycle commands (`install`, `upgrade`, `init`, `on`/`off`, `status`, `doctor`, `uninstall`) and the release bundle.

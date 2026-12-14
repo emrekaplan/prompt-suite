@@ -362,6 +362,16 @@ class CoverageEdgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least 1"):
             dashboard.write(self.conn, 0)
 
+    def test_dashboard_escapes_untrusted_text_and_sets_meta_csp(self):
+        payload = '<img src=x onerror=alert(1)>"\''
+        self.prompt(status="done", model=payload, repo=payload)
+        content = dashboard._render(self.conn, 7, "2026-01-02T00:00:00Z")
+        self.assertNotIn("<img src=x", content)
+        self.assertIn("&lt;img src=x onerror=alert(1)&gt;", content)
+        self.assertIn('http-equiv="Content-Security-Policy"', content)
+        self.assertIn("default-src 'none'", content)
+        self.assertNotIn("script-src", content)
+
     def test_report_session_and_recent_error_boundaries(self):
         with self.assertRaisesRegex(ValueError, "no session matches"):
             report._resolve_session(self.conn, "missing")

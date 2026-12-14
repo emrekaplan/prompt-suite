@@ -418,9 +418,21 @@ def _copy_items(src: Path, dst: Path, items: tuple[str, ...]) -> None:
 
 
 def _replace_dir(src_tmp: Path, target: Path) -> None:
-    if target.exists():
-        shutil.rmtree(target)
-    os.replace(src_tmp, target)
+    """Swap `src_tmp` into `target`, restoring the previous directory if the swap fails."""
+    backup = target.with_name(target.name + ".old")
+    if backup.exists():
+        shutil.rmtree(backup)
+    had_previous = target.exists()
+    if had_previous:
+        os.replace(target, backup)
+    try:
+        os.replace(src_tmp, target)
+    except BaseException:
+        if had_previous:
+            os.replace(backup, target)
+        raise
+    if had_previous:
+        shutil.rmtree(backup, ignore_errors=True)
 
 
 def stage_router(source: ResolvedSource, *, dry_run: bool = False) -> dict[str, Any]:

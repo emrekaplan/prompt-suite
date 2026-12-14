@@ -13,6 +13,16 @@ from typing import Any
 from . import dashboard_data, dashboard_html
 
 
+def _valid_origin(origin_header: str | None, server_port: int) -> bool:
+    """Accept a missing Origin (same-origin GET) or one of our own loopback origins."""
+    if origin_header is None:
+        return True
+    return origin_header.strip().lower() in {
+        f"http://127.0.0.1:{server_port}",
+        f"http://localhost:{server_port}",
+    }
+
+
 def _valid_host(host_header: str | None, server_port: int) -> bool:
     if not host_header:
         return False
@@ -98,7 +108,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             )
             body = dashboard_html.render_html(payload, serve_mode=True, nonce=nonce).encode("utf-8")
             csp = (
-                f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; "
+                f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; "
                 "img-src data:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
                 "frame-ancestors 'none'"
             )
@@ -109,7 +119,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/data":
             sec_site = self.headers.get("Sec-Fetch-Site")
-            if sec_site and sec_site.strip().lower() not in {"same-origin", "none"}:
+            cross_site = bool(sec_site) and (sec_site or "").strip().lower() not in {"same-origin", "none"}
+            if cross_site or not _valid_origin(self.headers.get("Origin"), self.server.server_port):
                 self._write_response(
                     403,
                     "application/json; charset=utf-8",

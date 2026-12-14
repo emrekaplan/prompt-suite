@@ -221,3 +221,67 @@ class TestDashboardServer(unittest.TestCase):
                 self.assertIn("http://127.0.0.1:8123/", buf.getvalue())
                 mock_open.assert_called_once_with("http://127.0.0.1:8123/")
                 self.assertEqual(fake_srv.server_close.call_count, 2)
+
+
+class TestDashboardCspAndOrigin(unittest.TestCase):
+    def _serve(self, root: Path) -> tuple[dashboard_server.SuiteHTTPServer, threading.Thread]:
+        srv = dashboard_server.create_server(port=0, default_days=7, cwd=root)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        return srv, t
+
+    def _get(self, port: int, path: str, headers: dict[str, str]) -> tuple[int, str, str]:
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.request("GET", path, headers=headers)
+        r = c.getresponse()
+        body = r.read().decode("utf-8")
+        csp = r.getheader("Content-Security-Policy") or ""
+        c.close()
+        return r.status, body, csp
+
+    def test_csp_has_no_unsafe_inline_and_page_has_no_inline_style(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = {k: str(root / k) for k in (
+                "PROMPT_SUITE_HOME", "PROMPT_TELEMETRY_HOME", "PROMPT_COMPACT_HOME",
+                "PROMPT_LIBRARY_HOME", "CLAUDE_CONFIG_DIR", "COPILOT_HOME")}
+            with mock.patch.dict(os.environ, env), mock.patch("shutil.which", return_value=None):
+                srv, t = self._serve(root)
+                try:
+                    port = srv.server_port
+                    status, body, csp = self._get(port, "/", {"Host": f"127.0.0.1:{port}"})
+                    self.assertEqual(status, 200)
+                    self.assertNotIn("unsafe-inline", csp)
+                    self.assertIn("style-src 'nonce-", csp)
+                    nonce = re.search(r"style-src 'nonce-([^']+)'", csp)
+                    assert nonce is not None
+                    self.assertIn(f'<style nonce="{nonce.group(1)}">', body)
+                    self.assertIsNone(re.search(r'\sstyle="', body))
+                finally:
+                    srv.shutdown()
+                    srv.server_close()
+                    t.join(timeout=5)
+
+    def test_cross_origin_api_request_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = {k: str(root / k) for k in (
+                "PROMPT_SUITE_HOME", "PROMPT_TELEMETRY_HOME", "PROMPT_COMPACT_HOME",
+                "PROMPT_LIBRARY_HOME", "CLAUDE_CONFIG_DIR", "COPILOT_HOME")}
+            with mock.patch.dict(os.environ, env), mock.patch("shutil.which", return_value=None):
+                srv, t = self._serve(root)
+                try:
+                    port = srv.server_port
+                    host = {"Host": f"127.0.0.1:{port}"}
+                    evil = self._get(port, "/api/data", {**host, "Origin": "http://evil.example"})
+                    self.assertEqual(evil[0], 403)
+                    ok = self._get(port, "/api/data", {**host, "Origin": f"http://127.0.0.1:{port}"})
+                    self.assertEqual(ok[0], 200)
+                    absent = self._get(port, "/api/data", host)
+                    self.assertEqual(absent[0], 200)
+                    null = self._get(port, "/api/data", {**host, "Origin": "null"})
+                    self.assertEqual(null[0], 403)
+                finally:
+                    srv.shutdown()
+                    srv.server_close()
+                    t.join(timeout=5)

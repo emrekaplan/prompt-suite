@@ -8,6 +8,7 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 ### Changed
 
 - Docs: the `PROMPT_TELEMETRY=0` bypass (also `false`, `off`, `no`) is now documented in the README.
+- Static dashboard now carries a restrictive meta Content-Security-Policy (no scripts, no network), and a test covers escaping of untrusted repo and model names.
 
 ## [1.5.2] - 2026-12-06
 

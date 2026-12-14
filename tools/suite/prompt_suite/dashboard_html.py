@@ -468,6 +468,7 @@ footer { color: var(--muted); font-size: 12px; margin-top: 24px; }
 
 
 _JS = r"""
+document.querySelectorAll("[data-w]").forEach(function(e){e.style.width=e.getAttribute("data-w")+"%"});
 (() => {
   const dataEl = document.getElementById('suite-data');
   if (!dataEl) return;
@@ -893,7 +894,7 @@ def _render_budgets(budgets: list[dict[str, Any]]) -> str:
         items.append(
             f'<li><div class="bar-label"><span>{html.escape(b["scope"])} ({html.escape(b["period"])})</span>'
             f'<strong>{_fmt_compact_tokens(b["used"])} / {_fmt_compact_tokens(b["limit"])} ({b["pct"]:.1f}%)</strong></div>'
-            f'<div class="track"><span style="width:{w:.1f}%"></span></div></li>'
+            f'<div class="track"><span data-w="{w:.1f}"></span></div></li>'
         )
     return f'<ol class="bars">{"".join(items)}</ol>'
 
@@ -910,7 +911,7 @@ def _render_router_bars(router: dict[str, Any]) -> str:
             f'<li><div class="bar-label"><span>{html.escape(name)} '
             f'(avg {_fmt_compact_tokens(stats["avg_in"])} in / {_fmt_compact_tokens(stats["avg_out"])} out)</span>'
             f'<strong>{_fmt_num(stats["prompts"])} prompts</strong></div>'
-            f'<div class="track"><span style="width:{w:.1f}%"></span></div></li>'
+            f'<div class="track"><span data-w="{w:.1f}"></span></div></li>'
         )
     return f'<ol class="bars">{"".join(items)}</ol>'
 
@@ -926,7 +927,7 @@ def _render_compact_surfaces(cmp_data: dict[str, Any]) -> str:
         items.append(
             f'<li><div class="bar-label"><span>{html.escape(name)} ({_fmt_num(s["runs"])} runs)</span>'
             f'<strong>{_fmt_compact_tokens(s["tokens_saved"])} saved ({s["pct_saved"]:.1f}%)</strong></div>'
-            f'<div class="track"><span class="saved" style="width:{w:.1f}%"></span></div></li>'
+            f'<div class="track"><span class="saved" data-w="{w:.1f}"></span></div></li>'
         )
     return f'<ol class="bars">{"".join(items)}</ol>'
 
@@ -943,7 +944,7 @@ def _render_shield_rules(sh_data: dict[str, Any]) -> str:
             f'<li><div class="bar-label"><span>{html.escape(str(r["rule_id"]))} '
             f'({html.escape(str(r["category"]))})</span>'
             f'<strong>{_fmt_num(r["count"])} hits</strong></div>'
-            f'<div class="track"><span style="width:{w:.1f}%"></span></div></li>'
+            f'<div class="track"><span data-w="{w:.1f}"></span></div></li>'
         )
     return f'<ol class="bars">{"".join(items)}</ol>'
 
@@ -959,7 +960,7 @@ def _render_estimate_tasks(est_data: dict[str, Any]) -> str:
         items.append(
             f'<li><div class="bar-label"><span>{html.escape(str(name))}</span>'
             f'<strong>{_fmt_num(n)} turns</strong></div>'
-            f'<div class="track"><span style="width:{w:.1f}%"></span></div></li>'
+            f'<div class="track"><span data-w="{w:.1f}"></span></div></li>'
         )
     return f'<ol class="bars">{"".join(items)}</ol>'
 
@@ -1102,7 +1103,7 @@ def render_html(
 <meta name="color-scheme" content="light dark">
 <script{nonce_attr}>try{{const s=localStorage.getItem("ps-theme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}}catch{{}}</script>
 <title>PromptSuite Dashboard</title>
-<style>{_CSS}</style>
+<style{nonce_attr}>{_CSS}</style>
 </head>
 <body>
 <main>

@@ -2,14 +2,120 @@
 
 from __future__ import annotations
 
+import contextlib
+import functools
+import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+import threading
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 from . import __version__, paths, registry, sources
+
+_LOCK_STALE_SECONDS = 3600
+_lock_state = threading.local()
+
+
+class OpsBusyError(RuntimeError):
+    """Raised when another prompt-suite operation holds the ops lock."""
+
+
+def _pid_alive(pid: int) -> bool:
+    if sys.platform == "win32":  # os.kill(pid, 0) would terminate the process on Windows
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def _lock_is_stale(lock: Path) -> bool:
+    try:
+        raw = lock.read_text(encoding="utf-8").strip()
+        age = time.time() - lock.stat().st_mtime
+    except OSError:
+        return True
+    if age > _LOCK_STALE_SECONDS:
+        return True
+    try:
+        return not _pid_alive(int(raw))
+    except ValueError:
+        return True
+
+
+@contextlib.contextmanager
+def ops_lock() -> Iterator[None]:
+    """Serialize mutating operations through `<suite_home>/ops.lock` (reentrant per thread)."""
+    depth = getattr(_lock_state, "depth", 0)
+    if depth:
+        _lock_state.depth = depth + 1
+        try:
+            yield
+        finally:
+            _lock_state.depth -= 1
+        return
+    lock = paths.suite_home() / "ops.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    for _ in range(2):
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            if _lock_is_stale(lock):
+                lock.unlink(missing_ok=True)
+                continue
+            raise OpsBusyError(
+                f"another prompt-suite operation is running (lock: {lock}); retry when it finishes"
+            ) from None
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(str(os.getpid()))
+        break
+    else:
+        raise OpsBusyError(f"could not acquire {lock}")
+    _lock_state.depth = 1
+    try:
+        yield
+    finally:
+        _lock_state.depth = 0
+        lock.unlink(missing_ok=True)
+
+
+def _locked(fn: Callable[..., tuple[int, dict[str, Any]]]) -> Callable[..., tuple[int, dict[str, Any]]]:
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> tuple[int, dict[str, Any]]:
+        try:
+            with ops_lock():
+                return fn(*args, **kwargs)
+        except OpsBusyError as exc:
+            return (1, {"error": str(exc), "tools": {}})
+
+    return wrapper
+
+
+def _unsafe_reason(path: Path) -> str | None:
+    """Return why `path` must not be deleted recursively, or None when it is contained."""
+    home = paths.suite_home()
+    try:
+        resolved_home = home.resolve()
+        if resolved_home == Path(resolved_home.anchor) or resolved_home in (
+            Path.home().resolve(),
+            *Path.home().resolve().parents,
+        ):
+            return f"refusing: suite home {home} is a root or home directory"
+        if path.is_symlink():
+            return f"refusing: {path} is a symlink"
+        resolved = path.resolve()
+    except (OSError, RuntimeError) as exc:
+        return f"refusing: cannot resolve {path}: {exc}"
+    if resolved == resolved_home or resolved_home not in resolved.parents:
+        return f"refusing: {path} is outside {home}"
+    return None
 
 
 def _run_cmd(cmd: list[str], *, timeout: int = 120) -> dict[str, Any]:
@@ -45,6 +151,7 @@ def _claude_router_instructions() -> list[str]:
     ]
 
 
+@_locked
 def run_install(
     tools: list[str],
     *,
@@ -133,6 +240,7 @@ def run_install(
     )
 
 
+@_locked
 def run_upgrade(
     tools: list[str],
     *,
@@ -183,6 +291,7 @@ def run_upgrade(
     return (rc, install_data)
 
 
+@_locked
 def run_init(
     tools: list[str],
     *,
@@ -252,6 +361,7 @@ def run_init(
     return (rc, {"apply": apply, "tools": results, "next_steps": next_steps})
 
 
+@_locked
 def run_toggle(
     tools: list[str],
     *,
@@ -411,6 +521,7 @@ def run_doctor(
     )
 
 
+@_locked
 def run_uninstall(
     tools: list[str],
     *,
@@ -426,6 +537,19 @@ def run_uninstall(
     purge_confirmed = False
     purge_aborted = False
     if purge:
+        blocked = _unsafe_reason(paths.cache_dir())
+        if blocked and blocked.startswith("refusing: suite home"):
+            return (
+                1,
+                {
+                    "purge_requested": True,
+                    "purge_confirmed": False,
+                    "purge_aborted": False,
+                    "suite_purged": False,
+                    "error": blocked,
+                    "tools": {},
+                },
+            )
         if yes:
             purge_confirmed = True
         else:
@@ -452,7 +576,12 @@ def run_uninstall(
         if mod == "router":
             stage_dir = paths.router_stage_dir()
             removed_stage = False
-            if stage_dir.exists():
+            if stage_dir.exists() or stage_dir.is_symlink():
+                reason = _unsafe_reason(stage_dir)
+                if reason:
+                    rc = 1
+                    results["router"] = {"removed_stage": False, "error": reason}
+                    continue
                 shutil.rmtree(stage_dir)
                 removed_stage = True
             copilot_un: dict[str, Any] | None = None
@@ -498,12 +627,15 @@ def run_uninstall(
     suite_purged = False
     if purge_confirmed:
         for extra in (paths.cache_dir(), paths.dashboard_path()):
-            if extra.is_dir():
+            if extra.is_symlink():
+                extra.unlink(missing_ok=True)
+            elif extra.is_dir():
                 shutil.rmtree(extra, ignore_errors=True)
             elif extra.exists():
                 extra.unlink(missing_ok=True)
         home = paths.suite_home()
         if home.is_dir():
+            (home / "ops.lock").unlink(missing_ok=True)  # we hold it; released again on exit
             try:
                 home.rmdir()
             except OSError:
