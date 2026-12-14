@@ -285,6 +285,10 @@ class JsonlCliTests(JsonlCase):
         self.assertIn("repo-x", out)
         self.assertIn("Tokens are input + output", out)
         self.assertEqual(len([ln for ln in self.cli(["tail", "-n", "1"])[1].splitlines() if "cc:" in ln]), 1)
+        rows = json.loads(self.cli(["tail", "-n", "1", "--json"])[1])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(set(rows[0]), set(report.TAIL_KEYS))
+        self.assertIsInstance(rows[0]["total_tokens"], int)
         pid = jsonl_store.read_records()[0]["prompt_id"]
         rc, out, _ = self.cli(["show", pid])
         self.assertEqual(rc, 0)

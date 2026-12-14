@@ -4,6 +4,7 @@ All notable changes to `modules/shield/` (`prompt-shield`) are recorded here und
 
 ## [Unreleased]
 
+- Added `prune --dry-run`: prints how many events would be removed and leaves `events.jsonl` untouched.
 - **BREAKING:** `prune --days N` is now `prune --older-than N`, matching `prompt-telemetry` and `prompt-estimate`. The old `--days` flag on `prune` is removed. Default is still 30 days.
 
 ### Fixed

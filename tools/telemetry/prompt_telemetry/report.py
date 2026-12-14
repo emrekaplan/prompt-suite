@@ -88,7 +88,7 @@ def tools(conn, days=7, since=None, until=None, limit=30, as_json=False):
           "show as (unnamed); `rescan --all` names them where the transcripts still exist.")
 
 
-def tail(conn, n=20):
+def tail(conn, n=20, as_json=False):
     sync(conn)
     rows = conn.execute(
         """SELECT p.prompt_id, p.started_at, p.client, p.status, p.model, p.latency_ms,
@@ -97,15 +97,31 @@ def tail(conn, n=20):
                   p.ai_units, p.prompt_preview, s.username
            FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id WHERE NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
            ORDER BY p.started_at DESC LIMIT ?""", (n,)).fetchall()
-    print_tail([dict(zip(TAIL_KEYS, r)) for r in rows])
+    print_tail([dict(zip(TAIL_KEYS, r)) for r in rows], as_json)
 
 
 TAIL_KEYS = ("prompt_id", "started_at", "client", "status", "model", "latency_ms", "llm_call_count",
              "tool_call_count", "total_tokens", "ai_units", "prompt_preview", "username")
 
 
-def print_tail(prompts):
+def tail_records(prompts):
+    """Prompts as plain dicts with exactly TAIL_KEYS, the same shape for SQLite and JSONL storage."""
+    out = []
+    for p in prompts:
+        rec = {k: p.get(k) for k in TAIL_KEYS}
+        if rec["total_tokens"] is None:
+            parts = [p.get(k) for k in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")]
+            rec["total_tokens"] = sum(v for v in parts if isinstance(v, (int, float))) if any(
+                isinstance(v, (int, float)) for v in parts) else None
+        out.append(rec)
+    return out
+
+
+def print_tail(prompts, as_json=False):
     """Newest first. The id column is a prefix that `show` and `feedback` accept."""
+    if as_json:
+        print(json.dumps(tail_records(prompts), indent=2, default=str))
+        return
     rows = [[(p["prompt_id"] or "")[:20], (p["started_at"] or "")[:19], p.get("username"), p["client"], p["status"], p["model"],
              None if p["latency_ms"] is None else f"{p['latency_ms'] / 1000:.1f}", p["llm_call_count"],
              p["tool_call_count"], None if p.get("total_tokens") is None else tokens(p["total_tokens"]),

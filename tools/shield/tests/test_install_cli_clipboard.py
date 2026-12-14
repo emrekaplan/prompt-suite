@@ -354,6 +354,9 @@ class InstallCliClipboardTests(unittest.TestCase):
         self.assertEqual(self._run_cli(["tail", "-n", "5"])[0], 0)
         self.assertEqual(self._run_cli(["tail", "--json"])[0], 0)
         self.assertEqual(self._run_cli(["prune", "--older-than", "-1"])[0], 2)
+        rc, out, _ = self._run_cli(["prune", "--older-than", "30", "--dry-run"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Would prune", out)
         self.assertEqual(self._run_cli(["prune", "--older-than", "30"])[0], 0)
         with self.assertRaises(SystemExit):
             self._run_cli(["prune", "--days", "30"])

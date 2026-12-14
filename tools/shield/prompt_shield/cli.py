@@ -438,8 +438,9 @@ def _cmd_prune(args: argparse.Namespace) -> int:
     if args.days < 0:
         print("error: --older-than must be >= 0", file=sys.stderr)
         return 2
-    removed = store.prune_events(days=args.days)
-    print(f"Pruned {removed} event(s) older than {args.days} day(s).")
+    removed = store.prune_events(days=args.days, dry_run=args.dry_run)
+    verb = "Would prune" if args.dry_run else "Pruned"
+    print(f"{verb} {removed} event(s) older than {args.days} day(s).")
     return 0
 
 
@@ -584,6 +585,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_prune = sub.add_parser("prune", help="remove logged events older than N days")
     p_prune.add_argument("--older-than", dest="days", type=int, default=30, metavar="DAYS")
+    p_prune.add_argument("--dry-run", action="store_true", help="show how many events would be removed; change nothing")
 
     p_hook = sub.add_parser("hook", help="internal hook entrypoint for Claude Code and Copilot CLI")
     p_hook.add_argument("hook_args", nargs="*")

@@ -130,6 +130,15 @@ class PruneTests(DataCase):
         self.assertIn("would delete 3 prompts, 1 llm_calls, 1 tool_calls, 1 sessions", out)
         self.assertEqual(self.count("prompts"), 4)
 
+    def test_explicit_dry_run_changes_nothing_and_excludes_yes(self):
+        rc, out, _ = self.cli(["prune", "--older-than", "30", "--dry-run"])
+        self.assertEqual(rc, 0)
+        self.assertIn("would delete 3 prompts", out)
+        self.assertEqual(self.count("prompts"), 4)
+        with self.assertRaises(SystemExit):
+            self.cli(["prune", "--older-than", "30", "--dry-run", "--yes"])
+        self.assertEqual(self.count("prompts"), 4)
+
     def test_apply_deletes_old_rows_and_orphan_sessions_only(self):
         rc, out, _ = self.cli(["prune", "--older-than", "30", "--yes", "--vacuum"])
         self.assertEqual(rc, 0)
