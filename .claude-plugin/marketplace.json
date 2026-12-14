@@ -1,16 +1,41 @@
 {
   "name": "prompt-suite",
+  "description": "PromptSuite: a local-first toolkit for Claude Code and GitHub Copilot that routes prompts to the right model tier, trims noisy context, and cuts token costs, offline.",
   "owner": {
-    "name": "Emre Kaplan"
+    "name": "lunaai-lab",
+    "url": "https://github.com/lunaai-lab"
   },
   "metadata": {
-    "description": "PromptSuite: Prompt Router plugin for Claude Code."
+    "description": "PromptSuite marketplace. Lists the Prompt Router plugin; other PromptSuite tools ship as Python CLIs in each release."
   },
   "plugins": [
     {
       "name": "prompt-router",
       "source": "./tools/router",
-      "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy."
+      "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy.",
+      "category": "productivity",
+      "keywords": [
+        "routing",
+        "cost",
+        "model-selection",
+        "eco"
+      ],
+      "homepage": "https://github.com/lunaai-lab/prompt-suite/tree/main/tools/router",
+      "repository": "https://github.com/lunaai-lab/prompt-suite",
+      "license": "MIT",
+      "displayName": "Prompt Router",
+      "author": {
+        "name": "lunaai-lab",
+        "url": "https://github.com/lunaai-lab"
+      },
+      "tags": [
+        "routing",
+        "cost",
+        "model-selection",
+        "claude-code",
+        "github-copilot"
+      ],
+      "strict": true
     }
   ]
 }
