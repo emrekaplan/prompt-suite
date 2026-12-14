@@ -24,7 +24,7 @@ BASE_SHA=$(git merge-base origin/main HEAD) scripts/ci/gate.sh supply
 | `new-deps` | A new direct dependency in any `tools/*/pyproject.toml` not approved in `.ci/approved-dependencies.toml` (typosquat/hallucination guard) |
 | `workflow-pins` | Any workflow action not pinned to a 40-char commit SHA |
 | `escape-hatches` | New `# noqa`, `# type: ignore`, `# pragma: no cover`, skipped tests, `eval`/`exec`, TLS-off, `eslint-disable`, `it.skip`, `continue-on-error: true` unless fingerprinted in `.ci/suppressions-allowlist.toml` |
-| `placeholders` | Unresolved `<sha256>`-style placeholders in gate files |
+| `placeholders` | Unresolved design-doc placeholders (angle-bracket SHA, VERSION, owner) in gate files |
 | `gate-selftest` | Unit tests proving every check above fails closed (`scripts/ci/tests`) |
 
 A check with nothing to do still records PASS with `noop=true`; there is no SKIP status.

@@ -5,3 +5,15 @@
 # rule = "py-inline-suppression"
 # path = "tools/example/prompt_example/mod.py"
 # reason = "why this cannot be fixed; link an issue"
+
+[[entry]]
+fingerprint = "608095e8629827e9"
+rule = "workflow-tool-off"
+path = ".github/workflows/ai-pr-gate.yml"
+reason = "ci-gate bundle step must not abort the job: the Verdict step reads its outcome and fails closed"
+
+[[entry]]
+fingerprint = "659dce200fa2cb36"
+rule = "py-tls-off"
+path = "scripts/ci/escape_hatch_audit.py"
+reason = "the audit's own detection regex mentions the pattern it blocks"
