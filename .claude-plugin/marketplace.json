@@ -22,7 +22,20 @@
       ],
       "homepage": "https://github.com/lunaai-lab/prompt-suite/tree/main/tools/router",
       "repository": "https://github.com/lunaai-lab/prompt-suite",
-      "license": "MIT"
+      "license": "MIT",
+      "displayName": "Prompt Router",
+      "author": {
+        "name": "lunaai-lab",
+        "url": "https://github.com/lunaai-lab"
+      },
+      "tags": [
+        "routing",
+        "cost",
+        "model-selection",
+        "claude-code",
+        "github-copilot"
+      ],
+      "strict": true
     }
   ]
 }
