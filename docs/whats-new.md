@@ -10,6 +10,15 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 1.12.1 - 2026-12-14
+
+### Fixed
+
+- **Prompt Shield** catches more secret and PII formats before prompts leave your machine, and its hook and redaction checks are stricter.
+- **Prompt Compact** skips any prompt that contains a secret or PII, so that text never reaches its STE rewrite model.
+- **Prompt Telemetry** honours `PROMPT_TELEMETRY=0` (also `false`, `off`, `no`) to stop recording in one process. `verify` now checks external anchors.
+- **PromptSuite install** and **Prompt Library** imports accept only HTTPS downloads and refuse unsafe or oversized archives and bundles.
+
 ## 1.12.0 - 2026-12-13
 
 ### Added
