@@ -2439,7 +2439,7 @@ prompt-suite control --open       # Mission Control in your browser (read-only u
                 <pre role="region" aria-labelledby="cap-use-telemetry" tabindex="0"><code id="code-use-telemetry">prompt-telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
 prompt-telemetry on             # start recording (off by default)
 prompt-telemetry doctor         # check the setup
-prompt-telemetry tail           # recent prompts</code></pre>
+prompt-telemetry tail --json    # recent prompts, as JSON</code></pre>
               </div>
             </figure>
             <ul>
@@ -2452,7 +2452,7 @@ prompt-telemetry tail           # recent prompts</code></pre>
               <li><code>prompt-telemetry dashboard -o report.html</code>: a local HTML report.</li>
               <li><code>prompt-telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>
               <li><code>prompt-telemetry --version</code> shows the program and database versions; <code>prompt-telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
-              <li><code>prompt-telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data.</li>
+              <li><code>prompt-telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data. <code>prune</code> is a dry run unless you pass <code>--yes</code>.</li>
             </ul>
 
             <h3>What is recorded (and what is not)</h3>
@@ -2539,7 +2539,8 @@ prompt-library lint --strict              # validate frontmatter, conditionals, 
                 <pre role="region" aria-labelledby="cap-use-shield" tabindex="0"><code id="code-use-shield">prompt-shield init --apply                # install prompt and tool-call guardrail hooks
 prompt-shield on                          # enable prompt + tool-call shielding (off by default)
 prompt-shield scan --staged --sarif       # scan git staged diff with SARIF 2.1.0 output
-prompt-shield redact leak.log -o clean.log</code></pre>
+prompt-shield redact leak.log -o clean.log
+prompt-shield prune --older-than 30 --dry-run   # preview old events before deleting</code></pre>
               </div>
             </figure>
             <ul>
@@ -2566,7 +2567,8 @@ prompt-shield redact leak.log -o clean.log</code></pre>
                 <pre role="region" aria-labelledby="cap-use-estimate" tabindex="0"><code id="code-use-estimate">prompt-estimate calculate "refactor @src/app.py" --effort high   # on-demand forecast
 prompt-estimate calculate "..." --max-tokens 40000 --json         # CI gate: exit 1 on breach
 prompt-estimate init --apply &amp;&amp; prompt-estimate on               # advisory hooks (installed off)
-prompt-estimate accuracy --days 30 --by task                      # predictions vs actuals</code></pre>
+prompt-estimate accuracy --days 30 --by task                      # predictions vs actuals
+prompt-estimate stats --days 7                                     # token totals for the last 7 days</code></pre>
               </div>
             </figure>
             <ul>

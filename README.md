@@ -40,7 +40,7 @@ Local per-prompt token, latency, tool-call, and router-tier tracking in SQLite (
 
 ```sh
 prompt-telemetry init --apply && prompt-telemetry on
-prompt-telemetry stats --days 7 --by model && prompt-telemetry tail
+prompt-telemetry stats --days 7 --by model && prompt-telemetry tail --json
 prompt-telemetry routing && prompt-telemetry dashboard
 ```
 
@@ -71,7 +71,7 @@ Deterministic local secret/PII leak blocker (`UserPromptSubmit`), dangerous tool
 ```sh
 prompt-shield init --apply && prompt-shield on
 prompt-shield scan --staged && prompt-shield redact leak.log -o clean.log
-prompt-shield stats --days 7 --by rule
+prompt-shield stats --days 7 --by rule && prompt-shield prune --older-than 30 --dry-run
 ```
 
 ### [Prompt Estimate](tools/estimate/README.md)
@@ -81,7 +81,7 @@ Deterministic local pre-flight full-turn token estimator: cached vs fresh input,
 ```sh
 prompt-estimate init --apply && prompt-estimate on
 prompt-estimate calculate "refactor @src/app.py" --effort high --max-context-pct 60
-prompt-estimate context --host both && prompt-estimate accuracy --days 30 --by task
+prompt-estimate context --host both && prompt-estimate stats --days 30
 ```
 
 ---
