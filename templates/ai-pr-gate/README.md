@@ -1,8 +1,16 @@
 # AI PR Gate
 
-A deterministic, fail-closed gate for every pull request, built from the AI-PR Gate design and adapted to
-PromptSuite (stdlib-only Python and a Node router; no Java, no `uv.lock`). It runs **beside** `validate`
-(`.github/workflows/ai-pr-gate.yml`) and does not replace it.
+A reusable, **inactive** template (nothing here runs in this repo's CI). It is the AI-PR Gate design adapted
+to stdlib-only Python projects (no Java, no `uv.lock`). Copy it into a target repo to enable it.
+
+## Install in a target repo
+
+1. Copy this folder's contents to the repo root (`scripts/ci/`, `.ci/`, `.github/`, `AGENTS.md`).
+2. The `secrets` check runs PromptSuite's `tools/shield` (`PYTHONPATH=tools/shield`). Vendor `tools/shield/` into the
+   target, or replace `scripts/ci/secrets_scan.py` with gitleaks (pin its SHA-256).
+3. Replace `@emrekaplan` in `.github/CODEOWNERS`, edit `.ci/secrets-allowed-paths.txt`, and drop the two
+   allowlist entries in `.ci/suppressions-allowlist.toml` that fingerprint this template's own files.
+4. Open a PR; `scripts/ci/gate.sh all` must pass. Then follow "One-time owner steps" below.
 
 Principle: trust execution evidence, not an agent's description of its own work. Each check writes
 `gate-evidence/check-<name>.json`; `ci-gate` merges them into one bundle with a SHA-256 digest and fails if any

@@ -5,6 +5,3 @@ __pycache__/
 build/
 dist/
 evals/results/
-gate-evidence/
-gate-work/
-mutants/

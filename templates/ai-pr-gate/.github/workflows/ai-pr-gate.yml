@@ -1,6 +1,6 @@
 name: ai-pr-gate
 
-# Fail-closed evidence gate for every PR (see scripts/ci/README.md). Runs beside `validate`; it does not
+# Fail-closed evidence gate for every PR (see README.md). Runs beside `validate`; it does not
 # replace it. `ci-gate` is the single check to require once the gate has proven stable.
 # Never use pull_request_target here. Only pr-comment gets pull-requests: write, and it never checks out code.
 on:
