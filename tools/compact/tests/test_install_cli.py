@@ -46,6 +46,19 @@ class TestInstallAndCli(unittest.TestCase):
                 rc = cli.main(argv)
         return rc, out.getvalue(), err.getvalue()
 
+    def test_doctor_json(self) -> None:
+        rc, out, _ = self._run_cli(["doctor", "--json"])
+        data = json.loads(out)
+        self.assertEqual(rc, 1)
+        self.assertFalse(data["ok"])
+        self.assertTrue(any("not initialized" in i for i in data["issues"]))
+        self.assertEqual(data["version"], __import__("prompt_compact").__version__)
+        self._run_cli(["init", "--apply"])
+        rc, out, _ = self._run_cli(["doctor", "--json"])
+        data = json.loads(out)
+        self.assertEqual((rc, data["ok"], data["issues"]), (0, True, []))
+        self.assertIn("claude", data["hooks"])
+
     def test_init_doctor_status_version_and_uninstall(self) -> None:
         # Before init: version & doctor report uninitialized
         rc, out, _ = self._run_cli(["--version"])

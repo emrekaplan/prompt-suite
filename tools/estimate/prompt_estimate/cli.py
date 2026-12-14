@@ -316,11 +316,15 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         _with_db(store.stats)
     except Exception as exc:  # noqa: BLE001
         problems.append(f"database: {exc}")
+    errors = store.read_recent_errors(3)
+    if args.json:
+        report = {"ok": not problems, "issues": problems, "notes": notes, "recent_errors": list(errors)}
+        print(json.dumps(report, indent=2))
+        return 1 if problems else 0
     for line in notes:
         print(line)
     for line in problems:
         print(f"PROBLEM: {line}")
-    errors = store.read_recent_errors(3)
     for line in errors:
         print(f"recent error: {line}")
     print("OK" if not problems else "Problems found.")
@@ -443,7 +447,8 @@ def build_parser() -> argparse.ArgumentParser:
     repo.add_argument("value")
 
     sub.add_parser("statusline", help="print a one-line estimate for a Claude statusLine")
-    sub.add_parser("doctor", help="check health")
+    doctor = sub.add_parser("doctor", help="check health")
+    doctor.add_argument("--json", action="store_true")
     un = sub.add_parser("uninstall", help="remove hooks (optionally purge data)")
     un.add_argument("--claude", action="store_true")
     un.add_argument("--copilot", action="store_true")

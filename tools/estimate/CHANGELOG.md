@@ -2,6 +2,11 @@
 
 All notable changes to `tools/estimate/` (`prompt-estimate`) are recorded here under PromptSuite's unified release versions.
 
+## [Unreleased]
+
+- `prompt-estimate doctor --json` prints a machine-readable report (`ok`, `issues`, `notes`, `recent_errors`).
+- `PROMPT_ESTIMATE` is parsed by the shared `envflag` helper.
+
 ## [1.11.0] - 2026-12-13
 
 ### Added

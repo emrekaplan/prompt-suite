@@ -2,6 +2,10 @@
 
 All notable changes to `modules/shield/` (`prompt-shield`) are recorded here under PromptSuite's unified release versions.
 
+## [Unreleased]
+
+- `PROMPT_SHIELD` is parsed by the shared `envflag` helper (same accepted values as before).
+
 ## [1.10.0] - 2026-12-12
 
 ### Added

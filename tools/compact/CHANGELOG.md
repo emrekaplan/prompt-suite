@@ -2,6 +2,11 @@
 
 All notable changes to `modules/compact/` are documented here under the unified PromptSuite version.
 
+## [Unreleased]
+
+- `prompt-compact doctor --json` prints a machine-readable report (`ok`, `issues`, `hooks`), matching `prompt-shield doctor --json`.
+- Environment on/off values are parsed by the shared `envflag` helper, so every tool accepts the same spellings.
+
 ## [1.12.0] - 2026-12-13
 
 - Opt-in **STE** (Simplified Technical English) prompt rewrite, off by default (`prompt-compact ste on|off`, `--model`, `--effort`, `--timeout`).

@@ -138,35 +138,52 @@ def _cmd_toggle(enabled: bool) -> int:
     return 0
 
 
-def _cmd_doctor() -> int:
+def _cmd_doctor(as_json: bool = False) -> int:
     cfg = config.load_config()
-    ok = True
-    print(f"prompt-compact {__version__}")
-    print(f"  data dir:    {config.data_dir()}")
-    print(f"  compaction:  {'on' if cfg['enabled'] else 'off'} (preset={cfg['preset']}, max_lines={cfg['max_lines']})")
+    issues: list[str] = []
+    hooks: dict[str, dict[str, Any]] = {}
+    lines = [
+        f"prompt-compact {__version__}",
+        f"  data dir:    {config.data_dir()}",
+        f"  compaction:  {'on' if cfg['enabled'] else 'off'} (preset={cfg['preset']}, max_lines={cfg['max_lines']})",
+    ]
     if config.env_bypass():
-        print("  notice:      PROMPT_COMPACT env var currently disables compaction")
+        lines.append("  notice:      PROMPT_COMPACT env var currently disables compaction")
     if config.db_path().exists():
-        ver = store.schema_version()
-        print(f"  database:    ok (schema {ver})")
+        lines.append(f"  database:    ok (schema {store.schema_version()})")
     else:
-        print("  database:    not initialized (run `prompt-compact init --apply`)")
-        ok = False
-    for label, fn, path in (
-        ("Claude Code", install.claude_missing_events, install.claude_settings_path()),
-        ("Copilot CLI", install.copilot_missing_events, install.copilot_hooks_path()),
+        lines.append("  database:    not initialized (run `prompt-compact init --apply`)")
+        issues.append("database not initialized (run `prompt-compact init --apply`)")
+    for key, label, fn, path in (
+        ("claude", "Claude Code", install.claude_missing_events, install.claude_settings_path()),
+        ("copilot", "Copilot CLI", install.copilot_missing_events, install.copilot_hooks_path()),
     ):
         try:
             missing = fn(path)
         except install.ApplyError as e:
-            print(f"  {label}: error ({e})")
-            ok = False
+            lines.append(f"  {label}: error ({e})")
+            issues.append(f"{label}: {e}")
+            hooks[key] = {"path": str(path), "error": str(e), "missing": []}
             continue
+        hooks[key] = {"path": str(path), "error": None, "missing": list(missing)}
         if not missing:
-            print(f"  {label}: ok ({path})")
+            lines.append(f"  {label}: ok ({path})")
         else:
-            print(f"  {label}: missing {', '.join(missing)} ({path})")
-    return 0 if ok else 1
+            lines.append(f"  {label}: missing {', '.join(missing)} ({path})")
+    if as_json:
+        report = {
+            "ok": not issues,
+            "issues": issues,
+            "version": __version__,
+            "data_dir": str(config.data_dir()),
+            "enabled": bool(cfg["enabled"]),
+            "bypassed": config.env_bypass(),
+            "hooks": hooks,
+        }
+        print(json.dumps(report, indent=2))
+    else:
+        print("\n".join(lines))
+    return 1 if issues else 0
 
 
 def _cmd_text(args: argparse.Namespace) -> int:
@@ -518,7 +535,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("on", help="enable PreToolUse command compaction")
     sub.add_parser("off", help="disable PreToolUse command compaction")
     sub.add_parser("status", help="show enabled state, preset, hooks, and savings summary")
-    sub.add_parser("doctor", help="check database, config, and hook health")
+    p_doc = sub.add_parser("doctor", help="check database, config, and hook health")
+    p_doc.add_argument("--json", action="store_true", help="print a JSON report")
 
     p_run = sub.add_parser("run", help="run a command and compact its output")
     p_run.add_argument("--raw", action="store_true", help="bypass compaction and pass through raw output")
@@ -620,7 +638,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "off":
         return _cmd_toggle(False)
     if args.cmd == "doctor":
-        return _cmd_doctor()
+        return _cmd_doctor(args.json)
     if args.cmd == "run":
         cmd = list(args.command)
         if cmd and cmd[0] == "--":

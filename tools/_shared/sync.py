@@ -18,6 +18,12 @@ TOOLS = Path(__file__).resolve().parent.parent
 # canonical file -> package directories (relative to tools/) that vendor it unchanged
 MANIFEST: dict[str, tuple[str, ...]] = {
     "clipboard.py": ("shield/prompt_shield", "compact/prompt_compact"),
+    "envflag.py": (
+        "telemetry/prompt_telemetry",
+        "shield/prompt_shield",
+        "compact/prompt_compact",
+        "estimate/prompt_estimate",
+    ),
     "secrets.py": ("telemetry/prompt_telemetry", "shield/prompt_shield", "compact/prompt_compact"),
 }
 

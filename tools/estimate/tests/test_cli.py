@@ -209,6 +209,23 @@ class SetupCommandTests(CliCase):
         store.connect().close()
         self.assertEqual(self.run_cli("statusline", stdin="{}")[1], "")
 
+    def test_doctor_json(self) -> None:
+        with mock.patch("shutil.which", return_value=None):
+            rc, out, _ = self.run_cli("doctor", "--json")
+        data = json.loads(out)
+        self.assertEqual(rc, 0)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["issues"], [])
+        self.assertTrue(any("not on PATH" in n for n in data["notes"]))
+        os.makedirs(os.path.dirname(install.claude_settings_path()), exist_ok=True)
+        with open(install.claude_settings_path(), "w", encoding="utf-8") as f:
+            f.write("{bad")
+        rc, out, _ = self.run_cli("doctor", "--json")
+        data = json.loads(out)
+        self.assertEqual(rc, 1)
+        self.assertFalse(data["ok"])
+        self.assertTrue(data["issues"])
+
     def test_doctor(self) -> None:
         with mock.patch("shutil.which", return_value=None):
             rc, out, _ = self.run_cli("doctor")

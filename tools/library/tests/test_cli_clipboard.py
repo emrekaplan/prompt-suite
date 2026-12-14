@@ -135,6 +135,22 @@ class TestCli(unittest.TestCase):
         self.assertEqual(self._run(["render", "commit-msg", "--var-file", "diff=/no/such/file"])[0], 1)
         self.assertEqual(self._run(["render", "commit-msg"], stdin_text="")[0], 2)
 
+    def test_doctor_json(self) -> None:
+        rc, out, _ = self._run(["doctor", "--json"])
+        data = json.loads(out)
+        self.assertEqual(rc, 0)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["issues"], [])
+        self.assertIn("templates", data)
+        broken = store._target_dir_for_write("user") / "broken.md"
+        broken.parent.mkdir(parents=True, exist_ok=True)
+        broken.write_text("no front matter\n", encoding="utf-8")
+        rc, out, _ = self._run(["doctor", "--json"])
+        data = json.loads(out)
+        self.assertEqual(rc, 1)
+        self.assertFalse(data["ok"])
+        self.assertTrue(data["issues"])
+
     def test_author_lint_bundle_sync_config_doctor_uninstall(self) -> None:
         # new, fork, delete + errors
         rc, out, _ = self._run(["new", "my-custom", "--tags", "ops,ci", "--title", "My Custom"])

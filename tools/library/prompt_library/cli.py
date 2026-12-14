@@ -358,7 +358,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_doctor() -> int:
+def _cmd_doctor(as_json: bool = False) -> int:
     cfg = config.load_config()
     templates, parse_errors = store.collect_templates(include_builtins=True)
     issues = [i for t in templates for i in engine.lint_template(t)]
@@ -366,6 +366,20 @@ def _cmd_doctor() -> int:
     manifest = sync.load_manifest()
     entries = manifest.get("entries", {})
     missing_synced = [p for p in entries if not Path(p).exists()]
+    if as_json:
+        report = {
+            "ok": err_count == 0,
+            "issues": [f"{err_count} template parse/lint error(s)"] if err_count else [],
+            "version": __version__,
+            "data_dir": str(config.data_dir()),
+            "templates": len(templates),
+            "errors": err_count,
+            "sync_prefix": cfg["prefix"],
+            "synced_entries": len(entries),
+            "missing_synced": len(missing_synced),
+        }
+        print(json.dumps(report, indent=2))
+        return 0 if err_count == 0 else 1
     print(f"prompt-library {__version__}")
     print(f"  data dir:         {config.data_dir()}")
     print(f"  templates found:  {len(templates)} (parse/lint errors: {err_count})")
@@ -494,7 +508,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_cb = cfg_sub.add_parser("builtins")
     p_cb.add_argument("state", choices=("on", "off"))
 
-    sub.add_parser("doctor", help="check library health, lint status, and synced files")
+    p_doc = sub.add_parser("doctor", help="check library health, lint status, and synced files")
+    p_doc.add_argument("--json", action="store_true", help="print a JSON report")
 
     p_un = sub.add_parser("uninstall", help="remove all synced host files (and optionally purge user data)")
     p_un.add_argument("--claude", action="store_true")
@@ -538,7 +553,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "config":
         return _cmd_config(args)
     if args.cmd == "doctor":
-        return _cmd_doctor()
+        return _cmd_doctor(args.json)
     if args.cmd == "uninstall":
         return _cmd_uninstall(args)
     parser.print_help()
