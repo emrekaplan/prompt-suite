@@ -3,6 +3,12 @@
 All notable changes to Prompt Telemetry are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the PromptSuite release (tag `v<suite-version>`); before the suite they were tagged `telemetry-v<version>`.
 
+## [Unreleased]
+
+### Changed
+
+- Docs: the `PROMPT_TELEMETRY=0` bypass (also `false`, `off`, `no`) is now documented in the README.
+
 ## [1.5.2] - 2026-12-06
 
 ### Fixed

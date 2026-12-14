@@ -12,6 +12,12 @@ feature changes are recorded in [`tools/suite/CHANGELOG.md`](tools/suite/CHANGEL
 (the version in [`VERSION`](VERSION)). Every merge to `main` that passes
 validation is released automatically.
 
+## [Unreleased]
+
+### Changed
+
+- Docs now match the shipped behaviour: the `PROMPT_TELEMETRY=0` bypass values (Telemetry), the secret/PII skip and isolated run of Compact STE, and the router's Claude Code and Copilot instructions checked for parity.
+
 ## [1.3.0] - 2026-12-06
 
 First PromptSuite release. The numbering was restarted (the next release is 1.3.0, above the earlier names GitHub keeps reserved) and earlier
