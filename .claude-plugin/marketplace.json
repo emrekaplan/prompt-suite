@@ -6,8 +6,7 @@
     "url": "https://github.com/lunaai-lab"
   },
   "metadata": {
-    "description": "PromptSuite marketplace. Lists the Prompt Router plugin; other PromptSuite tools ship as Python CLIs in each release.",
-    "homepage": "https://lunaai-lab.github.io/prompt-suite/"
+    "description": "PromptSuite marketplace. Lists the Prompt Router plugin; other PromptSuite tools ship as Python CLIs in each release."
   },
   "plugins": [
     {
@@ -15,7 +14,12 @@
       "source": "./tools/router",
       "description": "Routes every prompt to an eco, balanced or smart model tier based on a pluggable Markdown strategy.",
       "category": "productivity",
-      "keywords": ["routing", "cost", "model-selection", "eco"],
+      "keywords": [
+        "routing",
+        "cost",
+        "model-selection",
+        "eco"
+      ],
       "homepage": "https://github.com/lunaai-lab/prompt-suite/tree/main/tools/router",
       "repository": "https://github.com/lunaai-lab/prompt-suite",
       "license": "MIT"
