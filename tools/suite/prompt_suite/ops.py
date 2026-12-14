@@ -632,6 +632,8 @@ def run_uninstall(
         elif extra.exists():
             extra.unlink(missing_ok=True)
         home = paths.suite_home()
+        # Our own ops.lock would otherwise keep the directory non-empty until the wrapper releases it.
+        (home / "ops.lock").unlink(missing_ok=True)
         if home.is_dir():
             try:
                 home.rmdir()
