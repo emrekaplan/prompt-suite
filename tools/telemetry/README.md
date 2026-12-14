@@ -26,7 +26,7 @@ Recording is **off** by default. Prompts during off periods are skipped and neve
 ```sh
 prompt-telemetry on                      # start recording
 prompt-telemetry off                     # pause recording (hooks stay installed)
-prompt-telemetry status                  # show recording state and storage backend
+prompt-telemetry status [--json]           # show recording state and storage backend (doctor --json for checks)
 ```
 
 ### Configuration

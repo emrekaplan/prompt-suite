@@ -5,6 +5,8 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ## [Unreleased]
 
+- Added `prompt-telemetry status --json` and `prompt-telemetry doctor --json` (`ok` plus the list of checks).
+
 ### Changed
 
 - Docs: the `PROMPT_TELEMETRY=0` bypass (also `false`, `off`, `no`) is now documented in the README.

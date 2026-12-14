@@ -13,6 +13,7 @@ git diff | prompt-library render code-review --var focus="races" --clip
 prompt-library new my-check --scope project --tags review     # scaffold .prompt-library/my-check.md (also: fork, delete)
 prompt-library lint --strict --max-tokens 400                 # validate frontmatter, vars, and token budget
 prompt-library export team.tar.gz && prompt-library import team.tar.gz --scope project
+prompt-library status [--json]                                # locations, counts, sync info
 prompt-library doctor                                         # verify templates, lint, and synced files
 ```
 
