@@ -1,4 +1,4 @@
-"""Tests for prompt_suite.dashboard_html."""
+"""Tests for prompt_suite.control.page."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import dashboard_data, dashboard_html
+from prompt_suite.control import data as dashboard_data
+from prompt_suite.control import page as dashboard_html
 
 
 class TestDashboardHTML(unittest.TestCase):
@@ -156,7 +157,7 @@ class TestDashboardHTML(unittest.TestCase):
         self.assertIn('<script nonce="n-123">', live)
         self.assertIn('id="refresh-btn"', live)
 
-    def test_empty_payload_and_write_dashboard_atomic(self) -> None:
+    def test_empty_payload_and_write_snapshot_atomic(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             env = {
@@ -168,7 +169,7 @@ class TestDashboardHTML(unittest.TestCase):
                 "COPILOT_HOME": str(root / "copilot"),
             }
             with mock.patch.dict(os.environ, env, clear=False), mock.patch("shutil.which", return_value=None):
-                out = dashboard_html.write_dashboard(days=7, cwd=root)
+                out = dashboard_html.write_snapshot(root / "suite" / "snap.html", days=7, cwd=root)
                 self.assertTrue(out.is_file())
                 txt = out.read_text(encoding="utf-8")
                 self.assertIn("No token activity recorded in this window.", txt)
@@ -177,7 +178,7 @@ class TestDashboardHTML(unittest.TestCase):
                     self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o600)
 
                 custom = root / "custom.html"
-                out2 = dashboard_html.write_dashboard(days=7, output=custom, cwd=root)
+                out2 = dashboard_html.write_snapshot(custom, days=7, cwd=root)
                 self.assertEqual(out2, custom.resolve())
                 self.assertTrue(custom.is_file())
 

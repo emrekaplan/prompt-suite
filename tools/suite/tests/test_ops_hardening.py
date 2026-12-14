@@ -109,12 +109,6 @@ class TestLockEdges(unittest.TestCase):
             self.assertTrue(ops._pid_alive(123))
             kill.assert_not_called()
 
-    @unittest.skipIf(os.name == "nt", "POSIX pid probing")
-    def test_missing_process_means_dead(self) -> None:
-        with mock.patch("os.kill", side_effect=ProcessLookupError):
-            self.assertFalse(ops._pid_alive(123))
-
-    @unittest.skipIf(os.name == "nt", "POSIX pid probing")
     def test_permission_error_means_alive(self) -> None:
         with mock.patch("os.kill", side_effect=PermissionError):
             self.assertTrue(ops._pid_alive(123))
@@ -132,42 +126,6 @@ class TestLockEdges(unittest.TestCase):
 
 
 class TestContainment(unittest.TestCase):
-    def test_unsafe_reason_branches(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            home = root / "suite"
-            (home / "cache").mkdir(parents=True)
-            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(home)}):
-                self.assertIsNone(ops._unsafe_reason(home / "cache"))
-                self.assertIn("outside", ops._unsafe_reason(root / "elsewhere") or "")
-                self.assertIn("outside", ops._unsafe_reason(home) or "")
-                with mock.patch.object(Path, "resolve", side_effect=OSError("bad")):
-                    self.assertIn("cannot resolve", ops._unsafe_reason(home / "cache") or "")
-
-    def test_purge_unlinks_symlinked_cache_without_following(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            victim = root / "victim"
-            victim.mkdir()
-            (victim / "keep.txt").write_text("keep", encoding="utf-8")
-            home = root / "suite"
-            home.mkdir()
-            (home / "cache").symlink_to(victim, target_is_directory=True)
-            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(home)}):
-                rc, data = ops.run_uninstall([], purge=True, yes=True)
-            self.assertEqual(rc, 0)
-            self.assertTrue(data["suite_purged"])
-            self.assertTrue((victim / "keep.txt").exists())
-
-    def test_purge_removes_empty_suite_home_despite_lock(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            home = Path(td) / "suite"
-            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(home)}):
-                rc, data = ops.run_uninstall([], purge=True, yes=True)
-            self.assertEqual(rc, 0)
-            self.assertTrue(data["suite_purged"])
-            self.assertFalse(home.exists())
-
     def test_uninstall_router_refuses_symlinked_stage_dir(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

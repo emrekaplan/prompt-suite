@@ -4,6 +4,10 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+- **BREAKING:** removed `prompt-suite dashboard` (and the `dashboard.html` file it wrote). Use `prompt-suite control --snapshot PATH` for the static HTML export and `prompt-suite control --json` for JSON. `prompt-telemetry dashboard` is unchanged. `status` and `--info` no longer report a dashboard path.
+- Added **Mission Control** (`prompt-suite control`): a loopback web UI with live in-flight turns, a unified activity feed, lifecycle actions (install, upgrade, init, on/off, uninstall) with dry-run preview and confirmations, per-tool config forms, and a live job log; plus a stdlib terminal UI (`--tui`). Read-only until unlocked with a single-use terminal code (or `--writable`); writes also check Host, Origin, Sec-Fetch-Site and a CSRF token. `--read-only` disables all actions.
+- Jobs run through a single-slot, cancellable runner that shares the `ops.lock` with the CLI.
+- Moved the dashboard collector, renderer and server into the `prompt_suite.control` package.
 - Serialized mutating operations (`install`, `upgrade`, `init`, `on`/`off`, `uninstall`) with an `ops.lock` file in the suite home; a second concurrent run now fails fast with a clear message and stale locks are reclaimed.
 - Router staging now swaps directories with a backup and restores the previous bundle if the swap fails.
 - `uninstall` refuses to delete a symlinked or out-of-tree router stage directory, and `--purge` refuses when the suite home is a filesystem root or the user's home directory.
@@ -27,7 +31,7 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ## [1.8.0] - 2026-12-10
 
-- Initial release of **PromptSuite CLI** (`modules/suite/`, CLI `prompt-suite`).
+- Initial release of **PromptSuite CLI** (`tools/suite/`, CLI `prompt-suite`).
 - Stdlib-only Python 3.13+ package (`dependencies = []`) managing `router`, `telemetry`, `compact`, and `library` without coupling modules together.
 - Added `install` and `upgrade` with local bundle/repo auto-detection, `--from <path-or-url>`, and `--github [version]` download with `SHA256SUMS` verification and zip-slip/symlink protection; prefers `uv tool install` with `pip` fallback.
 - Stages `prompt-router` Claude and Copilot bundles locally under `~/.local/share/prompt-suite/router/`, invokes `copilot plugin` when available, and prints exact Claude Code `/plugin` and `--plugin-dir` commands without touching `~/.claude/plugins/`.

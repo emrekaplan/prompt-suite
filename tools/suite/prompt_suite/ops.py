@@ -420,13 +420,11 @@ def run_status(
 ) -> tuple[int, dict[str, Any]]:
     """Collect read-only status across selected tools."""
     inspected = registry.inspect_all(tools, cwd=cwd)
-    dash = paths.dashboard_path()
     return (
         0,
         {
             "suite_version": __version__,
             "suite_home": str(paths.suite_home()),
-            "dashboard": {"path": str(dash), "exists": dash.exists()},
             "tools": inspected,
         },
     )
@@ -626,16 +624,17 @@ def run_uninstall(
 
     suite_purged = False
     if purge_confirmed:
-        for extra in (paths.cache_dir(), paths.dashboard_path()):
-            if extra.is_symlink():
-                extra.unlink(missing_ok=True)
-            elif extra.is_dir():
-                shutil.rmtree(extra, ignore_errors=True)
-            elif extra.exists():
-                extra.unlink(missing_ok=True)
+        extra = paths.cache_dir()
+        if extra.is_symlink():
+            extra.unlink(missing_ok=True)
+        elif extra.is_dir():
+            shutil.rmtree(extra, ignore_errors=True)
+        elif extra.exists():
+            extra.unlink(missing_ok=True)
         home = paths.suite_home()
+        # Our own ops.lock would otherwise keep the directory non-empty until the wrapper releases it.
+        (home / "ops.lock").unlink(missing_ok=True)
         if home.is_dir():
-            (home / "ops.lock").unlink(missing_ok=True)  # we hold it; released again on exit
             try:
                 home.rmdir()
             except OSError:

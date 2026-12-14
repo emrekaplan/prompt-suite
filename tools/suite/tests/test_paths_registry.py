@@ -43,7 +43,6 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
                 self.assertEqual(paths.router_claude_dir(), root / "xdg" / "prompt-suite" / "router" / "claude")
                 self.assertEqual(paths.router_copilot_dir(), root / "xdg" / "prompt-suite" / "router" / "copilot")
                 self.assertEqual(paths.cache_dir(), root / "xdg" / "prompt-suite" / "cache")
-                self.assertEqual(paths.dashboard_path(), root / "xdg" / "prompt-suite" / "dashboard.html")
                 self.assertEqual(paths.telemetry_home(), root / "xdg" / "prompt-telemetry")
                 self.assertEqual(paths.compact_home(), root / "xdg" / "prompt-compact")
                 self.assertEqual(paths.library_home(), root / "xdg" / "prompt-library")

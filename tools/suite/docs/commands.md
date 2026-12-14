@@ -61,13 +61,17 @@ prompt-suite uninstall [--claude] [--copilot] [--purge] [--yes] [--keep-packages
 - **Two-stage removal:** First runs each selected tool's `uninstall` to remove Claude/Copilot hooks and managed library sync files, plus removes staged router bundles (and runs `copilot plugin uninstall prompt-router` if installed). Then uninstalls sibling Python packages unless `--keep-packages` is set.
 - Local SQLite databases, JSONL event logs, templates, and configs are preserved unless `--purge` is passed and confirmed by typing `DELETE` (or `--yes` in scripts).
 
-## `dashboard`
+## `control`
 
 ```sh
-prompt-suite dashboard [--days 7] [-o PATH] [--open] [--serve] [--port 0] [--json]
+prompt-suite control [--days 7] [--open] [--tui] [--port 0] [--read-only | --writable] [--json] [--snapshot PATH]
 ```
 
-- **Default (static snapshot):** Writes a single self-contained HTML file (`0600` permissions) to `~/.local/share/prompt-suite/dashboard.html` (`%LOCALAPPDATA%\prompt-suite\dashboard.html` on Windows) or `-o PATH` with zero open ports and zero external network dependencies.
-- **Single-page overview:** Shows 6-tool health cards (with copyable CLI setup commands), unified KPIs (tokens used, tokens saved, effective reduction %, cache hit ratio, routed share), a combined daily `Tokens used` vs `Tokens saved` SVG chart, per-tool summary cards (`Telemetry`, `Router`, `Compact`, `Library`, `Shield`, `Estimate`), and searchable, sortable breakdown tables for repositories, models, and compacted commands.
-- **Live read-only server (`--serve`):** Binds strictly to `127.0.0.1` (`--port 0` picks an ephemeral port), allows `GET`/`HEAD` only (`405` on writes), enforces strict `Host` validation, `Sec-Fetch-Site` filtering on `/api/data`, and per-request CSP nonces (`default-src 'none'`).
-- **Privacy:** Never exposes raw prompt text or secrets. Leaves `prompt-telemetry dashboard` unchanged.
+Mission Control replaces `prompt-suite dashboard`, which was removed in 2.0.0 (`control --snapshot PATH` is the static HTML export, `control --json` the JSON output). `prompt-telemetry dashboard` is unchanged.
+
+- **Web UI (default):** serves on `127.0.0.1` only (`--port 0` picks a free port). Shows tool health cards, KPIs, the daily used/saved chart, per-tool summaries, **in-flight turns** (telemetry `open`, estimate `pending`), a unified recent-activity feed, and live job logs over Server-Sent Events (polling fallback). Numbers and ids only: no prompt text, commands, paths or secrets.
+- **Lifecycle:** install, upgrade, init, on/off and uninstall with a source picker (auto, GitHub release, path or URL), tool filter, and a dry-run preview for install, upgrade and init. Uninstall asks for confirmation in a modal; `--purge` needs a typed `DELETE`. Manual steps (the Claude Code router plugin, removing the suite itself) are shown as commands.
+- **Configure:** forms for compact (preset, guard, guard tokens, STE), telemetry budgets, shield (preset, tool action, fail-closed, surfaces), estimate (preset, advisory, thresholds) and library (prefix, built-ins, sync). Every field is validated in the suite and then applied through the owning tool's own CLI.
+- **Jobs:** one job at a time, cancellable, with a 500-line in-memory log. Jobs run as subprocesses of `prompt-suite`, so they take the same `ops.lock` as the CLI.
+- **Security model:** the web UI starts read-only. A single-use 8-digit code printed in the terminal (5 wrong attempts burn it) or `--writable` yields an `HttpOnly; SameSite=Strict` session cookie. Every write also requires a matching `Host`, `Origin`, `Sec-Fetch-Site`, `Content-Type: application/json` and `X-CSRF-Token`. `--read-only` never issues a session and answers `405` to every write. CSP is nonce-only (`default-src 'none'`, no `unsafe-inline`). `--writable` skips the code, so any local page that can reach the URL can act: use it only on a trusted machine.
+- **Terminal UI (`--tui`):** stdlib only; uses `curses` when available and a line-based screen otherwise (for example on Windows). Always writable. Keys: `1`-`5` or `Tab` switch screens (Status, Activity, Actions, Config, Job), `j`/`k` or arrows move, `Enter` runs or changes the selected item, `p` previews (dry run), `c` cancels the running job, `r` refreshes, `?` help, `q` quit. In the line-based fallback type a key (`up`, `down`, `tab`, `esc`, or an empty line for Enter) and press Enter.

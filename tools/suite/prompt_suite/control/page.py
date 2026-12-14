@@ -1,4 +1,4 @@
-"""Single-page scrollable HTML/CSS/JS renderer for the unified PromptSuite dashboard."""
+"""Single-page scrollable HTML/CSS/JS renderer for the unified PromptSuite Mission Control."""
 
 from __future__ import annotations
 
@@ -7,7 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from . import dashboard_data, paths
+from .. import paths
+from . import data as dashboard_data
 
 
 def _safe_json_embed(data: Any) -> str:
@@ -970,8 +971,10 @@ def render_html(
     *,
     serve_mode: bool = False,
     nonce: str | None = None,
+    control_html: str = "",
+    control_js: str = "",
 ) -> str:
-    """Render the self-contained single-page scrollable PromptSuite dashboard HTML."""
+    """Render the self-contained single-page scrollable PromptSuite Mission Control HTML."""
     days = int(payload.get("default_days", 7))
     win = payload["windows"][str(days)]
     k = win["kpis"]
@@ -1015,6 +1018,12 @@ def render_html(
         else ""
     )
 
+    footer_text = (
+        "Local control panel &middot; Zero raw prompt text or secrets exposed &middot; Works offline"
+        if control_html
+        else "Read-only local snapshot &middot; Zero raw prompt text or secrets exposed &middot; Works offline"
+    )
+    control_script = f"<script{nonce_attr}>{control_js}</script>" if control_js else ""
     tool_cards = "".join(
         _tool_card(t, tools[t]) for t in ("router", "telemetry", "compact", "library", "shield", "estimate") if t in tools
     )
@@ -1102,14 +1111,14 @@ def render_html(
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <script{nonce_attr}>try{{const s=localStorage.getItem("ps-theme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}}catch{{}}</script>
-<title>PromptSuite Dashboard</title>
+<title>PromptSuite Mission Control</title>
 <style{nonce_attr}>{_CSS}</style>
 </head>
 <body>
 <main>
 <header class="topbar">
   <div>
-    <h1>PromptSuite Dashboard</h1>
+    <h1>PromptSuite Mission Control</h1>
     <p class="meta" id="meta-line">{html.escape(meta_text)}</p>
   </div>
   <div class="controls">
@@ -1125,6 +1134,7 @@ def render_html(
 </header>
 
 <section class="grid-4" aria-label="Tool status">{tool_cards}</section>
+{control_html}
 
 <section class="grid-kpis" aria-label="Suite key metrics">
   <div class="card"><div class="metric">Tokens used</div><div class="value" id="kpi-used">{_fmt_compact_tokens(k['tokens_used'])}</div><div class="detail">Telemetry total tokens</div></div>
@@ -1230,24 +1240,25 @@ def render_html(
   <article class="card">{commands_table}</article>
 </section>
 
-<footer>Read-only local report &middot; Zero raw prompt text or secrets exposed &middot; Works offline</footer>
+<footer>{footer_text}</footer>
 </main>
 <script type="application/json" id="suite-data">{_safe_json_embed(embed_payload)}</script>
 <script{nonce_attr}>{_JS}</script>
+{control_script}
 </body>
 </html>
 """
 
 
-def write_dashboard(
+def write_snapshot(
+    output: str | Path,
     days: int = 7,
-    output: str | Path | None = None,
     *,
     cwd: str | Path | None = None,
 ) -> Path:
-    """Collect read-only metrics and write a self-contained static HTML dashboard atomically (`0600`)."""
+    """Collect read-only metrics and write a self-contained static HTML snapshot atomically (`0600`)."""
     payload = dashboard_data.collect_dashboard_payload(days=days, cwd=cwd)
     content = render_html(payload, serve_mode=False)
-    dest = Path(output).expanduser() if output else paths.dashboard_path()
+    dest = Path(output).expanduser()
     paths.atomic_write_text(dest, content, mode=0o600)
     return dest.resolve()

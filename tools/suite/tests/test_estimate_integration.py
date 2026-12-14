@@ -11,7 +11,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import dashboard_data, dashboard_html, paths, registry
+from prompt_suite import paths, registry
+from prompt_suite.control import data as dashboard_data
+from prompt_suite.control import page as dashboard_html
 
 SCHEMA = (
     "CREATE TABLE estimates (id INTEGER PRIMARY KEY, ts TEXT, task TEXT, status TEXT,"

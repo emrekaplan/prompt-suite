@@ -66,14 +66,14 @@ status_after="$(prompt-suite status --json)"
 grep -q '"enabled": true' <<<"$status_after"
 prompt-suite doctor --strict >/dev/null
 
-# Unified dashboard snapshot and JSON output
-dash_json="$(prompt-suite dashboard --json --days 7)"
+# Mission Control snapshot and JSON output
+dash_json="$(prompt-suite control --json --days 7)"
 grep -q '"effective_reduction_pct"' <<<"$dash_json"
 grep -q '"shield_events"' <<<"$dash_json"
 grep -q '"estimates"' <<<"$dash_json"
-prompt-suite dashboard -o "$tmp/suite-dash.html" >/dev/null
+prompt-suite control --snapshot "$tmp/suite-dash.html" >/dev/null
 test -f "$tmp/suite-dash.html"
-grep -q '<title>PromptSuite Dashboard</title>' "$tmp/suite-dash.html"
+grep -q '<title>PromptSuite Mission Control</title>' "$tmp/suite-dash.html"
 grep -q 'Shield guardrails' "$tmp/suite-dash.html"
 grep -q 'Estimate accuracy' "$tmp/suite-dash.html"
 
