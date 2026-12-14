@@ -24,6 +24,22 @@ prompt-suite status && prompt-suite doctor
 prompt-suite control --open
 ```
 
+#### Verify the download
+
+Compare the archive's SHA-256 against the matching line in `SHA256SUMS` (case does not matter):
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing      # Linux
+shasum -a 256 -c SHA256SUMS --ignore-missing  # macOS
+```
+
+```powershell
+Get-FileHash .\prompt-suite-<version>.zip -Algorithm SHA256   # Windows PowerShell
+certutil -hashfile prompt-suite-<version>.zip SHA256          # Windows cmd
+```
+
+Then unzip (Windows: `Expand-Archive .\prompt-suite-<version>.zip .` or `tar -xf`) and install with `uv tool install` or, without uv, `py -3.13 -m pip install --user <wheel>` (macOS/Linux: `python3 -m pip install --user <wheel>`). See [install without uv](tools/suite/README.md#without-uv-pip-or-pipx).
+
 ### [Prompt Router](tools/router/README.md)
 
 Markdown-only plugin that routes each prompt to an `eco`, `balanced`, or `smart` model tier using pluggable strategies and optional STE-style concise writing. See [tool README](tools/router/README.md) for details.

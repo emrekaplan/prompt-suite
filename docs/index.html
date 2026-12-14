@@ -1941,8 +1941,14 @@
       <h2>Install from the release</h2>
       <ol>
         <li>Download <code>prompt-suite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
-        <li>Verify the download: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
-        <li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code> or <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code></li>
+        <li>Verify the download (compare the hash with the matching line in <code>SHA256SUMS</code>; case does not matter):
+          <ul>
+            <li>Linux: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
+            <li>macOS: <code>shasum -a 256 -c SHA256SUMS --ignore-missing</code></li>
+            <li>Windows PowerShell: <code>Get-FileHash .\prompt-suite-{{VERSION}}.zip -Algorithm SHA256</code></li>
+            <li>Windows cmd: <code>certutil -hashfile prompt-suite-{{VERSION}}.zip SHA256</code></li>
+          </ul></li>
+        <li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code>, <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code>, or on Windows <code>Expand-Archive .\prompt-suite-{{VERSION}}.zip .</code></li>
         <li>Install the tool you need (or everything at once with <code>prompt-suite</code>) from the unpacked folder:</li>
       </ol>
 
@@ -1965,6 +1971,13 @@ prompt-suite init --apply &amp;&amp; prompt-suite on &amp;&amp; prompt-suite doc
 prompt-suite control --open</code></pre>
         </div>
       </figure>
+
+      <p class="note"><strong>No uv?</strong> It is optional. Use pip from Python 3.13 or later on the unpacked wheel (the zip holds wheels, so do not pass the zip to pip):
+        Windows <code>py -3.13 -m pip install --user .\prompt-suite-{{VERSION}}\prompt_suite-{{VERSION}}-py3-none-any.whl</code>,
+        macOS/Linux <code>python3 -m pip install --user ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl</code>;
+        then run <code>prompt-suite install --from ./prompt-suite-{{VERSION}} --installer pip</code>. <code>pipx install &lt;wheel&gt;</code> works too.
+        If <code>prompt-suite</code> is not found, add pip's user Scripts folder to <code>PATH</code> (Windows: <code>%APPDATA%\Python\Python313\Scripts</code>; macOS/Linux: <code>~/.local/bin</code>) and open a new terminal.
+        Distro Pythons that refuse <code>--user</code> (PEP 668) need pipx or a virtualenv.</p>
 
       <div class="accordion" id="install-accordion">
         <div class="accordion-header">

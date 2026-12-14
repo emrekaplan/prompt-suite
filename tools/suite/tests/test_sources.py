@@ -413,3 +413,15 @@ class TestSources(unittest.TestCase):
         self.assertEqual(sources.build_install_cmd("pip", p, force=True), [sys.executable, "-m", "pip", "install", "--force-reinstall", str(p)])
         self.assertEqual(sources.build_uninstall_cmd("uv", "prompt-compact"), ["uv", "tool", "uninstall", "prompt-compact"])
         self.assertEqual(sources.build_uninstall_cmd("pip", "prompt-compact"), [sys.executable, "-m", "pip", "uninstall", "-y", "prompt-compact"])
+
+    def test_pip_installer_falls_back_to_pipx_when_pip_is_missing(self) -> None:
+        p = Path("/tmp/prompt_compact-1.8.0-py3-none-any.whl")
+        with mock.patch.object(sources, "_pip_missing", return_value=True), mock.patch.object(
+            sources.shutil, "which", return_value="/usr/bin/pipx"
+        ):
+            self.assertEqual(sources.build_install_cmd("pip", p, force=True), ["pipx", "install", "--force", str(p)])
+            self.assertEqual(sources.build_uninstall_cmd("pip", "prompt-compact"), ["pipx", "uninstall", "prompt-compact"])
+        with mock.patch.object(sources, "_pip_missing", return_value=True), mock.patch.object(
+            sources.shutil, "which", return_value=None
+        ):
+            self.assertEqual(sources.build_install_cmd("pip", p), [sys.executable, "-m", "pip", "install", str(p)])
