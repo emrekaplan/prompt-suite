@@ -10,6 +10,17 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 2.0.0 - 2026-12-14
+
+### Added
+
+- **Mission Control** (`prompt-suite control`): one place to watch, configure, install, upgrade and uninstall every PromptSuite tool, in your browser or your terminal (`--tui`). It shows turns that are running right now, a live activity feed and job logs, and applies settings through each tool's own CLI.
+- It starts read-only. Enter the one-time code from your terminal to unlock actions. `--read-only` turns actions off completely.
+
+### Changed
+
+- **Breaking:** `prompt-suite dashboard` is gone. Use `prompt-suite control --snapshot out.html` for the HTML export and `prompt-suite control --json` for JSON. `prompt-telemetry dashboard` is unchanged.
+
 ## 1.12.0 - 2026-12-13
 
 ### Added

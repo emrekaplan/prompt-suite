@@ -41,10 +41,6 @@ def cache_dir() -> Path:
     return suite_home() / "cache"
 
 
-def dashboard_path() -> Path:
-    return suite_home() / "dashboard.html"
-
-
 def telemetry_home() -> Path:
     return _platform_data_dir("prompt-telemetry", "PROMPT_TELEMETRY_HOME")
 

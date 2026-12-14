@@ -6,20 +6,13 @@ import argparse
 import json
 import os
 import sys
-import webbrowser
-from pathlib import Path
 from typing import Any
 
-from . import (
-    __version__,
-    dashboard_data,
-    dashboard_html,
-    dashboard_server,
-    ops,
-    paths,
-    registry,
-    sources,
-)
+from . import __version__, ops, paths, registry, sources
+from .control import data as control_data
+from .control import page as control_page
+from .control import server as control_server
+from .control import tui as control_tui
 
 
 def utf8_stdio() -> None:
@@ -40,7 +33,6 @@ def _print_info(*, as_json: bool = False) -> int:
         "version": __version__,
         "python": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
         "suite_home": data["suite_home"],
-        "dashboard": data["dashboard"],
         "local_source": {"kind": local[0], "path": str(local[1])} if local else None,
         "tools": {
             mod: {
@@ -288,18 +280,45 @@ def build_parser() -> argparse.ArgumentParser:
     p_un.add_argument("--installer", choices=("auto", "uv", "pip"), default="auto")
     _add_tool_filters(p_un)
 
-    p_dash = sub.add_parser(
-        "dashboard",
-        help="generate a unified single-page HTML dashboard (or serve live read-only on 127.0.0.1)",
+    p_ctl = sub.add_parser(
+        "control",
+        help="Mission Control: web UI (default) or terminal UI to watch, configure and manage all tools",
     )
-    p_dash.add_argument("--days", type=int, default=7, help="lookback window in local days (1-365, default 7)")
-    p_dash.add_argument("-o", "--output", default=None, help="output HTML file path (default: suite_home/dashboard.html)")
-    p_dash.add_argument("--open", action="store_true", help="open dashboard in default browser")
-    p_dash.add_argument("--serve", action="store_true", help="start read-only local HTTP server on 127.0.0.1")
-    p_dash.add_argument("--port", type=int, default=0, help="port for --serve (default: 0 for ephemeral)")
-    p_dash.add_argument("--json", action="store_true", help="print collected dashboard JSON instead of writing HTML")
+    p_ctl.add_argument("--days", type=int, default=7, help="lookback window in local days (1-365, default 7)")
+    p_ctl.add_argument("--open", action="store_true", help="open the web UI in the default browser")
+    p_ctl.add_argument("--tui", action="store_true", help="use the terminal UI instead of the web UI")
+    p_ctl.add_argument("--port", type=int, default=0, help="web UI port (default: 0 for ephemeral)")
+    mode = p_ctl.add_mutually_exclusive_group()
+    mode.add_argument("--read-only", action="store_true", help="web UI cannot run any action (no unlock code issued)")
+    mode.add_argument(
+        "--writable",
+        action="store_true",
+        help="web UI starts unlocked: any page loaded from its URL can run actions (skips the unlock code)",
+    )
+    p_ctl.add_argument("--json", action="store_true", help="print collected status JSON and exit")
+    p_ctl.add_argument("--snapshot", metavar="PATH", default=None, help="write a static read-only HTML snapshot and exit")
 
     return parser
+
+
+def _run_control(args: argparse.Namespace) -> int:
+    if args.days < 1 or args.days > 365:
+        print("prompt-suite control: --days must be between 1 and 365", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(control_data.collect_dashboard_payload(days=args.days), indent=2))
+        return 0
+    if args.snapshot:
+        print(str(control_page.write_snapshot(args.snapshot, days=args.days)))
+        return 0
+    if args.tui:
+        return control_tui.run_tui(days=args.days)
+    mode = "read-only" if args.read_only else "writable" if args.writable else "locked"
+    try:
+        return control_server.serve_control(port=args.port, days=args.days, open_browser=args.open, mode=mode)
+    except (ValueError, OSError) as exc:
+        print(f"prompt-suite control: {exc}", file=sys.stderr)
+        return 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -317,27 +336,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 0
 
-    if args.cmd == "dashboard":
-        if args.days < 1 or args.days > 365:
-            print("prompt-suite dashboard: --days must be between 1 and 365", file=sys.stderr)
-            return 2
-        if args.json:
-            payload = dashboard_data.collect_dashboard_payload(days=args.days)
-            print(json.dumps(payload, indent=2))
-            return 0
-        if args.serve:
-            try:
-                return dashboard_server.serve_dashboard(
-                    port=args.port, days=args.days, open_browser=args.open
-                )
-            except (ValueError, OSError) as exc:
-                print(f"prompt-suite dashboard: {exc}", file=sys.stderr)
-                return 1
-        written = dashboard_html.write_dashboard(days=args.days, output=args.output)
-        print(str(written))
-        if args.open:
-            webbrowser.open(Path(written).as_uri())
-        return 0
+    if args.cmd == "control":
+        return _run_control(args)
 
     try:
         tools = registry.resolve_tools(args.only, args.skip)

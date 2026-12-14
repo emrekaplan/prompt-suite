@@ -1,4 +1,4 @@
-"""Tests for prompt_suite.dashboard_data read-only cross-tool collector."""
+"""Tests for prompt_suite.control.data read-only cross-tool collector."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import dashboard_data
+from prompt_suite.control import data as dashboard_data
 
 
 class TestDashboardData(unittest.TestCase):

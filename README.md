@@ -16,12 +16,12 @@ A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut
 
 ### [PromptSuite CLI](tools/suite/README.md)
 
-Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), router bundle stager, and single-page web dashboard across all tools. See [tool README](tools/suite/README.md) for details.
+Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), router bundle stager, and Mission Control (`prompt-suite control`, web or terminal UI) across all tools. See [tool README](tools/suite/README.md) for details.
 
 ```sh
 prompt-suite install --github && prompt-suite init --apply && prompt-suite on
 prompt-suite status && prompt-suite doctor
-prompt-suite dashboard --serve
+prompt-suite control --open
 ```
 
 ### [Prompt Router](tools/router/README.md)

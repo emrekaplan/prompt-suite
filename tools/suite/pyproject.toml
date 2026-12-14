@@ -14,7 +14,7 @@ dependencies = []
 prompt-suite = "prompt_suite.cli:main"
 
 [tool.setuptools]
-packages = ["prompt_suite"]
+packages = ["prompt_suite", "prompt_suite.control"]
 
 [tool.setuptools.dynamic]
 version = { attr = "prompt_suite.__version__" }

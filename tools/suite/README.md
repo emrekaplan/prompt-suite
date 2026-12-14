@@ -1,6 +1,6 @@
 # PromptSuite CLI
 
-Unified installer, lifecycle manager, health checker, and single-page dashboard for all PromptSuite tools (`router`, `telemetry`, `compact`, `library`, `shield`, `estimate`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
+Unified installer, lifecycle manager, health checker, and Mission Control (web and terminal UI) for all PromptSuite tools (`router`, `telemetry`, `compact`, `library`, `shield`, `estimate`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
 
 ## Usage
 
@@ -9,8 +9,9 @@ Unified installer, lifecycle manager, health checker, and single-page dashboard 
 ```sh
 prompt-suite status                      # read-only status across all tools (--json)
 prompt-suite doctor                      # check Python, PATH, versions, and tool health (--strict)
-prompt-suite dashboard                   # write static 0600 HTML dashboard (--open)
-prompt-suite dashboard --serve           # optional read-only live view on 127.0.0.1
+prompt-suite control                     # Mission Control web UI on 127.0.0.1 (--open, --tui, --read-only, --writable)
+prompt-suite control --snapshot out.html # static read-only HTML snapshot (replaces the old dashboard export)
+prompt-suite control --json              # status JSON (replaces `dashboard --json`)
 prompt-suite --info                      # show versions, data dir, and detected local source
 ```
 

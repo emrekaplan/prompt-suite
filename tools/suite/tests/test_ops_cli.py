@@ -247,7 +247,6 @@ class TestOpsAndCLI(unittest.TestCase):
                 # Uninstall: purge aborted when not confirmed
                 (root / "suite" / "router" / "claude").mkdir(parents=True, exist_ok=True)
                 (root / "suite" / "cache").mkdir(parents=True, exist_ok=True)
-                (root / "suite" / "dashboard.html").write_text("<html/>", encoding="utf-8")
 
                 with mock.patch("shutil.which", return_value=None):
                     rc_un_abort, out_abort, _ = self._run_cli(["uninstall", "--purge"])
