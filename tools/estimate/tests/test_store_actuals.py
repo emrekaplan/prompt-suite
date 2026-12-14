@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import sqlite3
@@ -193,7 +194,6 @@ class ActualsTests(IsolatedCase):
         self.assertEqual(Path(path).read_text(encoding="utf-8").count("\n"), 1)
 
     def test_log_error_redacts_oserror_filename_and_truncates(self) -> None:
-        import errno
 
         secret_prompt_path = "/tmp/SECRET_PROMPT_LEAK_TOKEN_999"
         store.log_error("hook", OSError(errno.ENAMETOOLONG, "File name too long", secret_prompt_path))
@@ -204,7 +204,7 @@ class ActualsTests(IsolatedCase):
         self.assertNotIn("SECRET_PROMPT_LEAK_TOKEN_999", text)
         self.assertNotIn("SECRET_PATH_2", text)
         self.assertNotIn("SECOND_LINE_SECRET", text)
-        self.assertIn("[Errno 36] File name too long", text)
+        self.assertIn(f"[Errno {errno.ENAMETOOLONG}] File name too long", text)
         self.assertIn("plain os error", text)
         self.assertIn("X" * 120, text)
         self.assertNotIn("X" * 121, text)
