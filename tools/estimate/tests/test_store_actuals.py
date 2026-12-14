@@ -194,7 +194,6 @@ class ActualsTests(IsolatedCase):
         self.assertEqual(Path(path).read_text(encoding="utf-8").count("\n"), 1)
 
     def test_log_error_redacts_oserror_filename_and_truncates(self) -> None:
-
         secret_prompt_path = "/tmp/SECRET_PROMPT_LEAK_TOKEN_999"
         store.log_error("hook", OSError(errno.ENAMETOOLONG, "File name too long", secret_prompt_path))
         store.log_error("hook2", OSError(None, "plain os error", "/SECRET_PATH_2"))
