@@ -4,6 +4,8 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+- Documented the cross-tool CLI conventions in `docs/commands.md` (flag names, preview model, `--json` vs `--format`, toggles).
+
 - **BREAKING:** removed `prompt-suite dashboard` (and the `dashboard.html` file it wrote). Use `prompt-suite control --snapshot PATH` for the static HTML export and `prompt-suite control --json` for JSON. `prompt-telemetry dashboard` is unchanged. `status` and `--info` no longer report a dashboard path.
 - Added **Mission Control** (`prompt-suite control`): a loopback web UI with live in-flight turns, a unified activity feed, lifecycle actions (install, upgrade, init, on/off, uninstall) with dry-run preview and confirmations, per-tool config forms, and a live job log; plus a stdlib terminal UI (`--tui`). Read-only until unlocked with a single-use terminal code (or `--writable`); writes also check Host, Origin, Sec-Fetch-Site and a CSRF token. `--read-only` disables all actions.
 - Jobs run through a single-slot, cancellable runner that shares the `ops.lock` with the CLI.

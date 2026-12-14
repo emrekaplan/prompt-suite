@@ -75,3 +75,17 @@ Mission Control replaces `prompt-suite dashboard`, which was removed in 2.0.0 (`
 - **Jobs:** one job at a time, cancellable, with a 500-line in-memory log. Jobs run as subprocesses of `prompt-suite`, so they take the same `ops.lock` as the CLI.
 - **Security model:** the web UI starts read-only. A single-use 8-digit code printed in the terminal (5 wrong attempts burn it) or `--writable` yields an `HttpOnly; SameSite=Strict` session cookie. Every write also requires a matching `Host`, `Origin`, `Sec-Fetch-Site`, `Content-Type: application/json` and `X-CSRF-Token`. `--read-only` never issues a session and answers `405` to every write. CSP is nonce-only (`default-src 'none'`, no `unsafe-inline`). `--writable` skips the code, so any local page that can reach the URL can act: use it only on a trusted machine.
 - **Terminal UI (`--tui`):** stdlib only; uses `curses` when available and a line-based screen otherwise (for example on Windows). Always writable. Keys: `1`-`5` or `Tab` switch screens (Status, Activity, Actions, Config, Job), `j`/`k` or arrows move, `Enter` runs or changes the selected item, `p` previews (dry run), `c` cancels the running job, `r` refreshes, `?` help, `q` quit. In the line-based fallback type a key (`up`, `down`, `tab`, `esc`, or an empty line for Enter) and press Enter.
+
+## Conventions shared by every tool CLI
+
+| Topic | Rule |
+|---|---|
+| Version | `-V`, `--version` on every CLI |
+| Machine output | `--json` for one structured format. `status --json` and `doctor --json` exist on every tool. `--format` is used only where there are several formats (telemetry `export`, `sql`, `summary`, `pr-summary`; shield `scan` also has `--sarif`) |
+| Tool toggle | `on` / `off`. Rules and commands use `config enable` / `config disable`. Settings take `on` / `off` |
+| Targets | `--claude` / `--copilot` select hosts (both if neither). `--host` picks one host for a single calculation |
+| Preview model | Config writers (`init`, `sync`) preview first and need `--apply`. Installers (`install`, `upgrade`) run unless `--dry-run`. Telemetry `prune` is a dry run unless `--yes` |
+| Retention | `prune --older-than DAYS` (telemetry, shield, estimate) |
+| Recent events | `tail [-n N | --limit N] [--json]` |
+| Uninstall | `uninstall [--claude] [--copilot] [--purge] [--yes]` (`--purge` asks you to type DELETE unless `--yes`) |
+| No subcommand | Print help, exit 0 |

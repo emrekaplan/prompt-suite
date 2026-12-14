@@ -34,3 +34,26 @@ class TestStatusJson(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def _run(self, argv):
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(
+            os.environ,
+            {"PROMPT_COMPACT_HOME": os.path.join(td, "d"), "CLAUDE_CONFIG_DIR": os.path.join(td, "c"),
+             "COPILOT_HOME": os.path.join(td, "p"), "PROMPT_COMPACT": ""},
+        ):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = cli.main(argv)
+            return rc, out.getvalue()
+
+    def test_short_version_flag(self) -> None:
+        rc, out = self._run(["-V"])
+        self.assertEqual(rc, 0)
+        self.assertIn("prompt-compact", out)
+
+    def test_doctor_json(self) -> None:
+        rc, out = self._run(["doctor", "--json"])
+        data = json.loads(out)
+        self.assertEqual(rc, 0 if data["ok"] else 1)
+        self.assertFalse(data["database"]["initialized"])
+        self.assertEqual(set(data["hooks"]), {"claude", "copilot"})

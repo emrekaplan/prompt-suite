@@ -283,3 +283,27 @@ class SetupCommandTests(CliCase):
             with self.assertRaises(SystemExit) as cm:
                 runpy.run_module("prompt_estimate", run_name="__main__")
         self.assertEqual(cm.exception.code, 0)
+
+
+class AlignmentTests(CliCase):
+    def test_short_version_and_info_json(self) -> None:
+        rc, out, _ = self.run_cli("-V")
+        self.assertEqual((rc, out.strip()), (0, f"prompt-estimate {__version__}"))
+        rc, out, _ = self.run_cli("--info", "--json")
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)["version"], __version__)
+
+    def test_doctor_json(self) -> None:
+        rc, out, _ = self.run_cli("doctor", "--json")
+        data = json.loads(out)
+        self.assertEqual(rc, 0 if data["ok"] else 1)
+        self.assertIn("problems", data)
+
+    def test_tail_limit_json_and_prune_older_than(self) -> None:
+        rc, out, _ = self.run_cli("tail", "--limit", "3", "--json")
+        self.assertEqual((rc, json.loads(out)), (0, []))
+        rc, out, _ = self.run_cli("prune", "--older-than", "30")
+        self.assertEqual(rc, 0)
+        self.assertIn("older than 30 days", out)
+        rc, _, _ = self.run_cli("prune", "--days", "30")
+        self.assertEqual(rc, 2)

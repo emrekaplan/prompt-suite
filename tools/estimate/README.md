@@ -12,7 +12,7 @@ prompt-estimate calculate "..." --max-tokens 40000 --max-context-pct 60 --json  
 prompt-estimate context --host both --max-tokens 20000              # always-on context (CLAUDE.md, rules, skills, MCP est.)
 prompt-estimate accuracy --days 30 --by task                        # predictions vs actuals (also: repo, host)
 prompt-estimate calibration show|reset                              # learned token factor and output ranges
-prompt-estimate stats | tail -n 10 | prune --days 90
+prompt-estimate stats | tail -n 10 | prune --older-than 90
 ```
 
 A report shows input (cached and fresh), predicted output plus tool loops (low/mid/high), the projected turn total, and the projected % of the context window (default 200K). Anything marked `est.` (MCP server baselines, output ranges) is an estimate, not a measurement.

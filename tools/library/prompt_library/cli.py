@@ -358,7 +358,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_doctor() -> int:
+def _cmd_doctor(as_json: bool = False) -> int:
     cfg = config.load_config()
     templates, parse_errors = store.collect_templates(include_builtins=True)
     issues = [i for t in templates for i in engine.lint_template(t)]
@@ -366,12 +366,26 @@ def _cmd_doctor() -> int:
     manifest = sync.load_manifest()
     entries = manifest.get("entries", {})
     missing_synced = [p for p in entries if not Path(p).exists()]
+    ok = err_count == 0
+    if as_json:
+        report = {
+            "ok": ok,
+            "version": __version__,
+            "data_dir": str(config.data_dir()),
+            "templates": len(templates),
+            "errors": err_count,
+            "sync_prefix": cfg["prefix"],
+            "synced_entries": len(entries),
+            "synced_missing": len(missing_synced),
+        }
+        print(json.dumps(report, indent=2))
+        return 0 if ok else 1
     print(f"prompt-library {__version__}")
     print(f"  data dir:         {config.data_dir()}")
     print(f"  templates found:  {len(templates)} (parse/lint errors: {err_count})")
     print(f"  sync prefix:      {cfg['prefix']!r}")
     print(f"  synced entries:   {len(entries)} (missing on disk: {len(missing_synced)})")
-    return 0 if err_count == 0 else 1
+    return 0 if ok else 1
 
 
 def _cmd_uninstall(args: argparse.Namespace) -> int:
@@ -400,7 +414,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="prompt-library",
         description="Plain-file Markdown prompt template library with rendering and Claude Code / Copilot sync.",
     )
-    parser.add_argument("--version", action="store_true", help="print version")
+    parser.add_argument("-V", "--version", action="store_true", help="print version")
     parser.add_argument("--info", action="store_true", help="print library locations, counts, and sync info")
     parser.add_argument("--json", action="store_true", help="JSON output for --info")
 
@@ -496,7 +510,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_status = sub.add_parser("status", help="show library locations, counts, and sync info")
     p_status.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="JSON output")
-    sub.add_parser("doctor", help="check library health, lint status, and synced files")
+    p_doctor = sub.add_parser("doctor", help="check library health, lint status, and synced files")
+    p_doctor.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="JSON output")
 
     p_un = sub.add_parser("uninstall", help="remove all synced host files (and optionally purge user data)")
     p_un.add_argument("--claude", action="store_true")
@@ -542,7 +557,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "status":
         return _print_info(as_json=bool(args.json))
     if args.cmd == "doctor":
-        return _cmd_doctor()
+        return _cmd_doctor(as_json=bool(args.json))
     if args.cmd == "uninstall":
         return _cmd_uninstall(args)
     parser.print_help()

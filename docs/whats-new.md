@@ -10,6 +10,14 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 3.0.0 - 2026-12-14
+
+### Changed
+
+- **Breaking:** `prompt-shield prune --days N` and `prompt-estimate prune --days N` are now `--older-than N`, the same flag `prompt-telemetry prune` uses.
+- Every tool now accepts `-V` for the version, and `prompt-compact`, `prompt-library` and `prompt-estimate` gain `doctor --json`. `prompt-estimate tail` takes `--limit` and `--json`.
+- `prompt-telemetry` with no subcommand prints help instead of an error.
+
 ## 2.0.0 - 2026-12-14
 
 ### Added

@@ -4,6 +4,8 @@ All notable changes to `modules/library/` are documented here under the unified 
 
 ## [Unreleased]
 
+- Added `-V` as a short form of `--version` and `doctor --json` (CLI alignment across tools).
+
 - Added `prompt-library status [--json]` (same data as `--info`) for scripts and the suite.
 
 ## [1.7.0] - 2026-12-09

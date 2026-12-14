@@ -4,6 +4,9 @@ All notable changes to `tools/estimate/` (`prompt-estimate`) are recorded here u
 
 ## [Unreleased]
 
+- **BREAKING:** `prune --days N` is now `prune --older-than N`, matching `prompt-telemetry` and `prompt-shield`. The old `--days` flag on `prune` is removed.
+- Added `-V`, `--info --json`, `doctor --json`, and `tail --limit N` / `tail --json` (CLI alignment across tools).
+
 ### Fixed
 
 - `errors.log` is now bounded (64 KB cap, trims to the newest half) and only its tail is read.

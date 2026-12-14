@@ -138,37 +138,58 @@ def _cmd_toggle(enabled: bool) -> int:
     return 0
 
 
-def _cmd_doctor() -> int:
+def _cmd_doctor(as_json: bool = False) -> int:
     cfg = config.load_config()
     ok = True
-    print(f"prompt-compact {__version__}")
-    print(f"  data dir:    {config.data_dir()}")
-    print(f"  compaction:  {'on' if cfg['enabled'] else 'off'} (preset={cfg['preset']}, max_lines={cfg['max_lines']})")
-    if config.env_bypass():
-        print("  notice:      PROMPT_COMPACT env var currently disables compaction")
-    if config.db_path().exists():
-        ver = store.schema_version()
-        print(f"  database:    ok (schema {ver})")
+    lines = [
+        f"prompt-compact {__version__}",
+        f"  data dir:    {config.data_dir()}",
+        f"  compaction:  {'on' if cfg['enabled'] else 'off'} (preset={cfg['preset']}, max_lines={cfg['max_lines']})",
+    ]
+    bypass = config.env_bypass()
+    if bypass:
+        lines.append("  notice:      PROMPT_COMPACT env var currently disables compaction")
+    db_ok = config.db_path().exists()
+    schema = store.schema_version() if db_ok else None
+    if db_ok:
+        lines.append(f"  database:    ok (schema {schema})")
     else:
-        print("  database:    not initialized (run `prompt-compact init --apply`)")
+        lines.append("  database:    not initialized (run `prompt-compact init --apply`)")
         ok = False
-    for label, fn, path in (
-        ("Claude Code", install.claude_missing_events, install.claude_settings_path()),
-        ("Copilot CLI", install.copilot_missing_events, install.copilot_hooks_path()),
+    hooks: dict[str, dict[str, object]] = {}
+    for key, label, fn, path in (
+        ("claude", "Claude Code", install.claude_missing_events, install.claude_settings_path()),
+        ("copilot", "Copilot CLI", install.copilot_missing_events, install.copilot_hooks_path()),
     ):
         try:
             missing = fn(path)
         except install.ApplyError as e:
-            print(f"  {label}: error ({e})")
+            lines.append(f"  {label}: error ({e})")
+            hooks[key] = {"path": str(path), "error": str(e), "missing": []}
             ok = False
             continue
+        hooks[key] = {"path": str(path), "error": None, "missing": list(missing)}
         if not missing:
-            print(f"  {label}: ok ({path})")
+            lines.append(f"  {label}: ok ({path})")
         else:
-            print(f"  {label}: missing {', '.join(missing)} ({path})")
+            lines.append(f"  {label}: missing {', '.join(missing)} ({path})")
     recent = store.read_recent_errors(3)
     if recent:
-        print(f"  errors:      {len(recent)} recent hook error(s) in {config.errors_log_path()}")
+        lines.append(f"  errors:      {len(recent)} recent hook error(s) in {config.errors_log_path()}")
+    if as_json:
+        report = {
+            "ok": ok,
+            "version": __version__,
+            "data_dir": str(config.data_dir()),
+            "enabled": bool(cfg["enabled"]),
+            "bypassed_by_env": bool(bypass),
+            "database": {"initialized": db_ok, "schema": schema},
+            "hooks": hooks,
+            "recent_errors": len(recent),
+        }
+        print(json.dumps(report, indent=2))
+    else:
+        print("\n".join(lines))
     return 0 if ok else 1
 
 
@@ -507,7 +528,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="prompt-compact",
         description="Deterministic local compaction for tool outputs, pasted logs, and prompts.",
     )
-    parser.add_argument("--version", action="store_true", help="print program and schema version")
+    parser.add_argument("-V", "--version", action="store_true", help="print program and schema version")
     parser.add_argument("--info", action="store_true", help="print install, data, hooks, and usage info")
     parser.add_argument("--json", action="store_true", help="JSON output for --info")
 
@@ -522,7 +543,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("off", help="disable PreToolUse command compaction")
     p_status = sub.add_parser("status", help="show enabled state, preset, hooks, and savings summary")
     p_status.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="JSON output")
-    sub.add_parser("doctor", help="check database, config, and hook health")
+    p_doc = sub.add_parser("doctor", help="check database, config, and hook health")
+    p_doc.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="JSON output")
 
     p_run = sub.add_parser("run", help="run a command and compact its output")
     p_run.add_argument("--raw", action="store_true", help="bypass compaction and pass through raw output")
@@ -624,7 +646,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "off":
         return _cmd_toggle(False)
     if args.cmd == "doctor":
-        return _cmd_doctor()
+        return _cmd_doctor(as_json=bool(getattr(args, "json", False)))
     if args.cmd == "run":
         cmd = list(args.command)
         if cmd and cmd[0] == "--":
