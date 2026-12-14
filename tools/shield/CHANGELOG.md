@@ -2,6 +2,13 @@
 
 All notable changes to `modules/shield/` (`prompt-shield`) are recorded here under PromptSuite's unified release versions.
 
+## [Unreleased]
+
+### Fixed
+
+- Serialized `events.jsonl` appends and `prune` with a lock file (`events.lock`), so a concurrent hook can no longer lose an event during a prune.
+- `errors.log` is now bounded (64 KB cap, trims to the newest half) and only its tail is read.
+
 ## [1.10.0] - 2026-12-12
 
 ### Added

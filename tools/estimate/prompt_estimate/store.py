@@ -15,7 +15,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from . import config, tokens
+from . import boundedlog, config, tokens
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS estimates (
@@ -127,19 +127,15 @@ def log_error(where: str, exc: BaseException) -> None:
     """Append a 0600 errors.log line (type and sanitized detail only); never raises."""
     try:
         config.ensure_data_dir()
-        fd = os.open(str(config.errors_log_path()), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(f"{utc_now_iso()} {where}: {type(exc).__name__}: {_safe_error_detail(exc)}\n")
+        boundedlog.append_line(
+            config.errors_log_path(), f"{utc_now_iso()} {where}: {type(exc).__name__}: {_safe_error_detail(exc)}"
+        )
     except Exception:  # noqa: BLE001
         pass
 
 
 def read_recent_errors(limit: int = 3) -> list[str]:
-    try:
-        lines = config.errors_log_path().read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    return lines[-limit:]
+    return boundedlog.tail_lines(config.errors_log_path(), limit)
 
 
 def record_pending(conn: sqlite3.Connection, **f: Any) -> int:

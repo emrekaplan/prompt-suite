@@ -123,6 +123,19 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
         with self.assertRaises(ValueError):
             registry.resolve_tools(only=["bogus"])
 
+    def test_hook_tool_order_is_canonical_whatever_the_flag_order(self) -> None:
+        # Claude Code runs matching hooks in parallel, so install order cannot let a later hook
+        # undo shield's block; it must still be deterministic so settings files do not churn.
+        shuffled = ["estimate", "shield", "telemetry", "compact"]
+        self.assertEqual(
+            registry.resolve_tools(only=shuffled),
+            ["telemetry", "compact", "shield", "estimate"],
+        )
+        self.assertEqual(
+            registry.resolve_tools(only=[",".join(reversed(shuffled))]),
+            registry.resolve_tools(only=shuffled),
+        )
+
     def test_probe_cli(self) -> None:
         with mock.patch("shutil.which", return_value=None):
             self.assertEqual(registry.probe_cli("nope"), {"installed": False, "path": None, "version": None})

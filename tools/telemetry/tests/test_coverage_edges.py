@@ -364,8 +364,8 @@ class CoverageEdgeTests(unittest.TestCase):
 
     def test_dashboard_escapes_untrusted_text_and_sets_meta_csp(self):
         payload = '<img src=x onerror=alert(1)>"\''
-        self.prompt(started="2026-01-01T00:00:00.000Z", status="done", model=payload, repo=payload)
-        content = dashboard._render(self.conn, 36500, "2026-01-02T00:00:00Z")
+        self.prompt(status="done", model=payload, repo=payload)
+        content = dashboard._render(self.conn, 7, "2026-01-02T00:00:00Z")
         self.assertNotIn("<img src=x", content)
         self.assertIn("&lt;img src=x onerror=alert(1)&gt;", content)
         self.assertIn('http-equiv="Content-Security-Policy"', content)

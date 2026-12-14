@@ -38,7 +38,7 @@ prompt-compact ste on [--model haiku] [--effort low] [--timeout 20]   # enable (
 prompt-compact ste off                                                # disable (env bypass: PROMPT_COMPACT_STE=0)
 ```
 
-Fails open, skips slash commands, short prompts and pastes over 8,000 characters, and drops a rewrite that changes code, URLs or paths. The original prompt is never replaced.
+Fails open, skips slash commands, short prompts and pastes over 8,000 characters, and drops a rewrite that changes code, URLs or paths. It also skips any prompt that contains a secret or PII, so that text never reaches the model. The rewrite runs with `--setting-sources ""` and the tool's bypass variables set, so no user settings or hooks load inside it. The original prompt is never replaced.
 
 ### Configuration
 

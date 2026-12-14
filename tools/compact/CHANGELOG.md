@@ -1,6 +1,18 @@
 # Changelog — Prompt Compact
 
-All notable changes to `modules/compact/` are documented here under the unified PromptSuite version.
+All notable changes to `tools/compact/` are documented here under the unified PromptSuite version.
+
+## [Unreleased]
+
+### Changed
+
+- Docs: the STE rewrite section now says prompts with secrets or PII are skipped and the rewrite runs with user settings and hooks off.
+
+## [Unreleased]
+
+### Fixed
+
+- Failures swallowed by hooks and the command runner (stats writes, unexpected hook errors) are now recorded as exception type only in a bounded `errors.log`; `doctor` reports recent ones. Exit codes and output are unchanged.
 
 ## [1.12.0] - 2026-12-13
 

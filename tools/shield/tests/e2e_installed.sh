@@ -62,7 +62,7 @@ grep -q '"permissionDecision": "ask"' <<<"$cop_out"
 
 # Offline scan + SARIF + redact
 leak="$tmp/leak.txt"
-printf 'token = "AKIAIOSFODNN7EXAMPLE"\n' > "$leak"
+printf 'Use key AKIAIOSFODNN7EXAMPLE\n' > "$leak"
 set +e
 sarif_out="$(prompt-shield scan "$leak" --sarif)"
 rc=$?

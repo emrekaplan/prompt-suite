@@ -1,0 +1,7 @@
+# Checks the PR gate must produce PASS evidence for. Editing requires code-owner review.
+secrets
+new-deps
+workflow-pins
+escape-hatches
+placeholders
+gate-selftest
