@@ -494,6 +494,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_cb = cfg_sub.add_parser("builtins")
     p_cb.add_argument("state", choices=("on", "off"))
 
+    p_status = sub.add_parser("status", help="show library locations, counts, and sync info")
+    p_status.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="JSON output")
     sub.add_parser("doctor", help="check library health, lint status, and synced files")
 
     p_un = sub.add_parser("uninstall", help="remove all synced host files (and optionally purge user data)")
@@ -537,6 +539,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_unsync(args)
     if args.cmd == "config":
         return _cmd_config(args)
+    if args.cmd == "status":
+        return _print_info(as_json=bool(args.json))
     if args.cmd == "doctor":
         return _cmd_doctor()
     if args.cmd == "uninstall":

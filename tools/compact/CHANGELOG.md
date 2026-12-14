@@ -4,6 +4,8 @@ All notable changes to `tools/compact/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+- `prompt-compact status --json` prints the same machine-readable state as `--info --json`.
+
 ### Changed
 
 - Docs: the STE rewrite section now says prompts with secrets or PII are skipped and the rewrite runs with user settings and hooks off.

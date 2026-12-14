@@ -24,7 +24,7 @@ Both hooks are **off** by default.
 ```sh
 prompt-compact on                                # enable PreToolUse command compaction
 prompt-compact off                               # disable PreToolUse compaction (env bypass: PROMPT_COMPACT=0)
-prompt-compact status                            # show enabled state, preset, hooks, and savings
+prompt-compact status [--json]                   # show enabled state, preset, hooks, and savings
 prompt-compact guard on --max-tokens 2000        # enable opt-in UserPromptSubmit oversized-paste guardrail (--copy)
 prompt-compact guard off                         # disable guardrail (env bypass: PROMPT_COMPACT_GUARD=0)
 ```
