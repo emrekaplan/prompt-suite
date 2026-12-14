@@ -204,8 +204,10 @@ def summarize_events(*, days: int = 7, group_by: str = "rule") -> dict[str, Any]
     }
 
 
-def prune_events(*, days: int = 30) -> int:
-    """Drop events older than `days` from events.jsonl atomically; return removed count."""
+def prune_events(*, days: int = 30, dry_run: bool = False) -> int:
+    """Drop events older than `days` from events.jsonl atomically; return removed count.
+
+    With dry_run=True nothing is written and the count is what would be removed."""
     path = config.events_path()
     with _events_lock():
         all_events = read_events()
@@ -214,7 +216,7 @@ def prune_events(*, days: int = 30) -> int:
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         kept = [e for e in all_events if (dt := _parse_iso(str(e.get("ts") or ""))) is not None and dt >= cutoff]
         removed = len(all_events) - len(kept)
-        if removed > 0:
+        if removed > 0 and not dry_run:
             content = "".join(json.dumps(e, separators=(",", ":")) + "\n" for e in kept)
             config.atomic_write_text(path, content, mode=0o600)
         return removed

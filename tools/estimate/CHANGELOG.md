@@ -5,6 +5,7 @@ All notable changes to `tools/estimate/` (`prompt-estimate`) are recorded here u
 ## [Unreleased]
 
 - **BREAKING:** `prune --days N` is now `prune --older-than N`, matching `prompt-telemetry` and `prompt-shield`. The old `--days` flag on `prune` is removed.
+- Added `prune --dry-run` (prints how many estimates would be deleted, changes nothing) and `stats --days N` (counts only the last N days).
 - Added `-V`, `--info --json`, `doctor --json`, and `tail --limit N` / `tail --json` (CLI alignment across tools).
 
 ### Fixed

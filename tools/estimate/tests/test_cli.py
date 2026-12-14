@@ -307,3 +307,25 @@ class AlignmentTests(CliCase):
         self.assertIn("older than 30 days", out)
         rc, _, _ = self.run_cli("prune", "--days", "30")
         self.assertEqual(rc, 2)
+
+    def test_prune_dry_run_and_stats_days(self) -> None:
+        conn = store.connect()
+        try:
+            base = dict(session_hash="s", prompt_hash="p", host="claude", repo="r", task="edit", effort="low",
+                        pred_fresh=1, pred_cached=1, pred_out_low=1, pred_out_mid=2, pred_out_high=3, pred_turn=5)
+            for i, ts in enumerate(("2020-01-01T00:00:00Z", "2099-01-01T00:00:00Z")):
+                rid = store.record_pending(conn, ts=ts, warned=i, **base)
+                conn.execute("UPDATE estimates SET status='done' WHERE id=?", (rid,))
+            conn.commit()
+        finally:
+            conn.close()
+        rc, out, _ = self.run_cli("prune", "--older-than", "30", "--dry-run")
+        self.assertEqual(rc, 0)
+        self.assertIn("Would prune 1 estimate(s)", out)
+        rc, out, _ = self.run_cli("stats", "--json")
+        self.assertEqual(json.loads(out)["total"], 2)
+        rc, out, _ = self.run_cli("stats", "--days", "30", "--json")
+        data = json.loads(out)
+        self.assertEqual((data["total"], data["done"], data["warned"]), (1, 1, 1))
+        self.assertEqual(self.run_cli("stats", "--days", "0")[0], 2)
+        self.assertIn("Pruned 1 estimate(s)", self.run_cli("prune", "--older-than", "30")[1])

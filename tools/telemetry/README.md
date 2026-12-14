@@ -7,7 +7,7 @@ Local-first per-prompt token, latency, tool-call, and router-tier telemetry for 
 ### Basics
 
 ```sh
-prompt-telemetry tail [-n 20]                         # recent prompts with tokens and latency
+prompt-telemetry tail [-n 20] [--json]                 # recent prompts with tokens and latency
 prompt-telemetry stats --days 7 --by day              # totals (--by day|repo|model|client|tier|session|user)
 prompt-telemetry timeline <session_id>                # chronological prompts, model calls, and tools
 prompt-telemetry show <prompt_id>                     # full breakdown for one prompt

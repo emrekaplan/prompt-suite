@@ -94,6 +94,24 @@ class CliReportTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("usage:", out)
 
+    def test_tail_json_matches_tail_keys(self):
+        run_cli(["init"])
+        self.seed_claude_prompt()
+        rc, out = run_cli(["tail", "-n", "5", "--json"])
+        rows = json.loads(out)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(tuple(rows[0]), report.TAIL_KEYS)
+        self.assertEqual(rows[0]["prompt_preview"], "hello")
+        self.assertEqual(json.loads(run_cli(["tail", "--json"])[1])[0]["prompt_id"], rows[0]["prompt_id"])
+
+    def test_tail_json_empty_and_missing_token_parts(self):
+        run_cli(["init"])
+        self.assertEqual(json.loads(run_cli(["tail", "--json"])[1]), [])
+        recs = report.tail_records([{"prompt_id": "a", "input_tokens": 3, "output_tokens": 4},
+                                    {"prompt_id": "b"}])
+        self.assertEqual([r["total_tokens"] for r in recs], [7, None])
+
     def test_tail_on_empty_db(self):
         run_cli(["init"])
         _, out = run_cli(["tail"])

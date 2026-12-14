@@ -310,6 +310,7 @@ def main(argv=None):
     p.add_argument("--clear", action="store_true", help="remove the rating")
     p = sub.add_parser("tail", help="last N prompts")
     p.add_argument("-n", "--limit", dest="n", type=_positive_int, default=20)
+    p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p = sub.add_parser("timeline", help="chronological prompts, model calls and tools for one session")
     p.add_argument("session_id", help="session id or a unique prefix of one")
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
@@ -345,7 +346,9 @@ def main(argv=None):
     p.add_argument("-o", "--output", help="write to this file (mode 0600) instead of stdout")
     p = sub.add_parser("prune", help="delete prompts older than N days (dry run unless --yes)")
     p.add_argument("--older-than", type=_positive_int, required=True, metavar="DAYS")
-    p.add_argument("--yes", action="store_true", help="really delete")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--yes", action="store_true", help="really delete")
+    mode.add_argument("--dry-run", action="store_true", help="show what would be deleted (the default)")
     p.add_argument("--vacuum", action="store_true", help="compact the database file after deleting")
     sub.add_parser("statusline", help="one-line token summary for the Claude Code status bar (stdin JSON)")
     p = sub.add_parser("rescan", help="reset offsets and re-parse")
@@ -448,7 +451,7 @@ def main(argv=None):
                 return 2
             print(f"cleared rating on {pid}" if args.clear else f"rated {pid}: {args.score}/5")
         elif args.cmd == "tail":
-            report.tail(conn, args.n)
+            report.tail(conn, args.n, args.json)
         elif args.cmd == "timeline":
             try:
                 report.timeline(conn, args.session_id, args.json)
@@ -698,7 +701,7 @@ def _jsonl_cmd(args):
         print(report._table([args.by] + summary.STATS_HEADERS, summary.group(prompts, args.by)))
         print(f"\n{report.NOTE}")
     elif args.cmd == "tail":
-        report.print_tail(list(reversed(jsonl_store.read_records()))[:args.n])
+        report.print_tail(list(reversed(jsonl_store.read_records()))[:args.n], args.json)
     elif args.cmd == "show":
         try:
             d = dict(jsonl_store.find(args.prompt_id))
