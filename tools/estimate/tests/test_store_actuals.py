@@ -211,7 +211,7 @@ class ActualsTests(IsolatedCase):
         self.assertNotIn("SECRET_PROMPT_LEAK_TOKEN_999", text)
         self.assertNotIn("SECRET_PATH_2", text)
         self.assertNotIn("SECOND_LINE_SECRET", text)
-        self.assertIn("[Errno 36] File name too long", text)
+        self.assertIn(f"[Errno {errno.ENAMETOOLONG}] File name too long", text)
         self.assertIn("plain os error", text)
         self.assertIn("X" * 120, text)
         self.assertNotIn("X" * 121, text)
