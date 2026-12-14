@@ -68,6 +68,8 @@ class TestOpsLock(unittest.TestCase):
             lock = paths.suite_home() / "ops.lock"
             lock.parent.mkdir(parents=True)
             lock.write_text("999999999", encoding="utf-8")
+            old = lock.stat().st_mtime - ops._LOCK_STALE_SECONDS - 5  # Windows detects staleness by age only
+            os.utime(lock, (old, old))
             rc, _ = ops.run_toggle([], enable=True)
             self.assertEqual(rc, 0)
             self.assertFalse(lock.exists())
