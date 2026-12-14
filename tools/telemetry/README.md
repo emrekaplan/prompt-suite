@@ -33,6 +33,7 @@ prompt-telemetry status                  # show recording state and storage back
 
 - **Data folder:** `~/.local/share/prompt-telemetry` (`%LOCALAPPDATA%\prompt-telemetry` on Windows; override with `PROMPT_TELEMETRY_HOME`).
 - **Disable prompt previews:** set `PROMPT_TELEMETRY_CAPTURE=off` or `{"capture": "off"}` in `config.json` (stores keyed HMAC hash only).
+- **Stop recording for one process:** set `PROMPT_TELEMETRY=0` (also `false`, `off` or `no`, case-insensitive). Hooks then record nothing in that process.
 - **Budgets & auto summaries:** `prompt-telemetry budget set --daily 2M --monthly 40M` (`budget clear`) and `prompt-telemetry summary --auto md,json|off`.
 - **Copilot tokens, status line, MCP:** Copilot token counts require `COPILOT_OTEL_FILE_EXPORTER_PATH` (or VS Code OTel settings); optional Claude Code status line and stdio MCP server (`prompt-telemetry mcp`) are documented in [setup](docs/setup.md).
 
