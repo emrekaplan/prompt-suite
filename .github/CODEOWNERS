@@ -1,0 +1,12 @@
+# Gate harness and policy: any change needs a code-owner approval.
+# Takes effect when a ruleset enables "Require review from Code Owners" (scripts/ci/README.md).
+/.github/                  @emrekaplan
+/.ci/                      @emrekaplan
+/scripts/ci/               @emrekaplan
+/AGENTS.md                 @emrekaplan
+/.gitleaks.toml            @emrekaplan
+
+# Release inputs and shared code
+/VERSION                   @emrekaplan
+/tools/_shared/            @emrekaplan
+/tools/*/pyproject.toml    @emrekaplan

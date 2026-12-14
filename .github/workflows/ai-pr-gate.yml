@@ -1,0 +1,177 @@
+name: ai-pr-gate
+
+# Fail-closed evidence gate for every PR (see scripts/ci/README.md). Runs beside `validate`; it does not
+# replace it. `ci-gate` is the single check to require once the gate has proven stable.
+# Never use pull_request_target here. Only pr-comment gets pull-requests: write, and it never checks out code.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]   # post-merge run on the exact main commit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-pr-gate-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+  PYTHON_VERSION: "3.13"
+  EVIDENCE_DIR: gate-evidence
+
+jobs:
+  supply-chain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Supply-chain checks (secrets, new dependencies, action pins)
+        run: scripts/ci/gate.sh supply
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: gate-evidence-supply-chain
+          path: gate-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  sast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Escape-hatch audit and placeholders
+        run: scripts/ci/gate.sh sast
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: gate-evidence-sast
+          path: gate-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  selftest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Gate self-tests (prove each check fails closed)
+        run: scripts/ci/gate.sh selftest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: gate-evidence-selftest
+          path: gate-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Fails unless (a) every job succeeded AND (b) every expected check has PASS evidence.
+  ci-gate:
+    if: always()
+    needs: [supply-chain, sast, selftest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download per-job evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # actions/download-artifact@v8.0.2
+        with:
+          pattern: gate-evidence-*
+          path: evidence
+          merge-multiple: true
+      - name: Build evidence bundle (completeness + digest)
+        id: bundle
+        continue-on-error: true   # the verdict step decides; later steps must still run
+        run: python3 scripts/ci/evidence_bundle.py --dir evidence --expected scripts/ci/expected-checks.txt --out bundle
+      - name: Publish summary
+        if: always()
+        run: cat bundle/summary.md >> "$GITHUB_STEP_SUMMARY" || echo "No summary produced" >> "$GITHUB_STEP_SUMMARY"
+      - name: Record PR number for the comment job
+        if: always() && github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: mkdir -p bundle && printf '%s\n' "$PR_NUMBER" > bundle/pr-number.txt
+      - name: Upload evidence bundle (audit trail)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
+        with:
+          name: gate-evidence-bundle
+          path: bundle/
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Verdict (fail-closed)
+        if: always()
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          BUNDLE_OUTCOME: ${{ steps.bundle.outcome }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          bad = {name: v.get("result") for name, v in needs.items() if v.get("result") != "success"}
+          bundle_ok = os.environ.get("BUNDLE_OUTCOME") == "success"
+          if not needs or bad or not bundle_ok:
+              print(f"::error::Gate not satisfied. jobs={bad or 'ok'} evidence_bundle={'ok' if bundle_ok else 'FAILED'}")
+              sys.exit(1)
+          print("All jobs succeeded and all expected checks have PASS evidence.")
+          PY
+
+  # Sticky PR comment. No checkout, so PR code never runs while the write token exists.
+  # In-repo branches only; ci-gate still gates everything else.
+  pr-comment:
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [ci-gate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Download evidence bundle (data only)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # actions/download-artifact@v8.0.2
+        with:
+          name: gate-evidence-bundle
+          path: bundle
+      - name: Upsert sticky comment
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # actions/github-script@v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const MARKER = '<!-- ai-pr-gate-evidence -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            let body = fs.existsSync('bundle/summary.md')
+              ? fs.readFileSync('bundle/summary.md', 'utf8')
+              : `${MARKER}\n## AI PR Gate: no summary produced (treat as FAIL)\n`;
+            if (!body.includes(MARKER)) body = `${MARKER}\n${body}`;
+            body = body.replace(/@(?=[A-Za-z0-9-])/g, '@​');   // neutralize @mentions from tool output
+            if (body.length > 60000) body = body.slice(0, 60000) + '\n\n_(truncated; see run artifacts)_';
+            const comments = await github.paginate(github.rest.issues.listComments,
+              { owner, repo, issue_number, per_page: 100 });
+            const mine = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.includes(MARKER));
+            if (mine) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

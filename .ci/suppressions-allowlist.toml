@@ -1,0 +1,7 @@
+# Each entry approves ONE escape-hatch occurrence. The fingerprint is printed by the CI failure message.
+# Editing this file requires code-owner approval (see .github/CODEOWNERS).
+# [[entry]]
+# fingerprint = "0123456789abcdef"
+# rule = "py-inline-suppression"
+# path = "tools/example/prompt_example/mod.py"
+# reason = "why this cannot be fixed; link an issue"
