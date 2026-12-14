@@ -14,6 +14,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .envflag import env_state
+
 PRESETS = ("safe", "balanced", "strict")
 TOOL_ACTIONS = ("ask", "deny")
 SURFACES = ("prompts", "tools")
@@ -22,8 +24,6 @@ SEVERITIES = ("high", "medium")
 ALLOWLIST_KINDS = ("fingerprints", "rules", "paths", "patterns")
 DEFAULT_RETRY_WINDOW_SEC = 60
 
-_FALSE_VALUES = {"0", "false", "off", "no"}
-_TRUE_VALUES = {"1", "true", "on", "yes"}
 
 
 def default_config() -> dict[str, Any]:
@@ -291,7 +291,7 @@ def detect_repo(cwd: str | None = None) -> str:
 
 def env_bypass() -> bool:
     """Return True when PROMPT_SHIELD explicitly disables shielding."""
-    return os.environ.get("PROMPT_SHIELD", "").strip().lower() in _FALSE_VALUES
+    return env_state("PROMPT_SHIELD") is False
 
 
 def effective_config(cfg: dict[str, Any], repo: str | None = None) -> dict[str, Any]:
@@ -316,9 +316,7 @@ def effective_config(cfg: dict[str, Any], repo: str | None = None) -> dict[str, 
                     if item not in eff["allowlist"][kind]:
                         eff["allowlist"][kind].append(item)
 
-    env_flag = os.environ.get("PROMPT_SHIELD", "").strip().lower()
-    if env_flag in _FALSE_VALUES:
-        eff["enabled"] = False
-    elif env_flag in _TRUE_VALUES:
-        eff["enabled"] = True
+    env_enabled = env_state("PROMPT_SHIELD")
+    if env_enabled is not None:
+        eff["enabled"] = env_enabled
     return eff

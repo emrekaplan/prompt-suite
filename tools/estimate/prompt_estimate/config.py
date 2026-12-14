@@ -14,6 +14,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .envflag import env_state
+
 # fill: projected % of the context window; turn: mid turn total; fresh: fresh input tokens.
 PRESETS: dict[str, dict[str, int]] = {
     "relaxed": {"fill": 85, "turn": 100_000, "fresh": 30_000},
@@ -24,8 +26,6 @@ ADVISORIES = ("warn", "always", "off")
 DEFAULT_WINDOW = 200_000
 OVERRIDE_KEYS = ("warn_pct", "warn_turn", "warn_input")
 
-_FALSE_VALUES = {"0", "false", "off", "no"}
-_TRUE_VALUES = {"1", "true", "on", "yes"}
 
 
 def default_config() -> dict[str, Any]:
@@ -165,12 +165,7 @@ def detect_repo(cwd: str | None = None) -> str:
 
 def env_flag() -> bool | None:
     """Return False when PROMPT_ESTIMATE disables, True when it forces on, else None."""
-    flag = os.environ.get("PROMPT_ESTIMATE", "").strip().lower()
-    if flag in _FALSE_VALUES:
-        return False
-    if flag in _TRUE_VALUES:
-        return True
-    return None
+    return env_state("PROMPT_ESTIMATE")
 
 
 def effective_config(cfg: dict[str, Any], repo: str | None = None) -> dict[str, Any]:
