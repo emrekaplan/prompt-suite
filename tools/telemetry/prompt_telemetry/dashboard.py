@@ -200,6 +200,7 @@ def _render(conn, days, generated_at):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Prompt Telemetry Dashboard</title>
 <style>
 :root {{ color-scheme: light dark; --bg:#f5f7fb; --card:#fff; --ink:#172033; --muted:#667085;

@@ -92,6 +92,37 @@ class TestOpsLock(unittest.TestCase):
                 pass
 
 
+class TestLockEdges(unittest.TestCase):
+    def test_old_lock_is_stale_even_with_live_pid(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            lock = Path(td) / "ops.lock"
+            lock.write_text(str(os.getpid()), encoding="utf-8")
+            old = lock.stat().st_mtime - ops._LOCK_STALE_SECONDS - 5
+            os.utime(lock, (old, old))
+            self.assertTrue(ops._lock_is_stale(lock))
+            self.assertTrue(ops._lock_is_stale(Path(td) / "missing.lock"))
+
+    def test_windows_never_signals_pid(self) -> None:
+        with mock.patch("prompt_suite.ops.sys.platform", "win32"), mock.patch("os.kill") as kill:
+            self.assertTrue(ops._pid_alive(123))
+            kill.assert_not_called()
+
+    def test_permission_error_means_alive(self) -> None:
+        with mock.patch("os.kill", side_effect=PermissionError):
+            self.assertTrue(ops._pid_alive(123))
+
+    def test_lost_reclaim_race_reports_busy(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": td}):
+                with (
+                    mock.patch("prompt_suite.ops.os.open", side_effect=FileExistsError),
+                    mock.patch("prompt_suite.ops._lock_is_stale", return_value=True),
+                ):
+                    with self.assertRaises(ops.OpsBusyError):
+                        with ops.ops_lock():
+                            pass
+
+
 class TestContainment(unittest.TestCase):
     def test_uninstall_router_refuses_symlinked_stage_dir(self) -> None:
         with tempfile.TemporaryDirectory() as td:
