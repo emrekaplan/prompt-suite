@@ -8,6 +8,7 @@ Zero raw secrets and zero raw prompts are ever persisted to disk:
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -19,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from . import config
+from . import boundedlog, config, filelock
 
 EVENT_GROUP_FIELDS = ("rule", "category", "action", "surface", "repo", "client", "day")
 
@@ -91,6 +92,12 @@ def _append_line(path: Path, line: str) -> None:
         raise
 
 
+def _events_lock() -> contextlib.AbstractContextManager[None]:
+    """Serialize appends with `prune_events` so a prune cannot drop a concurrent append."""
+    config.ensure_data_dir()
+    return filelock.locked(config.data_dir() / "events.lock")
+
+
 def append_event(
     *,
     client: str,
@@ -115,7 +122,8 @@ def append_event(
         "repo": repo,
         "fingerprint": fp,
     }
-    _append_line(config.events_path(), json.dumps(record, separators=(",", ":")))
+    with _events_lock():
+        _append_line(config.events_path(), json.dumps(record, separators=(",", ":")))
     return record
 
 
@@ -199,16 +207,17 @@ def summarize_events(*, days: int = 7, group_by: str = "rule") -> dict[str, Any]
 def prune_events(*, days: int = 30) -> int:
     """Drop events older than `days` from events.jsonl atomically; return removed count."""
     path = config.events_path()
-    all_events = read_events()
-    if not all_events:
-        return 0
-    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-    kept = [e for e in all_events if (dt := _parse_iso(str(e.get("ts") or ""))) is not None and dt >= cutoff]
-    removed = len(all_events) - len(kept)
-    if removed > 0:
-        content = "".join(json.dumps(e, separators=(",", ":")) + "\n" for e in kept)
-        config.atomic_write_text(path, content, mode=0o600)
-    return removed
+    with _events_lock():
+        all_events = read_events()
+        if not all_events:
+            return 0
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        kept = [e for e in all_events if (dt := _parse_iso(str(e.get("ts") or ""))) is not None and dt >= cutoff]
+        removed = len(all_events) - len(kept)
+        if removed > 0:
+            content = "".join(json.dumps(e, separators=(",", ":")) + "\n" for e in kept)
+            config.atomic_write_text(path, content, mode=0o600)
+        return removed
 
 
 def save_redacted_prompt(text: str) -> Path:
@@ -263,15 +272,12 @@ def log_error(context: str, exc: BaseException) -> None:
     """Best-effort bounded error entry in 0600 errors.log (never raises)."""
     try:
         msg = f"{utc_now_iso()} [{context}] {type(exc).__name__}: {str(exc)[:240]}"
-        _append_line(config.errors_log_path(), msg)
+        config.ensure_data_dir()
+        boundedlog.append_line(config.errors_log_path(), msg)
     except BaseException:  # noqa: BLE001
         pass
 
 
 def read_recent_errors(limit: int = 3) -> list[str]:
     """Return up to the last `limit` error lines from errors.log."""
-    try:
-        lines = [ln for ln in config.errors_log_path().read_text(encoding="utf-8").splitlines() if ln.strip()]
-    except OSError:
-        return []
-    return lines[-limit:] if limit > 0 else []
+    return boundedlog.tail_lines(config.errors_log_path(), limit)

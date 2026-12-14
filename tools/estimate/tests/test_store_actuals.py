@@ -55,6 +55,13 @@ class StoreTests(IsolatedCase):
         with mock.patch.object(config, "ensure_data_dir", side_effect=OSError("ro")):
             store.log_error("x", ValueError("never raises"))
 
+    def test_errors_log_is_bounded(self) -> None:
+        config.ensure_data_dir()
+        config.errors_log_path().write_text("old line\n" * 20000, encoding="utf-8")  # 180 KB legacy log
+        store.log_error("here", ValueError("fresh"))
+        self.assertLessEqual(config.errors_log_path().stat().st_size, 64 * 1024)
+        self.assertIn("ValueError: fresh", store.read_recent_errors(1)[0])
+
     def test_complete_calibrate_and_accuracy(self) -> None:
         conn = store.connect()
         self.assertEqual(store.calibration_for(conn, "claude", "r")["scope"], "default")

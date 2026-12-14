@@ -51,8 +51,8 @@ def _handle_guard(prompt: str, cwd: str | None, cfg: dict[str, Any]) -> dict[str
             preset=preset,
             repo=config.detect_repo(cwd),
         )
-    except Exception:  # noqa: BLE001 - never fail the hook on stats write
-        pass
+    except Exception as exc:  # noqa: BLE001 - never fail the hook on stats write
+        store.log_error("hook:guard-stats", exc)
 
     where = "copied to clipboard and saved to" if copied else "saved to"
     reason = (
@@ -194,6 +194,6 @@ def run_hook(argv: list[str], stdin_text: str | None = None) -> int:
         if response is not None:
             sys.stdout.write(json.dumps(response) + "\n")
             sys.stdout.flush()
-    except BaseException:  # noqa: BLE001 - hooks must always fail open and exit 0
-        pass
+    except BaseException as exc:  # noqa: BLE001 - hooks must always fail open and exit 0
+        store.log_error("hook", exc)
     return 0

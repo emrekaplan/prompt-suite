@@ -166,6 +166,9 @@ def _cmd_doctor() -> int:
             print(f"  {label}: ok ({path})")
         else:
             print(f"  {label}: missing {', '.join(missing)} ({path})")
+    recent = store.read_recent_errors(3)
+    if recent:
+        print(f"  errors:      {len(recent)} recent hook error(s) in {config.errors_log_path()}")
     return 0 if ok else 1
 
 
