@@ -1,0 +1,7 @@
+# Every NEW direct Python dependency (any tools/*/pyproject.toml) must be listed here in the same PR
+# that adds it. The approver confirms: it exists on PyPI, expected publisher, a real project, not a typo.
+# Editing requires code-owner approval. PromptSuite tools are stdlib-only, so this is empty by design.
+# [[python]]
+# name = "example"
+# url = "https://pypi.org/project/example/"
+# reason = "why it is needed"
