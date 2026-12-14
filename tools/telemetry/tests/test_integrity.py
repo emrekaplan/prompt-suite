@@ -161,8 +161,141 @@ class IntegrityTests(DataCase):
         with mock.patch("subprocess.Popen") as popen:
             entry, written = integrity.write_anchor(self.conn)
         self.assertEqual(written, [os.path.join(str(repo), integrity.ANCHOR_NAME)])
-        self.assertIn("git", popen.call_args[0][0])
+        cmd = popen.call_args[0][0]
+        self.assertIsInstance(cmd, list)
+        self.assertFalse(popen.call_args[1].get("shell", False))
+        self.assertIn("git", cmd[2])
         self.assertTrue(manage and entry)
+
+    def test_git_publish_handles_shell_metachar_repo_and_logs_error(self):
+        import subprocess as sp
+        import tempfile
+        import time
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td) / "home"
+            home.mkdir()
+            pwn = Path(td) / "pwned"
+            repo = Path(td) / "repo$(touch $TEST_PWN)"
+            repo.mkdir()
+            sp.run(["git", "init", "-q", str(repo)], check=True)
+            sp.run(["git", "-C", str(repo), "config", "user.email", "t@example.com"], check=True)
+            sp.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+            (repo / integrity.ANCHOR_NAME).write_text('{"seq":1,"head":"abc"}\n', encoding="utf-8")
+            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(home), "TEST_PWN": str(pwn)}):
+                integrity._git_publish(str(repo), {"seq": 1, "head": "abc"})
+                deadline = time.monotonic() + 5.0
+                log = Path(db.error_log_path())
+                while time.monotonic() < deadline and not log.exists():
+                    time.sleep(0.05)
+            self.assertFalse(pwn.exists())
+            log_text = sp.run(["git", "-C", str(repo), "log", "--oneline", "-n", "1"], capture_output=True, text=True, check=True).stdout
+            self.assertIn("anchor #1", log_text)
+            self.assertTrue(log.exists())
+            self.assertIn("anchor git push:", log.read_text(encoding="utf-8"))
+
+    def test_concurrent_seal_serializes_cleanly(self):
+        import concurrent.futures
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td) / "home"
+            home.mkdir()
+            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(home)}):
+                db.ensure_dirs()
+                conn = db.connect()
+                conn.execute(
+                    "INSERT INTO sessions(session_id,client,username,started_at) VALUES (?,?,?,?)",
+                    ("s1", "claude", "u", db.now_iso()),
+                )
+                for idx in range(5):
+                    conn.execute(
+                        "INSERT INTO prompts(prompt_id,session_id,client,kind,started_at,prompt_sha256,prompt_preview) "
+                        "VALUES (?,?,?,?,?,?,?)",
+                        (f"p{idx}", "s1", "claude", "user", db.now_iso(), f"h{idx}", f"hi {idx}"),
+                    )
+                conn.commit()
+                conn.close()
+
+                def worker():
+                    c = sqlite3.connect(db.db_path(), timeout=5.0, isolation_level=None)
+                    c.execute("PRAGMA busy_timeout=5000")
+                    try:
+                        return integrity.seal(c)
+                    finally:
+                        c.close()
+
+                with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                    counts = list(pool.map(lambda _: worker(), range(4)))
+                self.assertEqual(sum(counts), 5)
+                check = db.connect()
+                try:
+                    self.assertTrue(integrity.verify(check, [])["ok"])
+                finally:
+                    check.close()
+
+    def test_verify_fails_on_deleted_empty_and_corrupt_anchors(self):
+        import contextlib
+        import io
+        import tempfile
+        from pathlib import Path
+
+        from prompt_telemetry import cli, settings
+
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td) / "home"
+            home.mkdir()
+            anchor = Path(td) / "anchors.jsonl"
+            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(home)}):
+                conn = db.connect()
+                cfg = settings.load()
+                cfg["anchor"] = {"file": str(anchor)}
+                settings.save(cfg)
+                # Empty DB with uncreated anchor still verifies cleanly
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    rc = cli.main(["verify"])
+                self.assertEqual(rc, 0)
+                # Corrupted line fails even with 0 sealed prompts
+                anchor.write_text("\n{broken\n", encoding="utf-8")
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(cli.main(["verify"]), 1)
+                self.assertIn("MISMATCH", buf.getvalue())
+                # Seed a sealed prompt
+                conn.execute(
+                    "INSERT INTO sessions(session_id,client,username,started_at) VALUES (?,?,?,?)",
+                    ("s1", "claude", "u", db.now_iso()),
+                )
+                conn.execute(
+                    "INSERT INTO prompts(prompt_id,session_id,client,kind,started_at,prompt_sha256,prompt_preview) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    ("p1", "s1", "claude", "user", db.now_iso(), "h1", "hello"),
+                )
+                conn.commit()
+                integrity.seal(conn)
+                conn.close()
+                # Empty anchor with sealed prompts fails
+                anchor.write_text("\n", encoding="utf-8")
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(cli.main(["verify"]), 1)
+                self.assertIn("is empty", buf.getvalue())
+                # Deleted/unreadable anchor fails
+                anchor.unlink()
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(cli.main(["verify"]), 1)
+                self.assertIn("unreadable", buf.getvalue())
+                # Line missing seq/head fails
+                anchor.write_text('{"foo": 1}\n', encoding="utf-8")
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(cli.main(["verify"]), 1)
+                self.assertIn("missing seq or head", buf.getvalue())
+                self.assertEqual(integrity.read_anchors(str(anchor)), [])
 
 
 class IntegrityEdgeTests(IntegrityTests):

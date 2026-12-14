@@ -211,6 +211,12 @@ class TestCli(unittest.TestCase):
         (bad_dir / "bad.md").write_text("no fm", encoding="utf-8")
         self.assertEqual(self._run(["import", str(bad_dir)])[0], 1)
 
+        corrupt_tar = Path(self.tmp.name) / "corrupt.tar.gz"
+        corrupt_tar.write_bytes(b"corrupt")
+        self.assertEqual(self._run(["import", str(corrupt_tar)])[0], 1)
+        self.assertEqual(self._run(["sync", "--prefix", "../bad"])[0], 1)
+        self.assertEqual(self._run(["config", "prefix", "../bad"])[0], 1)
+
         rc, out, _ = self._run(["unsync"])
         self.assertEqual(rc, 0)
 

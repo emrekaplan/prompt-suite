@@ -119,6 +119,86 @@ class TestStoreAndBundle(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             store.import_bundle(Path(self.tmp.name) / "does-not-exist.zip")
 
+    def test_security_validation_limits_and_symlink_checks(self) -> None:
+        from unittest import mock
+
+        for bad_id in ("../escape", "bad/id", "NOT_VALID!"):
+            with self.assertRaises(ValueError):
+                store.delete_template(bad_id, scope="user")
+
+        outside = Path(self.tmp.name) / "outside.md"
+        outside.write_text("keep", encoding="utf-8")
+        user_dir = store._target_dir_for_write("user")
+        user_dir.mkdir(parents=True, exist_ok=True)
+        sym = user_dir / "sym-id.md"
+        sym.symlink_to(outside)
+        with self.assertRaises(ValueError):
+            store.delete_template("sym-id", scope="user")
+        self.assertTrue(outside.exists())
+        sym.unlink()
+
+        # Corrupt tar.gz archive raises ValueError
+        corrupt = Path(self.tmp.name) / "corrupt.tar.gz"
+        corrupt.write_bytes(b"not a gzip archive")
+        with self.assertRaises(ValueError):
+            store.import_bundle(corrupt, scope="user")
+
+        # Directory with symlink, non-directory entry matching *.md, and non-UTF-8 bytes
+        bad_dir = Path(self.tmp.name) / "dir-sec"
+        bad_dir.mkdir()
+        (bad_dir / "symlink.md").symlink_to(outside)
+        (bad_dir / "sub.md").mkdir()
+        (bad_dir / "bad_utf8.md").write_bytes(b"\xff\xfe\xfd")
+        res_dir = store.import_bundle(bad_dir, scope="user")
+        self.assertEqual(res_dir["imported"], [])
+        self.assertEqual(len(res_dir["errors"]), 1)
+
+        self.assertFalse(store._is_safe_archive_member(""))
+        self.assertFalse(store._is_safe_archive_member("bad\x00.md"))
+
+        # Archive with unsafe members (/, \, drive, .., dotfile) and non-UTF-8 member
+        unsafe_tar = Path(self.tmp.name) / "unsafe.tar.gz"
+        with tarfile.open(unsafe_tar, "w:gz") as tf:
+            for mname, data in (
+                ("/abs.md", b"x"),
+                ("win\\path.md", b"x"),
+                ("C:drive.md", b"x"),
+                ("sub/../evil.md", b"x"),
+                (".hidden.md", b"x"),
+                ("bad_utf8.md", b"\xff\xfe\xfd"),
+            ):
+                ti = tarfile.TarInfo(name=mname)
+                ti.size = len(data)
+                tf.addfile(ti, io.BytesIO(data))
+        res_tar = store.import_bundle(unsafe_tar, scope="user")
+        self.assertEqual(len(res_tar["errors"]), 6)
+
+        # Count & size limits on dir and tar
+        cap_dir = Path(self.tmp.name) / "cap-dir"
+        cap_dir.mkdir()
+        for idx in range(3):
+            (cap_dir / f"t{idx}.md").write_text(f"---\nid: t{idx}\n---\nhi\n", encoding="utf-8")
+        cap_tar = Path(self.tmp.name) / "cap.tar.gz"
+        with tarfile.open(cap_tar, "w:gz") as tf:
+            for p in sorted(cap_dir.glob("*.md")):
+                tf.add(p, arcname=p.name)
+
+        with mock.patch.object(store, "MAX_IMPORT_FILES", 2):
+            with self.assertRaises(ValueError):
+                store.import_bundle(cap_dir, scope="user")
+            with self.assertRaises(ValueError):
+                store.import_bundle(cap_tar, scope="user")
+        with mock.patch.object(store, "MAX_IMPORT_FILE_BYTES", 5):
+            with self.assertRaises(ValueError):
+                store.import_bundle(cap_dir, scope="user")
+            with self.assertRaises(ValueError):
+                store.import_bundle(cap_tar, scope="user")
+        with mock.patch.object(store, "MAX_IMPORT_TOTAL_BYTES", 25):
+            with self.assertRaises(ValueError):
+                store.import_bundle(cap_dir, scope="user")
+            with self.assertRaises(ValueError):
+                store.import_bundle(cap_tar, scope="user")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -213,6 +213,18 @@ class TestRunnerAndHooks(unittest.TestCase):
             hook.handle_claude_payload({"hook_event_name": "UserPromptSubmit", "prompt": incomp})
         )
 
+        # Oversized paste with secrets/PII skips guard so raw secrets are not saved or copied
+        secret_big = big_prompt + "\nAKIAIOSFODNN7EXAMPLE\n"
+        config.guard_output_path().unlink(missing_ok=True)
+        with mock.patch.object(clipboard, "write_clipboard") as m_copy_sec:
+            self.assertIsNone(
+                hook.handle_claude_payload(
+                    {"hook_event_name": "UserPromptSubmit", "prompt": secret_big, "cwd": self.tmp.name}
+                )
+            )
+            m_copy_sec.assert_not_called()
+            self.assertFalse(config.guard_output_path().exists())
+
     def test_run_hook_entrypoint_fail_open(self) -> None:
         cfg = config.default_config()
         cfg["enabled"] = True

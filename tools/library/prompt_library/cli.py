@@ -273,7 +273,7 @@ def _cmd_export(args: argparse.Namespace) -> int:
 def _cmd_import(args: argparse.Namespace) -> int:
     try:
         res = store.import_bundle(Path(args.src), scope=args.scope, overwrite=args.force)
-    except FileNotFoundError as e:
+    except (FileNotFoundError, ValueError) as e:
         print(f"prompt-library import: {e}", file=sys.stderr)
         return 1
     print(
@@ -296,16 +296,20 @@ def _cmd_sync(args: argparse.Namespace) -> int:
     do_claude = args.claude or not args.copilot
     do_copilot = args.copilot or not args.claude
 
-    res = sync.sync_templates(
-        selected,
-        claude=do_claude,
-        copilot=do_copilot,
-        target=args.target,
-        prefix=args.prefix,
-        apply=args.apply,
-        prune=args.prune,
-        force=args.force,
-    )
+    try:
+        res = sync.sync_templates(
+            selected,
+            claude=do_claude,
+            copilot=do_copilot,
+            target=args.target,
+            prefix=args.prefix,
+            apply=args.apply,
+            prune=args.prune,
+            force=args.force,
+        )
+    except ValueError as e:
+        print(f"prompt-library sync: {e}", file=sys.stderr)
+        return 1
     mode = "Applied" if args.apply else "Dry run (pass --apply to write)"
     print(
         f"{mode}: target={res['target']} prefix={res['prefix']!r} "
@@ -338,9 +342,13 @@ def _cmd_config(args: argparse.Namespace) -> int:
         print(json.dumps(cfg, indent=2))
         return 0
     if sub == "prefix":
-        cfg["prefix"] = args.value
+        try:
+            cfg["prefix"] = config.validate_prefix(args.value)
+        except ValueError as e:
+            print(f"prompt-library config: {e}", file=sys.stderr)
+            return 1
         config.save_config(cfg)
-        print(f"Sync prefix: {args.value!r}")
+        print(f"Sync prefix: {cfg['prefix']!r}")
         return 0
     if sub == "builtins":
         cfg["include_builtins"] = args.state == "on"

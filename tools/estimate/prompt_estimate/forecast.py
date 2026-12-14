@@ -52,6 +52,18 @@ def output_range(task: str, effort: str, cal: dict[str, Any]) -> dict[str, int]:
     return {"low": round(low), "mid": round(mid), "high": round(high)}
 
 
+def _resolve_mention(cwd: Path, name: str) -> str:
+    if len(name) > 255 or any(len(part) > 255 for part in Path(name).parts):
+        return name
+    candidate = cwd / name
+    try:
+        if candidate.is_file():
+            return str(candidate)
+    except OSError:
+        pass
+    return name
+
+
 def build(
     prompt: str,
     *,
@@ -70,7 +82,7 @@ def build(
     """Assemble the full report dict for one prospective turn."""
     factor = float(cal.get("token_factor", 1.0))
     names = [
-        str(cwd / n) if (cwd / n).is_file() else n
+        _resolve_mention(cwd, n)
         for n in discover.mentioned_paths(prompt) + list(files or [])
     ]
     prompt_tokens = tokens.estimate_tokens(prompt, factor)

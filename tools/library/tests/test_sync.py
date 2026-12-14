@@ -113,6 +113,9 @@ class TestSync(unittest.TestCase):
         config.manifest_path().write_text("[]", encoding="utf-8")
         self.assertEqual(sync.load_manifest()["entries"], {})
 
+        with self.assertRaises(ValueError):
+            sync.sync_templates([first], prefix="../bad")
+
 
 if __name__ == "__main__":
     unittest.main()

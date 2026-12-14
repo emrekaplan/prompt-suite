@@ -144,6 +144,17 @@ class TestConfigAndModel(unittest.TestCase):
                 with self.assertRaises(model.TemplateParseError):
                     model.parse_template(bad, scope="user", source="bad.md")
 
+    def test_prefix_validation_and_normalization(self) -> None:
+        from prompt_library import config
+
+        self.assertEqual(config.validate_prefix(" pl- "), "pl-")
+        self.assertEqual(config.validate_prefix("a"), "a")
+        for bad in ("../evil", "/abs", "UPPER", "", "a" * 17, "bad prefix"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    config.validate_prefix(bad)
+        self.assertEqual(config._normalize_config({"prefix": "../../evil"})["prefix"], config.DEFAULT_PREFIX)
+
 
 if __name__ == "__main__":
     unittest.main()

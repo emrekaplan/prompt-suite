@@ -20,6 +20,8 @@ def _seal(event):
 def run(argv):
     try:
         from . import settings
+        if settings.env_bypass():
+            return 0
         cfg = settings.load()
         if not settings.enabled(cfg):
             return 0  # recording turned off with `prompt-telemetry off`

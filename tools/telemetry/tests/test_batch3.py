@@ -125,5 +125,72 @@ class CliTests(unittest.TestCase):
             self.assertEqual(cm.exception.code, 2)
 
 
+class Batch1RedactionAndFeedbackTests(HomeTestCase):
+    def test_redacts_extended_secrets_and_strict_pii(self):
+        pem_8k = "-----BEGIN PRIVATE KEY-----\n" + ("A" * 9000) + "\n-----END PRIVATE KEY-----"
+        samples = [
+            ("DB_PASSWORD=super_secret_pw", "super_secret_pw"),
+            ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI"),
+            ("CLIENT_SECRET=my_client_secret_99", "my_client_secret_99"),
+            ('{"clientSecret": "abc123456"}', "abc123456"),
+            ("Authorization: Token tok_secret_12345", "tok_secret_12345"),
+            ("-----BEGIN ED25519 PRIVATE KEY-----\nabc\n-----END ED25519 PRIVATE KEY-----", "abc"),
+            (pem_8k, "A" * 20),
+            ("ssn 123-45-6789", "123-45-6789"),
+            ("card 4111-1111-1111-1111", "4111"),
+        ]
+        for text, secret in samples:
+            redacted = redact.redact(text)
+            self.assertIn("[REDACTED]", redacted)
+            self.assertNotIn(secret, redacted)
+        self.assertEqual(redact.redact("card 1111111111111111"), "card 1111111111111111")
+        self.assertEqual(redact.redact("card 4111111111111112"), "card 4111111111111112")
+
+    def test_secrets_has_secret_or_pii_branches_and_latency(self):
+        import time
+
+        from prompt_telemetry import secrets
+
+        self.assertFalse(secrets.has_secret_or_pii("hello world"))
+        self.assertFalse(secrets.has_secret_or_pii("token=[REDACTED:secret]"))
+        self.assertFalse(secrets.has_secret_or_pii("card 1111111111111111"))
+        self.assertFalse(secrets.has_secret_or_pii("card 4111111111111112"))
+        self.assertTrue(secrets.has_secret_or_pii("card 4111111111111111"))
+        self.assertTrue(secrets.has_secret_or_pii("ssn 123-45-6789"))
+        self.assertTrue(secrets.has_secret_or_pii("api_key=real_secret_token_99"))
+        t0 = time.monotonic()
+        self.assertEqual(redact.redact(("4111 " * 200) + ("secret=" + "x" * 200)), redact.redact(("4111 " * 200) + ("secret=" + "x" * 200)))
+        self.assertLess(time.monotonic() - t0, 2.0)
+
+    def test_feedback_note_redacted_in_manage_and_mcp(self):
+        from prompt_telemetry import manage, mcp_server
+
+        conn = db.connect()
+        try:
+            conn.execute(
+                "INSERT INTO sessions(session_id,client,username,started_at) VALUES (?,?,?,?)",
+                ("s1", "claude", "u", db.now_iso()),
+            )
+            conn.execute(
+                "INSERT INTO prompts(prompt_id,session_id,client,kind,started_at,prompt_sha256,prompt_preview) "
+                "VALUES (?,?,?,?,?,?,?)",
+                ("p1", "s1", "claude", "user", db.now_iso(), "h1", "hello"),
+            )
+            conn.commit()
+            manage.set_feedback(conn, "p1", 4, "used DB_PASSWORD=my_secret_pw and ssn 123-45-6789")
+            row = conn.execute("SELECT feedback_note FROM prompts WHERE prompt_id='p1'").fetchone()
+            self.assertNotIn("my_secret_pw", row[0])
+            self.assertNotIn("123-45-6789", row[0])
+            self.assertIn("[REDACTED]", row[0])
+
+            res = mcp_server.call_tool(conn, "record_feedback", {"prompt_id": "p1", "score": 5, "note": "Authorization: Token mytoken_12345"})
+            self.assertNotIn("mytoken_12345", res["note"])
+            self.assertIn("[REDACTED]", res["note"])
+            row2 = conn.execute("SELECT feedback_note FROM prompts WHERE prompt_id='p1'").fetchone()
+            self.assertNotIn("mytoken_12345", row2[0])
+        finally:
+            conn.close()
+
+
 if __name__ == "__main__":
     unittest.main()

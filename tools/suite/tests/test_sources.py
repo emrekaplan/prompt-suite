@@ -202,7 +202,7 @@ class TestSources(unittest.TestCase):
                 ],
             }).encode("utf-8")
 
-            def fake_urlopen(req, timeout=30):
+            def fake_open_url(req, timeout=30):
                 url = req.full_url
                 if "releases/" in url:
                     return io.BytesIO(release_meta)
@@ -213,7 +213,7 @@ class TestSources(unittest.TestCase):
                 raise AssertionError(f"unexpected URL {url}")
 
             env = {"PROMPT_SUITE_HOME": str(root / "suite")}
-            with mock.patch.dict(os.environ, env, clear=False), mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            with mock.patch.dict(os.environ, env, clear=False), mock.patch("prompt_suite.sources._open_url", side_effect=fake_open_url):
                 src = sources.resolve_source(github_version="1.8.0", use_github=True)
                 self.assertEqual(src.version, "1.8.0")
                 src_latest = sources.resolve_source(use_github=True)
@@ -232,21 +232,170 @@ class TestSources(unittest.TestCase):
                 sources.verify_sha256sums(tgz, f"{digest}  other.tar.gz\n")
 
             # Network/JSON error branches
-            with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+            with mock.patch("prompt_suite.sources._open_url", side_effect=urllib.error.URLError("offline")):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
-            with mock.patch("urllib.request.urlopen", return_value=io.BytesIO(b"not json")):
+            with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b"not json")):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
-            with mock.patch("urllib.request.urlopen", return_value=io.BytesIO(b"[]")):
+            with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b"[]")):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
-            with mock.patch("urllib.request.urlopen", return_value=io.BytesIO(b'{"tag_name": "v1"}')):
+            with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1"}')):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
-            with mock.patch("urllib.request.urlopen", return_value=io.BytesIO(b'{"tag_name": "v1", "assets": []}')):
+            with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1", "assets": []}')):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
+
+    def test_ssrf_redirects_caps_corrupt_archives_and_cleanup(self) -> None:
+        import urllib.request
+
+        # Blocked hosts/schemes/IPs
+        for bad_url in (
+            "http://example.com/bundle.tar.gz",
+            "https://localhost/bundle.tar.gz",
+            "https://foo.localhost/bundle.tar.gz",
+            "https://127.0.0.1/bundle.tar.gz",
+            "https://10.0.0.1/bundle.tar.gz",
+            "https://169.254.169.254/latest",
+            "https://224.0.0.1/bundle.tar.gz",
+            "https://[::1]/bundle.tar.gz",
+            "https://",
+        ):
+            with self.subTest(bad_url=bad_url), self.assertRaises(sources.SourceError):
+                sources._validate_https_url(bad_url)
+
+        # Redirect handler blocks downgrade / loopback and allows HTTPS->HTTPS
+        handler = sources._HttpsRedirectHandler()
+        orig_req = urllib.request.Request("https://example.com/start")
+        for redir in ("http://example.com/next", "https://127.0.0.1/next", "//192.168.1.1/next"):
+            with self.assertRaises(sources.SourceError):
+                handler.redirect_request(orig_req, io.BytesIO(), 302, "Found", {}, redir)
+        ok_req = handler.redirect_request(orig_req, io.BytesIO(), 302, "Found", {}, "/v2/bundle.tar.gz")
+        self.assertIsNotNone(ok_req)
+        assert ok_req is not None
+        self.assertEqual(ok_req.full_url, "https://example.com/v2/bundle.tar.gz")
+
+        # _open_url builds opener cleanly
+        fake_opener = mock.MagicMock()
+        fake_opener.open.return_value = io.BytesIO(b"ok")
+        with mock.patch("urllib.request.build_opener", return_value=fake_opener):
+            self.assertEqual(sources._open_url(orig_req).read(), b"ok")
+
+        # Download size cap
+        with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b"x" * 20)):
+            with self.assertRaises(sources.SourceError):
+                sources._fetch_bytes("https://example.com/big.tar.gz", max_bytes=10)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = {"PROMPT_SUITE_HOME": str(root / "suite")}
+            with mock.patch.dict(os.environ, env, clear=False):
+                # Invalid repo slug / version / URL filename
+                with self.assertRaises(sources.SourceError):
+                    sources._download_github_release(version=None, repo="../evil")
+                with self.assertRaises(sources.SourceError):
+                    sources._download_github_release(version="../../evil", repo=None)
+                with self.assertRaises(sources.SourceError):
+                    sources.resolve_source(from_arg="https://example.com/bad%20name.tar.gz")
+
+                # Empty basename falls back to bundle.tar.gz and failed extract removes cached download
+                with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b"corrupt")):
+                    with self.assertRaises(sources.SourceError):
+                        sources.resolve_source(from_arg="https://example.com/")
+                self.assertFalse((paths.cache_dir() / "downloads" / "bundle.tar.gz").exists())
+
+                # Unsafe tag / asset name / failed sha256 cleanup
+                bad_tag = json.dumps({"tag_name": "../../evil", "assets": []}).encode("utf-8")
+                with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(bad_tag)):
+                    with self.assertRaises(sources.SourceError):
+                        sources._download_github_release(version="1.0.0", repo=None)
+
+                bad_asset = json.dumps({
+                    "tag_name": "v1.0.0",
+                    "assets": [
+                        {"name": "prompt-suite-../evil.tar.gz", "browser_download_url": "https://example.com/a"},
+                        {"name": "SHA256SUMS", "browser_download_url": "https://example.com/s"},
+                    ],
+                }).encode("utf-8")
+                with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(bad_asset)):
+                    with self.assertRaises(sources.SourceError):
+                        sources._download_github_release(version="1.0.0", repo=None)
+
+                mismatch_meta = json.dumps({
+                    "tag_name": "v1.0.0",
+                    "assets": [
+                        {"name": "prompt-suite-1.0.0.tar.gz", "browser_download_url": "https://example.com/a.tar.gz"},
+                        {"name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS"},
+                    ],
+                }).encode("utf-8")
+
+                def fake_mismatch(req, timeout=30):
+                    if "releases/" in req.full_url:
+                        return io.BytesIO(mismatch_meta)
+                    if req.full_url.endswith("a.tar.gz"):
+                        return io.BytesIO(b"tampered")
+                    return io.BytesIO(("0" * 64 + "  prompt-suite-1.0.0.tar.gz\n").encode("utf-8"))
+
+                with mock.patch("prompt_suite.sources._open_url", side_effect=fake_mismatch):
+                    with self.assertRaises(sources.SourceError):
+                        sources._download_github_release(version="1.0.0", repo=None)
+                self.assertFalse((paths.cache_dir() / "github-v1.0.0" / "prompt-suite-1.0.0.tar.gz").exists())
+
+            # Null byte, corrupt archives, member count & extract byte caps
+            with self.assertRaises(sources.SourceError):
+                sources._validate_rel_parts("a\x00b")
+
+            corrupt_zip = root / "corrupt.zip"
+            corrupt_zip.write_bytes(b"not a zip")
+            with self.assertRaises(sources.SourceError):
+                sources.extract_archive(corrupt_zip, root / "cz")
+
+            corrupt_tar = root / "corrupt.tar.gz"
+            corrupt_tar.write_bytes(b"not a tar")
+            with self.assertRaises(sources.SourceError):
+                sources.extract_archive(corrupt_tar, root / "ct")
+
+            # Zip with directory entry + 3 files for count/size cap and containment tests
+            cap_zip = root / "cap.zip"
+            with zipfile.ZipFile(cap_zip, "w") as zf:
+                zf.writestr("sub/", "")
+                zf.writestr("sub/a.txt", "x" * 20)
+                zf.writestr("sub/b.txt", "y" * 20)
+            sources.extract_archive(cap_zip, root / "ok_zip")
+            with mock.patch.object(sources, "MAX_ARCHIVE_MEMBERS", 2):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_zip, root / "z_cnt")
+            with mock.patch.object(sources, "MAX_EXTRACT_BYTES", 10):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_zip, root / "z_sz")
+            with mock.patch.object(Path, "is_relative_to", return_value=False):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_zip, root / "z_rel")
+
+            # Tar count, size, negative member size, and containment checks
+            cap_tar = root / "cap.tar.gz"
+            with tarfile.open(cap_tar, "w:gz") as tf:
+                for fname in ("a.txt", "b.txt", "c.txt"):
+                    payload = b"z" * 20
+                    ti = tarfile.TarInfo(name=fname)
+                    ti.size = len(payload)
+                    tf.addfile(ti, io.BytesIO(payload))
+            with mock.patch.object(sources, "MAX_ARCHIVE_MEMBERS", 2):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_tar, root / "t_cnt")
+            with mock.patch.object(sources, "MAX_EXTRACT_BYTES", 25):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_tar, root / "t_sz")
+            neg_member = tarfile.TarInfo(name="neg.txt")
+            neg_member.size = -1
+            with mock.patch.object(tarfile.TarFile, "getmembers", return_value=[neg_member]):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_tar, root / "t_neg")
+            with mock.patch.object(Path, "is_relative_to", return_value=False):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_tar, root / "t_rel")
 
     def test_installer_detection_and_commands(self) -> None:
         with mock.patch("shutil.which", return_value="/usr/bin/uv"):

@@ -83,8 +83,10 @@ def set_feedback(conn, ref: str, score: int | None, note: str | None = None) -> 
     if note is not None and len(note) > 1000:
         raise ValueError("note must be at most 1000 characters")
     pid = resolve_prompt(conn, ref)
+    from . import redact
+    clean_note = None if (score is None or note is None) else redact.redact(note)
     conn.execute("UPDATE prompts SET feedback_score=?, feedback_note=? WHERE prompt_id=?",
-                 (score, None if score is None else note, pid))
+                 (score, clean_note, pid))
     return pid
 
 

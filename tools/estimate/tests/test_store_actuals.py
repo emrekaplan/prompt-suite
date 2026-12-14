@@ -191,3 +191,20 @@ class ActualsTests(IsolatedCase):
         conn.close()
         os.environ.pop("COPILOT_OTEL_FILE_EXPORTER_PATH", None)
         self.assertEqual(Path(path).read_text(encoding="utf-8").count("\n"), 1)
+
+    def test_log_error_redacts_oserror_filename_and_truncates(self) -> None:
+        import errno
+
+        secret_prompt_path = "/tmp/SECRET_PROMPT_LEAK_TOKEN_999"
+        store.log_error("hook", OSError(errno.ENAMETOOLONG, "File name too long", secret_prompt_path))
+        store.log_error("hook2", OSError(None, "plain os error", "/SECRET_PATH_2"))
+        store.log_error("hook3", ValueError(("X" * 200) + "\nSECOND_LINE_SECRET"))
+        store.log_error("hook4", ValueError(""))
+        text = config.errors_log_path().read_text(encoding="utf-8")
+        self.assertNotIn("SECRET_PROMPT_LEAK_TOKEN_999", text)
+        self.assertNotIn("SECRET_PATH_2", text)
+        self.assertNotIn("SECOND_LINE_SECRET", text)
+        self.assertIn("[Errno 36] File name too long", text)
+        self.assertIn("plain os error", text)
+        self.assertIn("X" * 120, text)
+        self.assertNotIn("X" * 121, text)

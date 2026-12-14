@@ -18,6 +18,7 @@ TOOLS = Path(__file__).resolve().parent.parent
 # canonical file -> package directories (relative to tools/) that vendor it unchanged
 MANIFEST: dict[str, tuple[str, ...]] = {
     "clipboard.py": ("shield/prompt_shield", "compact/prompt_compact"),
+    "secrets.py": ("telemetry/prompt_telemetry", "shield/prompt_shield", "compact/prompt_compact"),
 }
 
 HEADER = "# Vendored from tools/_shared/{name}. Edit that file, then run `python tools/_shared/sync.py`.\n"

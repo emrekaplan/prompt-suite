@@ -112,13 +112,24 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+def _safe_error_detail(exc: BaseException) -> str:
+    if isinstance(exc, OSError):
+        err = exc.strerror or "OSError"
+        if exc.errno is not None:
+            return f"[Errno {exc.errno}] {err}"[:120]
+        return err[:120]
+    raw = str(exc)
+    first_line = raw.splitlines()[0] if raw else ""
+    return first_line[:120]
+
+
 def log_error(where: str, exc: BaseException) -> None:
-    """Append a 0600 errors.log line (type and message only); never raises."""
+    """Append a 0600 errors.log line (type and sanitized detail only); never raises."""
     try:
         config.ensure_data_dir()
         fd = os.open(str(config.errors_log_path()), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(f"{utc_now_iso()} {where}: {type(exc).__name__}: {exc}\n")
+            f.write(f"{utc_now_iso()} {where}: {type(exc).__name__}: {_safe_error_detail(exc)}\n")
     except Exception:  # noqa: BLE001
         pass
 

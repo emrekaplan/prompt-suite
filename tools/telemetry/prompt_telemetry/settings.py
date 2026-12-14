@@ -11,6 +11,12 @@ _STORES = ("sqlite", "jsonl")
 SUMMARY_FORMATS = ("md", "json")
 DEFAULT_ENABLED = False  # new installs record nothing until `prompt-telemetry on`
 EPOCH = "1970-01-01T00:00:00Z"
+_OFF_VALUES = frozenset({"0", "false", "off", "no"})
+
+
+def env_bypass() -> bool:
+    """Return True when PROMPT_TELEMETRY explicitly disables hook capture for this process."""
+    return os.environ.get("PROMPT_TELEMETRY", "").strip().lower() in _OFF_VALUES
 
 
 def config_path() -> str:

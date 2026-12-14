@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -14,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Any
@@ -37,6 +39,12 @@ _COPILOT_REPO_ITEMS = (
     "strategies",
 )
 _DIR_VER_RE = re.compile(r"(\d+\.\d+\.\d+(?:[.\w+-]*)?)$")
+_REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_VERSION_ARG_RE = re.compile(r"^v?[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$")
+_SAFE_SEG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")
+MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 2000
+MAX_EXTRACT_BYTES = 200 * 1024 * 1024
 
 
 class SourceError(RuntimeError):
@@ -55,8 +63,8 @@ class ResolvedSource:
     router_copilot: Path | None
 
 
-def _validate_rel_parts(member_name: str) -> None:
-    if not member_name or member_name.startswith(("/", "\\")):
+def _validate_rel_parts(member_name: str) -> list[str]:
+    if not member_name or "\x00" in member_name or member_name.startswith(("/", "\\")):
         raise SourceError(f"unsafe archive entry path: {member_name!r}")
     win = PureWindowsPath(member_name)
     if win.drive or win.is_absolute():
@@ -64,6 +72,7 @@ def _validate_rel_parts(member_name: str) -> None:
     parts = [p for p in member_name.replace("\\", "/").split("/") if p]
     if any(part == ".." for part in parts):
         raise SourceError(f"unsafe path traversal in archive entry: {member_name!r}")
+    return parts
 
 
 def _unwrap_extracted(dest: Path) -> Path:
@@ -77,12 +86,37 @@ def _extract_zip(archive: Path, dest: Path) -> Path:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(archive) as zf:
-        for info in zf.infolist():
-            _validate_rel_parts(info.filename)
-            if (info.external_attr >> 16) & 0o170000 == 0o120000:
-                raise SourceError(f"unsafe symlink in zip archive: {info.filename!r}")
-        zf.extractall(dest)
+    dest_resolved = dest.resolve()
+    try:
+        with zipfile.ZipFile(archive) as zf:
+            infos = zf.infolist()
+            if len(infos) > MAX_ARCHIVE_MEMBERS:
+                raise SourceError(f"zip archive exceeds maximum member count ({MAX_ARCHIVE_MEMBERS})")
+            total_bytes = 0
+            for info in infos:
+                parts = _validate_rel_parts(info.filename)
+                if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                    raise SourceError(f"unsafe symlink in zip archive: {info.filename!r}")
+                target = dest_resolved.joinpath(*parts)
+                if not target.resolve().is_relative_to(dest_resolved):
+                    raise SourceError(f"unsafe zip extraction path: {info.filename!r}")
+                if info.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info, "r") as src, target.open("wb") as dst:
+                    while True:
+                        chunk = src.read(65536)
+                        if not chunk:
+                            break
+                        total_bytes += len(chunk)
+                        if total_bytes > MAX_EXTRACT_BYTES:
+                            raise SourceError(
+                                f"zip archive exceeds maximum extracted size ({MAX_EXTRACT_BYTES} bytes)"
+                            )
+                        dst.write(chunk)
+    except (zipfile.BadZipFile, OSError, EOFError, zlib.error) as exc:
+        raise SourceError(f"failed to extract zip archive {archive}: {exc}") from exc
     return _unwrap_extracted(dest)
 
 
@@ -90,12 +124,29 @@ def _extract_tar(archive: Path, dest: Path) -> Path:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(archive, "r:*") as tf:
-        for member in tf.getmembers():
-            _validate_rel_parts(member.name)
-            if member.issym() or member.islnk() or not (member.isfile() or member.isdir()):
-                raise SourceError(f"unsafe archive member {member.name!r}")
-        tf.extractall(dest, filter="data")
+    dest_resolved = dest.resolve()
+    try:
+        with tarfile.open(archive, "r:*") as tf:
+            members = tf.getmembers()
+            if len(members) > MAX_ARCHIVE_MEMBERS:
+                raise SourceError(f"tar archive exceeds maximum member count ({MAX_ARCHIVE_MEMBERS})")
+            total_bytes = 0
+            for member in members:
+                parts = _validate_rel_parts(member.name)
+                if member.issym() or member.islnk() or not (member.isfile() or member.isdir()):
+                    raise SourceError(f"unsafe archive member {member.name!r}")
+                if member.size < 0:
+                    raise SourceError(f"invalid archive member size for {member.name!r}")
+                total_bytes += member.size
+                if total_bytes > MAX_EXTRACT_BYTES:
+                    raise SourceError(
+                        f"tar archive exceeds maximum extracted size ({MAX_EXTRACT_BYTES} bytes)"
+                    )
+                if not dest_resolved.joinpath(*parts).resolve().is_relative_to(dest_resolved):
+                    raise SourceError(f"unsafe tar extraction path: {member.name!r}")
+            tf.extractall(dest, filter="data")
+    except (tarfile.TarError, OSError, EOFError) as exc:
+        raise SourceError(f"failed to extract tar archive {archive}: {exc}") from exc
     return _unwrap_extracted(dest)
 
 
@@ -109,13 +160,55 @@ def extract_archive(archive: Path, dest: Path) -> Path:
     raise SourceError(f"unsupported archive format: {archive.name} (expected .zip or .tar.gz)")
 
 
-def _fetch_bytes(url: str) -> bytes:
-    if not url.startswith("https://"):
+def _validate_https_url(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
         raise SourceError(f"refusing non-HTTPS URL: {url}")
+    host = parsed.hostname.lower().rstrip(".")
+    if host == "localhost" or host.endswith(".localhost"):
+        raise SourceError(f"refusing localhost URL: {url}")
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+    if ip is not None and (not ip.is_global or ip.is_multicast):
+        raise SourceError(f"refusing private or non-routable IP URL: {url}")
+    return url
+
+
+class _HttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        resolved = urllib.parse.urljoin(req.full_url, newurl)
+        _validate_https_url(resolved)
+        return super().redirect_request(req, fp, code, msg, headers, resolved)
+
+
+def _open_url(req: urllib.request.Request, *, timeout: int = 30) -> Any:
+    return urllib.request.build_opener(_HttpsRedirectHandler).open(req, timeout=timeout)
+
+
+def _fetch_bytes(url: str, *, max_bytes: int = MAX_DOWNLOAD_BYTES) -> bytes:
+    _validate_https_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": "prompt-suite"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return resp.read()
+        with _open_url(req, timeout=30) as resp:
+            buf = bytearray()
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                buf.extend(chunk)
+                if len(buf) > max_bytes:
+                    raise SourceError(f"download exceeded maximum size ({max_bytes} bytes): {url}")
+            return bytes(buf)
     except (urllib.error.URLError, OSError) as exc:
         raise SourceError(f"download failed for {url}: {exc}") from exc
 
@@ -144,7 +237,8 @@ def verify_sha256sums(archive: Path, sums_text: str) -> None:
             break
     if expected is None:
         raise SourceError(f"no SHA-256 entry for {archive.name} in SHA256SUMS")
-    actual = hashlib.sha256(archive.read_bytes()).hexdigest().lower()
+    with archive.open("rb") as f:
+        actual = hashlib.file_digest(f, "sha256").hexdigest().lower()
     if not hmac.compare_digest(actual, expected):
         raise SourceError(
             f"SHA-256 mismatch for {archive.name}: expected {expected}, got {actual}"
@@ -155,13 +249,19 @@ def _download_github_release(
     *, version: str | None, repo: str | None
 ) -> Path:
     slug = repo or os.environ.get("PROMPT_SUITE_REPO") or DEFAULT_REPO
+    if ".." in slug or not _REPO_SLUG_RE.fullmatch(slug):
+        raise SourceError(f"invalid GitHub repository slug: {slug!r}")
     if version:
+        if ".." in version or not _VERSION_ARG_RE.fullmatch(version):
+            raise SourceError(f"invalid release version: {version!r}")
         clean = version.lstrip("v")
         api_url = f"https://api.github.com/repos/{slug}/releases/tags/v{clean}"
     else:
         api_url = f"https://api.github.com/repos/{slug}/releases/latest"
     release = _fetch_json(api_url)
     tag = str(release.get("tag_name") or (f"v{version.lstrip('v')}" if version else "latest"))
+    if ".." in tag or not _SAFE_SEG_RE.fullmatch(tag):
+        raise SourceError(f"unsafe release tag_name: {tag!r}")
     assets = release.get("assets")
     if not isinstance(assets, list):
         raise SourceError(f"release {tag} has no assets list")
@@ -179,15 +279,22 @@ def _download_github_release(
         raise SourceError(
             f"release {tag} is missing prompt-suite-*.tar.gz or SHA256SUMS"
         )
+    asset_name = str(archive_asset["name"])
+    if ".." in asset_name or not _SAFE_SEG_RE.fullmatch(asset_name):
+        raise SourceError(f"unsafe release asset name: {asset_name!r}")
     archive_url = str(archive_asset.get("browser_download_url") or "")
     sums_url = str(sums_asset.get("browser_download_url") or "")
     stage = paths.cache_dir() / f"github-{tag}"
     stage.mkdir(parents=True, exist_ok=True)
-    archive_path = stage / str(archive_asset["name"])
-    archive_path.write_bytes(_fetch_bytes(archive_url))
-    sums_text = _fetch_bytes(sums_url).decode("utf-8", errors="replace")
-    verify_sha256sums(archive_path, sums_text)
-    return extract_archive(archive_path, stage / "unpacked")
+    archive_path = stage / asset_name
+    try:
+        archive_path.write_bytes(_fetch_bytes(archive_url))
+        sums_text = _fetch_bytes(sums_url).decode("utf-8", errors="replace")
+        verify_sha256sums(archive_path, sums_text)
+        return extract_archive(archive_path, stage / "unpacked")
+    except BaseException:
+        archive_path.unlink(missing_ok=True)
+        raise
 
 
 def _resolve_bundle(bundle_dir: Path) -> ResolvedSource:
@@ -257,12 +364,23 @@ def resolve_source(
     if from_arg:
         if "://" in from_arg:
             parsed = urllib.parse.urlparse(from_arg)
-            filename = Path(parsed.path).name or "bundle.tar.gz"
+            raw_name = Path(parsed.path).name
+            if not raw_name:
+                filename = "bundle.tar.gz"
+            elif ".." in raw_name or not _SAFE_SEG_RE.fullmatch(raw_name):
+                raise SourceError(f"unsafe archive filename in URL: {raw_name!r}")
+            else:
+                filename = raw_name
+            data = _fetch_bytes(from_arg)
             dl_dir = paths.cache_dir() / "downloads"
             dl_dir.mkdir(parents=True, exist_ok=True)
             archive_path = dl_dir / filename
-            archive_path.write_bytes(_fetch_bytes(from_arg))
-            root = extract_archive(archive_path, paths.cache_dir() / "unpacked" / archive_path.stem)
+            archive_path.write_bytes(data)
+            try:
+                root = extract_archive(archive_path, paths.cache_dir() / "unpacked" / archive_path.stem)
+            except BaseException:
+                archive_path.unlink(missing_ok=True)
+                raise
             return _resolve_bundle(root)
         local = Path(from_arg).expanduser().resolve()
         if local.is_file():
