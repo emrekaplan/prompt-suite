@@ -14,11 +14,11 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .envflag import env_state
+
 PRESETS = ("safe", "balanced", "aggressive")
 DEFAULT_MAX_LINES = 120
 DEFAULT_GUARD_MAX_TOKENS = 2000
-_FALSE_VALUES = {"0", "false", "off", "no"}
-_TRUE_VALUES = {"1", "true", "on", "yes"}
 
 
 def default_config() -> dict[str, Any]:
@@ -198,23 +198,21 @@ def detect_repo(cwd: str | None = None) -> str:
 
 def env_bypass() -> bool:
     """Return True when PROMPT_COMPACT explicitly disables compaction."""
-    val = os.environ.get("PROMPT_COMPACT", "").strip().lower()
-    return val in _FALSE_VALUES
+    return env_state("PROMPT_COMPACT") is False
 
 
 def env_guard_bypass() -> bool:
     """Return True when PROMPT_COMPACT or PROMPT_COMPACT_GUARD disables the guardrail."""
     if env_bypass():
         return True
-    val = os.environ.get("PROMPT_COMPACT_GUARD", "").strip().lower()
-    return val in _FALSE_VALUES
+    return env_state("PROMPT_COMPACT_GUARD") is False
 
 
 def env_ste_bypass() -> bool:
     """Return True when PROMPT_COMPACT or PROMPT_COMPACT_STE disables STE."""
     if env_bypass():
         return True
-    return os.environ.get("PROMPT_COMPACT_STE", "").strip().lower() in _FALSE_VALUES
+    return env_state("PROMPT_COMPACT_STE") is False
 
 
 def effective_config(cfg: dict[str, Any], repo: str | None = None) -> dict[str, Any]:
@@ -231,9 +229,7 @@ def effective_config(cfg: dict[str, Any], repo: str | None = None) -> dict[str, 
                 if item not in merged:
                     merged.append(item)
             eff["disabled_commands"] = merged
-    env_flag = os.environ.get("PROMPT_COMPACT", "").strip().lower()
-    if env_flag in _FALSE_VALUES:
-        eff["enabled"] = False
-    elif env_flag in _TRUE_VALUES:
-        eff["enabled"] = True
+    env_enabled = env_state("PROMPT_COMPACT")
+    if env_enabled is not None:
+        eff["enabled"] = env_enabled
     return eff

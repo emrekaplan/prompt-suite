@@ -19,6 +19,12 @@ TOOLS = Path(__file__).resolve().parent.parent
 MANIFEST: dict[str, tuple[str, ...]] = {
     "boundedlog.py": ("shield/prompt_shield", "compact/prompt_compact", "estimate/prompt_estimate"),
     "clipboard.py": ("shield/prompt_shield", "compact/prompt_compact"),
+    "envflag.py": (
+        "telemetry/prompt_telemetry",
+        "shield/prompt_shield",
+        "compact/prompt_compact",
+        "estimate/prompt_estimate",
+    ),
     "filelock.py": ("shield/prompt_shield",),
     "secrets.py": ("telemetry/prompt_telemetry", "shield/prompt_shield", "compact/prompt_compact"),
 }
