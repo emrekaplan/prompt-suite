@@ -143,7 +143,7 @@ def sync_templates(
 ) -> dict[str, Any]:
     """Plan or execute syncing `templates` to Claude Code skills and/or Copilot prompts."""
     cfg = config.load_config()
-    eff_prefix = cfg["prefix"] if prefix is None else prefix
+    eff_prefix = config.validate_prefix(cfg["prefix"] if prefix is None else prefix)
     claude_dir = config.claude_skills_dir(target=target, cwd=cwd)
     copilot_dir = config.copilot_prompts_dir(target=target, cwd=cwd)
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import tarfile
 from importlib import resources
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from . import config
@@ -20,6 +20,20 @@ from .model import (
 )
 
 SCOPES = ("project", "user", "builtin")
+MAX_IMPORT_FILES = 500
+MAX_IMPORT_FILE_BYTES = 256 * 1024
+MAX_IMPORT_TOTAL_BYTES = 5 * 1024 * 1024
+
+
+def _is_safe_archive_member(name: str) -> bool:
+    if not name or "\\" in name or name.startswith("/") or "\x00" in name:
+        return False
+    if PureWindowsPath(name).drive:
+        return False
+    parts = [p for p in name.split("/") if p]
+    if any(part == ".." for part in parts):
+        return False
+    return not parts[-1].startswith(".")
 
 
 def load_builtin_templates() -> list[Template]:
@@ -212,8 +226,12 @@ def fork_template(
 def delete_template(template_id: str, *, scope: str = "user", cwd: str | None = None) -> Path:
     """Delete a user or project template file by ID."""
     tid = template_id.strip().lower()
+    if not ID_RE.fullmatch(tid):
+        raise ValueError(f"invalid template id: {template_id!r}")
     tdir = _target_dir_for_write(scope, cwd=cwd)
     path = tdir / f"{tid}.md"
+    if path.resolve().parent != tdir.resolve():
+        raise ValueError(f"unsafe template path: {template_id!r}")
     if not path.exists():
         raise FileNotFoundError(f"no {scope} template found at {path}")
     path.unlink()
@@ -263,22 +281,46 @@ def import_bundle(
     errors: list[str] = []
 
     raw_items: list[tuple[str, str]] = []
+    total_bytes = 0
     if source.is_dir():
         for p in sorted(source.glob("*.md")):
-            raw_items.append((p.name, p.read_text(encoding="utf-8")))
+            if p.is_symlink() or not p.is_file():
+                continue
+            if len(raw_items) >= MAX_IMPORT_FILES:
+                raise ValueError(f"too many templates in bundle (max {MAX_IMPORT_FILES})")
+            data = p.read_bytes()
+            if len(data) > MAX_IMPORT_FILE_BYTES or total_bytes + len(data) > MAX_IMPORT_TOTAL_BYTES:
+                raise ValueError("import bundle exceeds size limits")
+            total_bytes += len(data)
+            try:
+                raw_items.append((p.name, data.decode("utf-8")))
+            except UnicodeDecodeError:
+                errors.append(f"rejected non-UTF-8 template: {p.name}")
     elif source.is_file() and source.name.endswith((".tar.gz", ".tgz")):
-        with tarfile.open(source, "r:gz") as tf:
-            for member in tf.getmembers():
-                if not member.isfile() or not member.name.endswith(".md"):
-                    continue
-                base = Path(member.name).name
-                if ".." in Path(member.name).parts or base.startswith("."):
-                    errors.append(f"rejected unsafe archive member: {member.name}")
-                    continue
-                fh = tf.extractfile(member)
-                if fh is None:  # pragma: no cover
-                    continue
-                raw_items.append((base, fh.read().decode("utf-8")))
+        try:
+            with tarfile.open(source, "r:gz") as tf:
+                for member in tf.getmembers():
+                    if not member.isfile() or not member.name.endswith(".md"):
+                        continue
+                    if not _is_safe_archive_member(member.name):
+                        errors.append(f"rejected unsafe archive member: {member.name}")
+                        continue
+                    if len(raw_items) >= MAX_IMPORT_FILES:
+                        raise ValueError(f"too many templates in archive (max {MAX_IMPORT_FILES})")
+                    fh = tf.extractfile(member)
+                    if fh is None:  # pragma: no cover
+                        continue
+                    chunk = fh.read(MAX_IMPORT_FILE_BYTES + 1)
+                    if len(chunk) > MAX_IMPORT_FILE_BYTES or total_bytes + len(chunk) > MAX_IMPORT_TOTAL_BYTES:
+                        raise ValueError(f"archive member exceeds size limit: {member.name}")
+                    total_bytes += len(chunk)
+                    base = Path(member.name).name
+                    try:
+                        raw_items.append((base, chunk.decode("utf-8")))
+                    except UnicodeDecodeError:
+                        errors.append(f"rejected non-UTF-8 archive member: {member.name}")
+        except (tarfile.TarError, EOFError, OSError) as exc:
+            raise ValueError(f"invalid or corrupted archive {source}: {exc}") from exc
     else:
         raise FileNotFoundError(f"import source must be a directory or .tar.gz archive: {source}")
 

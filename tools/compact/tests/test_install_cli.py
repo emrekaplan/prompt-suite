@@ -366,6 +366,41 @@ class TestInstallAndCli(unittest.TestCase):
         rc, _, _ = self._run_cli(["hook", "claude"], stdin_text="{}")
         self.assertEqual(rc, 0)
 
+    def test_apply_claude_upgrades_timeout_and_skips_malformed(self) -> None:
+        claude_settings = Path(install.claude_settings_path())
+        claude_settings.parent.mkdir(parents=True, exist_ok=True)
+        claude_settings.write_text(
+            json.dumps(
+                {
+                    "hooks": {
+                        "PreToolUse": install.CLAUDE_HOOKS["hooks"]["PreToolUse"],
+                        "UserPromptSubmit": [
+                            "not-a-dict",
+                            {
+                                "matcher": "*",
+                                "hooks": [
+                                    "not-a-dict",
+                                    {"type": "command", "command": "prompt-compact hook claude", "timeout": 5},
+                                    {"type": "command", "command": "prompt-compact hook claude", "timeout": "bad"},
+                                    {"type": "command", "command": "prompt-compact hook claude", "timeout": 60},
+                                ],
+                            },
+                        ],
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        changed, added, backup = install.apply_claude()
+        self.assertTrue(changed)
+        self.assertEqual(added, ["UserPromptSubmit"])
+        self.assertIsNotNone(backup)
+        updated = json.loads(claude_settings.read_text(encoding="utf-8"))
+        self.assertEqual(updated["hooks"]["UserPromptSubmit"][1]["hooks"][1]["timeout"], 30)
+        self.assertEqual(updated["hooks"]["UserPromptSubmit"][1]["hooks"][2]["timeout"], 30)
+        self.assertEqual(updated["hooks"]["UserPromptSubmit"][1]["hooks"][3]["timeout"], 60)
+        self.assertEqual(install.apply_claude(), (False, [], None))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@ import json
 import sys
 from typing import Any
 
-from . import clipboard, config, rewrite, ste, store
+from . import clipboard, config, rewrite, secrets, ste, store
 from . import text as text_mod
 from .tokens import estimate_tokens, format_tokens
 
@@ -23,6 +23,8 @@ def _handle_guard(prompt: str, cwd: str | None, cfg: dict[str, Any]) -> dict[str
     max_tokens = int(guard.get("max_tokens", config.DEFAULT_GUARD_MAX_TOKENS))
     est_in = estimate_tokens(prompt)
     if est_in <= max_tokens:
+        return None
+    if secrets.has_secret_or_pii(prompt):
         return None
     if store.check_and_clear_guard_retry(prompt):
         return None
@@ -69,13 +71,15 @@ def _handle_ste(prompt: str, cfg: dict[str, Any]) -> dict[str, Any] | None:
         return None
     if not ste.should_rewrite(prompt, ste_cfg):
         return None
+    if secrets.has_secret_or_pii(prompt):
+        return None
     rewritten = ste.rewrite_prompt(prompt, ste_cfg)
     if not rewritten or rewritten == prompt.strip():
         return None
     return {
         "hookSpecificOutput": {
             "hookEventName": "UserPromptSubmit",
-            "additionalContext": ste.build_context(prompt, rewritten),
+            "additionalContext": ste.build_context(rewritten),
         }
     }
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import Any
 
 DEFAULT_PREFIX = "pl-"
 PROJECT_DIR_NAME = ".prompt-library"
+PREFIX_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,15}$")
 
 
 def default_config() -> dict[str, Any]:
@@ -98,12 +100,21 @@ def atomic_write_text(path: Path, content: str, *, mode: int | None = None) -> N
         raise
 
 
+def validate_prefix(value: str) -> str:
+    """Validate a command prefix against path traversal or unsafe filenames."""
+    cleaned = value.strip()
+    if not PREFIX_RE.fullmatch(cleaned):
+        raise ValueError(f"invalid prefix {value!r}; must match ^[a-z0-9][a-z0-9_-]{{0,15}}$")
+    return cleaned
+
+
 def _normalize_config(raw: Any) -> dict[str, Any]:
     cfg = default_config()
     if not isinstance(raw, dict):
         return cfg
-    if isinstance(raw.get("prefix"), str):
-        cfg["prefix"] = raw["prefix"]
+    raw_prefix = raw.get("prefix")
+    if isinstance(raw_prefix, str) and PREFIX_RE.fullmatch(raw_prefix.strip()):
+        cfg["prefix"] = raw_prefix.strip()
     if isinstance(raw.get("include_builtins"), bool):
         cfg["include_builtins"] = raw["include_builtins"]
     mt = raw.get("default_max_tokens")

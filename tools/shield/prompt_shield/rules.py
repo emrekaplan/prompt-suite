@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
-from . import store
+from . import secrets, store
 
 
 @dataclass(frozen=True)
@@ -71,24 +71,72 @@ class RedactResult:
     replacements: int
 
 
-_PLACEHOLDER_WORDS = (
+_EXACT_PLACEHOLDERS = {
     "example",
     "changeme",
     "placeholder",
-    "your_",
-    "your-",
     "dummy",
     "sample",
     "fake",
-    "test_",
-    "test-",
     "replace_me",
     "replace-me",
     "todo",
     "redacted",
     "not_a_secret",
     "not-a-secret",
+}
+_PLACEHOLDER_PREFIXES = (
+    "example_",
+    "example-",
+    "changeme_",
+    "changeme-",
+    "placeholder_",
+    "placeholder-",
+    "your_",
+    "your-",
+    "dummy_",
+    "dummy-",
+    "sample_",
+    "sample-",
+    "fake_",
+    "fake-",
+    "test_",
+    "test-",
+    "replace_me",
+    "replace-me",
+    "todo_",
+    "todo-",
+    "not_a_secret",
+    "not-a-secret",
 )
+_ENV_REF_RE = re.compile(r"\$(?:\{[A-Za-z_][A-Za-z0-9_.:-]*\}|[A-Z_][A-Z0-9_]{1,63})|%[A-Z_][A-Z0-9_]{1,63}%")
+_TEMPLATE_PLACEHOLDER_RE = re.compile(r"<[^<>\s]{1,64}>|\{\{[^}]{1,64}\}\}")
+_PATH_ROOTS = {
+    "src",
+    "lib",
+    "bin",
+    "usr",
+    "etc",
+    "var",
+    "opt",
+    "home",
+    "tmp",
+    "app",
+    "pkg",
+    "cmd",
+    "docs",
+    "test",
+    "tests",
+    "tools",
+    "modules",
+    "node_modules",
+    "dist",
+    "build",
+    "public",
+    "assets",
+    "config",
+    "scripts",
+}
 _BOOL_NULL_WORDS = {"true", "false", "none", "null", "undefined", "empty", "default", "optional", "required"}
 
 _TEXT_RULES: tuple[Rule, ...] = (
@@ -98,7 +146,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="PRIVATE_KEY",
         description="PEM private key block",
-        pattern=re.compile(r"-----BEGIN [A-Z0-9 ]{0,32}PRIVATE KEY-----[\s\S]{0,8192}?(?:-----END [A-Z0-9 ]{0,32}PRIVATE KEY-----|$)"),
+        pattern=secrets.PEM_PRIVATE_KEY,
     ),
     Rule(
         id="anthropic_key",
@@ -106,7 +154,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="ANTHROPIC_KEY",
         description="Anthropic API key",
-        pattern=re.compile(r"\bsk-ant-[A-Za-z0-9_\-]{12,}\b"),
+        pattern=secrets.ANTHROPIC_KEY,
     ),
     Rule(
         id="openai_key",
@@ -114,7 +162,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="OPENAI_KEY",
         description="OpenAI API key",
-        pattern=re.compile(r"\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,}\b"),
+        pattern=secrets.OPENAI_KEY,
     ),
     Rule(
         id="github_token",
@@ -122,7 +170,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="GITHUB_TOKEN",
         description="GitHub personal or OAuth token",
-        pattern=re.compile(r"\b(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
+        pattern=secrets.GITHUB_TOKEN,
     ),
     Rule(
         id="aws_access_key",
@@ -130,7 +178,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="AWS_KEY",
         description="AWS access key ID",
-        pattern=re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
+        pattern=secrets.AWS_ACCESS_KEY,
     ),
     Rule(
         id="google_api_key",
@@ -138,7 +186,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="GOOGLE_API_KEY",
         description="Google API key",
-        pattern=re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
+        pattern=secrets.GOOGLE_API_KEY,
     ),
     Rule(
         id="google_oauth_token",
@@ -146,7 +194,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="GOOGLE_OAUTH",
         description="Google OAuth access token",
-        pattern=re.compile(r"\bya29\.[0-9A-Za-z_\-]{20,}"),
+        pattern=secrets.GOOGLE_OAUTH_TOKEN,
     ),
     Rule(
         id="slack_token",
@@ -154,7 +202,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="SLACK_TOKEN",
         description="Slack API or app token",
-        pattern=re.compile(r"\b(?:xox[abprs]|xapp)-[A-Za-z0-9\-]{10,}\b"),
+        pattern=secrets.SLACK_TOKEN,
     ),
     Rule(
         id="slack_webhook",
@@ -162,7 +210,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="SLACK_WEBHOOK",
         description="Slack incoming webhook URL",
-        pattern=re.compile(r"https://hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]{12,}"),
+        pattern=secrets.SLACK_WEBHOOK,
     ),
     Rule(
         id="stripe_key",
@@ -170,7 +218,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="STRIPE_KEY",
         description="Stripe API key",
-        pattern=re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b"),
+        pattern=secrets.STRIPE_KEY,
     ),
     Rule(
         id="gitlab_token",
@@ -178,7 +226,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="GITLAB_TOKEN",
         description="GitLab personal access token",
-        pattern=re.compile(r"\bglpat-[A-Za-z0-9_\-]{20,}\b"),
+        pattern=secrets.GITLAB_TOKEN,
     ),
     Rule(
         id="npm_token",
@@ -186,7 +234,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="NPM_TOKEN",
         description="npm access token",
-        pattern=re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"),
+        pattern=secrets.NPM_TOKEN,
     ),
     Rule(
         id="hf_token",
@@ -194,7 +242,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="HF_TOKEN",
         description="Hugging Face access token",
-        pattern=re.compile(r"\bhf_[A-Za-z0-9]{30,}\b"),
+        pattern=secrets.HF_TOKEN,
     ),
     Rule(
         id="jwt_token",
@@ -202,15 +250,15 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="JWT",
         description="JSON Web Token",
-        pattern=re.compile(r"\beyJ[A-Za-z0-9_\-]{5,}\.eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{8,}\b"),
+        pattern=secrets.JWT_TOKEN,
     ),
     Rule(
         id="auth_header",
         category="secret",
         severity="high",
         label="AUTH_HEADER",
-        description="HTTP Authorization Basic/Bearer credential",
-        pattern=re.compile(r"(?i)\bAuthorization\s*:\s*(?:Basic|Bearer)\s+[A-Za-z0-9._~+/=\-]{8,}"),
+        description="HTTP Authorization credential",
+        pattern=secrets.AUTH_HEADER,
     ),
     Rule(
         id="url_credentials",
@@ -218,7 +266,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="URL_CREDS",
         description="Credentials embedded in URL",
-        pattern=re.compile(r"(?i)\b[a-z][a-z0-9+.\-]{0,31}://[^\s/:@]{1,128}:[^\s/@]{1,128}@"),
+        pattern=secrets.URL_CREDENTIALS,
     ),
     Rule(
         id="generic_secret_assign",
@@ -226,9 +274,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="high",
         label="SECRET_ASSIGN",
         description="Hardcoded secret/password/token assignment",
-        pattern=re.compile(
-            r"""(?i)\b(?:password|passwd|pwd|token|secret|api[_-]?key|access[_-]?key|client[_-]?secret)\s*[=:]\s*(?:"([^"\n]{6,256})"|'([^'\n]{6,256})'|([^\s"'`,;]{8,256}))"""
-        ),
+        pattern=secrets.GENERIC_SECRET_ASSIGN,
         presets=("balanced", "strict"),
     ),
     Rule(
@@ -237,7 +283,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="medium",
         label="CREDIT_CARD",
         description="Luhn-validated payment card number",
-        pattern=re.compile(r"(?<!\d)(?:\d[ -]?){13,18}\d(?!\d)"),
+        pattern=secrets.CREDIT_CARD,
         presets=("balanced", "strict"),
     ),
     Rule(
@@ -246,7 +292,7 @@ _TEXT_RULES: tuple[Rule, ...] = (
         severity="medium",
         label="US_SSN",
         description="US Social Security Number",
-        pattern=re.compile(r"\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b"),
+        pattern=secrets.US_SSN,
         presets=("balanced", "strict"),
     ),
     Rule(
@@ -486,31 +532,18 @@ def _matches_allowlist_pattern(raw_text: str, cfg: dict[str, Any]) -> bool:
 def _is_placeholder_value(val: str) -> bool:
     stripped = val.strip().strip("\"'")
     low = stripped.lower()
-    if not low or low in _BOOL_NULL_WORDS:
+    if not low or low in _BOOL_NULL_WORDS or len(set(low)) <= 2:
         return True
-    if stripped.startswith(("$", "<", "{", "[REDACTED")):
+    if stripped.startswith(("[REDACTED", "os.environ", "process.env")):
         return True
-    if stripped.startswith("os.environ") or stripped.startswith("process.env"):
+    if _ENV_REF_RE.fullmatch(stripped) or _TEMPLATE_PLACEHOLDER_RE.fullmatch(stripped):
         return True
-    if len(set(low)) <= 2:
+    if low in _EXACT_PLACEHOLDERS or low.startswith(_PLACEHOLDER_PREFIXES):
         return True
-    return any(word in low for word in _PLACEHOLDER_WORDS)
+    return low.endswith(("_here", "-here"))
 
 
-def _luhn_valid(raw: str) -> bool:
-    digits = [int(ch) for ch in raw if ch.isdigit()]
-    if not (13 <= len(digits) <= 19):
-        return False
-    if len(set(digits)) == 1:
-        return False
-    total = 0
-    for idx, d in enumerate(reversed(digits)):
-        if idx % 2 == 1:
-            d *= 2
-            if d > 9:
-                d -= 9
-        total += d
-    return total % 10 == 0
+_luhn_valid = secrets.luhn_valid
 
 
 def _is_ignored_email(raw: str) -> bool:
@@ -543,7 +576,12 @@ def _shannon_entropy(s: str) -> float:
 def _is_high_entropy_candidate(token: str) -> bool:
     if len(token) < 20 or len(token) > 128:
         return False
-    if "/" in token and not token.endswith("="):
+    if "/" in token and (
+        token.startswith("/")
+        or token.endswith("/")
+        or "//" in token
+        or token.split("/", 1)[0].lower() in _PATH_ROOTS
+    ):
         return False
     if _UUID_RE.match(token):
         return False

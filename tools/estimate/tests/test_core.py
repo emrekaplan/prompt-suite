@@ -298,3 +298,24 @@ class ForecastTests(IsolatedCase):
         self.assertEqual(forecast.fmt(1500), "1.5K")
         self.assertEqual(forecast.fmt(2_500_000), "2.5M")
         self.assertIn("prompt-estimate: turn", forecast.summary(rep))
+
+    def test_long_mention_and_oserror_do_not_crash_forecast(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            long_prompt = "check @" + ("a" * 400)
+            rep = forecast.build(
+                long_prompt,
+                host="claude",
+                root=root,
+                cwd=root,
+                window=config.DEFAULT_WINDOW,
+                cal=self.CAL,
+                mcp_tokens=discover.MCP_SERVER_TOKENS,
+            )
+            self.assertGreater(rep["input"]["prompt"], 0)
+            with mock.patch.object(Path, "is_file", side_effect=OSError("boom")):
+                self.assertEqual(forecast._resolve_mention(root, "normal.py"), "normal.py")

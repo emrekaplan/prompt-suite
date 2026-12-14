@@ -234,15 +234,17 @@ def call_tool(conn, name, arguments=None):
             raise ValueError("note must be a string")
         if note is not None and len(note) > 1000:
             raise ValueError("note must be at most 1000 characters")
+        from . import redact
+        clean_note = redact.redact(note) if note is not None else None
         cur = conn.execute(
             "UPDATE prompts SET feedback_score=?, feedback_note=? WHERE prompt_id=?",
-            (score, note, prompt_id),
+            (score, clean_note, prompt_id),
         )
         if cur.rowcount != 1:
             raise ValueError("prompt_id was not found")
         if conn.isolation_level is not None:
             conn.commit()
-        return {"prompt_id": prompt_id, "score": score, "note": note}
+        return {"prompt_id": prompt_id, "score": score, "note": clean_note}
     raise UnknownTool(f"unknown tool: {name}")
 
 

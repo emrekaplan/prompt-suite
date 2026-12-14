@@ -259,6 +259,79 @@ class RulesTests(unittest.TestCase):
         cfg["allowlist"]["fingerprints"] = [found[0].fingerprint]
         self.assertEqual(rules.check_file_path("ops/vault.yml", cfg), [])
 
+    def test_batch1_redaction_and_placeholder_regressions(self) -> None:
+        from prompt_shield import secrets
+
+        # SNAKE_CASE, JSON, camelCase, and Token auth header
+        assign_samples = [
+            'DB_PASSWORD="SuperSecret1234"',
+            "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+            'MY_API_KEY="xyz987654321"',
+            'AUTH_TOKEN="abcdef123456"',
+            'CLIENT_SECRET="client_secret_9876"',
+            '{"password": "SuperSecret1234"}',
+            "dbPassword=SuperSecret1234",
+            "Authorization: Token my_secret_token_12345",
+        ]
+        for sample in assign_samples:
+            res = rules.redact_text(sample, self.cfg)
+            self.assertGreaterEqual(res.replacements, 1, msg=f"missed {sample}")
+            self.assertNotIn("SuperSecret1234", res.text)
+            self.assertNotIn("my_secret_token_12345", res.text)
+
+        # Google API key & provider tokens ending with '-' do not miss or leak trailing '-'
+        gkey = "AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGew1-"
+        ant_h = "sk-ant-api03-abcdefghijkl123456-"
+        oai_h = "sk-proj-abcdefghij1234567890-"
+        gl_h = "glpat-abcdefghijklmnopqrst-"
+        sl_h = "xoxb-1234567890-"
+        jwt_h = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.signature12345-"
+        for tok in (gkey, ant_h, oai_h, gl_h, sl_h, jwt_h):
+            out = rules.redact_text(f"{tok} end", self.cfg)
+            self.assertEqual(out.replacements, 1, msg=f"missed {tok}")
+            self.assertNotIn("]-", out.text, msg=f"leaked trailing hyphen for {tok}: {out.text}")
+
+        # Long (>8KB), PKCS8, and ED25519 PEM keys
+        big_pem = "-----BEGIN RSA PRIVATE KEY-----\n" + ("A" * 8200) + "\n-----END RSA PRIVATE KEY-----"
+        pkcs8 = "-----BEGIN PKCS8 PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w\n-----END PKCS8 PRIVATE KEY-----"
+        ed25519 = "-----BEGIN ED25519 PRIVATE KEY-----\nMCowBQYDK2VwAyEA\n-----END ED25519 PRIVATE KEY-----"
+        for pem in (big_pem, pkcs8, ed25519):
+            self.assertEqual([f.rule_id for f in rules.scan_text(pem, self.cfg)], ["private_key"])
+
+        # Real secrets resembling placeholders must still be caught; actual placeholders ignored
+        caught_real = [
+            'password = "$uperSecret1234"',
+            'password = "$2b$12$abcdefghijklmnopqrstuv"',
+            'password = "my_prod_todo_998877"',
+            'secret = "{RealBraceSecret99}"',
+        ]
+        for line in caught_real:
+            self.assertEqual(len(rules.scan_text(line, self.cfg)), 1, msg=f"missed {line}")
+
+        ignored_placeholders = [
+            'token = "${MY_TOKEN}"',
+            'token = "%MY_TOKEN%"',
+            'api_key = "<your-key>"',
+            'api_key = "{{api_key}}"',
+            'api_key = "custom_value_here"',
+        ]
+        for line in ignored_placeholders:
+            self.assertEqual(rules.scan_text(line, self.cfg), [], msg=f"false positive on {line}")
+
+        # 40-char base64 AWS secret key containing '/' without trailing '=' caught in strict preset
+        strict_cfg = config.default_config()
+        strict_cfg["preset"] = "strict"
+        aws_secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYz9AbCdEfGh"
+        self.assertIn("high_entropy_token", {f.rule_id for f in rules.scan_text(aws_secret, strict_cfg)})
+        self.assertEqual(rules.scan_text("src/VeryLongMixedCase123/FileName", strict_cfg), [])
+
+        # Shared secrets helper checks
+        self.assertTrue(secrets.has_secret_or_pii("AKIAIOSFODNN7EXAMPLE"))
+        self.assertTrue(secrets.has_secret_or_pii("DB_PASSWORD=SuperSecret1234"))
+        self.assertTrue(secrets.has_secret_or_pii("card 4532-0151-1283-0366"))
+        self.assertFalse(secrets.has_secret_or_pii('key = "[REDACTED:AWS_KEY:1]"'))
+        self.assertFalse(secrets.has_secret_or_pii("hello clean prompt 4532-0151-1283-0367"))
+
 
 if __name__ == "__main__":
     unittest.main()

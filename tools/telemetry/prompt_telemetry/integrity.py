@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 
 from . import db, settings
 
@@ -66,17 +67,21 @@ def seal(conn) -> int:
     """Seal prompts not yet in the log, oldest first. Existing rows are never certified retroactively
     by an upgrade: the first call after upgrading seals only what is in the database at that moment,
     so run `prompt-telemetry verify` for what is covered. Returns the number sealed."""
-    rows = conn.execute(f"{_SELECT} WHERE {_SEALABLE} AND p.prompt_id NOT IN (SELECT prompt_id FROM integrity_log) "
-                        "ORDER BY p.started_at, p.prompt_id").fetchall()
-    if not rows:
-        return 0
-    _, prev = head(conn)
     with db.tx(conn):
+        rows = conn.execute(
+            f"{_SELECT} WHERE {_SEALABLE} AND p.prompt_id NOT IN (SELECT prompt_id FROM integrity_log) "
+            "ORDER BY p.started_at, p.prompt_id"
+        ).fetchall()
+        if not rows:
+            return 0
+        _, prev = head(conn)
         for r in rows:
             rec = record_hash(r)
             prev = chain_next(prev, rec)
-            conn.execute("INSERT INTO integrity_log (prompt_id, record_hash, chain_hash, sealed_at) VALUES (?,?,?,?)",
-                         (r[0], rec, prev, db.now_iso()))
+            conn.execute(
+                "INSERT INTO integrity_log (prompt_id, record_hash, chain_hash, sealed_at) VALUES (?,?,?,?)",
+                (r[0], rec, prev, db.now_iso()),
+            )
     return len(rows)
 
 
@@ -137,20 +142,34 @@ def clear_anchor():
     settings.save(cfg)
 
 
-def read_anchors(path):
-    out = []
+def read_anchors_checked(path: str) -> tuple[list[dict], list[str]]:
+    """Read external anchor JSONL, returning (valid_entries, problems)."""
+    out: list[dict] = []
+    problems: list[str] = []
     try:
         with open(path, encoding="utf-8") as f:
-            for line in f:
+            for lineno, line in enumerate(f, 1):
+                if not line.strip():
+                    continue
                 try:
                     obj = json.loads(line)
-                except ValueError:
+                except ValueError as e:
+                    problems.append(f"anchor {path} line {lineno}: invalid JSON ({e})")
                     continue
                 if isinstance(obj, dict) and "seq" in obj and "head" in obj:
                     out.append(obj)
-    except OSError:
-        pass
-    return out
+                else:
+                    problems.append(f"anchor {path} line {lineno}: missing seq or head")
+    except OSError as e:
+        problems.append(f"anchor {path} unreadable: {e}")
+        return out, problems
+    if not out and not problems:
+        problems.append(f"anchor {path} is empty")
+    return out, problems
+
+
+def read_anchors(path):
+    return read_anchors_checked(path)[0]
 
 
 def anchor_paths(a: dict):
@@ -189,12 +208,33 @@ def write_anchor(conn, a=None, push=True):
     return entry, written
 
 
+_GIT_PUBLISH_SCRIPT = """
+import datetime, os, subprocess, sys
+repo, name, msg, log_path = sys.argv[1:5]
+for step in (["add", name], ["commit", "-q", "-m", msg], ["push", "-q"]):
+    res = subprocess.run(["git", "-C", repo, *step], capture_output=True, text=True)
+    if res.returncode != 0:
+        err = (res.stderr or res.stdout or f"exit {res.returncode}").strip().splitlines()[0][:200]
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            d = os.path.dirname(log_path)
+            if d:
+                os.makedirs(d, mode=0o700, exist_ok=True)
+            fd = os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            with os.fdopen(fd, "a", encoding="utf-8") as f:
+                f.write(f"{ts} anchor git {step[0]}: {err}\\n")
+        except OSError:
+            pass
+        break
+"""
+
+
 def _git_publish(repo, entry):
-    """Commit and push in the background: a hook must stay fast. Failures go to errors.log via git's own output."""
-    cmd = (f'git -C "{repo}" add {ANCHOR_NAME} && git -C "{repo}" commit -q -m "anchor #{entry["seq"]}" '
-           f'&& git -C "{repo}" push -q')
+    """Commit and push in the background: a hook must stay fast. Failures go to errors.log."""
+    msg = f"anchor #{entry['seq']}"
+    cmd = [sys.executable, "-c", _GIT_PUBLISH_SCRIPT, str(repo), ANCHOR_NAME, msg, db.error_log_path()]
     try:
-        subprocess.Popen(cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,  # noqa: S602
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,  # noqa: S603
                          start_new_session=not db.WINDOWS)
     except OSError as e:
         db.log_error(f"anchor git: {e!r}")

@@ -154,6 +154,23 @@ def copilot_missing_events(path: str | None = None) -> list[str]:
     return missing
 
 
+def _upgrade_claude_event(
+    settings: dict[str, Any], event: str, desired_groups: list[dict[str, Any]]
+) -> bool:
+    desired_timeout = desired_groups[0]["hooks"][0]["timeout"]
+    changed = False
+    for group in settings["hooks"][event]:
+        if not isinstance(group, dict):
+            continue
+        for h in group.get("hooks", []):
+            if _is_ours(h, "claude") and (
+                not isinstance(h.get("timeout"), int) or h["timeout"] < desired_timeout
+            ):
+                h["timeout"] = desired_timeout
+                changed = True
+    return changed
+
+
 def apply_claude(path: str | None = None) -> tuple[bool, list[str], str | None]:
     """Merge Prompt Compact hooks into Claude Code settings.json."""
     target = path or claude_settings_path()
@@ -162,19 +179,21 @@ def apply_claude(path: str | None = None) -> tuple[bool, list[str], str | None]:
     hooks = settings.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         raise ApplyError(f"{target}: 'hooks' is not a JSON object")
-    added: list[str] = []
+    changed: list[str] = []
     for ev, desired_groups in CLAUDE_HOOKS["hooks"].items():
         if _claude_has_event(settings, ev):
+            if _upgrade_claude_event(settings, ev, desired_groups):
+                changed.append(ev)
             continue
         existing = hooks.setdefault(ev, [])
         if not isinstance(existing, list):
             raise ApplyError(f"{target}: hooks.{ev} is not a list")
         existing.extend(copy.deepcopy(desired_groups))
-        added.append(ev)
-    if not added:
+        changed.append(ev)
+    if not changed:
         return False, [], None
     backup = _write_json(target, settings)
-    return True, added, backup
+    return True, changed, backup
 
 
 def apply_copilot(path: str | None = None) -> tuple[bool, list[str], str | None]:

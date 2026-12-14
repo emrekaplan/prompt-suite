@@ -602,8 +602,17 @@ def _integrity_cmd(args):
             return 0
         a = integrity.anchor_config()
         paths = integrity.anchor_paths(a)
-        anchors = [x for p in paths for x in integrity.read_anchors(p)]
+        anchors: list[dict] = []
+        anchor_problems: list[str] = []
+        for p in paths:
+            entries, probs = integrity.read_anchors_checked(p)
+            anchors.extend(entries)
+            anchor_problems.extend(probs)
         r = integrity.verify(conn, anchors)
+        effective = [m for m in anchor_problems if r["sealed"] > 0 or "line " in m]
+        if effective:
+            r["problems"].extend(effective)
+            r["ok"] = False
     finally:
         conn.close()
     print(f"sealed records: {r['sealed']}, not yet sealed: {r['unsealed']}, sealed but missing now: {r['missing']}")

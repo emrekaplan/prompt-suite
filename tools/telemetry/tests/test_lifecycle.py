@@ -257,3 +257,19 @@ class AliasRemovedTests(SandboxCase):
         text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
         self.assertIn('prompt-telemetry = "prompt_telemetry.cli:main"', text)
         self.assertNotIn("\nprompt_telemetry =", text)
+
+
+class EnvBypassTests(SandboxCase):
+    def test_prompt_telemetry_env_bypass_skips_hook_and_db(self):
+        import io
+        import sys
+
+        self.run_cli(["on"])
+        from prompt_telemetry import hook, settings
+        self.assertFalse(settings.env_bypass())
+        for val in ("0", "false", "OFF", "no"):
+            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY": val}):
+                self.assertTrue(settings.env_bypass())
+                with mock.patch.object(sys, "stdin", io.StringIO('{"hook_event_name":"UserPromptSubmit","prompt":"hi"}')):
+                    self.assertEqual(hook.run(["claude"]), 0)
+        self.assertFalse(Path(db.db_path()).exists())
