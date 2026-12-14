@@ -350,7 +350,8 @@ def main(argv=None):
     sub.add_parser("statusline", help="one-line token summary for the Claude Code status bar (stdin JSON)")
     p = sub.add_parser("rescan", help="reset offsets and re-parse")
     p.add_argument("--all", action="store_true", required=True)
-    sub.add_parser("doctor", help="check the setup")
+    p = sub.add_parser("doctor", help="check the setup")
+    p.add_argument("--json", action="store_true", help="print JSON instead of text")
     p = sub.add_parser("budget", help="token caps: show status, set or clear limits")
     p.add_argument("action", nargs="?", choices=["show", "set", "clear"], default="show")
     for period in ("daily", "weekly", "monthly"):
@@ -371,7 +372,8 @@ def main(argv=None):
     p.add_argument("--format", choices=["table", "csv", "json", "md"], default="table")
     sub.add_parser("on", help="turn recording on")
     sub.add_parser("off", help="turn recording off: hooks do nothing and data written meanwhile is skipped")
-    sub.add_parser("status", help="show whether recording is on and which storage is used")
+    p = sub.add_parser("status", help="show whether recording is on and which storage is used")
+    p.add_argument("--json", action="store_true", help="print JSON instead of text")
     p = sub.add_parser("summary", help="readable summary in Markdown or JSON (no SQLite tools needed)")
     _add_window(p, 7)
     p.add_argument("--format", choices=["md", "json"], default="md")
@@ -392,6 +394,8 @@ def main(argv=None):
     if args.cmd == "uninstall":
         return _uninstall(args)
     if args.cmd == "doctor":
+        if args.json:
+            return _doctor_json(report, db)
         report.doctor(db.connect)
         return 0
     if args.cmd in ("verify", "anchor"):
@@ -624,6 +628,21 @@ def _integrity_cmd(args):
     return 1 if bad else 0
 
 
+def _doctor_json(report, db):
+    """Run the text doctor and return its checks as JSON (`ok` is false when any check warns)."""
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        report.doctor(db.connect)
+    checks = []
+    for line in buf.getvalue().splitlines():
+        level = "warn" if line.startswith("WARN") else "ok" if line.startswith("ok") else "info"
+        checks.append({"level": level, "message": line[4:].strip() if level != "info" else line.strip()})
+    print(json.dumps({"ok": all(c["level"] != "warn" for c in checks), "checks": checks}, indent=2))
+    return 0
+
+
 def _settings_cmd(args):
     from . import settings, summary
     if args.cmd in ("on", "off"):
@@ -635,6 +654,14 @@ def _settings_cmd(args):
         return 0
     if args.cmd == "status":
         cfg = settings.load()
+        if args.json:
+            print(json.dumps({
+                "recording": settings.enabled(cfg),
+                "storage": settings.store(),
+                "sqlite_available": settings.sqlite_available(),
+                "summary_formats": settings.summary_formats(cfg),
+            }, indent=2))
+            return 0
         print(f"recording: {'on' if settings.enabled(cfg) else 'off'}")
         print(f"storage:   {settings.store()}" + ("" if settings.sqlite_available() else " (no sqlite3 module)"))
         print(f"summary:   {', '.join(settings.summary_formats(cfg)) or 'off'}")

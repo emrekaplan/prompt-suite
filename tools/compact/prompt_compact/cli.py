@@ -520,7 +520,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("on", help="enable PreToolUse command compaction")
     sub.add_parser("off", help="disable PreToolUse command compaction")
-    sub.add_parser("status", help="show enabled state, preset, hooks, and savings summary")
+    p_status = sub.add_parser("status", help="show enabled state, preset, hooks, and savings summary")
+    p_status.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="JSON output")
     sub.add_parser("doctor", help="check database, config, and hook health")
 
     p_run = sub.add_parser("run", help="run a command and compact its output")
