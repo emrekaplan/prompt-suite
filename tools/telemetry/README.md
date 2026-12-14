@@ -72,4 +72,4 @@ Manually unset `COPILOT_OTEL_FILE_EXPORTER_PATH` and remove any VS Code OTel or 
 
 ## Docs
 
-[Setup](docs/setup.md) · [Commands](docs/commands.md) · [Privacy & storage](docs/privacy-storage.md) · [Schema](docs/schema.md) · [MCP](docs/mcp.md) · [Integrity](docs/integrity.md) · [Troubleshooting](docs/troubleshooting.md) · [`CHANGELOG.md`](CHANGELOG.md)
+[Setup](docs/setup.md) · [Commands](docs/commands.md) · [Privacy & storage](docs/privacy-storage.md) · [Schema](docs/schema.md) · [MCP](docs/mcp.md) · [Integrity](docs/integrity.md) · [Troubleshooting](docs/troubleshooting.md) · [Development](docs/development.md) · [`CHANGELOG.md`](CHANGELOG.md)
