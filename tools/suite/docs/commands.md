@@ -67,7 +67,7 @@ prompt-suite uninstall [--claude] [--copilot] [--purge] [--yes] [--keep-packages
 prompt-suite control [--days 7] [--open] [--tui] [--port 0] [--read-only | --writable] [--json] [--snapshot PATH]
 ```
 
-Mission Control replaces `prompt-suite dashboard`, which was removed in 2.0.0 (`control --snapshot PATH` is the static HTML export, `control --json` the JSON output). `prompt-telemetry dashboard` is unchanged.
+`--snapshot PATH` writes a static, read-only HTML page. `--json` prints the same status data as JSON. `--tui` opens the terminal UI.
 
 - **Web UI (default):** serves on `127.0.0.1` only (`--port 0` picks a free port). Shows tool health cards, KPIs, the daily used/saved chart, per-tool summaries, **in-flight turns** (telemetry `open`, estimate `pending`), a unified recent-activity feed, and live job logs over Server-Sent Events (polling fallback). Numbers and ids only: no prompt text, commands, paths or secrets.
 - **Lifecycle:** install, upgrade, init, on/off and uninstall with a source picker (auto, GitHub release, path or URL), tool filter, and a dry-run preview for install, upgrade and init. Uninstall asks for confirmation in a modal; `--purge` needs a typed `DELETE`. Manual steps (the Claude Code router plugin, removing the suite itself) are shown as commands.

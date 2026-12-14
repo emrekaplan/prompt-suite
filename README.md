@@ -16,7 +16,7 @@ A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut
 
 ### [PromptSuite CLI](tools/suite/README.md)
 
-Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), router bundle stager, and Mission Control (`prompt-suite control`, web or terminal UI) across all tools. See [tool README](tools/suite/README.md) for details.
+Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), router bundle stager, and Mission Control (`prompt-suite control`, web or terminal UI) across all tools. Mission Control starts read-only and unlocks actions with a one-time code. See [tool README](tools/suite/README.md) for details.
 
 ```sh
 prompt-suite install --github && prompt-suite init --apply && prompt-suite on
@@ -40,13 +40,13 @@ Local per-prompt token, latency, tool-call, and router-tier tracking in SQLite (
 
 ```sh
 prompt-telemetry init --apply && prompt-telemetry on
-prompt-telemetry stats --days 7 --by model && prompt-telemetry tail
+prompt-telemetry stats --days 7 --by model && prompt-telemetry tail --json
 prompt-telemetry routing && prompt-telemetry dashboard
 ```
 
 ### [Prompt Compact](tools/compact/README.md)
 
-Deterministic local compaction for shell tool outputs (`PreToolUse`), pasted logs, and prompts — zero LLM calls, exact exit codes preserved, and a `0600` raw cache for failed runs. See [tool README](tools/compact/README.md) for details.
+Deterministic local compaction for shell tool outputs (`PreToolUse`), pasted logs, and prompts — zero LLM calls, exact exit codes preserved, and a `0600` raw cache for failed runs. An optional STE rewrite (`prompt-compact ste on`) calls a small model and is off by default. See [tool README](tools/compact/README.md) for details.
 
 ```sh
 prompt-compact init --apply && prompt-compact on
@@ -71,7 +71,7 @@ Deterministic local secret/PII leak blocker (`UserPromptSubmit`), dangerous tool
 ```sh
 prompt-shield init --apply && prompt-shield on
 prompt-shield scan --staged && prompt-shield redact leak.log -o clean.log
-prompt-shield stats --days 7 --by rule
+prompt-shield stats --days 7 --by rule && prompt-shield prune --older-than 30 --dry-run
 ```
 
 ### [Prompt Estimate](tools/estimate/README.md)
@@ -81,7 +81,7 @@ Deterministic local pre-flight full-turn token estimator: cached vs fresh input,
 ```sh
 prompt-estimate init --apply && prompt-estimate on
 prompt-estimate calculate "refactor @src/app.py" --effort high --max-context-pct 60
-prompt-estimate context --host both && prompt-estimate accuracy --days 30 --by task
+prompt-estimate context --host both && prompt-estimate stats --days 30
 ```
 
 ---
