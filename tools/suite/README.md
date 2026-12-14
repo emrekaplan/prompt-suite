@@ -51,6 +51,24 @@ prompt-suite on && prompt-suite doctor
 
 `install` stages Prompt Router bundles locally, installs Copilot CLI router if `copilot` is on `PATH`, and prints the exact Claude Code `/plugin` or `--plugin-dir` command.
 
+#### Without uv (pip or pipx)
+
+`uv` is optional. Python 3.13+ with `pip` is enough. Unzip the release first (the zip holds the wheels; `pip install <zip>` does not work).
+
+```sh
+# Windows (PowerShell)
+py -3.13 -m pip install --user .\prompt-suite-<version>\prompt_suite-<version>-py3-none-any.whl
+prompt-suite install --from .\prompt-suite-<version> --installer pip
+# macOS / Linux
+python3 -m pip install --user ./prompt-suite-<version>/prompt_suite-<version>-py3-none-any.whl
+prompt-suite install --from ./prompt-suite-<version> --installer pip
+```
+
+- `prompt-suite: command not found`: add pip's user Scripts folder to `PATH`, then open a new terminal. Windows: `py -3.13 -c "import site,os;print(os.path.join(os.path.dirname(site.getusersitepackages()),'Scripts'))"` (usually `%APPDATA%\Python\Python313\Scripts`). macOS/Linux: `~/.local/bin`.
+- `pipx install <wheel>` also works; the suite then installs each tool with `pipx` too. Without `pipx`, `--installer pip` needs `pip` in the same Python.
+- macOS/Linux distro Pythons may refuse `pip install --user` ("externally-managed-environment", PEP 668). Use `pipx`, `uv`, or a virtualenv instead.
+- Verify the download first: see [Verify checksums](../../README.md#verify-the-download).
+
 ### Update
 
 ```sh

@@ -4,6 +4,9 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+- Fixed `--installer pip` when the suite itself was installed with pipx (its venv has no pip, so every tool failed): the sibling tools are now installed and uninstalled with `pipx` in that case.
+- Documented installing without uv (pip/pipx) and verifying checksums on Windows, macOS and Linux.
+
 - Documented the cross-tool CLI conventions in `docs/commands.md` (flag names, preview model, `--json` vs `--format`, toggles).
 
 - **BREAKING:** removed `prompt-suite dashboard` (and the `dashboard.html` file it wrote). Use `prompt-suite control --snapshot PATH` for the static HTML export and `prompt-suite control --json` for JSON. `prompt-telemetry dashboard` is unchanged. `status` and `--info` no longer report a dashboard path.
