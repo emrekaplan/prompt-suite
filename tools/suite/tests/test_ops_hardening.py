@@ -126,6 +126,15 @@ class TestLockEdges(unittest.TestCase):
 
 
 class TestContainment(unittest.TestCase):
+    def test_purge_removes_empty_suite_home_despite_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td) / "suite"
+            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(home)}):
+                rc, data = ops.run_uninstall([], purge=True, yes=True)
+            self.assertEqual(rc, 0)
+            self.assertTrue(data["suite_purged"])
+            self.assertFalse(home.exists())
+
     def test_uninstall_router_refuses_symlinked_stage_dir(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

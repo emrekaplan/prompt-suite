@@ -635,6 +635,7 @@ def run_uninstall(
                 extra.unlink(missing_ok=True)
         home = paths.suite_home()
         if home.is_dir():
+            (home / "ops.lock").unlink(missing_ok=True)  # we hold it; released again on exit
             try:
                 home.rmdir()
             except OSError:
