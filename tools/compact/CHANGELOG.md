@@ -2,6 +2,12 @@
 
 All notable changes to `modules/compact/` are documented here under the unified PromptSuite version.
 
+## [Unreleased]
+
+### Fixed
+
+- Failures swallowed by hooks and the command runner (stats writes, unexpected hook errors) are now recorded as exception type only in a bounded `errors.log`; `doctor` reports recent ones. Exit codes and output are unchanged.
+
 ## [1.12.0] - 2026-12-13
 
 - Opt-in **STE** (Simplified Technical English) prompt rewrite, off by default (`prompt-compact ste on|off`, `--model`, `--effort`, `--timeout`).

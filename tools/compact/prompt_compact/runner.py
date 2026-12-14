@@ -75,7 +75,7 @@ def run_command(
             repo=repo,
             raw_id=raw_id,
         )
-    except Exception:  # noqa: BLE001 - stats recording must never break command execution
-        pass
+    except Exception as exc:  # noqa: BLE001 - stats recording must never break command execution
+        store.log_error("runner:stats", exc)
 
     return proc.returncode

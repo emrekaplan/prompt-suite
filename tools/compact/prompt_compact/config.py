@@ -70,6 +70,10 @@ def raw_dir() -> Path:
     return data_dir() / "raw"
 
 
+def errors_log_path() -> Path:
+    return data_dir() / "errors.log"
+
+
 def guard_state_path() -> Path:
     return data_dir() / "guard-last.json"
 

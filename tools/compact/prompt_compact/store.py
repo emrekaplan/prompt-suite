@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import config
+from . import boundedlog, config
 from .tokens import CompactionResult
 
 SCHEMA_VERSION = 1
@@ -333,6 +333,22 @@ def read_raw_failure(raw_id: str | None = None) -> tuple[str, str] | None:
     if not files:
         return None
     return files[0].stem, files[0].read_text(encoding="utf-8")
+
+
+def log_error(where: str, exc: BaseException) -> None:
+    """Append a bounded 0600 errors.log line (type only, never the message); never raises."""
+    try:
+        target = config.errors_log_path()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        boundedlog.append_line(target, f"{stamp} {where}: {type(exc).__name__}")
+    except Exception:  # noqa: BLE001 - logging must never break a hook
+        pass
+
+
+def read_recent_errors(limit: int = 3) -> list[str]:
+    """Return up to the last `limit` lines of errors.log."""
+    return boundedlog.tail_lines(config.errors_log_path(), limit)
 
 
 def prompt_hash(text: str) -> str:

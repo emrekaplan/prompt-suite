@@ -2,6 +2,12 @@
 
 All notable changes to `tools/estimate/` (`prompt-estimate`) are recorded here under PromptSuite's unified release versions.
 
+## [Unreleased]
+
+### Fixed
+
+- `errors.log` is now bounded (64 KB cap, trims to the newest half) and only its tail is read.
+
 ## [1.11.0] - 2026-12-13
 
 ### Added
