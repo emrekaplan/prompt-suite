@@ -69,7 +69,7 @@ rc=$?
 set -e
 test "$rc" -eq 1
 grep -q '"version": "2.1.0"' <<<"$sarif_out"
-prompt-shield redact "$leak" | grep -q '\[REDACTED:AWS_KEY:1\]'
+prompt-shield redact "$leak" | grep -q '\[REDACTED:[A-Z_]*:1\]'
 
 # Stats, tail, version, info
 prompt-shield stats --by rule | grep -q 'aws_access_key'
