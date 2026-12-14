@@ -136,7 +136,10 @@ def _cmd_calibration(args: argparse.Namespace) -> int:
 
 
 def _cmd_stats(args: argparse.Namespace) -> int:
-    data = _with_db(store.stats)
+    if args.days is not None and args.days < 1:
+        print("error: --days must be >= 1", file=sys.stderr)
+        return 2
+    data = _with_db(lambda c: store.stats(c, args.days))
     if args.json:
         _emit(data)
     else:
@@ -156,8 +159,9 @@ def _cmd_tail(args: argparse.Namespace) -> int:
 
 
 def _cmd_prune(args: argparse.Namespace) -> int:
-    n = _with_db(lambda c: store.prune(c, args.older_than))
-    print(f"Pruned {n} estimate(s) older than {args.older_than} days.")
+    n = _with_db(lambda c: store.prune(c, args.older_than, dry_run=args.dry_run))
+    verb = "Would prune" if args.dry_run else "Pruned"
+    print(f"{verb} {n} estimate(s) older than {args.older_than} days.")
     return 0
 
 
@@ -424,12 +428,14 @@ def build_parser() -> argparse.ArgumentParser:
     cal.add_argument("--json", action="store_true")
 
     st = sub.add_parser("stats", help="count stored estimates")
+    st.add_argument("--days", type=int, default=None, metavar="N", help="only estimates from the last N days")
     st.add_argument("--json", action="store_true")
     tl = sub.add_parser("tail", help="show recent estimates")
     tl.add_argument("-n", "--limit", type=int, default=10)
     tl.add_argument("--json", action="store_true", help="print JSON instead of a table")
     pr = sub.add_parser("prune", help="delete estimates older than N days")
     pr.add_argument("--older-than", dest="older_than", type=int, default=90, metavar="DAYS")
+    pr.add_argument("--dry-run", action="store_true", help="show how many would be deleted; change nothing")
 
     init = sub.add_parser("init", help="install hooks (dry-run by default)")
     init.add_argument("--apply", action="store_true")

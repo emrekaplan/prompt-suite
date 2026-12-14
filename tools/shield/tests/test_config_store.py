@@ -228,6 +228,9 @@ class ConfigStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.summarize_events(days=7, group_by="invalid")
 
+        before = config.events_path().read_bytes()
+        self.assertEqual(store.prune_events(days=30, dry_run=True), 1)
+        self.assertEqual(config.events_path().read_bytes(), before)
         self.assertEqual(store.prune_events(days=30), 1)
         self.assertEqual(len(store.read_events()), 1)
 

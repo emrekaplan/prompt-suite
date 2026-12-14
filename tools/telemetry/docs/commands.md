@@ -17,7 +17,7 @@
 | `prompt-telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|tier\|session\|user]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first; `user` groups by who ran the prompts |
 | `prompt-telemetry tools [--days 7] [--since DATE] [--until DATE] [--limit 30] [--json]` | Tool calls per tool and client: calls, failures, failure rate, prompts. Older records may not include tool names |
 | `prompt-telemetry feedback <prompt_id\|last> <1-5> [--note TEXT] [--client C]` | Rate a prompt (`--clear` removes the rating). `last` is the latest prompt, of client `C` if given. Ratings show in `show`, `export` and the MCP tools |
-| `prompt-telemetry tail [-n|--limit 20]` | Last prompts, with an id prefix to pass to `show` or `feedback` |
+| `prompt-telemetry tail [-n|--limit 20] [--json]` | Last prompts (`--json` prints a list of records), with an id prefix to pass to `show` or `feedback` |
 | `prompt-telemetry timeline <session_id> [--json]` | One session in chronological order: prompts, model calls and tool calls, with duration/status/error fields where recorded |
 | `prompt-telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with the tokens rebuilt |
 | `prompt-telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose token or tool/model-call count is far above your own p95 |
@@ -26,7 +26,7 @@
 | `prompt-telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard: totals, daily token and cache-hit charts, tokens per tool, cache waste, anomaly alerts and failed turns |
 | `prompt-telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
 | `prompt-telemetry export [--table prompts\|calls] [--format csv\|json\|md] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV, JSON or Markdown tables. Previews are left out unless asked for; `-o` files are created `0600` |
-| `prompt-telemetry prune --older-than DAYS [--yes] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes` |
+| `prompt-telemetry prune --older-than DAYS [--yes | --dry-run] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes`; `--dry-run` says so explicitly and cannot be combined with `--yes` |
 | `prompt-telemetry statusline` | One status-bar line: today's tokens, this session's tokens, last routed tier, alerts, a failed last turn, budget warnings (see [Set up](setup.md#4-optional-status-line-claude-code)) |
 | `prompt-telemetry rescan --all` | Reset offsets and re-parse |
 | `prompt-telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, recent `errors.log` failures, permissions and budgets |

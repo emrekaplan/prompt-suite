@@ -85,7 +85,8 @@ prompt-suite control [--days 7] [--open] [--tui] [--port 0] [--read-only | --wri
 | Tool toggle | `on` / `off`. Rules and commands use `config enable` / `config disable`. Settings take `on` / `off` |
 | Targets | `--claude` / `--copilot` select hosts (both if neither). `--host` picks one host for a single calculation |
 | Preview model | Config writers (`init`, `sync`) preview first and need `--apply`. Installers (`install`, `upgrade`) run unless `--dry-run`. Telemetry `prune` is a dry run unless `--yes` |
-| Retention | `prune --older-than DAYS` (telemetry, shield, estimate) |
-| Recent events | `tail [-n N | --limit N] [--json]` |
+| Retention | `prune --older-than DAYS [--dry-run]` (telemetry, shield, estimate). `--dry-run` previews and changes nothing; telemetry already defaults to a dry run unless `--yes` |
+| Recent events | `tail [-n N | --limit N] [--json]` (telemetry, shield, estimate) |
+| Time window | `stats --days N` (telemetry, shield, estimate) |
 | Uninstall | `uninstall [--claude] [--copilot] [--purge] [--yes]` (`--purge` asks you to type DELETE unless `--yes`) |
 | No subcommand | Print help, exit 0 |

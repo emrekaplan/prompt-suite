@@ -272,12 +272,15 @@ def accuracy(conn: sqlite3.Connection, days: int, by: str | None) -> list[dict[s
     return out
 
 
-def stats(conn: sqlite3.Connection) -> dict[str, int]:
+def stats(conn: sqlite3.Connection, days: int | None = None) -> dict[str, int]:
+    """Counts by status; with `days`, only estimates from the last N days."""
+    where, params = ("WHERE ts>=?", (_cutoff(days),)) if days is not None else ("", ())
     out = {"total": 0}
-    for status, count in conn.execute("SELECT status, COUNT(*) FROM estimates GROUP BY status"):
+    for status, count in conn.execute(f"SELECT status, COUNT(*) FROM estimates {where} GROUP BY status", params):
         out[status] = int(count)
         out["total"] += int(count)
-    out["warned"] = int(conn.execute("SELECT COUNT(*) FROM estimates WHERE warned=1").fetchone()[0])
+    warned_where = f"{where} AND warned=1" if where else "WHERE warned=1"
+    out["warned"] = int(conn.execute(f"SELECT COUNT(*) FROM estimates {warned_where}", params).fetchone()[0])
     return out
 
 
@@ -286,7 +289,9 @@ def tail(conn: sqlite3.Connection, n: int) -> list[dict[str, Any]]:
     return [dict(r) for r in reversed(cur.fetchall())]
 
 
-def prune(conn: sqlite3.Connection, days: int) -> int:
+def prune(conn: sqlite3.Connection, days: int, dry_run: bool = False) -> int:
+    if dry_run:
+        return int(conn.execute("SELECT COUNT(*) FROM estimates WHERE ts<?", (_cutoff(days),)).fetchone()[0])
     n = conn.execute("DELETE FROM estimates WHERE ts<?", (_cutoff(days),)).rowcount
     conn.commit()
     return n
