@@ -14,6 +14,10 @@ validation is released automatically.
 
 ## [Unreleased]
 
+### Fixed
+
+- `prompt_suite status` now detects hooks written as `<python> -m prompt_<tool> hook ...` and no longer prints a probe traceback as a tool version (compact `--version` also no longer crashes on an unreadable database).
+
 ### Added
 
 - `scripts/install.py --enable-all` / `--disable-all` turn every installed tool on or off after install or upgrade, and the interactive installer asks "Turn all tools on now?" (default no).

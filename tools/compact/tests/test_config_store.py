@@ -217,3 +217,12 @@ class TestConfigAndStore(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSchemaVersionRobust(unittest.TestCase):
+    def test_unreadable_database_reports_unknown_not_a_crash(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "prompt-compact.db"
+            bad.write_bytes(b"this is not a sqlite database" * 50)
+            with mock.patch.object(config, "db_path", return_value=bad):
+                self.assertIsNone(store.schema_version())

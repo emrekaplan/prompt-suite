@@ -10,6 +10,8 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ### Fixed
 
+- `status` reported `claude=not installed` / `copilot=not installed` for every tool because it only recognised the old console-script hook form. It now recognises `<python> -m prompt_<tool> hook <client>` in command, exec/args, bash and powershell entries.
+- `status` no longer shows a failed version probe's traceback in the Version column; it falls back to the installed package metadata.
 - Hints such as "Enable with: python -m prompt_estimate on" and "Next: ... prompt_suite on" now print the absolute interpreter that is running (quoted when the path has spaces), so they work when a different `python` is first on `PATH`. Applies to the installer and to telemetry, compact, library, shield, estimate and suite.
 
 ### Changed

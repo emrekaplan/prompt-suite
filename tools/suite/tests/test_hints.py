@@ -23,3 +23,36 @@ class LocalizeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HookDetectionTests(unittest.TestCase):
+    """`status` must recognise the hooks that install.py and `init` write today (`<python> -m prompt_x hook ...`)."""
+
+    def test_current_forms_are_detected(self) -> None:
+        from prompt_suite import registry
+
+        names = ("prompt-estimate",)
+        py = "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14"
+        cases = [
+            ({"type": "command", "command": f"{py} -m prompt_estimate hook claude"}, "claude"),
+            ({"type": "command", "command": f"'{py}' -m prompt_estimate hook claude UserPromptSubmit"}, "claude"),
+            ({"type": "command", "exec": py, "args": ["-m", "prompt_estimate", "hook", "copilot", "x"]}, "copilot"),
+            ({"type": "command", "powershell": f"& '{py}' -m prompt_estimate hook copilot x"}, "copilot"),
+            ({"type": "command", "bash": f"{py} -m prompt_estimate hook copilot x"}, "copilot"),
+            ({"type": "command", "exec": "prompt-estimate", "args": ["hook", "copilot"]}, "copilot"),  # legacy
+        ]
+        for entry, client in cases:
+            self.assertTrue(registry._entry_matches(entry, client, names), entry)
+        self.assertFalse(registry._entry_matches({"command": f"{py} -m prompt_shield hook claude"}, "claude", names))
+
+
+class ProbeTests(unittest.TestCase):
+    def test_failed_probe_never_leaks_a_traceback(self) -> None:
+        import subprocess
+
+        from prompt_suite import registry
+
+        bad = subprocess.CompletedProcess([], 1, "", "Traceback (most recent call last):\n  boom")
+        with mock.patch.object(registry.subprocess, "run", return_value=bad):
+            info = registry.probe_cli("compact")
+        self.assertNotIn("Traceback", str(info["version"]))
