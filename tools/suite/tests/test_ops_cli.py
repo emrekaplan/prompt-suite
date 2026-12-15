@@ -31,6 +31,13 @@ def _make_bundle(bundle: Path, version: str = __version__) -> None:
 
 
 class TestOpsAndCLI(unittest.TestCase):
+    def setUp(self) -> None:
+        # The host's PATH/sandbox must not add warnings to doctor counts (see test_sandbox.py).
+        quiet = {"enabled": None, "interpreter": "", "interpreter_readable": True, "missing_dirs": [], "warnings": []}
+        patcher = mock.patch.object(ops.sandbox, "sandbox_report", return_value=quiet)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def _run_cli(self, argv: list[str]) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
