@@ -32,9 +32,12 @@ python scripts/install.py --yes --hosts copilot         # Copilot CLI hooks only
 python scripts/install.py --yes --hosts both            # default with --yes on install (also --hooks)
 python scripts/install.py --yes --hosts none            # packages only (also --no-hooks)
 python scripts/install.py --upgrade --yes               # keeps the hosts that already have hooks
+python scripts/install.py --yes --enable-all             # install, then turn every tool on (--disable-all: leave them off)
 python scripts/install.py --uninstall --yes --hosts copilot   # remove Copilot hooks, keep Claude hooks and the packages
 python scripts/install.py --uninstall --yes --keep-packages   # remove hooks only
 ```
+
+Tools install switched off. `--enable-all` / `--disable-all` (mutually exclusive, install and upgrade only) run `prompt_suite on|off` for the installed tools; interactively the installer asks "Turn all tools on now?" (default no, because telemetry then records prompts). On/off is per tool, not per host. Hints printed by the installer and the tools name the exact interpreter in use, so they work even when a different `python` is first on `PATH`.
 
 On upgrade, the questions default to the hosts that already have hooks. On uninstall, only hosts with hooks are asked; packages are removed only when no host keeps hooks.
 

@@ -6,6 +6,7 @@
     python scripts/install.py --upgrade --yes      reinstall every tool from the new release and refresh hooks
     python scripts/install.py --uninstall --yes    remove every tool, its hooks, the /promptsuite skill and settings entries
     python scripts/install.py --yes --hosts claude   hooks for Claude Code only (copilot, both, none)
+    python scripts/install.py --yes --enable-all     install, then turn every tool on (--disable-all: leave them off)
     python scripts/install.py --only shield,compact --dry-run
 
 Why this exists: no console-script `.exe` launchers, no uv requirement, no `sha256sum`.
@@ -42,6 +43,20 @@ ROUTER_NOTE = (
     "Prompt Router is a plugin, not a Python package. Claude Code: /plugin marketplace add lunaai-lab/prompt-suite, "
     "then /plugin install prompt-router@prompt-suite. Copilot CLI: copilot plugin install lunaai-lab/prompt-suite:tools/router"
 )
+
+
+TOGGLE_TOOLS = ("telemetry", "compact", "shield", "estimate")  # tools `prompt_suite on/off` switches (router, library are manual)
+
+
+def py_cmd(*args: str) -> str:
+    """`<abs python> -m <args>` for hints, quoted when the path has spaces (PowerShell `&` form on Windows)."""
+    exe = os.path.abspath(sys.executable) if sys.executable else "python"
+    if os.name == "nt":
+        head = "& '" + exe.replace("'", "''") + "'" if re.search(r"[\s'&()]", exe) else exe
+        return " ".join([head, "-m", *args])
+    import shlex
+
+    return shlex.join([exe, "-m", *args])
 
 
 class InstallError(Exception):
@@ -325,6 +340,29 @@ def register_hooks(
     return proc.returncode
 
 
+def toggle_all(
+    enable: bool, tools: list[str], *, dry_run: bool, runner: Runner | None = None, out=print
+) -> int:
+    """Turn every installed tool on or off with `<python> -m prompt_suite on|off --only ...`.
+
+    On/off is a per-tool switch, not per host: it applies to whichever hosts have hooks registered."""
+    verb = "on" if enable else "off"
+    names = [t for t in tools if t in TOGGLE_TOOLS]
+    if not names:
+        return 0
+    cmd = [sys.executable, "-m", "prompt_suite", verb, "--only", ",".join(names)]
+    if dry_run:
+        out(f"would run {' '.join(cmd)}")
+        return 0
+    out(f"Turning {', '.join(names)} {verb} ...")
+    proc = (runner or run)(cmd)
+    for line in (proc.stdout or "").strip().splitlines():
+        out(f"  {line}")
+    if proc.returncode != 0:
+        out(f"turning tools {verb} FAILED (exit {proc.returncode}): {(proc.stderr or '').strip()[-300:]}")
+    return proc.returncode
+
+
 def choose_hosts(
     mode: str,
     args_hosts: list[str] | None,
@@ -414,6 +452,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="source installs: build with the setuptools already installed instead of downloading it from PyPI",
     )
     p.add_argument("--hosts", metavar="LIST", help="hosts to act on: claude, copilot, both or none (comma separated); skips the questions")
+    toggle = p.add_mutually_exclusive_group()
+    toggle.add_argument("--enable-all", action="store_true", help="after install or upgrade, turn every installed tool on (telemetry, compact, shield, estimate)")
+    toggle.add_argument("--disable-all", action="store_true", help="after install or upgrade, turn every installed tool off")
     p.add_argument("--keep-packages", action="store_true", help="uninstall: remove hooks but keep the Python packages")
     p.add_argument("--hooks", dest="hooks", action="store_true", default=None, help="same as --hosts both")
     p.add_argument("--no-hooks", dest="hooks", action="store_false", help="same as --hosts none")
@@ -446,6 +487,9 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
 
         hosts_arg = parse_hosts(args.hosts)
         detected = detect_hosts()
+
+        if mode == "uninstall" and (args.enable_all or args.disable_all):
+            raise InstallError("--enable-all and --disable-all apply to install or upgrade, not uninstall")
 
         if mode == "uninstall":
             hosts = choose_hosts(
@@ -493,11 +537,24 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
                 rc = register_hooks(dry_run=args.dry_run, hosts=hosts) or rc
             elif hosts:
                 print("prompt-suite is not installed, so hooks were not registered. Install it, then run: "
-                      f"{sys.executable} -m prompt_suite init --apply {' '.join(host_flags(hosts))}".strip())
+                      f"{py_cmd('prompt_suite', 'init', '--apply', *host_flags(hosts))}")
             else:
-                print("Hooks were not registered. Later: " f"{sys.executable} -m prompt_suite init --apply [--claude|--copilot]")
+                print("Hooks were not registered. Later: " f"{py_cmd('prompt_suite', 'init', '--apply')} [--claude|--copilot]")
+        toggled = None
+        if args.enable_all or args.disable_all:
+            toggled = args.enable_all
+        elif not args.yes and not args.dry_run and any(r == "installed" for r in results.values()):
+            toggled = True if ask_yes_no(
+                "Turn all tools on now? (telemetry then records prompts; you can turn them off any time)",
+                default=False, input_fn=input_fn,
+            ) else None
+        if toggled is not None and (args.dry_run or is_installed("suite")):
+            installed_tools = [t for t in tools if results.get(t) in ("installed", "planned") or is_installed(t)]
+            rc = toggle_all(toggled, installed_tools, dry_run=args.dry_run) or rc
+        elif toggled is not None:
+            print(f"prompt-suite is not installed, so tools were not turned {'on' if toggled else 'off'}.")
         print(ROUTER_NOTE)
-        print("Next: " + f"{sys.executable} -m prompt_suite on   (turns tools on)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
+        print(f"Next: {py_cmd('prompt_suite', 'on')}   (turns tools on; `off` turns them off)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
         if failed:
             print(f"Failed or missing: {', '.join(failed)}")
         return rc

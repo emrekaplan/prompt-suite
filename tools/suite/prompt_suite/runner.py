@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 from . import registry, slash
+from .launcher import localize
 
 # `/promptsuite install ...` is not offered: the slash command runs unattended in a chat.
 _BLOCKED_SUITE_COMMANDS = {"install", "upgrade", "uninstall", "control"}
@@ -34,14 +35,14 @@ def run_tool(tool: str | None, args: list[str]) -> int:
         return 2
     if tool == "suite":
         if args and args[0] in _BLOCKED_SUITE_COMMANDS:
-            print(f"prompt-suite run: `{args[0]}` is not available here; run `python -m prompt_suite {args[0]}` "
-                  "in a terminal.", file=sys.stderr)
+            print(localize(f"prompt-suite run: `{args[0]}` is not available here; run `python -m prompt_suite {args[0]}` "
+                  "in a terminal."), file=sys.stderr)
             return 2
         module = "prompt_suite"
     elif tool in registry.PYTHON_TOOLS:
         if not registry.tool_installed(tool):
             print(f"prompt-suite run: {tool} is not installed; run `python scripts/install.py` "
-                  f"or `python -m prompt_suite install --only {tool}`.", file=sys.stderr)
+                  + localize(f"or `python -m prompt_suite install --only {tool}`."), file=sys.stderr)
             return 1
         module = registry.TOOL_META[tool]["wheel"]
     else:

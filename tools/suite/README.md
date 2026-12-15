@@ -50,7 +50,7 @@ python scripts/install.py --yes      # no questions: install all six tools and r
 python scripts/install.py --yes --hosts claude      # hooks for Claude Code only (or copilot, both, none)
 ```
 
-It asks about Claude Code and Copilot CLI separately, so you can use just one. `--hosts` skips the questions. Upgrade defaults to the hosts that already have hooks. `uninstall --hosts copilot` removes only Copilot hooks and keeps the packages while Claude hooks remain; `--keep-packages` removes hooks only. The matching suite commands are `prompt_suite init --apply --claude|--copilot` and `prompt_suite uninstall --claude|--copilot`.
+`--enable-all` / `--disable-all` turn every installed tool on or off after install or upgrade (`prompt_suite on|off`); without either flag the installer asks "Turn all tools on now?" (default no). It asks about Claude Code and Copilot CLI separately, so you can use just one. `--hosts` skips the questions. Upgrade defaults to the hosts that already have hooks. `uninstall --hosts copilot` removes only Copilot hooks and keeps the packages while Claude hooks remain; `--keep-packages` removes hooks only. The matching suite commands are `prompt_suite init --apply --claude|--copilot` and `prompt_suite uninstall --claude|--copilot`.
 
 It uses `uv pip install --python <this python>` when `uv` is on `PATH`, otherwise `python -m pip install`. It never needs `uv`, `pipx` or `sha256sum`. Wrappers: `scripts/install.sh`, `scripts/install.ps1`, `scripts/install.cmd`. A release bundle has `install.py` next to the wheels.
 

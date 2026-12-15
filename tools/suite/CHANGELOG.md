@@ -4,6 +4,14 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+### Added
+
+- Installer: `--enable-all` / `--disable-all` (mutually exclusive) run `prompt_suite on|off` for the installed tools after install or upgrade; an interactive "Turn all tools on now?" question (default no) covers the same.
+
+### Fixed
+
+- Hints such as "Enable with: python -m prompt_estimate on" and "Next: ... prompt_suite on" now print the absolute interpreter that is running (quoted when the path has spaces), so they work when a different `python` is first on `PATH`. Applies to the installer and to telemetry, compact, library, shield, estimate and suite.
+
 ### Changed
 
 - Installer: per-host questions (Claude Code, Copilot CLI) for install, upgrade and uninstall, plus `--hosts` and `--keep-packages`. It passes `--claude`/`--copilot` to `init` and each tool's `uninstall`; the suite CLI itself is unchanged.

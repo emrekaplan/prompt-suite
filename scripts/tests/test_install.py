@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -262,7 +263,7 @@ class MainTests(unittest.TestCase):
     def test_interactive_install_asks_yes_no_then_hooks(self) -> None:
         rec = Recorder()
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
-            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "y", "y"])
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "y", "y", "n"])
         self.assertEqual(rc, 0, out)
         self.assertEqual(len(rec.calls), 7)  # six tools, then prompt_suite init --apply
         self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply"])
@@ -294,7 +295,7 @@ class MainTests(unittest.TestCase):
     def test_upgrade_from_menu_and_no_hooks_flag(self) -> None:
         rec = Recorder()
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
-            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip", "--no-hooks"], ["g", "y"])
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip", "--no-hooks"], ["g", "y", "n"])
         self.assertEqual(rc, 0, out)
         self.assertEqual(len(rec.calls), 6)
         rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["g", "n"])
@@ -362,9 +363,50 @@ class MainTests(unittest.TestCase):
     def test_interactive_install_asks_per_host(self) -> None:
         rec = Recorder()
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
-            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "n", "y"])
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "n", "y", "n"])
         self.assertEqual(rc, 0, out)
         self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply", "--copilot"])  # Claude declined
+
+    def test_enable_all_and_disable_all_flags(self) -> None:
+        for flag, verb in (("--enable-all", "on"), ("--disable-all", "off")):
+            rec = Recorder()
+            with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
+                rc, out, _ = self.run_main(["--yes", flag, "--source", str(self.make_source()), "--installer", "pip"])
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(
+                rec.calls[-1][1:], ["-m", "prompt_suite", verb, "--only", "telemetry,compact,shield,estimate"]
+            )
+
+    def test_enable_all_respects_only_and_dry_run(self) -> None:
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec):
+            rc, out, _ = self.run_main(
+                ["--yes", "--enable-all", "--dry-run", "--only", "shield,library", "--source", str(self.make_source()), "--installer", "pip"]
+            )
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(rec.calls, [])
+        self.assertIn("-m prompt_suite on --only shield", out)
+
+    def test_enable_and_disable_conflict_and_uninstall_rejected(self) -> None:
+        with self.assertRaises(SystemExit):
+            self.run_main(["--enable-all", "--disable-all"])
+        rc, _, err = self.run_main(["--uninstall", "--yes", "--enable-all"])
+        self.assertEqual(rc, 2)
+        self.assertIn("not uninstall", err)
+
+    def test_interactive_prompt_turns_tools_on(self) -> None:
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "n", "n", "y"])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(rec.calls[-1][1:3], ["-m", "prompt_suite"])
+        self.assertEqual(rec.calls[-1][3], "on")
+        self.assertIn("Turn all tools on now?", " ".join(self._prompts))
+
+    def test_hints_use_the_running_interpreter(self) -> None:
+        self.assertTrue(inst.py_cmd("prompt_suite", "on").endswith("-m prompt_suite on"))
+        with mock.patch.object(sys, "executable", "/opt/my python/bin/python3"), mock.patch.object(os, "name", "posix"):
+            self.assertEqual(inst.py_cmd("prompt_suite", "on"), "'/opt/my python/bin/python3' -m prompt_suite on")
 
     def test_upgrade_defaults_to_the_previous_choice(self) -> None:
         self.detected = ["copilot"]
@@ -375,7 +417,7 @@ class MainTests(unittest.TestCase):
             self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply", "--copilot"])
             rec.calls.clear()
             # interactive: empty answers accept the defaults (Claude no, Copilot yes)
-            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["g", "y", "", ""])
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["g", "y", "", "", "n"])
             self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply", "--copilot"])
             self.assertIn("Register hooks and /promptsuite for Claude Code? [y/N]", " ".join(self._prompts))
 

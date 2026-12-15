@@ -16,6 +16,8 @@ validation is released automatically.
 
 ### Added
 
+- `scripts/install.py --enable-all` / `--disable-all` turn every installed tool on or off after install or upgrade, and the interactive installer asks "Turn all tools on now?" (default no).
+
 - `scripts/install.py` asks separately for Claude Code and Copilot CLI hooks on install, upgrade and uninstall. New `--hosts claude|copilot|both|none` and `--keep-packages`; `--hooks`/`--no-hooks` stay as aliases for `both`/`none`. Upgrade defaults to the hosts that already have hooks; uninstall keeps the packages while the other host still has hooks.
 
 - `scripts/install.py` (+ `install.sh`, `install.ps1`, `install.cmd`): asks install or uninstall, then yes/no, and installs or removes every Python tool one by one. Uses `uv pip` when `uv` is on `PATH`, else `python -m pip`; `--verify` checks a download with `hashlib` (no `sha256sum`). Shipped inside the release bundle next to the wheels.

@@ -11,6 +11,7 @@ import sqlite3
 import sys
 
 from . import __version__, db, install, integrity, settings
+from .launcher import localize
 
 
 def schema_version() -> int | None:
@@ -70,7 +71,7 @@ def _hooks(label: str, path: str, missing_fn, total: int) -> dict:
     if len(missing) == total:
         return {**out, "state": "not installed"}
     return {**out, "state": "installed" if not missing else "partial",
-            "detail": "" if not missing else "missing " + ", ".join(missing) + "; run `python -m prompt_telemetry init --apply`"}
+            "detail": "" if not missing else "missing " + ", ".join(missing) + localize("; run `python -m prompt_telemetry init --apply`")}
 
 
 def _stats(path: str) -> dict:
@@ -178,7 +179,7 @@ def _fmt(info: dict) -> str:
             f"tool calls {st['tool_calls']})",
             f"  first/last:  {st['first_prompt'] or '-'}  /  {st['last_prompt'] or '-'}",
             f"  users:       {st['users']}   clients: {', '.join(st['clients']) or '-'}",
-            f"  sealed:      {st['sealed']} prompts in the hash chain (run `python -m prompt_telemetry verify` to check it)"
+            localize(f"  sealed:      {st['sealed']} prompts in the hash chain (run `python -m prompt_telemetry verify` to check it)")
             if st["sealed"] is not None else "  sealed:      n/a (older schema)",
         ]
     lines += ["", "AI tool hooks"]
@@ -188,7 +189,7 @@ def _fmt(info: dict) -> str:
     a = info["anchor"]
     lines += ["", "Anchor"]
     if not a["configured"]:
-        lines.append("  not set (see `python -m prompt_telemetry anchor set --file PATH`)")
+        lines.append(localize("  not set (see `python -m prompt_telemetry anchor set --file PATH`)"))
     else:
         lines.append(f"  file: {a['file'] or '-'}   git: {a['git'] or '-'}")
         last = a["last"]

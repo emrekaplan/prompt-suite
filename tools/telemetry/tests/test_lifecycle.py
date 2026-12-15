@@ -135,7 +135,7 @@ class MigrateTests(SandboxCase):
     def test_doctor_flags_legacy_hooks(self):
         self._write_legacy()
         self.run_cli(["init"])
-        self.assertIn("fix: python -m prompt_telemetry init --apply", self.run_cli(["doctor"])[1])
+        self.assertIn("-m prompt_telemetry init --apply", self.run_cli(["doctor"])[1])
 
 
 class UninstallTests(SandboxCase):

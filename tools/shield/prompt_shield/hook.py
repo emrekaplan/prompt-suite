@@ -11,6 +11,7 @@ import sys
 from typing import Any
 
 from . import clipboard, config, rules, store
+from .launcher import localize
 
 _COPILOT_SHELL_TOOLS = {"bash", "shell", "run_in_terminal", "terminal", "powershell"}
 _CLAUDE_FILE_TOOLS = {"Read", "Write", "Edit", "MultiEdit", "Grep", "Glob"}
@@ -92,7 +93,7 @@ def _handle_prompt(prompt: str, *, client: str, repo: str, cfg: dict[str, Any]) 
     if has_high:
         guidance = (
             "Paste the redacted prompt, allowlist a false positive with "
-            "`python -m prompt_shield allow add --fingerprint <fp>`, or bypass once with PROMPT_SHIELD=0."
+            + localize("`python -m prompt_shield allow add --fingerprint <fp>`, or bypass once with PROMPT_SHIELD=0.")
         )
     else:
         win = int(cfg.get("retry_window_sec", config.DEFAULT_RETRY_WINDOW_SEC))
