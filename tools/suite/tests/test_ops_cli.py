@@ -45,9 +45,10 @@ class TestOpsAndCLI(unittest.TestCase):
         return (rc, out.getvalue(), err.getvalue())
 
     def test_top_level_flags_and_entrypoint(self) -> None:
-        rc, out, _ = self._run_cli(["--version"])
-        self.assertEqual(rc, 0)
-        self.assertIn(__version__, out)
+        for flag in ("--version", "-V"):
+            rc, out, _ = self._run_cli([flag])
+            self.assertEqual(rc, 0)
+            self.assertIn(__version__, out)
 
         rc, out, _ = self._run_cli([])
         self.assertEqual(rc, 0)

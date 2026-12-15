@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import sqlite3
-import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -235,14 +234,13 @@ class TestCliContracts(CrossToolCase):
             json.loads(res.stdout)  # no banner or log text mixed into stdout
 
 
-@unittest.skipIf(sys.platform == "win32", "uses POSIX shell shims for console scripts")
 class TestMissionControlRealCli(CrossToolCase):
     """The Mission Control job runner driving real tool CLIs (not fakes)."""
 
     def setUp(self) -> None:
         super().setUp()
-        # Tools are modules now; the suite finds them with an import check, which cannot see
-        # the child processes' PYTHONPATH, so report them as installed.
+        # Tools run as `python -m prompt_<tool>`; the suite finds them with an import check,
+        # which cannot see the child processes' PYTHONPATH, so report them as installed.
         from unittest import mock
 
         patcher = mock.patch("prompt_suite.registry.tool_installed", return_value=True)

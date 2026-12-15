@@ -196,9 +196,10 @@ class InstallCliClipboardTests(unittest.TestCase):
         rc, out, _ = self._run_cli([])
         self.assertEqual(rc, 0)
         self.assertIn("prompt-shield", out)
-        rc, out, _ = self._run_cli(["--version"])
-        self.assertEqual(rc, 0)
-        self.assertIn("prompt-shield ", out)
+        for flag in ("--version", "-V"):
+            rc, out, _ = self._run_cli([flag])
+            self.assertEqual(rc, 0)
+            self.assertIn("prompt-shield ", out)
         rc, out, _ = self._run_cli(["--info", "--json"])
         self.assertEqual(rc, 0)
         self.assertIn("data_dir", json.loads(out))
