@@ -35,7 +35,7 @@ python scripts/install.py --upgrade --yes               # keeps the hosts that a
 python scripts/install.py --repair --yes                # reinstall missing or modified code, rewrite hooks and /promptsuite
 python scripts/install.py --uninstall --yes --purge       # remove code, hooks, skills, data and .bak backups
 python scripts/install.py --yes --enable-all             # install, then turn every tool on (--disable-all: leave them off)
-python scripts/install.py --uninstall --yes --hosts copilot   # remove Copilot hooks, keep Claude hooks and the packages
+python scripts/install.py --uninstall --yes --hosts copilot   # remove Copilot hooks; Claude hooks stay, so the packages stay too
 python scripts/install.py --uninstall --yes --keep-packages   # remove hooks only
 ```
 

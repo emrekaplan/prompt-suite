@@ -2034,7 +2034,7 @@ python3 install.py --upgrade --only shield,compact --dry-run</code></pre>
       <pre tabindex="0"><code>python3 install.py --yes --hosts claude              # Claude Code hooks only
 python3 install.py --yes --hosts copilot             # Copilot CLI hooks only
 python3 install.py --yes --hosts none                # packages only
-python3 install.py --uninstall --yes --hosts copilot   # remove Copilot hooks, keep Claude's and the packages
+python3 install.py --uninstall --yes --hosts copilot   # remove Copilot hooks; Claude's hooks stay, so the packages stay too
 python3 install.py --uninstall --yes --keep-packages   # remove hooks only</code></pre>
       <h3 id="installer-repair">Repair, upgrade and complete uninstall</h3>
       <p><code>--repair</code> (or <code>r</code> in the menu) compares every installed tool with the release, reinstalls anything missing or modified, deletes stray files inside the packages, and rewrites the hooks and <code>/promptsuite</code> skills for the hosts you choose. <code>--upgrade</code> reinstalls everything and rewrites old-style hooks. <code>--uninstall --yes --purge</code> removes packages, hooks, skills, data and <code>.bak</code> backups, then lists anything left; without <code>--purge</code> your data stays.</p>

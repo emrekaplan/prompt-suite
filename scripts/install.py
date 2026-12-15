@@ -736,7 +736,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-build-isolation", action="store_true",
         help="source installs: build with the setuptools already installed instead of downloading it from PyPI",
     )
-    p.add_argument("--hosts", metavar="LIST", help="hosts to act on: claude, copilot, both or none (comma separated); skips the questions")
+    p.add_argument("--hosts", metavar="LIST", help="hosts to act on, comma separated: claude, copilot, both or none. Install/upgrade: hosts to register. Uninstall: hosts to remove hooks from (packages are removed only when no host keeps hooks). Skips the questions")
     toggle = p.add_mutually_exclusive_group()
     toggle.add_argument("--enable-all", action="store_true", help="after install or upgrade, turn every installed tool on (telemetry, compact, shield, estimate)")
     toggle.add_argument("--disable-all", action="store_true", help="after install or upgrade, turn every installed tool off")
