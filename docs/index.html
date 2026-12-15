@@ -859,7 +859,7 @@
 
   .map {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
     list-style: none;
     margin: 0;
@@ -868,33 +868,28 @@
   }
 
   .map li {
-    grid-column: span 2;
     display: flex;
+    min-inline-size: 0;
   }
 
   .map li.cli {
-    grid-column: 2 / span 4;
+    grid-column: 1 / -1;
   }
 
-  .map li.compact {
-    grid-column: 1 / span 3;
-  }
-
-  .map li.telemetry {
-    grid-column: 4 / span 3;
+  .map li.soon {
+    align-items: center;
+    justify-content: center;
+    min-block-size: 4.5rem;
+    padding: 0.9rem 0.85rem;
+    border: 1px dashed var(--border-ui);
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: center;
   }
 
   @container blueprint (inline-size < 28rem) {
     .map {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .map li,
-    .map li.compact,
-    .map li.telemetry {
-      grid-column: span 1;
-    }
-    .map li.cli {
-      grid-column: 1 / -1;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
@@ -1854,7 +1849,7 @@
           <li><a href="#install">Install</a></li>
           <li><a href="#upgrade">Upgrade</a></li>
           <li><a href="#whats-new">What's new</a></li>
-          <li><a href="#how-to-use">How to use</a></li>
+          <li><a href="#how-to-use">Tool guides</a></li>
           <li class="menu-repo-item"><a href="https://github.com/lunaai-lab/prompt-suite">View on GitHub <span aria-hidden="true">↗</span></a></li>
         </ul>
       </nav>
@@ -1905,9 +1900,9 @@
     <figure class="blueprint">
       <figcaption class="blueprint-head">
         <span>PromptSuite / system map</span>
-        <span>6 independent tools</span>
+        <span>CLI + 5 tools</span>
       </figcaption>
-      <ul class="map" role="list" aria-label="Six independent PromptSuite tools">
+      <ul class="map" role="list" aria-label="PromptSuite CLI and five tools">
         <li class="cli">
           <a class="map-link" href="#install">
             <strong>PromptSuite CLI</strong>
@@ -1944,6 +1939,7 @@
             <small>Forecast turns</small>
           </a>
         </li>
+        <li class="soon">New tools on the horizon.</li>
       </ul>
       <div class="blueprint-foot">
         <span>Made for your workflow</span>
@@ -2207,10 +2203,43 @@ python -m promptsuite_estimate init --apply &amp;&amp; python -m promptsuite_est
       </details>
     </section>
 
+    <section id="quick-use" tabindex="-1" class="doc-section deferred-section">
+      <details class="install-details">
+        <summary><span class="summary-title">How to use</span><span class="summary-meta">turn on, check and run each tool · full guides at the bottom</span></summary>
+        <div class="install-body">
+          <ol class="steps">
+            <li>
+              <strong>Turn tools on or off</strong>
+              <p>Installed tools start switched off. Turn every tool on at once, or one tool at a time.</p>
+              <pre tabindex="0"><code>python -m promptsuite on             # every installed tool
+python -m promptsuite_shield on      # one tool
+python -m promptsuite off            # switch everything off again</code></pre>
+            </li>
+            <li>
+              <strong>Check status and health</strong>
+              <p><code>status</code> shows every tool on or off. <code>doctor</code> checks Python, PATH, versions and hooks.</p>
+              <pre tabindex="0"><code>python -m promptsuite status
+python -m promptsuite doctor</code></pre>
+            </li>
+            <li>
+              <strong>Run tools from Claude Code or Copilot CLI</strong>
+              <p>Read-only commands run in chat. Commands that change settings print the exact command for you to run with <code>!</code>.</p>
+              <pre tabindex="0"><code>/promptsuite                        # list the tools
+/promptsuite estimate doctor        # read-only: run in chat
+/promptsuite shield on              # prints a ! command to run</code></pre>
+            </li>
+          </ol>
+          <p class="note">Each tool's full commands are in <a href="#how-to-use">the per-tool guides</a> at the bottom of this page.</p>
+        </div>
+      </details>
+    </section>
+
     <section id="upgrade" tabindex="-1" class="doc-section deferred-section">
+      <details class="install-details">
+      <summary><span class="summary-title">Upgrade and uninstall</span><span class="summary-meta">upgrade, repair, or remove each tool · click to expand</span></summary>
+      <div class="install-body">
       <div class="accordion" id="upgrade-accordion">
         <div class="accordion-header">
-          <h2>Upgrade and uninstall</h2>
           <button type="button" class="toggle-all" commandfor="upgrade-accordion" command="--toggle-all" aria-expanded="false">
             <span class="expand">Expand all</span>
             <span class="collapse">Collapse all</span>
@@ -2408,6 +2437,8 @@ python -m pip uninstall promptsuite-estimate</code></pre>
           </div>
         </details>
       </div>
+      </div>
+      </details>
     </section>
 
     <section id="whats-new" tabindex="-1" class="doc-section deferred-section">
@@ -2420,7 +2451,7 @@ python -m pip uninstall promptsuite-estimate</code></pre>
     <section id="how-to-use" tabindex="-1" class="doc-section deferred-section">
       <div class="accordion" id="how-to-use-accordion">
         <div class="accordion-header">
-          <h2>How to use</h2>
+          <h2>Tool guides</h2>
           <button type="button" class="toggle-all" commandfor="how-to-use-accordion" command="--toggle-all" aria-expanded="false">
             <span class="expand">Expand all</span>
             <span class="collapse">Collapse all</span>
