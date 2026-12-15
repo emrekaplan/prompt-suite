@@ -16,6 +16,8 @@ validation is released automatically.
 
 ### Added
 
+- `scripts/install.py` asks separately for Claude Code and Copilot CLI hooks on install, upgrade and uninstall. New `--hosts claude|copilot|both|none` and `--keep-packages`; `--hooks`/`--no-hooks` stay as aliases for `both`/`none`. Upgrade defaults to the hosts that already have hooks; uninstall keeps the packages while the other host still has hooks.
+
 - `scripts/install.py` (+ `install.sh`, `install.ps1`, `install.cmd`): asks install or uninstall, then yes/no, and installs or removes every Python tool one by one. Uses `uv pip` when `uv` is on `PATH`, else `python -m pip`; `--verify` checks a download with `hashlib` (no `sha256sum`). Shipped inside the release bundle next to the wheels.
 - `/promptsuite <tool> <command>` skill for Claude Code and Copilot CLI (written by `prompt_suite init --apply`), backed by `python -m prompt_suite run`.
 - CI job `installer` (Linux, macOS, Windows): installer unit tests, managed-client guardrails (no exe, no `shell=True`/`eval`/`exec`/`ctypes`/`winreg`) and an install, run-hooks-with-empty-env, uninstall end-to-end.

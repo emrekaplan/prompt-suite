@@ -24,6 +24,20 @@ python scripts/install.py --uninstall --yes     # uninstall all: hooks, /prompts
 python scripts/install.py --only shield,compact --dry-run
 ```
 
+**Pick your host.** Hooks go to Claude Code, Copilot CLI or both, and the installer asks about each one separately (install, upgrade and uninstall). Use `--hosts` to skip the questions:
+
+```sh
+python scripts/install.py --yes --hosts claude          # Claude Code hooks only
+python scripts/install.py --yes --hosts copilot         # Copilot CLI hooks only
+python scripts/install.py --yes --hosts both            # default with --yes on install (also --hooks)
+python scripts/install.py --yes --hosts none            # packages only (also --no-hooks)
+python scripts/install.py --upgrade --yes               # keeps the hosts that already have hooks
+python scripts/install.py --uninstall --yes --hosts copilot   # remove Copilot hooks, keep Claude hooks and the packages
+python scripts/install.py --uninstall --yes --keep-packages   # remove hooks only
+```
+
+On upgrade, the questions default to the hosts that already have hooks. On uninstall, only hosts with hooks are asked; packages are removed only when no host keeps hooks.
+
 **Upgrade all** (run it from the new release folder or checkout; your data stays):
 
 ```sh

@@ -10,6 +10,12 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 4.2.0 - 2026-12-15
+
+### Added
+
+- **Choose Claude Code, Copilot CLI or both.** The installer now asks about each one separately when you install, upgrade or uninstall, so you can use just one. Skip the questions with `--hosts claude`, `--hosts copilot`, `--hosts both` or `--hosts none`. Upgrade remembers which hosts already have hooks. Uninstalling one host leaves the other's hooks and the packages in place.
+
 ## 4.1.0 - 2026-12-15
 
 ### Added

@@ -5,6 +5,7 @@
     python scripts/install.py --yes           install everything without asking
     python scripts/install.py --upgrade --yes      reinstall every tool from the new release and refresh hooks
     python scripts/install.py --uninstall --yes    remove every tool, its hooks, the /promptsuite skill and settings entries
+    python scripts/install.py --yes --hosts claude   hooks for Claude Code only (copilot, both, none)
     python scripts/install.py --only shield,compact --dry-run
 
 Why this exists: no console-script `.exe` launchers, no uv requirement, no `sha256sum`.
@@ -29,7 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 MIN_PYTHON = (3, 13)
@@ -221,11 +222,13 @@ def do_install(
 
 
 def do_uninstall(
-    tools: list[str], installer: str, *, dry_run: bool, runner: Runner | None = None, installed: Callable[[str], bool] | None = None, out=print
+    tools: list[str], installer: str, *, dry_run: bool, hosts: list[str] | None = None, remove_packages: bool = True,
+    runner: Runner | None = None, installed: Callable[[str], bool] | None = None, out=print,
 ) -> dict[str, str]:
-    """Remove hooks first (`python -m prompt_<tool> uninstall`), then the package. Reverse order."""
+    """Remove hooks for the chosen hosts (`python -m prompt_<tool> uninstall [--host]`), then the package. Reverse order."""
     runner = runner or run
     installed = installed or is_installed
+    hosts = list(HOSTS) if hosts is None else hosts
     results: dict[str, str] = {}
     ordered = list(reversed(tools))
     for n, tool in enumerate(ordered, 1):
@@ -235,44 +238,119 @@ def do_uninstall(
             results[tool] = "absent"
             continue
         steps: list[list[str]] = []
-        if tool == "suite":
-            steps.append([sys.executable, "-m", MODULE.format(tool), "uninstall", "--keep-packages"])
-        else:
-            steps.append([sys.executable, "-m", MODULE.format(tool), "uninstall"])
-        steps.append(uninstall_cmd(installer, PACKAGE.format(tool)))
+        if hosts:
+            base = [sys.executable, "-m", MODULE.format(tool), "uninstall", *host_flags(hosts)]
+            steps.append(base + (["--keep-packages"] if tool == "suite" else []))
+        if remove_packages:
+            steps.append(uninstall_cmd(installer, PACKAGE.format(tool)))
         if dry_run:
             for cmd in steps:
                 out(f"{label}: would run {' '.join(cmd)}")
             results[tool] = "planned"
             continue
-        pkg_ok = True
+        ok = True
         for cmd in steps:
             proc = runner(cmd)
             if proc.returncode == 0:
                 continue
-            is_package_step = cmd is steps[-1]
+            is_package_step = remove_packages and cmd is steps[-1]
             out(f"{label}: {'package removal' if is_package_step else 'hook removal'} FAILED (exit {proc.returncode})")
             for line in (proc.stderr or proc.stdout).strip().splitlines()[-4:]:
                 out(f"    {line}")
-            pkg_ok = pkg_ok and not is_package_step
-        out(f"{label}: {'removed' if pkg_ok else 'NOT removed'}")
-        results[tool] = "removed" if pkg_ok else "failed"
+            ok = ok and not is_package_step
+        done = "removed" if remove_packages else "hooks removed (package kept)"
+        out(f"{label}: {done if ok else 'NOT removed'}")
+        results[tool] = ("removed" if remove_packages else "hooks-removed") if ok else "failed"
     return results
 
 
-def register_hooks(*, dry_run: bool, runner: Runner | None = None, out=print) -> int:
+HOSTS = ("claude", "copilot")
+HOST_NAMES = {"claude": "Claude Code", "copilot": "Copilot CLI"}
+_OURS_RE = re.compile(r"prompt[-_](?:shield|compact|estimate|telemetry)")
+
+
+def parse_hosts(value: str | None) -> list[str] | None:
+    """`--hosts` value to a host list: claude, copilot, both, none; comma separated. None when unset."""
+    if value is None:
+        return None
+    wanted: list[str] = []
+    for part in (v.strip().lower() for v in value.split(",") if v.strip()):
+        if part in ("both", "all"):
+            wanted += list(HOSTS)
+        elif part in HOSTS:
+            wanted.append(part)
+        elif part != "none":
+            raise InstallError(f"unknown host {part!r}; choose from claude, copilot, both, none")
+    return [h for h in HOSTS if h in wanted]
+
+
+def detect_hosts(environ: Mapping[str, str] | None = None) -> list[str]:
+    """Hosts that already have our hooks, so an upgrade keeps the earlier choice."""
+    env = os.environ if environ is None else environ
+    found: list[str] = []
+    claude_dir = Path(env.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    try:
+        if _OURS_RE.search((claude_dir / "settings.json").read_text(encoding="utf-8")):
+            found.append("claude")
+    except OSError:
+        pass
+    copilot_dir = Path(env.get("COPILOT_HOME") or Path.home() / ".copilot") / "hooks"
+    if copilot_dir.is_dir() and any(copilot_dir.glob("prompt_*.json")):
+        found.append("copilot")
+    return found
+
+
+def host_flags(hosts: list[str]) -> list[str]:
+    """Flags for a tool's own `init`/`uninstall`: one host -> `--<host>`; both (or none) -> no flag."""
+    return [f"--{hosts[0]}"] if len(hosts) == 1 else []
+
+
+def register_hooks(
+    *, dry_run: bool, hosts: list[str] | None = None, runner: Runner | None = None, out=print
+) -> int:
     runner = runner or run
+    hosts = list(HOSTS) if hosts is None else hosts
     cmd = [sys.executable, "-m", "prompt_suite", "init", "--apply"]
+    cmd += host_flags(hosts)  # one host only: the other is left untouched
+    names = " and ".join(HOST_NAMES[h] for h in hosts)
     if dry_run:
         out(f"would run {' '.join(cmd)}")
         return 0
-    out("Registering hooks and /promptsuite for Claude Code and Copilot CLI ...")
+    out(f"Registering hooks and /promptsuite for {names} ...")
     proc = runner(cmd)
     for line in (proc.stdout or "").strip().splitlines():
         out(f"  {line}")
     if proc.returncode != 0:
         out(f"hook registration FAILED (exit {proc.returncode}): {(proc.stderr or '').strip()[-300:]}")
     return proc.returncode
+
+
+def choose_hosts(
+    mode: str,
+    args_hosts: list[str] | None,
+    hooks_flag: bool | None,
+    *,
+    assume_yes: bool,
+    input_fn: Callable[[str], str] = input,
+    detected: list[str] | None = None,
+) -> list[str]:
+    """Hosts to act on. Flags win. Otherwise ask per host: install defaults to yes, upgrade defaults to
+    what is already registered, uninstall only asks about hosts that have our hooks."""
+    if args_hosts is not None:
+        return args_hosts
+    if hooks_flag is not None:
+        return list(HOSTS) if hooks_flag else []
+    have = detect_hosts() if detected is None else detected
+    candidates = (have or list(HOSTS)) if mode == "uninstall" else list(HOSTS)  # uninstall cleans both if none found
+    if assume_yes:  # no questions: upgrade keeps what is registered, install registers both, uninstall removes what exists
+        return list(have) if mode == "upgrade" and have else list(candidates)
+    chosen = []
+    for host in candidates:
+        default = True if mode != "upgrade" or not have else host in have
+        verb = "Remove hooks and /promptsuite from" if mode == "uninstall" else "Register hooks and /promptsuite for"
+        if ask_yes_no(f"{verb} {HOST_NAMES[host]}?", default=default, input_fn=input_fn):
+            chosen.append(host)
+    return chosen
 
 
 # ---- prompts ------------------------------------------------------------------------------------
@@ -335,8 +413,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-build-isolation", action="store_true",
         help="source installs: build with the setuptools already installed instead of downloading it from PyPI",
     )
-    p.add_argument("--hooks", dest="hooks", action="store_true", default=None, help="register hooks after install, no question")
-    p.add_argument("--no-hooks", dest="hooks", action="store_false", help="skip hook registration")
+    p.add_argument("--hosts", metavar="LIST", help="hosts to act on: claude, copilot, both or none (comma separated); skips the questions")
+    p.add_argument("--keep-packages", action="store_true", help="uninstall: remove hooks but keep the Python packages")
+    p.add_argument("--hooks", dest="hooks", action="store_true", default=None, help="same as --hosts both")
+    p.add_argument("--no-hooks", dest="hooks", action="store_false", help="same as --hosts none")
     p.add_argument("--dry-run", action="store_true", help="print the commands without running them")
     p.add_argument("--verify", metavar="ARCHIVE", help="check an archive's SHA-256 against SHA256SUMS (hashlib) and exit")
     p.add_argument("--checksums", metavar="FILE", help="checksum file for --verify (default: SHA256SUMS next to the archive)")
@@ -364,11 +444,30 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
         print(f"Installer: {'uv pip' if installer == 'uv' else 'python -m pip'}  (no console-script exes are created or used)")
         print(f"Tools:     {', '.join(PACKAGE.format(t) for t in tools)}")
 
+        hosts_arg = parse_hosts(args.hosts)
+        detected = detect_hosts()
+
         if mode == "uninstall":
-            if not (args.yes or ask_yes_no("Remove these tools and their hooks (your data stays)?", input_fn=input_fn)):
+            hosts = choose_hosts(
+                "uninstall", hosts_arg, args.hooks, assume_yes=args.yes, input_fn=input_fn, detected=detected
+            )
+            left = [h for h in detected if h not in hosts]
+            remove_packages = not args.keep_packages and not left
+            if left and not args.keep_packages:
+                print(f"Hooks stay for {' and '.join(HOST_NAMES[h] for h in left)}, so the packages are kept.")
+            what = ", ".join(HOST_NAMES[h] for h in hosts) or "no host"
+            if not (
+                args.yes
+                or ask_yes_no(
+                    f"Remove hooks for {what}{' and the tools' if remove_packages else ''} (your data stays)?",
+                    input_fn=input_fn,
+                )
+            ):
                 print("Nothing changed.")
                 return 0
-            results = do_uninstall(tools, installer, dry_run=args.dry_run)
+            results = do_uninstall(
+                tools, installer, dry_run=args.dry_run, hosts=hosts, remove_packages=remove_packages
+            )
             bad = [t for t, r in results.items() if r == "failed"]
             print("Done." if not bad else f"Some tools could not be removed: {', '.join(bad)}")
             return 1 if bad else 0
@@ -387,18 +486,16 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
         failed = [t for t, r in results.items() if r in ("failed", "missing")]
         rc = 1 if failed else 0
         if any(r in ("installed", "planned") for r in results.values()):
-            want_hooks = True if upgrade and args.hooks is None else args.hooks  # upgrade always migrates old hooks
-            if want_hooks is None:
-                want_hooks = args.yes or ask_yes_no(
-                    "Register hooks and the /promptsuite command for Claude Code and Copilot CLI now?",
-                    default=True,
-                    input_fn=input_fn,
-                )
-            if want_hooks and (args.dry_run or is_installed("suite")):
-                rc = register_hooks(dry_run=args.dry_run) or rc
-            elif want_hooks:
+            hosts = choose_hosts(
+                mode, hosts_arg, args.hooks, assume_yes=args.yes, input_fn=input_fn, detected=detected
+            )
+            if hosts and (args.dry_run or is_installed("suite")):
+                rc = register_hooks(dry_run=args.dry_run, hosts=hosts) or rc
+            elif hosts:
                 print("prompt-suite is not installed, so hooks were not registered. Install it, then run: "
-                      f"{sys.executable} -m prompt_suite init --apply")
+                      f"{sys.executable} -m prompt_suite init --apply {' '.join(host_flags(hosts))}".strip())
+            else:
+                print("Hooks were not registered. Later: " f"{sys.executable} -m prompt_suite init --apply [--claude|--copilot]")
         print(ROUTER_NOTE)
         print("Next: " + f"{sys.executable} -m prompt_suite on   (turns tools on)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
         if failed:
