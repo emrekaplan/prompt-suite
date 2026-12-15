@@ -18,6 +18,7 @@ from typing import Any
 from . import config
 from .launcher import (
     classify_hook,
+    copilot_hook_entry,
     exec_hook,
     migrate_hooks_map,
     module_argv,
@@ -49,7 +50,7 @@ def copilot_hooks_path() -> str:
 
 
 def _copilot_entry(event: str) -> dict[str, Any]:
-    return {"type": "command", "exec": _PY, "args": [*_CP, event], "timeoutSec": 5}
+    return copilot_hook_entry(MODULE, event)
 
 
 def _is_ours(hook: Any, client: str, *, current_only: bool = False) -> bool:

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Install or uninstall every PromptSuite Python tool, one after another.
 
-    python scripts/install.py                 asks: install, uninstall, or quit; then yes/no
+    python scripts/install.py                 asks: install, upgrade all, uninstall all, or quit; then yes/no
     python scripts/install.py --yes           install everything without asking
-    python scripts/install.py --uninstall --yes
+    python scripts/install.py --upgrade --yes      reinstall every tool from the new release and refresh hooks
+    python scripts/install.py --uninstall --yes    remove every tool, its hooks, the /promptsuite skill and settings entries
     python scripts/install.py --only shield,compact --dry-run
 
 Why this exists: no console-script `.exe` launchers, no uv requirement, no `sha256sum`.
@@ -294,16 +295,16 @@ def ask_yes_no(question: str, *, default: bool = False, input_fn: Callable[[str]
 
 
 def ask_mode(input_fn: Callable[[str], str] = input) -> str:
-    """'install', 'uninstall' or 'quit'."""
+    """'install', 'upgrade', 'uninstall' or 'quit'."""
     while True:
         try:
-            reply = input_fn("Install (i), uninstall (u), or quit (q)? ").strip().lower()
+            reply = input_fn("Install (i), upgrade all (g), uninstall all (u), or quit (q)? ").strip().lower()
         except EOFError:
             return "quit"
-        for word, mode in (("i", "install"), ("u", "uninstall"), ("q", "quit")):
+        for word, mode in (("i", "install"), ("g", "upgrade"), ("u", "uninstall"), ("q", "quit")):
             if reply in (word, mode):
                 return mode
-        print("Please answer i, u or q.")
+        print("Please answer i, g, u or q.")
 
 
 # ---- main ---------------------------------------------------------------------------------------
@@ -323,6 +324,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="install.py", description="Install or uninstall PromptSuite tools (no exe, no uv required).")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--install", action="store_true", help="install without choosing from the menu")
+    mode.add_argument("--upgrade", action="store_true", help="upgrade every tool (reinstall from --source) and refresh hooks")
     mode.add_argument("--uninstall", action="store_true", help="uninstall without choosing from the menu")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation (default mode: install)")
     p.add_argument("--only", help="comma-separated tools (telemetry,compact,library,shield,estimate,suite)")
@@ -350,7 +352,10 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
             return 0 if verify(Path(args.verify), Path(args.checksums) if args.checksums else None) else 1
         tools = parse_tools(args.only)
         installer = choose_installer(args.installer)
-        mode = "uninstall" if args.uninstall else "install" if (args.install or args.yes) else ask_mode(input_fn)
+        mode = (
+            "uninstall" if args.uninstall else "upgrade" if args.upgrade
+            else "install" if (args.install or args.yes) else ask_mode(input_fn)
+        )
         if mode == "quit":
             print("Nothing changed.")
             return 0
@@ -368,18 +373,21 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
             print("Done." if not bad else f"Some tools could not be removed: {', '.join(bad)}")
             return 1 if bad else 0
 
+        upgrade = mode == "upgrade"
         source = find_source(args.source)
         print(f"Source:    {source}")
-        if not (args.yes or ask_yes_no("Install these tools now?", default=True, input_fn=input_fn)):
+        question = "Upgrade these tools now (hooks are refreshed, your data stays)?" if upgrade else "Install these tools now?"
+        if not (args.yes or ask_yes_no(question, default=True, input_fn=input_fn)):
             print("Nothing changed.")
             return 0
         results = do_install(
-            tools, source, installer, force=args.force, dry_run=args.dry_run, no_build_isolation=args.no_build_isolation
+            tools, source, installer, force=args.force or upgrade, dry_run=args.dry_run,
+            no_build_isolation=args.no_build_isolation,
         )
         failed = [t for t, r in results.items() if r in ("failed", "missing")]
         rc = 1 if failed else 0
         if any(r in ("installed", "planned") for r in results.values()):
-            want_hooks = args.hooks
+            want_hooks = True if upgrade and args.hooks is None else args.hooks  # upgrade always migrates old hooks
             if want_hooks is None:
                 want_hooks = args.yes or ask_yes_no(
                     "Register hooks and the /promptsuite command for Claude Code and Copilot CLI now?",

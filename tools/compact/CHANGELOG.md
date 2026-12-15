@@ -6,6 +6,7 @@ All notable changes to `tools/compact/` are documented here under the unified Pr
 
 ### Changed
 
+- Copilot CLI hooks on Windows use the documented `powershell` field instead of `exec`/`args`; `init --apply` converts existing entries.
 - Windows clipboard no longer calls PowerShell. Reads use stdlib tkinter (no subprocess); writes use `%SystemRoot%\System32\clip.exe` by absolute path. macOS and Linux are unchanged.
 - **BREAKING:** removed the `prompt-compact` console script (no `.exe` launcher). Use `python -m prompt_compact`.
 - `PreToolUse` rewrites now wrap commands as `<absolute python> -m prompt_compact run -- ...`; shield still unwraps them. `doctor` reports a dead hook interpreter.

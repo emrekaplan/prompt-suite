@@ -14,13 +14,32 @@ A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut
 
 ## Install
 
-One script installs or uninstalls every Python tool, one after another. It asks install or uninstall, then yes/no. It needs only Python 3.13+: it uses `uv` if it is on your `PATH`, otherwise `python -m pip`, and it never needs `sha256sum`.
+One script installs, upgrades or uninstalls every Python tool, one after another. It asks install, upgrade all, uninstall all or quit, then yes/no. It needs only Python 3.13+: it uses `uv` if it is on your `PATH`, otherwise `python -m pip`, and it never needs `sha256sum`.
 
 ```sh
-python scripts/install.py                       # asks: install, uninstall or quit; then yes/no
+python scripts/install.py                       # asks: install, upgrade all, uninstall all or quit; then yes/no
 python scripts/install.py --yes                 # install everything, register hooks, no questions
-python scripts/install.py --uninstall --yes     # remove hooks, /promptsuite and packages
+python scripts/install.py --upgrade --yes       # upgrade all: reinstall every tool, refresh hooks
+python scripts/install.py --uninstall --yes     # uninstall all: hooks, /promptsuite and packages
 python scripts/install.py --only shield,compact --dry-run
+```
+
+**Upgrade all** (run it from the new release folder or checkout; your data stays):
+
+```sh
+# Windows (PowerShell or cmd)
+py -3.13 install.py --upgrade --yes
+# macOS / Linux
+python3 install.py --upgrade --yes        # or: sh install.sh --upgrade --yes
+```
+
+**Uninstall all** removes every tool's hooks and status line for Claude Code and Copilot CLI, the `/promptsuite` command, and the packages. Local data (logs, SQLite, config) stays unless you delete it yourself:
+
+```sh
+# Windows (PowerShell or cmd)
+py -3.13 install.py --uninstall --yes
+# macOS / Linux
+python3 install.py --uninstall --yes      # or: sh install.sh --uninstall --yes
 ```
 
 Wrappers for shells: `scripts/install.sh`, `scripts/install.ps1`, `scripts/install.cmd` (use `.cmd` or `python scripts\install.py` if PowerShell scripts are blocked). A release bundle ships the same `install.py` next to the wheels, so it installs offline with no build step.

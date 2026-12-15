@@ -182,6 +182,7 @@ class PromptTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(inst.ask_mode(input_fn=lambda _: next(replies)), "uninstall")
         self.assertEqual(inst.ask_mode(input_fn=lambda _: "i"), "install")
+        self.assertEqual(inst.ask_mode(input_fn=lambda _: "g"), "upgrade")
         self.assertEqual(inst.ask_mode(input_fn=lambda _: "quit"), "quit")
 
     def test_parse_tools(self) -> None:
@@ -263,6 +264,24 @@ class MainTests(unittest.TestCase):
             rc, out, _ = self.run_main(["--yes", "--source", str(self.make_source()), "--installer", "pip", "--only", "shield"])
         self.assertEqual(rc, 0)
         self.assertIn("hooks were not registered", out)
+
+    def test_upgrade_reinstalls_everything_and_refreshes_hooks(self) -> None:
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
+            rc, out, _ = self.run_main(["--upgrade", "--yes", "--source", str(self.make_source()), "--installer", "pip"])
+        self.assertEqual(rc, 0, out)
+        installs = [c for c in rec.calls if "install" in c and "--force-reinstall" in c]
+        self.assertEqual(len(installs), 6)
+        self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply"])  # hooks refreshed, no question
+
+    def test_upgrade_from_menu_and_no_hooks_flag(self) -> None:
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip", "--no-hooks"], ["g", "y"])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(rec.calls), 6)
+        rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["g", "n"])
+        self.assertIn("Nothing changed", out)
 
     def test_uninstall_flow_and_dry_run(self) -> None:
         rec = Recorder()

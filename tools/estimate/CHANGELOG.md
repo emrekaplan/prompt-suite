@@ -6,6 +6,7 @@ All notable changes to `tools/estimate/` (`prompt-estimate`) are recorded here u
 
 ### Changed
 
+- Copilot CLI hooks on Windows use the documented `powershell` field instead of `exec`/`args`; `init --apply` converts existing entries.
 - **BREAKING:** removed the `prompt-estimate` console script (no `.exe` launcher). Use `python -m prompt_estimate`.
 - The `statusLine` command is `<python> -m prompt_estimate statusline`. `doctor` reports a dead hook interpreter instead of checking `PATH`.
 
