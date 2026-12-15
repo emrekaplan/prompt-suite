@@ -1,7 +1,7 @@
 name: CI
 
 # One pipeline for pull requests and main:
-#   changes -> telemetry / release-dry-run -> validate -> release -> pages
+#   changes -> tool jobs / release-dry-run -> validate -> release -> pages (site)
 # `validate` is the single required status check for main (see .github/rulesets/main.json).
 # On pull requests, tool jobs run only when their paths change (skipped counts as passed).
 # On push to main, every job must run and pass; only then does `release` publish.
@@ -179,18 +179,71 @@ jobs:
       publish: true
       fallback-bump: patch # no Conventional Commits: +1 on the last digit of X.Y.Z
 
-  # Publish validated main changes, using the new or latest release's assets.
+  # Publish the site (docs/ plus the release's assets) after validated main changes.
+  # Also runs on a manual CI run of main: redeploys the site for the latest release.
+  # Needs Settings > Pages > Source = "GitHub Actions".
   pages:
     needs: [validate, release]
     if: >-
       !cancelled()
-      && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
       && needs.validate.result == 'success'
       && (needs.release.result == 'success' || needs.release.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pages: write
       id-token: write
-    uses: ./.github/workflows/pages.yml
-    with:
-      version: ${{ needs.release.outputs.version }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+      - name: Build site with the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VERSION" ]; then
+            VERSION=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName | ltrimstr("v")')
+          fi
+          mkdir -p _site/downloads
+          cp -r docs/. _site/
+          gh release download "v${VERSION}" --dir _site/downloads \
+            --pattern "prompt-suite-${VERSION}.zip" \
+            --pattern "prompt-suite-${VERSION}.tar.gz" \
+            --pattern SHA256SUMS
+          (cd _site/downloads && sha256sum --strict --check SHA256SUMS)
+          printf '{"version":"%s","files":["prompt-suite-%s.zip","prompt-suite-%s.tar.gz","SHA256SUMS"]}\n' \
+            "$VERSION" "$VERSION" "$VERSION" > _site/downloads/latest.json
+          # Shields.io endpoint badge for the README (the repo is private, so shields
+          # can't read releases itself; the public site is the source).
+          mkdir -p _site/badges
+          printf '{"schemaVersion":1,"label":"release","message":"v%s","color":"blue","cacheSeconds":300}\n' \
+            "$VERSION" > _site/badges/release.json
+          # Fill {{VERSION}} and the What's new chapter (docs/whats-new.md) at build
+          # time, so the page works without JavaScript and for crawlers.
+          RELEASE_PUBLISHED_AT=$(gh release view "v${VERSION}" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq .publishedAt)
+          UPDATED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          STATUS=$(curl --silent --show-error --location --output "$RUNNER_TEMP/previous-site-metadata.json" --write-out '%{http_code}' "$SITE_URL/site-metadata.json")
+          previous=()
+          if [ "$STATUS" = 200 ]; then
+            previous=(--previous-metadata "$RUNNER_TEMP/previous-site-metadata.json")
+          elif [ "$STATUS" != 404 ]; then
+            echo "::error::Could not retrieve previous site metadata (HTTP $STATUS)"
+            exit 1
+          fi
+          python3 .github/scripts/render-site.py "$VERSION" _site docs/whats-new.md 5 --repo "$GITHUB_REPOSITORY" \
+            --release-published-at "$RELEASE_PUBLISHED_AT" --updated-at "$UPDATED_AT" "${previous[@]}"
+          rm -f _site/whats-new.md
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # actions/configure-pages@v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # actions/upload-pages-artifact@v5.0.0
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # actions/deploy-pages@v5.0.1
