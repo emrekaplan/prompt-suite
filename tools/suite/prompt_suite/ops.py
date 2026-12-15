@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from . import __version__, paths, registry, slash, sources
+from . import __version__, paths, registry, sandbox, slash, sources
 
 _LOCK_STALE_SECONDS = 3600
 _lock_state = threading.local()
@@ -460,6 +460,10 @@ def run_doctor(
     rc = 0 if py_ok else 1
     checks: dict[str, Any] = {}
     warnings: list[str] = []
+    sandbox_info = sandbox.sandbox_report()
+    env["copilot_sandbox"] = sandbox_info
+    if sys.platform == "win32":  # the sandbox startup failure is Windows-specific
+        warnings.extend(sandbox_info["warnings"])
 
     for mod in tools:
         info = inspected[mod]

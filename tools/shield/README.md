@@ -62,6 +62,8 @@ python -m prompt_shield allow add --fingerprint <id>               # or: --repo 
 - Read/write for the data folder `%LOCALAPPDATA%\prompt-shield` if you want events logged. If it is denied the hook still exits 0 (fail-open) but cannot log.
 - Managed machines: ask the admin to allow those paths in the organization policy. Settings marked `(managed)` are read-only for you.
 
+**Check first:** `python -m prompt_suite doctor` (Windows) warns when the hook interpreter is not on `PATH` or under `%LOCALAPPDATA%\Programs`, and when `PATH`, `PYTHONPATH`, `GOPATH` or `JAVA_HOME` list folders that do not exist. "Allow dev tool access" makes those folders readable, so a missing one is our suspected (unverified) trigger for `0x80070002` even when Python itself is readable. Remove the stale entries and start a new session.
+
 **Last resorts:** remove only this tool's Copilot hooks with `python -m prompt_shield uninstall --copilot`, or turn the sandbox off with `/sandbox disable` (not possible when your organization sets `sandbox.allowBypass` to false).
 
 Hooks fail open: if Prompt Shield itself errors, the hook exits 0 and Copilot continues (unless you set `config fail-closed on`).
