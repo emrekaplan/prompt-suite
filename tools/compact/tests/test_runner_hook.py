@@ -247,7 +247,7 @@ class TestRunnerAndHooks(unittest.TestCase):
                 ),
             )
         self.assertEqual(rc, 0)
-        self.assertIn(W + " pytest", out.getvalue())
+        self.assertIn(W + " pytest", json.loads(out.getvalue())["hookSpecificOutput"]["updatedInput"]["command"])
 
         out2 = io.StringIO()
         with redirect_stdout(out2):
@@ -256,7 +256,7 @@ class TestRunnerAndHooks(unittest.TestCase):
                 stdin_text=json.dumps({"toolName": "bash", "toolArgs": {"command": "git status"}}),
             )
         self.assertEqual(rc2, 0)
-        self.assertIn(W + " git status", out2.getvalue())
+        self.assertIn(W + " git status", json.loads(out2.getvalue())["modifiedArgs"]["command"])
 
         # Empty, invalid JSON, non-dict JSON, unknown client all fail open (exit 0)
         self.assertEqual(hook.run_hook(["claude"], stdin_text=""), 0)
