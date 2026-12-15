@@ -46,7 +46,7 @@ Context:
   Generates YAML frontmatter (`description`), the managed marker, and translates `{{var}}` placeholders into native `${input:var:description}` prompts.
 - **Collision safety:** any existing file without `<!-- managed-by: prompt-library ... -->` is skipped with a warning unless `--force` is passed. `sync --prune` and `unsync` remove only managed files.
 
-## Lint checks (`prompt-library lint`)
+## Lint checks (`python -m prompt_library lint`)
 
 | Code | Severity | Meaning |
 |---|---|---|

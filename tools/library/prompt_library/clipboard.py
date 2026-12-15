@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -11,11 +12,17 @@ class ClipboardError(RuntimeError):
     """Raised when no clipboard tool is available or writing fails."""
 
 
+def _clip_exe() -> str:
+    """Windows' own clip.exe by absolute path: no PATH lookup, no PowerShell."""
+    root = os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"
+    return os.path.join(root, "System32", "clip.exe")
+
+
 def _write_cmd() -> list[str] | None:
     if sys.platform == "darwin":
         return ["pbcopy"] if shutil.which("pbcopy") else None
     if sys.platform == "win32":
-        return ["clip"]
+        return [_clip_exe()]
     for cmd in (
         ["wl-copy"],
         ["xclip", "-selection", "clipboard", "-i"],

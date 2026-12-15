@@ -137,21 +137,26 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
         )
 
     def test_probe_cli(self) -> None:
-        with mock.patch("shutil.which", return_value=None):
-            self.assertEqual(registry.probe_cli("nope"), {"installed": False, "path": None, "version": None})
+        self.assertEqual(registry.probe_cli("nope"), {"installed": False, "path": None, "version": None})
 
         fake_proc = mock.Mock(stdout="prompt-telemetry 1.7.0\ndatabase schema: 4\n", stderr="")
-        with mock.patch("shutil.which", return_value="/bin/pt"), mock.patch("subprocess.run", return_value=fake_proc):
+        fake_spec = mock.Mock(origin="/site/prompt_telemetry/__init__.py")
+        with mock.patch("importlib.util.find_spec", return_value=fake_spec), mock.patch("subprocess.run", return_value=fake_proc) as run:
             res = registry.probe_cli("prompt-telemetry")
-            self.assertEqual(res, {"installed": True, "path": "/bin/pt", "version": "1.7.0"})
+            self.assertEqual(res, {"installed": True, "path": "/site/prompt_telemetry/__init__.py", "version": "1.7.0"})
+            self.assertEqual(run.call_args.args[0][1:], ["-m", "prompt_telemetry", "--version"])  # no console script
 
-        with mock.patch("shutil.which", return_value="/bin/pt"), mock.patch("subprocess.run", side_effect=OSError("fail")):
-            res2 = registry.probe_cli("prompt-telemetry")
-            self.assertEqual(res2, {"installed": True, "path": "/bin/pt", "version": None})
+        with mock.patch("importlib.util.find_spec", return_value=fake_spec), mock.patch("subprocess.run", side_effect=OSError("fail")):
+            res2 = registry.probe_cli("telemetry")
+            self.assertEqual(res2["version"], None)
+            self.assertTrue(res2["installed"])
 
         blank_proc = mock.Mock(stdout="", stderr="")
-        with mock.patch("shutil.which", return_value="/bin/pt"), mock.patch("subprocess.run", return_value=blank_proc):
+        with mock.patch("importlib.util.find_spec", return_value=fake_spec), mock.patch("subprocess.run", return_value=blank_proc):
             self.assertIsNone(registry.probe_cli("prompt-telemetry")["version"])
+
+        with mock.patch("importlib.util.find_spec", side_effect=ImportError):
+            self.assertFalse(registry.tool_installed("telemetry"))
 
     def test_inspect_all_populated_and_errors(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -20,8 +20,10 @@ class TestClipboard(unittest.TestCase):
     def test_platform_commands_and_errors(self) -> None:
         with mock.patch.object(sys, "platform", "darwin"), mock.patch("shutil.which", return_value="/usr/bin/pbcopy"):
             self.assertEqual(clipboard._write_cmd(), ["pbcopy"])
-        with mock.patch.object(sys, "platform", "win32"):
-            self.assertEqual(clipboard._write_cmd(), ["clip"])
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict("os.environ", {"SystemRoot": "C:\\Win"}):
+            self.assertEqual(clipboard._write_cmd(), [os.path.join("C:\\Win", "System32", "clip.exe")])
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict("os.environ", {"SystemRoot": "", "WINDIR": ""}):
+            self.assertTrue(clipboard._clip_exe().endswith("clip.exe"))
         with mock.patch.object(sys, "platform", "linux"), mock.patch(
             "shutil.which", side_effect=lambda name: "/usr/bin/xclip" if name == "xclip" else None
         ):
@@ -227,7 +229,7 @@ class TestCli(unittest.TestCase):
         self.assertEqual(rc, 0)
         rc, out, _ = self._run(["uninstall"])
         self.assertEqual(rc, 0)
-        self.assertIn("uv tool uninstall prompt-library", out)
+        self.assertIn("python -m pip uninstall prompt-library", out)
 
         with mock.patch("builtins.input", return_value="no"):
             rc, out, _ = self._run(["uninstall", "--purge"])

@@ -10,7 +10,7 @@ from .envflag import env_state
 
 _STORES = ("sqlite", "jsonl")
 SUMMARY_FORMATS = ("md", "json")
-DEFAULT_ENABLED = False  # new installs record nothing until `prompt-telemetry on`
+DEFAULT_ENABLED = False  # new installs record nothing until `python -m prompt_telemetry on`
 EPOCH = "1970-01-01T00:00:00Z"
 
 

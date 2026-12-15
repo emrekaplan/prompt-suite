@@ -16,12 +16,22 @@ from pathlib import Path
 from typing import Any
 
 from . import config
+from .launcher import (
+    classify_hook,
+    exec_hook,
+    migrate_hooks_map,
+    module_argv,
+    shell_join,
+)
 
-CURRENT = "prompt-estimate"
+CURRENT = "prompt-estimate"  # legacy console-script name, still recognised so upgrades can rewrite it
+MODULE = "prompt_estimate"
+_PY, _CL = exec_hook(MODULE, "claude")
+_, _CP = exec_hook(MODULE, "copilot")
 CLAUDE_EVENTS = ("UserPromptSubmit", "Stop", "StopFailure")
 COPILOT_EVENTS = ("userPromptSubmitted", "agentStop", "sessionEnd")
-CLAUDE_ENTRY = {"type": "command", "command": CURRENT, "args": ["hook", "claude"], "timeout": 5}
-STATUSLINE = {"type": "command", "command": f"{CURRENT} statusline"}
+CLAUDE_ENTRY = {"type": "command", "command": _PY, "args": list(_CL), "timeout": 5}
+STATUSLINE = {"type": "command", "command": shell_join(module_argv(MODULE, "statusline"))}
 
 
 class ApplyError(Exception):
@@ -39,18 +49,12 @@ def copilot_hooks_path() -> str:
 
 
 def _copilot_entry(event: str) -> dict[str, Any]:
-    return {"type": "command", "exec": CURRENT, "args": ["hook", "copilot", event], "timeoutSec": 5}
+    return {"type": "command", "exec": _PY, "args": [*_CP, event], "timeoutSec": 5}
 
 
-def _is_ours(hook: Any, client: str) -> bool:
-    if not isinstance(hook, dict):
-        return False
-    exe = hook.get("command") if client == "claude" else hook.get("exec")
-    args = hook.get("args")
-    if exe == CURRENT and isinstance(args, list) and args[:2] == ["hook", client]:
-        return True
-    shell = [hook.get(k) for k in ("command", "bash", "powershell")]
-    return any(isinstance(s, str) and f"{CURRENT} hook {client}" in s for s in shell)
+def _is_ours(hook: Any, client: str, *, current_only: bool = False) -> bool:
+    kind = classify_hook(hook, client, CURRENT, MODULE)
+    return kind == "current" if current_only else kind is not None
 
 
 def _read_json(path: str) -> dict[str, Any] | None:
@@ -85,7 +89,7 @@ def _write_json(path: str, data: dict[str, Any]) -> str | None:
 
 def _groups_have_ours(groups: Any) -> bool:
     return isinstance(groups, list) and any(
-        isinstance(g, dict) and any(_is_ours(h, "claude") for h in g.get("hooks", []))
+        isinstance(g, dict) and any(_is_ours(h, "claude", current_only=True) for h in g.get("hooks", []))
         for g in groups
     )
 
@@ -116,7 +120,7 @@ def copilot_missing_events(path: str | None = None) -> list[str]:
     return [
         ev
         for ev in COPILOT_EVENTS
-        if not (isinstance(hooks.get(ev), list) and any(_is_ours(h, "copilot") for h in hooks[ev]))
+        if not (isinstance(hooks.get(ev), list) and any(_is_ours(h, "copilot", current_only=True) for h in hooks[ev]))
     ]
 
 
@@ -127,7 +131,7 @@ def apply_claude(
     target = path or claude_settings_path()
     data = _read_json(target) or {}
     hooks = _hooks_map(data, target)
-    added: list[str] = []
+    added: list[str] = migrate_hooks_map(hooks, "claude", CURRENT, MODULE)
     for ev in CLAUDE_EVENTS:
         existing = _event_list(hooks, ev, target)
         if _groups_have_ours(existing):
@@ -148,7 +152,7 @@ def apply_copilot(path: str | None = None) -> tuple[bool, list[str], str | None]
     target = path or copilot_hooks_path()
     data = _read_json(target) or {"version": 1}
     hooks = _hooks_map(data, target)
-    added: list[str] = []
+    added: list[str] = migrate_hooks_map(hooks, "copilot", CURRENT, MODULE)
     for ev in COPILOT_EVENTS:
         existing = _event_list(hooks, ev, target) or []
         if any(_is_ours(h, "copilot") for h in existing):
@@ -189,7 +193,7 @@ def uninstall_claude(path: str | None = None) -> tuple[bool, list[str], str | No
                 hooks[ev] = kept_groups
             else:
                 del hooks[ev]
-    if data.get("statusLine") == STATUSLINE:
+    if _statusline_is_ours(data.get("statusLine")):
         del data["statusLine"]
         removed.append("statusLine")
     if not removed:
@@ -224,6 +228,11 @@ def uninstall_copilot(path: str | None = None) -> tuple[bool, list[str], str | N
         os.unlink(target)
         return True, removed, None
     return True, removed, _write_json(target, data)
+
+
+def _statusline_is_ours(sl: Any) -> bool:
+    cmd = sl.get("command") if isinstance(sl, dict) else None
+    return isinstance(cmd, str) and (cmd == f"{CURRENT} statusline" or cmd.endswith(f"-m {MODULE} statusline"))
 
 
 def statusline_owner(path: str | None = None) -> str | None:

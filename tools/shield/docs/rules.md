@@ -12,7 +12,7 @@
 | `command` (dangerous/exfil shell commands in `PreToolUse`) | On | On | On | `high`/`medium` | `ask` by default (`deny` opt-in) |
 | `path` (sensitive credential files in `PreToolUse`) | On | On | On | `high` | `ask` by default (`deny` opt-in) |
 
-Individual categories can be overridden regardless of preset via `prompt-shield config category <name> on|off|default`.
+Individual categories can be overridden regardless of preset via `python -m prompt_shield config category <name> on|off|default`.
 
 ## Redaction Placeholders
 
@@ -20,7 +20,7 @@ Matched spans are replaced with `[REDACTED:<LABEL>:<N>]`, where `<N>` is a deter
 
 ## Built-in Tool-Call Rules (`PreToolUse`)
 
-- **Shell commands:** `cmd_rm_rf_root`, `cmd_pipe_to_shell`, `cmd_disk_wipe`, `cmd_chmod_777_root`, `cmd_git_force_push` (ignores `--force-with-lease`), `cmd_git_reset_hard`, `cmd_git_clean_fdx`, `cmd_secret_exfil`, `cmd_sensitive_read`. Leading `prompt-compact run [--raw] --` wrappers are stripped before checking, and shell command strings are also scanned for inline secrets.
+- **Shell commands:** `cmd_rm_rf_root`, `cmd_pipe_to_shell`, `cmd_disk_wipe`, `cmd_chmod_777_root`, `cmd_git_force_push` (ignores `--force-with-lease`), `cmd_git_reset_hard`, `cmd_git_clean_fdx`, `cmd_secret_exfil`, `cmd_sensitive_read`. Leading `python -m prompt_compact run [--raw] --` wrappers are stripped before checking, and shell command strings are also scanned for inline secrets.
 - **Sensitive paths:** `path_env_file` (ignores `.env.example`, `.env.sample`, `.env.template`, `.env.dist`), `path_ssh_keys` (ignores `*.pub`), `path_cloud_creds` (`.aws/credentials`, `.aws/config`, `.kube/config`, `gcloud/*credentials*`), `path_private_key_file` (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`), `path_package_tokens` (`.netrc`, `.npmrc`, `.pypirc`, `.docker/config.json`, `.git-credentials`).
 - **Write payloads:** `Write`, `Edit`, and `MultiEdit` (Claude Code) and `create`, `edit`, and `write_file` (Copilot CLI) have written text scanned against active secret/PII rules.
 
@@ -29,7 +29,7 @@ Matched spans are replaced with `[REDACTED:<LABEL>:<N>]`, where `<N>` is a deter
 Add custom regex rules to your user-owned config:
 
 ```sh
-prompt-shield rules add internal_key \
+python -m prompt_shield rules add internal_key \
   --category secret \
   --severity high \
   --label INTERNAL_KEY \

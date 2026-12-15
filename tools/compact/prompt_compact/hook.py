@@ -176,7 +176,7 @@ def handle_copilot_payload(payload: dict[str, Any], event_name: str | None = Non
 
 
 def run_hook(argv: list[str], stdin_text: str | None = None) -> int:
-    """Entrypoint for `prompt-compact hook <claude|copilot> [event]`. Always exits 0."""
+    """Entrypoint for `python -m prompt_compact hook <claude|copilot> [event]`. Always exits 0."""
     try:
         raw = sys.stdin.read() if stdin_text is None else stdin_text
         if not raw.strip():

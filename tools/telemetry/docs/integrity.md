@@ -15,12 +15,12 @@ Prompts can be audited later: each recorded prompt is sealed into a hash chain, 
 ## Commands
 
 ```
-prompt-telemetry verify [--strict]     # recompute the chain and check anchors; exit 1 on mismatch
-prompt-telemetry anchor set --file ~/Drive/pt-anchors.jsonl   # destination outside the data folder
-prompt-telemetry anchor set --git ~/audit-anchors             # local clone of a separate repo
-prompt-telemetry anchor                # write the head now (seal first); also runs at session end
-prompt-telemetry anchor show | clear
-prompt-telemetry export --format csv   # includes record_hash and chain_hash
+python -m prompt_telemetry verify [--strict]     # recompute the chain and check anchors; exit 1 on mismatch
+python -m prompt_telemetry anchor set --file ~/Drive/pt-anchors.jsonl   # destination outside the data folder
+python -m prompt_telemetry anchor set --git ~/audit-anchors             # local clone of a separate repo
+python -m prompt_telemetry anchor                # write the head now (seal first); also runs at session end
+python -m prompt_telemetry anchor show | clear
+python -m prompt_telemetry export --format csv   # includes record_hash and chain_hash
 ```
 
 - An anchor line is `{seq, head, count, at}`, appended only when the head changed. No destination is chosen for you.

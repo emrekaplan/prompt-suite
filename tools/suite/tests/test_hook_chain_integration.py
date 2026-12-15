@@ -88,7 +88,7 @@ class TestInstallRoundTrip(CrossToolCase):
         self.assertTrue(files, "no Copilot hook files written")
         text = "\n".join(p.read_text(encoding="utf-8") for p in files)
         for tool in HOOK_TOOLS:
-            self.assertIn(f"prompt-{tool}", text)
+            self.assertIn(f"prompt_{tool}", text)
         for tool in HOOK_TOOLS:
             self.assertEqual(self.cli(tool, "uninstall").returncode, 0, tool)
         for path in files:
@@ -129,7 +129,7 @@ class TestPromptChain(CrossToolCase):
             return {t: (json.loads(r.stdout) if r.stdout.strip() else None) for t, r in res.items()}
 
         safe = pre("ls")
-        self.assertIn("prompt-compact run", json.dumps(safe["compact"]))
+        self.assertIn("-m prompt_compact run", json.dumps(safe["compact"]))
         self.assertIsNone(safe["shield"])
         risky = pre("rm -rf /")
         hso = risky["shield"]["hookSpecificOutput"]  # type: ignore[index]
@@ -241,17 +241,13 @@ class TestMissionControlRealCli(CrossToolCase):
 
     def setUp(self) -> None:
         super().setUp()
-        bin_dir = self.root / "bin"
-        bin_dir.mkdir()
-        for tool in (*HOOK_TOOLS, "library", "suite"):
-            shim = bin_dir / f"prompt-{tool}"
-            shim.write_text(
-                f'#!/bin/sh\nexec "{sys.executable}" -c '
-                f'"from prompt_{tool}.cli import main; raise SystemExit(main())" "$@"\n',
-                encoding="utf-8",
-            )
-            shim.chmod(0o755)
-        self.env["PATH"] = f"{bin_dir}:{self.env['PATH']}"
+        # Tools are modules now; the suite finds them with an import check, which cannot see
+        # the child processes' PYTHONPATH, so report them as installed.
+        from unittest import mock
+
+        patcher = mock.patch("prompt_suite.registry.tool_installed", return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def run_job(self, action: str, params: dict[str, object]) -> dict[str, object]:
         import os

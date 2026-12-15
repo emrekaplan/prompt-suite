@@ -14,6 +14,7 @@ from typing import Any
 
 from . import __version__, clipboard, config, hook, install, runner, store
 from . import text as text_mod
+from .launcher import dead_interpreters
 from .tokens import format_tokens
 
 
@@ -126,7 +127,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
         except install.ApplyError as e:
             print(f"Copilot CLI: {e}", file=sys.stderr)
             rc = 1
-    print("Next: run `prompt-compact on` to enable PreToolUse compaction, then `prompt-compact doctor`.")
+    print("Next: run `python -m prompt_compact on` to enable PreToolUse compaction, then `python -m prompt_compact doctor`.")
     return rc
 
 
@@ -154,7 +155,7 @@ def _cmd_doctor(as_json: bool = False) -> int:
     if db_ok:
         lines.append(f"  database:    ok (schema {schema})")
     else:
-        lines.append("  database:    not initialized (run `prompt-compact init --apply`)")
+        lines.append("  database:    not initialized (run `python -m prompt_compact init --apply`)")
         ok = False
     hooks: dict[str, dict[str, object]] = {}
     for key, label, fn, path in (
@@ -173,6 +174,10 @@ def _cmd_doctor(as_json: bool = False) -> int:
             lines.append(f"  {label}: ok ({path})")
         else:
             lines.append(f"  {label}: missing {', '.join(missing)} ({path})")
+    dead = dead_interpreters(install.claude_settings_path(), install.copilot_hooks_path())
+    if dead:
+        lines.append(f"  hooks:       interpreter not found: {', '.join(dead)} (run `python -m prompt_compact init --apply`)")
+        ok = False
     recent = store.read_recent_errors(3)
     if recent:
         lines.append(f"  errors:      {len(recent)} recent hook error(s) in {config.errors_log_path()}")
@@ -519,7 +524,7 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             print(f"Removed data folder: {ddir}")
         else:
             print(f"Data folder already absent: {ddir}")
-    print("Next: remove the package with `uv tool uninstall prompt-compact` (or `pip uninstall prompt-compact`).")
+    print("Next: remove the package with `python -m pip uninstall prompt-compact` (or `uv pip uninstall prompt-compact`).")
     return rc
 
 

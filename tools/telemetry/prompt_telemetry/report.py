@@ -380,13 +380,13 @@ def doctor(conn_factory):
     from . import settings
     print(f"prompt-telemetry home: {db.home()}")
     print(f"{ok(settings.enabled())} recording "
-          + ("on" if settings.enabled() else "off (turn on: prompt-telemetry on)"))
+          + ("on" if settings.enabled() else "off (turn on: python -m prompt_telemetry on)"))
     path = db.db_path()
     if settings.store() == "jsonl":
         from .jsonl_store import records_path
         hint = "" if settings.sqlite_available() else (
             ": this Python has no sqlite3 module; install a Python built with SQLite, "
-            "then run `prompt-telemetry import jsonl`")
+            "then run `python -m prompt_telemetry import jsonl`")
         print(f"WARN storage: JSONL fallback {records_path()} (Claude Code only){hint}")
         _print_recent_errors()
         return
@@ -398,9 +398,9 @@ def doctor(conn_factory):
     print(f"{ok(new_enough)} storage: SQLite {sqlite3.sqlite_version}{hint}")
     from .jsonl_store import records_path
     if os.path.exists(records_path()):
-        print(f"WARN {records_path()} exists: move it into SQLite with `prompt-telemetry import jsonl`")
+        print(f"WARN {records_path()} exists: move it into SQLite with `python -m prompt_telemetry import jsonl`")
     if not os.path.exists(path):
-        print("WARN db missing: run `prompt-telemetry init`")
+        print("WARN db missing: run `python -m prompt_telemetry init`")
         _print_recent_errors()
         return
     if db.WINDOWS:  # no POSIX modes: privacy comes from the per-user data folder's ACLs
@@ -420,7 +420,7 @@ def doctor(conn_factory):
             print(f"WARN {label}{optional}: {e}")
             continue
         detail = "all events" if not missing else "missing " + ", ".join(missing)
-        hint = "" if not missing else " (fix: prompt-telemetry init --apply)"
+        hint = "" if not missing else " (fix: python -m prompt_telemetry init --apply)"
         print(f"{ok(not missing)} {label}{optional} in {path}: {detail}{hint}")
     env = os.environ.get("COPILOT_OTEL_FILE_EXPORTER_PATH")
     print(f"{ok(bool(env))} COPILOT_OTEL_FILE_EXPORTER_PATH = {env or '(unset)'}")

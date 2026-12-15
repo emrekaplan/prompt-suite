@@ -7,14 +7,14 @@ Plain-file Markdown prompt template library (`project` > `user` > `builtin`) wit
 ### Basics
 
 ```sh
-prompt-library list [--tag review]                            # list templates (includes 8 built-ins)
-prompt-library search "root cause" && prompt-library show code-review
-git diff | prompt-library render code-review --var focus="races" --clip
-prompt-library new my-check --scope project --tags review     # scaffold .prompt-library/my-check.md (also: fork, delete)
-prompt-library lint --strict --max-tokens 400                 # validate frontmatter, vars, and token budget
-prompt-library export team.tar.gz && prompt-library import team.tar.gz --scope project
-prompt-library status [--json]                                # locations, counts, sync info
-prompt-library doctor [--json]                                # verify templates, lint, and synced files
+python -m prompt_library list [--tag review]                            # list templates (includes 8 built-ins)
+python -m prompt_library search "root cause" && python -m prompt_library show code-review
+git diff | python -m prompt_library render code-review --var focus="races" --clip
+python -m prompt_library new my-check --scope project --tags review     # scaffold .prompt-library/my-check.md (also: fork, delete)
+python -m prompt_library lint --strict --max-tokens 400                 # validate frontmatter, vars, and token budget
+python -m prompt_library export team.tar.gz && python -m prompt_library import team.tar.gz --scope project
+python -m prompt_library status [--json]                                # locations, counts, sync info
+python -m prompt_library doctor [--json]                                # verify templates, lint, and synced files
 ```
 
 ### On / Off
@@ -22,10 +22,10 @@ prompt-library doctor [--json]                                # verify templates
 Host sync is explicit (`sync` is dry-run unless `--apply` is passed) and tags generated files with `<!-- managed-by: prompt-library ... -->` so hand-authored files are never touched.
 
 ```sh
-prompt-library sync --apply                     # enable/update Claude skills & Copilot prompts (user scope)
-prompt-library sync --apply --target project    # sync into .claude/skills/ and .github/prompts/
-prompt-library sync --apply --prune             # also remove stale managed files
-prompt-library unsync                           # remove all managed host files (keeps your templates)
+python -m prompt_library sync --apply                     # enable/update Claude skills & Copilot prompts (user scope)
+python -m prompt_library sync --apply --target project    # sync into .claude/skills/ and .github/prompts/
+python -m prompt_library sync --apply --prune             # also remove stale managed files
+python -m prompt_library unsync                           # remove all managed host files (keeps your templates)
 ```
 
 ### Configuration
@@ -33,26 +33,28 @@ prompt-library unsync                           # remove all managed host files 
 Templates resolve from `.prompt-library/*.md` (project), `~/.local/share/prompt-library/templates/*.md` (user; `%LOCALAPPDATA%\prompt-library\templates` on Windows), then built-ins.
 
 ```sh
-prompt-library config show
-prompt-library config prefix ""                 # customize sync name prefix (default: "pl-")
-prompt-library config builtins off              # exclude built-ins from default sync (on | off)
+python -m prompt_library config show
+python -m prompt_library config prefix ""                 # customize sync name prefix (default: "pl-")
+python -m prompt_library config builtins off              # exclude built-ins from default sync (on | off)
 ```
 
 ## Install, update, and uninstall
 
 ### Install
 
+Easiest: `python scripts/install.py` (asks yes/no, installs every tool one by one; uv optional). No `.exe` launcher is created: hooks and commands run `python -m prompt_library`, so they also work inside the Copilot CLI sandbox ([details](../shield/README.md#copilot-cli-sandbox-hook-failed-0x80070002)). By hand:
+
 ```sh
-uv tool install ./prompt_library-<version>-py3-none-any.whl   # or: uv tool install ./tools/library (pip also works)
-prompt-library list
-prompt-library sync --apply && prompt-library doctor
+python -m pip install ./prompt_library-<version>-py3-none-any.whl
+python -m prompt_library list
+python -m prompt_library sync --apply && python -m prompt_library doctor
 ```
 
 ### Update
 
 ```sh
-uv tool install --force ./prompt_library-<version>-py3-none-any.whl   # or: pip install --force-reinstall ...
-prompt-library sync --apply --prune                                   # refresh synced skills/prompts
+python -m pip install --force-reinstall ./prompt_library-<version>-py3-none-any.whl
+python -m prompt_library sync --apply --prune                                   # refresh synced skills/prompts
 ```
 
 ### Uninstall
@@ -60,9 +62,9 @@ prompt-library sync --apply --prune                                   # refresh 
 Remove synced host files first, then uninstall the package:
 
 ```sh
-prompt-library uninstall                 # removes synced host files, keeps your templates
-prompt-library uninstall --purge         # also deletes user data folder (asks for DELETE; --yes skips)
-uv tool uninstall prompt-library         # or: pip uninstall prompt-library
+python -m prompt_library uninstall                 # removes synced host files, keeps your templates
+python -m prompt_library uninstall --purge         # also deletes user data folder (asks for DELETE; --yes skips)
+python -m pip uninstall prompt-library
 ```
 
 ## Docs

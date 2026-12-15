@@ -12,21 +12,61 @@
 
 A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut model costs, trim noisy context, standardize reusable prompts, prevent secret/PII leaks, and forecast and measure real token usage — all offline with zero external Python dependencies. Every tool lives under [`tools/`](tools/), runs independently on Linux, macOS, and Windows, and ships together in each [PromptSuite release](https://github.com/lunaai-lab/prompt-suite/releases/latest).
 
+## Install
+
+One script installs or uninstalls every Python tool, one after another. It asks install or uninstall, then yes/no. It needs only Python 3.13+: it uses `uv` if it is on your `PATH`, otherwise `python -m pip`, and it never needs `sha256sum`.
+
+```sh
+python scripts/install.py                       # asks: install, uninstall or quit; then yes/no
+python scripts/install.py --yes                 # install everything, register hooks, no questions
+python scripts/install.py --uninstall --yes     # remove hooks, /promptsuite and packages
+python scripts/install.py --only shield,compact --dry-run
+```
+
+Wrappers for shells: `scripts/install.sh`, `scripts/install.ps1`, `scripts/install.cmd` (use `.cmd` or `python scripts\install.py` if PowerShell scripts are blocked). A release bundle ships the same `install.py` next to the wheels, so it installs offline with no build step.
+
+### Built for IT-managed clients
+
+- **No `.exe` files.** Tools have no console-script entry points. Hooks and commands run `<absolute python> -m prompt_<tool> ...`, which also works inside the Copilot CLI sandbox. Details: [Prompt Shield sandbox notes](tools/shield/README.md#copilot-cli-sandbox-hook-failed-0x80070002).
+- **Nothing to download or run beyond Python.** Standard library only, no `shell=True`, no `eval`/`exec`, no registry or native-library calls, no network access at runtime. CI fails if any of that appears ([guardrail tests](scripts/tests/test_managed_client.py)).
+- **Everything installs into one interpreter**, so what IT approved (`python.exe`) is the only program that ever starts.
+
+### Run any tool from chat: `/promptsuite`
+
+`python -m prompt_suite init --apply` (or the installer) adds one user-level skill to Claude Code (`~/.claude/skills/promptsuite`) and Copilot CLI (`~/.copilot/skills/promptsuite`):
+
+```text
+/promptsuite shield on              # python -m prompt_shield on
+/promptsuite compact ste on         # python -m prompt_compact ste on
+/promptsuite estimate doctor
+/promptsuite router ste on          # router is a chat plugin: follows its own ste skill
+/promptsuite router strategy eco    # also: eco, balanced, smart, off
+/promptsuite                        # lists the tools
+```
+
+Python tools run through `python -m prompt_suite run <tool> <args>` (the same dispatcher works in any terminal). `install`, `upgrade`, `uninstall` and `control` are not available through `/promptsuite`.
+
 ## Tools
 
 ### [PromptSuite CLI](tools/suite/README.md)
 
-Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), router bundle stager, and Mission Control (`prompt-suite control`, web or terminal UI) across all tools. Mission Control starts read-only and unlocks actions with a one-time code. See [tool README](tools/suite/README.md) for details.
+Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), router bundle stager, and Mission Control (`python -m prompt_suite control`, web or terminal UI) across all tools. Mission Control starts read-only and unlocks actions with a one-time code. See [tool README](tools/suite/README.md) for details.
 
 ```sh
-prompt-suite install --github && prompt-suite init --apply && prompt-suite on
-prompt-suite status && prompt-suite doctor
-prompt-suite control --open
+python -m prompt_suite install --github && python -m prompt_suite init --apply && python -m prompt_suite on
+python -m prompt_suite status && python -m prompt_suite doctor
+python -m prompt_suite control --open
 ```
 
 #### Verify the download
 
-Compare the archive's SHA-256 against the matching line in `SHA256SUMS` (case does not matter):
+Compare the archive's SHA-256 against the matching line in `SHA256SUMS` (case does not matter). With only Python (any OS, no `sha256sum`):
+
+```sh
+python scripts/install.py --verify prompt-suite-<version>.zip     # reads SHA256SUMS next to it
+```
+
+Or with your OS tools:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing      # Linux
@@ -38,7 +78,7 @@ Get-FileHash .\prompt-suite-<version>.zip -Algorithm SHA256   # Windows PowerShe
 certutil -hashfile prompt-suite-<version>.zip SHA256          # Windows cmd
 ```
 
-Then unzip (Windows: `Expand-Archive .\prompt-suite-<version>.zip .` or `tar -xf`) and install with `uv tool install` or, without uv, `py -3.13 -m pip install --user <wheel>` (macOS/Linux: `python3 -m pip install --user <wheel>`). See [install without uv](tools/suite/README.md#without-uv-pip-or-pipx).
+Then unzip (Windows: `Expand-Archive .\prompt-suite-<version>.zip .` or `tar -xf`) and run `python install.py` inside the folder. See [install without uv](tools/suite/README.md#without-uv-pip-or-pipx).
 
 ### [Prompt Router](tools/router/README.md)
 
@@ -55,19 +95,19 @@ Markdown-only plugin that routes each prompt to an `eco`, `balanced`, or `smart`
 Local per-prompt token, latency, tool-call, and router-tier tracking in SQLite (`0600`) with budgets, anomaly alerts, PR summaries, MCP server, and HTML dashboard. See [tool README](tools/telemetry/README.md) for details.
 
 ```sh
-prompt-telemetry init --apply && prompt-telemetry on
-prompt-telemetry stats --days 7 --by model && prompt-telemetry tail --json
-prompt-telemetry routing && prompt-telemetry dashboard
+python -m prompt_telemetry init --apply && python -m prompt_telemetry on
+python -m prompt_telemetry stats --days 7 --by model && python -m prompt_telemetry tail --json
+python -m prompt_telemetry routing && python -m prompt_telemetry dashboard
 ```
 
 ### [Prompt Compact](tools/compact/README.md)
 
-Deterministic local compaction for shell tool outputs (`PreToolUse`), pasted logs, and prompts — zero LLM calls, exact exit codes preserved, and a `0600` raw cache for failed runs. An optional STE rewrite (`prompt-compact ste on`) calls a small model and is off by default. See [tool README](tools/compact/README.md) for details.
+Deterministic local compaction for shell tool outputs (`PreToolUse`), pasted logs, and prompts — zero LLM calls, exact exit codes preserved, and a `0600` raw cache for failed runs. An optional STE rewrite (`python -m prompt_compact ste on`) calls a small model and is off by default. See [tool README](tools/compact/README.md) for details.
 
 ```sh
-prompt-compact init --apply && prompt-compact on
-prompt-compact run -- pytest -q && prompt-compact raw
-prompt-compact clip && prompt-compact stats --days 7 --by command
+python -m prompt_compact init --apply && python -m prompt_compact on
+python -m prompt_compact run -- pytest -q && python -m prompt_compact raw
+python -m prompt_compact clip && python -m prompt_compact stats --days 7 --by command
 ```
 
 ### [Prompt Library](tools/library/README.md)
@@ -75,9 +115,9 @@ prompt-compact clip && prompt-compact stats --days 7 --by command
 Plain-file Markdown prompt templates (`project` > `user` > `builtin`) with declarative variable rendering, CI linting, offline `.tar.gz` sharing, and safe native sync to Claude skills and Copilot prompts. See [tool README](tools/library/README.md) for details.
 
 ```sh
-prompt-library list && prompt-library sync --apply
-git diff | prompt-library render code-review --clip
-prompt-library lint --strict --max-tokens 400
+python -m prompt_library list && python -m prompt_library sync --apply
+git diff | python -m prompt_library render code-review --clip
+python -m prompt_library lint --strict --max-tokens 400
 ```
 
 ### [Prompt Shield](tools/shield/README.md)
@@ -85,9 +125,9 @@ prompt-library lint --strict --max-tokens 400
 Deterministic local secret/PII leak blocker (`UserPromptSubmit`), dangerous tool-call guardrail (`PreToolUse`), and offline/CI scanner storing zero raw secrets. See [tool README](tools/shield/README.md) for details.
 
 ```sh
-prompt-shield init --apply && prompt-shield on
-prompt-shield scan --staged && prompt-shield redact leak.log -o clean.log
-prompt-shield stats --days 7 --by rule && prompt-shield prune --older-than 30 --dry-run
+python -m prompt_shield init --apply && python -m prompt_shield on
+python -m prompt_shield scan --staged && python -m prompt_shield redact leak.log -o clean.log
+python -m prompt_shield stats --days 7 --by rule && python -m prompt_shield prune --older-than 30 --dry-run
 ```
 
 ### [Prompt Estimate](tools/estimate/README.md)
@@ -95,9 +135,9 @@ prompt-shield stats --days 7 --by rule && prompt-shield prune --older-than 30 --
 Deterministic local pre-flight full-turn token estimator: cached vs fresh input, a predicted output and tool-loop range, and projected context-window fill, with advisory-only hooks (off by default), self-calibration from your own actuals, and CI gates. Tokens and percentages only, no prompt text stored. See [tool README](tools/estimate/README.md) for details.
 
 ```sh
-prompt-estimate init --apply && prompt-estimate on
-prompt-estimate calculate "refactor @src/app.py" --effort high --max-context-pct 60
-prompt-estimate context --host both && prompt-estimate stats --days 30
+python -m prompt_estimate init --apply && python -m prompt_estimate on
+python -m prompt_estimate calculate "refactor @src/app.py" --effort high --max-context-pct 60
+python -m prompt_estimate context --host both && python -m prompt_estimate stats --days 30
 ```
 
 ---

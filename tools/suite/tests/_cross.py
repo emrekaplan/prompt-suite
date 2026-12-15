@@ -90,8 +90,16 @@ class CrossToolCase(unittest.TestCase):
         out = []
         for group in self.load_settings().get("hooks", {}).get(event, []):
             for hook in group.get("hooks", []):
-                out.append(hook["command"])
+                out.append(self.label(hook))
         return out
+
+    @staticmethod
+    def label(hook: dict[str, Any]) -> str:
+        """`prompt-<tool>` for a `<python> -m prompt_<tool> ...` hook, else its command."""
+        args = hook.get("args") or []
+        if args[:1] == ["-m"] and len(args) > 1 and args[1].startswith("prompt_"):
+            return args[1].replace("_", "-", 1)
+        return str(hook["command"])
 
     def run_chain(self, event: str, payload: Any, raw: str | None = None) -> dict[str, subprocess.CompletedProcess[str]]:
         """Run every installed hook for `event` the way the host does: argv from settings, JSON on stdin."""
@@ -99,8 +107,18 @@ class CrossToolCase(unittest.TestCase):
         body = raw if raw is not None else json.dumps(payload)
         for group in self.load_settings()["hooks"][event]:
             for hook in group["hooks"]:
-                tool = hook["command"].removeprefix("prompt-")
-                results[tool] = self.cli(tool, *hook["args"], stdin=body)
+                tool = self.label(hook).removeprefix("prompt-")
+                # Exactly what the host runs: the absolute interpreter from the config, `-m <module>`.
+                results[tool] = subprocess.run(
+                    [hook["command"], *hook["args"]],
+                    env=self.env,
+                    input=body,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=60,
+                    cwd=str(self.root),
+                )
         return results
 
     def payload(self, event: str, **extra: Any) -> dict[str, Any]:

@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from . import __version__, paths, registry, sources
+from . import __version__, paths, registry, slash, sources
 
 _LOCK_STALE_SECONDS = 3600
 _lock_state = threading.local()
@@ -277,8 +277,8 @@ def run_upgrade(
                 continue
             if install_data["tools"].get(mod, {}).get("status") != "installed":
                 continue
-            cli = registry.TOOL_META[mod]["cli"]
-            cmd = [cli, "sync", "--apply"] if mod == "library" else [cli, "init", "--apply"]
+            argv = registry.tool_argv(mod)
+            cmd = [*argv, "sync", "--apply"] if mod == "library" else [*argv, "init", "--apply"]
             proc = _run_cmd(cmd)
             if proc["returncode"] != 0:
                 rc = 1
@@ -322,23 +322,24 @@ def run_init(
             continue
 
         cli = registry.TOOL_META[mod]["cli"]
-        if not shutil.which(cli):
+        argv = registry.tool_argv(mod)
+        if not registry.tool_installed(mod):
             rc = 1
             results[mod] = {
                 "status": "missing",
-                "error": f"{cli} not installed; run `prompt-suite install --only {mod}`",
+                "error": f"{cli} not installed; run `python -m prompt_suite install --only {mod}`",
             }
             continue
 
         if mod == "library":
-            cmd = [cli, "sync", "--target", target]
+            cmd = [*argv, "sync", "--target", target]
             if apply:
                 cmd.append("--apply")
             if prune:
                 cmd.append("--prune")
             cmd.extend(host_flags)
         else:
-            cmd = [cli, "init"]
+            cmd = [*argv, "init"]
             if apply:
                 cmd.append("--apply")
             cmd.extend(host_flags)
@@ -354,11 +355,21 @@ def run_init(
         }
 
     next_steps = (
-        ["prompt-suite on", "prompt-suite doctor"]
+        ["python -m prompt_suite on", "python -m prompt_suite doctor"]
         if apply
-        else ["prompt-suite init --apply"]
+        else ["python -m prompt_suite init --apply"]
     )
-    return (rc, {"apply": apply, "tools": results, "next_steps": next_steps})
+    slash_paths: dict[str, str] | None = None
+    if apply and any(m != "router" for m in tools):
+        try:
+            slash_paths = slash.install(slash.hosts_for(claude, copilot))
+        except OSError as exc:
+            rc = 1
+            results["slash"] = {"status": "error", "error": f"/promptsuite: {exc}"}
+    return (
+        rc,
+        {"apply": apply, "tools": results, "slash_command": slash_paths, "next_steps": next_steps},
+    )
 
 
 @_locked
@@ -384,26 +395,27 @@ def run_toggle(
         if mod == "library":
             results["library"] = {
                 "status": "manual",
-                "note": "Manage host files with `prompt-library sync --apply` or `prompt-library unsync`.",
+                "note": "Manage host files with `python -m prompt_library sync --apply` or `python -m prompt_library unsync`.",
             }
             continue
 
         cli = registry.TOOL_META[mod]["cli"]
-        if not shutil.which(cli):
+        argv = registry.tool_argv(mod)
+        if not registry.tool_installed(mod):
             rc = 1
             results[mod] = {
                 "status": "missing",
-                "error": f"{cli} not installed; run `prompt-suite install --only {mod}`",
+                "error": f"{cli} not installed; run `python -m prompt_suite install --only {mod}`",
             }
             continue
 
-        proc = _run_cmd([cli, verb])
+        proc = _run_cmd([*argv, verb])
         ok = proc["returncode"] == 0
         if not ok:
             rc = 1
         entry: dict[str, Any] = {"status": verb if ok else "error", **proc}
         if mod == "compact" and guard:
-            guard_cmd = [cli, "guard", verb]
+            guard_cmd = [*argv, "guard", verb]
             if enable and guard_max_tokens is not None:
                 guard_cmd.extend(["--max-tokens", str(guard_max_tokens)])
             g_proc = _run_cmd(guard_cmd)
@@ -490,7 +502,7 @@ def run_doctor(
             }
             continue
 
-        proc = _run_cmd([cli, "doctor"])
+        proc = _run_cmd([*registry.tool_argv(mod), "doctor"])
         mod_ok = proc["returncode"] == 0 and not issues
         if not mod_ok:
             rc = 1
@@ -592,11 +604,10 @@ def run_uninstall(
             }
             continue
 
-        cli = registry.TOOL_META[mod]["cli"]
-        installed = shutil.which(cli) is not None
+        installed = registry.tool_installed(mod)
         hook_proc: dict[str, Any] | None = None
         if installed:
-            cmd = [cli, "uninstall", *host_flags]
+            cmd = [*registry.tool_argv(mod), "uninstall", *host_flags]
             if purge_confirmed:
                 cmd.extend(["--purge", "--yes"])
             hook_proc = _run_cmd(cmd)
@@ -621,6 +632,8 @@ def run_uninstall(
             "hooks": hook_proc,
             "package": pkg_proc,
         }
+
+    slash_removed = slash.remove(slash.hosts_for(claude, copilot))
 
     suite_purged = False
     if purge_confirmed:
@@ -649,6 +662,7 @@ def run_uninstall(
             "purge_aborted": purge_aborted,
             "suite_purged": suite_purged,
             "tools": results,
-            "final_step": "uv tool uninstall prompt-suite  # or: pip uninstall prompt-suite",
+            "slash_command_removed": slash_removed,
+            "final_step": "python -m pip uninstall prompt-suite  # or: uv pip uninstall prompt-suite",
         },
     )

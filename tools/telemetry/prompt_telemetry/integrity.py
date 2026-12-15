@@ -66,7 +66,7 @@ def head(conn):
 def seal(conn) -> int:
     """Seal prompts not yet in the log, oldest first. Existing rows are never certified retroactively
     by an upgrade: the first call after upgrading seals only what is in the database at that moment,
-    so run `prompt-telemetry verify` for what is covered. Returns the number sealed."""
+    so run `python -m prompt_telemetry verify` for what is covered. Returns the number sealed."""
     with db.tx(conn):
         rows = conn.execute(
             f"{_SELECT} WHERE {_SEALABLE} AND p.prompt_id NOT IN (SELECT prompt_id FROM integrity_log) "
@@ -208,31 +208,10 @@ def write_anchor(conn, a=None, push=True):
     return entry, written
 
 
-_GIT_PUBLISH_SCRIPT = """
-import datetime, os, subprocess, sys
-repo, name, msg, log_path = sys.argv[1:5]
-for step in (["add", name], ["commit", "-q", "-m", msg], ["push", "-q"]):
-    res = subprocess.run(["git", "-C", repo, *step], capture_output=True, text=True)
-    if res.returncode != 0:
-        err = (res.stderr or res.stdout or f"exit {res.returncode}").strip().splitlines()[0][:200]
-        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        try:
-            d = os.path.dirname(log_path)
-            if d:
-                os.makedirs(d, mode=0o700, exist_ok=True)
-            fd = os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-            with os.fdopen(fd, "a", encoding="utf-8") as f:
-                f.write(f"{ts} anchor git {step[0]}: {err}\\n")
-        except OSError:
-            pass
-        break
-"""
-
-
 def _git_publish(repo, entry):
     """Commit and push in the background: a hook must stay fast. Failures go to errors.log."""
     msg = f"anchor #{entry['seq']}"
-    cmd = [sys.executable, "-c", _GIT_PUBLISH_SCRIPT, str(repo), ANCHOR_NAME, msg, db.error_log_path()]
+    cmd = [sys.executable, "-m", "prompt_telemetry.anchor_push", str(repo), ANCHOR_NAME, msg, db.error_log_path()]
     try:
         subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,  # noqa: S603
                          start_new_session=not db.WINDOWS)

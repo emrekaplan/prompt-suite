@@ -160,7 +160,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only telemetry && prompt-suite init --apply --only telemetry"
+            setup_cmd = "prompt-suite install --only telemetry && python -m prompt_suite init --apply --only telemetry"
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-telemetry on"
@@ -171,7 +171,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only compact && prompt-suite init --apply --only compact"
+            setup_cmd = "prompt-suite install --only compact && python -m prompt_suite init --apply --only compact"
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-compact on"
@@ -182,7 +182,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only shield && prompt-suite init --apply --only shield"
+            setup_cmd = "prompt-suite install --only shield && python -m prompt_suite init --apply --only shield"
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-shield on"
@@ -193,7 +193,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only estimate && prompt-suite init --apply --only estimate"
+            setup_cmd = "prompt-suite install --only estimate && python -m prompt_suite init --apply --only estimate"
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-estimate on"
@@ -202,7 +202,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         detail = f"Custom: {total_tpl} · Synced: {info['synced_total']} (missing: {info['missing_synced']})"
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only library && prompt-library sync --apply"
+            setup_cmd = "prompt-suite install --only library && python -m prompt_library sync --apply"
         elif info["missing_synced"] > 0 or info["synced_total"] == 0:
             badge_cls, badge_text = "warn", "Needs Sync"
             setup_cmd = "prompt-library sync --apply"
@@ -888,7 +888,7 @@ document.querySelectorAll("[data-w]").forEach(function(e){e.style.width=e.getAtt
 
 def _render_budgets(budgets: list[dict[str, Any]]) -> str:
     if not budgets:
-        return '<p class="detail">No token budgets set (configure with <code>prompt-telemetry budget set</code>).</p>'
+        return '<p class="detail">No token budgets set (configure with <code>python -m prompt_telemetry budget set</code>).</p>'
     items = []
     for b in budgets[:4]:
         w = min(100.0, float(b["pct"]))
@@ -1166,7 +1166,7 @@ def render_html(
       <div class="kv"><div class="k">Failed turns</div><div class="v" id="tel-errors">{_fmt_num(tel['failed_turns'])}</div></div>
     </div>
     {_render_budgets(tel['budgets'])}
-    <div class="hints">{_copy_snippet("hint-tel", "prompt-telemetry dashboard && prompt-telemetry waste", "Copy telemetry CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-tel", "prompt-telemetry dashboard && python -m prompt_telemetry waste", "Copy telemetry CLI commands")}</div>
   </article>
 
   <article class="card">
@@ -1189,7 +1189,7 @@ def render_html(
       <div class="kv"><div class="k">Raw failures</div><div class="v" id="cmp-raw">{_fmt_num(cmp_data['raw_failures'])}</div></div>
     </div>
     {_render_compact_surfaces(cmp_data)}
-    <div class="hints">{_copy_snippet("hint-cmp", "prompt-compact stats --days 7 --by command && prompt-compact raw --list", "Copy compact CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-cmp", "prompt-compact stats --days 7 --by command && python -m prompt_compact raw --list", "Copy compact CLI commands")}</div>
   </article>
 
   <article class="card">
@@ -1202,7 +1202,7 @@ def render_html(
     </div>
     <p class="detail">Prefix: <code>{html.escape(str(lib['prefix']))}</code> · Total synced: {lib['synced_total']}{html.escape(drift_note)}</p>
     <div class="tags">{tags_html}</div>
-    <div class="hints">{_copy_snippet("hint-lib", "prompt-library list && prompt-library doctor", "Copy library CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-lib", "prompt-library list && python -m prompt_library doctor", "Copy library CLI commands")}</div>
   </article>
 
   <article class="card">
@@ -1214,7 +1214,7 @@ def render_html(
       <div class="kv"><div class="k">Preset / Action</div><div class="v">{html.escape(str(sh_data.get('preset', 'balanced')))} / {html.escape(str(sh_data.get('tool_action', 'ask')))}</div></div>
     </div>
     {_render_shield_rules(sh_data)}
-    <div class="hints">{_copy_snippet("hint-sh", "prompt-shield stats --days 7 --by rule && prompt-shield tail -n 10", "Copy shield CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-sh", "prompt-shield stats --days 7 --by rule && python -m prompt_shield tail -n 10", "Copy shield CLI commands")}</div>
   </article>
 
   <article class="card">
@@ -1227,7 +1227,7 @@ def render_html(
       <div class="kv"><div class="k">Warned</div><div class="v" id="est-warned">{_fmt_num(est_data['warned'])}</div></div>
     </div>
     {_render_estimate_tasks(est_data)}
-    <div class="hints">{_copy_snippet("hint-est", "prompt-estimate accuracy --days 7 --by task && prompt-estimate calibration show", "Copy estimate CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-est", "prompt-estimate accuracy --days 7 --by task && python -m prompt_estimate calibration show", "Copy estimate CLI commands")}</div>
   </article>
 </section>
 

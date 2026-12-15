@@ -1,0 +1,142 @@
+"""`/promptsuite` skill files and `prompt-suite run <tool>` dispatch (no console scripts)."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from prompt_suite import cli, ops, registry, runner, slash
+
+
+class SlashTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        patcher = mock.patch.dict(
+            os.environ,
+            {
+                "CLAUDE_CONFIG_DIR": str(self.root / "claude"),
+                "COPILOT_HOME": str(self.root / "copilot"),
+                "PROMPT_SUITE_HOME": str(self.root / "suite"),
+            },
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_render_uses_absolute_python_module_and_no_exe(self) -> None:
+        text = slash.render("/opt/py/bin/python")
+        self.assertIn("name: promptsuite", text)
+        self.assertIn("/opt/py/bin/python -m prompt_suite run <tool> <args>", text)
+        self.assertIn("allowed-tools: Bash(/opt/py/bin/python -m prompt_suite run:*)", text)
+        for sub in slash.ROUTER_SUBS:
+            self.assertIn(f"`{sub}`", text)
+        self.assertNotIn(".exe", text)
+        spaced = slash.render("C:/Program Files/Python/python.exe")
+        self.assertIn('"C:/Program Files/Python/python.exe" -m prompt_suite run', spaced)
+        self.assertNotIn("allowed-tools", spaced)  # a path with spaces cannot be a safe allow rule
+
+    def test_install_dry_run_and_apply_and_remove(self) -> None:
+        planned = slash.install(apply=False)
+        self.assertFalse(Path(planned["claude"]).exists())
+        written = slash.install()
+        self.assertEqual(sorted(written), ["claude", "copilot"])
+        self.assertTrue(Path(written["claude"]).is_file())
+        self.assertTrue(Path(written["copilot"]).parts[-3:] == ("skills", "promptsuite", "SKILL.md"))
+        self.assertEqual(slash.remove(), {"claude": True, "copilot": True})
+        self.assertFalse(Path(written["claude"]).parent.exists())
+        self.assertEqual(slash.remove(), {"claude": False, "copilot": False})
+
+    def test_remove_keeps_a_users_own_skill(self) -> None:
+        path = slash.skill_path("claude")
+        path.parent.mkdir(parents=True)
+        path.write_text("---\nname: promptsuite\n---\nmine\n", encoding="utf-8")
+        self.assertEqual(slash.remove(("claude",)), {"claude": False})
+        self.assertTrue(path.exists())
+
+    def test_hosts_for(self) -> None:
+        self.assertEqual(slash.hosts_for(False, False), ("claude", "copilot"))
+        self.assertEqual(slash.hosts_for(True, False), ("claude",))
+        self.assertEqual(slash.hosts_for(False, True), ("copilot",))
+
+    def test_init_apply_writes_the_skill_and_uninstall_removes_it(self) -> None:
+        with mock.patch.object(ops, "_run_cmd", return_value={"cmd": [], "returncode": 0, "stdout": "", "stderr": ""}), \
+                mock.patch.object(registry, "tool_installed", return_value=True):
+            rc, data = ops.run_init(["shield"], apply=True, claude=True, copilot=False)
+            self.assertEqual(rc, 0)
+            self.assertEqual(list(data["slash_command"]), ["claude"])
+            self.assertTrue(slash.skill_path("claude").exists())
+            self.assertFalse(slash.skill_path("copilot").exists())
+            rc, data = ops.run_init(["shield"], apply=False)
+            self.assertIsNone(data["slash_command"])
+            rc, data = ops.run_uninstall(["shield"], claude=True, keep_packages=True)
+            self.assertTrue(data["slash_command_removed"]["claude"])
+
+
+class RunTests(unittest.TestCase):
+    def run_cli(self, *argv: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = cli.main(["run", *argv])
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_list_and_unknown(self) -> None:
+        rc, out, _ = self.run_cli()
+        self.assertEqual(rc, 0)
+        for word in ("shield", "compact", "router", "python -m prompt_shield"):
+            self.assertIn(word, out)
+        self.assertEqual(self.run_cli("list")[0], 0)
+        rc, _, err = self.run_cli("nope")
+        self.assertEqual(rc, 2)
+        self.assertIn("unknown tool", err)
+
+    def test_router_points_to_chat(self) -> None:
+        rc, _, err = self.run_cli("router", "ste", "on")
+        self.assertEqual(rc, 2)
+        self.assertIn("chat plugin", err)
+
+    def test_dispatches_to_python_dash_m(self) -> None:
+        with mock.patch.object(registry, "tool_installed", return_value=True), \
+                mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)) as run:
+            self.assertEqual(self.run_cli("shield", "on")[0], 0)
+            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_shield", "on"])
+            self.assertEqual(run_rc := runner.run_tool("compact", ["--", "ste", "on"]), 0)
+            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_compact", "ste", "on"])
+            self.assertEqual(run_rc, 0)
+            self.assertEqual(runner.run_tool("suite", ["status"]), 0)
+            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_suite", "status"])
+
+    def test_missing_tool_and_blocked_suite_commands(self) -> None:
+        with mock.patch.object(registry, "tool_installed", return_value=False):
+            rc, _, err = self.run_cli("estimate", "on")
+        self.assertEqual(rc, 1)
+        self.assertIn("not installed", err)
+        for blocked in ("install", "uninstall", "upgrade", "control"):
+            self.assertEqual(self.run_cli("suite", blocked)[0], 2, blocked)
+
+    def test_oserror_is_reported(self) -> None:
+        with mock.patch.object(registry, "tool_installed", return_value=True), \
+                mock.patch("subprocess.run", side_effect=OSError("boom")):
+            rc, _, err = self.run_cli("shield", "on")
+        self.assertEqual(rc, 127)
+        self.assertIn("boom", err)
+
+    def test_real_dispatch_runs_a_tool_module(self) -> None:
+        # No mocks: the same interpreter runs `-m prompt_library --version` (PYTHONPATH covers the tool).
+        lib = Path(__file__).resolve().parents[2] / "library"
+        env = {"PYTHONPATH": str(lib)}
+        with mock.patch.dict(os.environ, env), mock.patch.object(registry, "tool_installed", return_value=True):
+            sys.path.insert(0, str(lib))
+            self.addCleanup(sys.path.remove, str(lib))
+            rc, _, _ = self.run_cli("library", "--version")
+        self.assertEqual(rc, 0)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    unittest.main()

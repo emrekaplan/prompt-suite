@@ -489,28 +489,25 @@ def detect_installer(choice: str = "auto") -> str:
     return "uv" if shutil.which("uv") else "pip"
 
 
-def _pip_missing() -> bool:
-    import importlib.util
-
-    return importlib.util.find_spec("pip") is None
+def _in_virtualenv() -> bool:
+    return sys.prefix != getattr(sys, "base_prefix", sys.prefix)
 
 
 def build_install_cmd(installer: str, target: Path, *, force: bool = False) -> list[str]:
+    """Install into the interpreter running the suite, so hooks can call `<python> -m <tool>`.
+
+    Never `uv tool install`/pipx: those give each tool its own venv and console-script exe,
+    which managed clients block and the Copilot sandbox cannot resolve.
+    """
     if installer == "uv":
-        cmd = ["uv", "tool", "install"]
+        cmd = ["uv", "pip", "install", "--python", sys.executable]
         if force:
-            cmd.append("--force")
-        cmd.append(str(target))
-        return cmd
-    if _pip_missing() and shutil.which("pipx"):
-        # pipx-installed suite: its venv has no pip, and sibling tools must land
-        # on PATH, so give each its own pipx app.
-        cmd = ["pipx", "install"]
-        if force:
-            cmd.append("--force")
+            cmd.append("--reinstall")
         cmd.append(str(target))
         return cmd
     cmd = [sys.executable, "-m", "pip", "install"]
+    if not _in_virtualenv():
+        cmd.append("--user")
     if force:
         cmd.append("--force-reinstall")
     cmd.append(str(target))
@@ -519,7 +516,5 @@ def build_install_cmd(installer: str, target: Path, *, force: bool = False) -> l
 
 def build_uninstall_cmd(installer: str, package_name: str) -> list[str]:
     if installer == "uv":
-        return ["uv", "tool", "uninstall", package_name]
-    if _pip_missing() and shutil.which("pipx"):
-        return ["pipx", "uninstall", package_name]
+        return ["uv", "pip", "uninstall", "--python", sys.executable, package_name]
     return [sys.executable, "-m", "pip", "uninstall", "-y", package_name]

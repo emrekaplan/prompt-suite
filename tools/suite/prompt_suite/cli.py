@@ -8,7 +8,7 @@ import os
 import sys
 from typing import Any
 
-from . import __version__, ops, paths, registry, sources
+from . import __version__, ops, paths, registry, runner, sources
 from .control import data as control_data
 from .control import page as control_page
 from .control import server as control_server
@@ -246,6 +246,14 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--apply", action="store_true", help="also refresh hooks and library sync after upgrade")
         _add_tool_filters(p)
 
+    p_run = sub.add_parser(
+        "run",
+        help="run a tool's command as `python -m prompt_<tool>` (what /promptsuite calls)",
+        description="Run one tool command, e.g. `run shield on` or `run compact status`. `run list` shows the tools.",
+    )
+    p_run.add_argument("tool", nargs="?", help="shield, compact, estimate, telemetry, library, suite, or list")
+    p_run.add_argument("tool_args", nargs=argparse.REMAINDER, help="the tool's own arguments")
+
     p_init = sub.add_parser("init", help="initialize hooks and template sync across tools (dry-run by default)")
     p_init.add_argument("--apply", action="store_true", help="write hook configs and synced template files")
     p_init.add_argument("--claude", action="store_true", help="only Claude Code targets")
@@ -338,6 +346,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "control":
         return _run_control(args)
+
+    if args.cmd == "run":
+        return runner.run_tool(args.tool, list(args.tool_args))
 
     try:
         tools = registry.resolve_tools(args.only, args.skip)

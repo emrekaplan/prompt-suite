@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""Install or uninstall every PromptSuite Python tool, one after another.
+
+    python scripts/install.py                 asks: install, uninstall, or quit; then yes/no
+    python scripts/install.py --yes           install everything without asking
+    python scripts/install.py --uninstall --yes
+    python scripts/install.py --only shield,compact --dry-run
+
+Why this exists: no console-script `.exe` launchers, no uv requirement, no `sha256sum`.
+Tools install into the interpreter that runs this script (`uv pip install --python <it>` when
+uv is on PATH, else `<it> -m pip install`). Hooks and `/promptsuite` then call
+`<that python> -m prompt_<tool>`, which managed Windows clients and the Copilot CLI sandbox accept.
+
+Stdlib only; Python 3.13+. Sources, first match wins:
+  --source DIR   a directory of tools/<name> folders (a checkout) or of prompt_*.whl files (a release bundle)
+  next to this script: ../tools (a checkout) or the bundle folder this script ships in
+Verify a downloaded archive without sha256sum:
+    python scripts/install.py --verify prompt-suite-X.Y.Z.zip [--checksums SHA256SUMS]
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import os
+import re
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+MIN_PYTHON = (3, 13)
+# Install order: tools first, the suite CLI last (it registers hooks for the others).
+TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "suite")
+PACKAGE = "prompt-{}"
+MODULE = "prompt_{}"
+ROUTER_NOTE = (
+    "Prompt Router is a plugin, not a Python package. Claude Code: /plugin marketplace add lunaai-lab/prompt-suite, "
+    "then /plugin install prompt-router@prompt-suite. Copilot CLI: copilot plugin install lunaai-lab/prompt-suite:tools/router"
+)
+
+
+class InstallError(Exception):
+    """A problem the user can fix; printed without a traceback."""
+
+
+# ---- sources ------------------------------------------------------------------------------------
+
+
+def find_source(explicit: str | None, here: Path | None = None) -> Path:
+    """The directory holding tools/<name> folders or prompt_*.whl files."""
+    here = here or Path(__file__).resolve().parent
+    candidates = [Path(explicit)] if explicit else [here.parent / "tools", here, here.parent]
+    for cand in candidates:
+        if cand.is_dir() and (_has_tool_dirs(cand) or any(cand.glob("prompt_*.whl"))):
+            return cand
+    where = explicit or f"{here.parent / 'tools'} or {here}"
+    raise InstallError(f"no PromptSuite tools found in {where}; pass --source DIR (a checkout or an unzipped release bundle)")
+
+
+def _has_tool_dirs(root: Path) -> bool:
+    return any((root / t / "pyproject.toml").is_file() for t in TOOLS)
+
+
+def target_for(source: Path, tool: str) -> Path | None:
+    """The folder or wheel to install for `tool`, or None if the source has none."""
+    folder = source / tool
+    if (folder / "pyproject.toml").is_file():
+        return folder
+    wheels = sorted(source.glob(f"{MODULE.format(tool)}-*.whl"))
+    return wheels[-1] if wheels else None
+
+
+# ---- verification (hashlib; no sha256sum) -------------------------------------------------------
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def expected_hash(checksums: Path, filename: str) -> str | None:
+    """Look up `filename` in a `sha256sum`-style file: `<hex>  <name>` or `<hex> *<name>`."""
+    try:
+        text = checksums.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise InstallError(f"cannot read {checksums}: {exc}") from None
+    for line in text.splitlines():
+        m = re.match(r"^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$", line)
+        if m and os.path.basename(m.group(2)) == filename:
+            return m.group(1).lower()
+    return None
+
+
+def verify(archive: Path, checksums: Path | None = None) -> bool:
+    checksums = checksums or archive.with_name("SHA256SUMS")
+    want = expected_hash(checksums, archive.name)
+    if want is None:
+        raise InstallError(f"{archive.name} is not listed in {checksums}")
+    got = sha256_file(archive)
+    ok = got == want
+    print(f"{'OK' if ok else 'MISMATCH'}: {archive.name} sha256 {got}" + ("" if ok else f" (expected {want})"))
+    return ok
+
+
+# ---- installer commands -------------------------------------------------------------------------
+
+
+def choose_installer(choice: str = "auto") -> str:
+    if choice == "uv":
+        if not shutil.which("uv"):
+            raise InstallError("`uv` not found on PATH; use --installer pip")
+        return "uv"
+    if choice == "pip":
+        return "pip"
+    return "uv" if shutil.which("uv") else "pip"
+
+
+def in_virtualenv() -> bool:
+    return sys.prefix != getattr(sys, "base_prefix", sys.prefix)
+
+
+def install_cmd(
+    installer: str, target: Path, *, python: str | None = None, force: bool = False, no_build_isolation: bool = False
+) -> list[str]:
+    py = python or sys.executable
+    if installer == "uv":
+        return [
+            "uv", "pip", "install", "--python", py,
+            *(["--reinstall"] if force else []),
+            *(["--no-build-isolation"] if no_build_isolation else []),
+            str(target),
+        ]
+    cmd = [py, "-m", "pip", "install"]
+    if no_build_isolation:
+        cmd.append("--no-build-isolation")
+    if not in_virtualenv():
+        cmd.append("--user")
+    if force:
+        cmd.append("--force-reinstall")
+    return [*cmd, str(target)]
+
+
+def uninstall_cmd(installer: str, package: str, *, python: str | None = None) -> list[str]:
+    py = python or sys.executable
+    if installer == "uv":
+        return ["uv", "pip", "uninstall", "--python", py, package]
+    return [py, "-m", "pip", "uninstall", "-y", package]
+
+
+def is_installed(tool: str) -> bool:
+    try:
+        return importlib.util.find_spec(MODULE.format(tool)) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+Runner = Callable[[list[str]], "subprocess.CompletedProcess[str]"]
+
+
+def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, check=False)
+    except OSError as exc:
+        return subprocess.CompletedProcess(cmd, 127, "", str(exc))
+
+
+def _hint(stderr: str) -> str:
+    if "externally-managed-environment" in stderr or "externally managed" in stderr:
+        return "  hint: this Python is managed by your OS. Create a venv (python -m venv .venv), activate it, run this script again."
+    if "No module named pip" in stderr:
+        return "  hint: this Python has no pip. Run `python -m ensurepip --user`, or use uv (https://docs.astral.sh/uv/)."
+    return ""
+
+
+# ---- actions ------------------------------------------------------------------------------------
+
+
+def do_install(
+    tools: list[str], source: Path, installer: str, *, force: bool, dry_run: bool, runner: Runner | None = None, out=print, no_build_isolation: bool = False
+) -> dict[str, str]:
+    runner = runner or run
+    results: dict[str, str] = {}
+    for n, tool in enumerate(tools, 1):
+        target = target_for(source, tool)
+        label = f"[{n}/{len(tools)}] {PACKAGE.format(tool)}"
+        if target is None:
+            out(f"{label}: not found in {source}")
+            results[tool] = "missing"
+            continue
+        cmd = install_cmd(installer, target, force=force, no_build_isolation=no_build_isolation)
+        if target.is_dir() and not no_build_isolation and n == 1:
+            out(
+                "note: installing from source folders; pip downloads the build backend (setuptools) from PyPI. "
+                "Use the release wheels, or pre-install setuptools and pass --no-build-isolation, to stay offline."
+            )
+        if dry_run:
+            out(f"{label}: would run {' '.join(cmd)}")
+            results[tool] = "planned"
+            continue
+        out(f"{label}: installing from {target} ...")
+        proc = runner(cmd)
+        if proc.returncode == 0:
+            out(f"{label}: installed")
+            results[tool] = "installed"
+        else:
+            out(f"{label}: FAILED (exit {proc.returncode})")
+            for line in (proc.stderr or proc.stdout).strip().splitlines()[-6:]:
+                out(f"    {line}")
+            hint = _hint(proc.stderr or "")
+            if hint:
+                out(hint)
+            results[tool] = "failed"
+    return results
+
+
+def do_uninstall(
+    tools: list[str], installer: str, *, dry_run: bool, runner: Runner | None = None, installed: Callable[[str], bool] | None = None, out=print
+) -> dict[str, str]:
+    """Remove hooks first (`python -m prompt_<tool> uninstall`), then the package. Reverse order."""
+    runner = runner or run
+    installed = installed or is_installed
+    results: dict[str, str] = {}
+    ordered = list(reversed(tools))
+    for n, tool in enumerate(ordered, 1):
+        label = f"[{n}/{len(ordered)}] {PACKAGE.format(tool)}"
+        if not installed(tool):
+            out(f"{label}: not installed")
+            results[tool] = "absent"
+            continue
+        steps: list[list[str]] = []
+        if tool == "suite":
+            steps.append([sys.executable, "-m", MODULE.format(tool), "uninstall", "--keep-packages"])
+        else:
+            steps.append([sys.executable, "-m", MODULE.format(tool), "uninstall"])
+        steps.append(uninstall_cmd(installer, PACKAGE.format(tool)))
+        if dry_run:
+            for cmd in steps:
+                out(f"{label}: would run {' '.join(cmd)}")
+            results[tool] = "planned"
+            continue
+        pkg_ok = True
+        for cmd in steps:
+            proc = runner(cmd)
+            if proc.returncode == 0:
+                continue
+            is_package_step = cmd is steps[-1]
+            out(f"{label}: {'package removal' if is_package_step else 'hook removal'} FAILED (exit {proc.returncode})")
+            for line in (proc.stderr or proc.stdout).strip().splitlines()[-4:]:
+                out(f"    {line}")
+            pkg_ok = pkg_ok and not is_package_step
+        out(f"{label}: {'removed' if pkg_ok else 'NOT removed'}")
+        results[tool] = "removed" if pkg_ok else "failed"
+    return results
+
+
+def register_hooks(*, dry_run: bool, runner: Runner | None = None, out=print) -> int:
+    runner = runner or run
+    cmd = [sys.executable, "-m", "prompt_suite", "init", "--apply"]
+    if dry_run:
+        out(f"would run {' '.join(cmd)}")
+        return 0
+    out("Registering hooks and /promptsuite for Claude Code and Copilot CLI ...")
+    proc = runner(cmd)
+    for line in (proc.stdout or "").strip().splitlines():
+        out(f"  {line}")
+    if proc.returncode != 0:
+        out(f"hook registration FAILED (exit {proc.returncode}): {(proc.stderr or '').strip()[-300:]}")
+    return proc.returncode
+
+
+# ---- prompts ------------------------------------------------------------------------------------
+
+
+def ask_yes_no(question: str, *, default: bool = False, input_fn: Callable[[str], str] = input) -> bool:
+    suffix = " [Y/n] " if default else " [y/N] "
+    while True:
+        try:
+            reply = input_fn(question + suffix).strip().lower()
+        except EOFError:
+            return default
+        if not reply:
+            return default
+        if reply in ("y", "yes"):
+            return True
+        if reply in ("n", "no"):
+            return False
+        print("Please answer y or n.")
+
+
+def ask_mode(input_fn: Callable[[str], str] = input) -> str:
+    """'install', 'uninstall' or 'quit'."""
+    while True:
+        try:
+            reply = input_fn("Install (i), uninstall (u), or quit (q)? ").strip().lower()
+        except EOFError:
+            return "quit"
+        for word, mode in (("i", "install"), ("u", "uninstall"), ("q", "quit")):
+            if reply in (word, mode):
+                return mode
+        print("Please answer i, u or q.")
+
+
+# ---- main ---------------------------------------------------------------------------------------
+
+
+def parse_tools(only: str | None) -> list[str]:
+    if not only:
+        return list(TOOLS)
+    wanted = [t.strip().removeprefix("prompt-") for t in only.split(",") if t.strip()]
+    bad = [t for t in wanted if t not in TOOLS]
+    if bad:
+        raise InstallError(f"unknown tool(s): {', '.join(bad)}; choose from {', '.join(TOOLS)}")
+    return [t for t in TOOLS if t in wanted]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="install.py", description="Install or uninstall PromptSuite tools (no exe, no uv required).")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--install", action="store_true", help="install without choosing from the menu")
+    mode.add_argument("--uninstall", action="store_true", help="uninstall without choosing from the menu")
+    p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation (default mode: install)")
+    p.add_argument("--only", help="comma-separated tools (telemetry,compact,library,shield,estimate,suite)")
+    p.add_argument("--source", help="folder with tools/<name> directories or prompt_*.whl files")
+    p.add_argument("--installer", choices=("auto", "uv", "pip"), default="auto")
+    p.add_argument("--force", action="store_true", help="reinstall even if already installed")
+    p.add_argument(
+        "--no-build-isolation", action="store_true",
+        help="source installs: build with the setuptools already installed instead of downloading it from PyPI",
+    )
+    p.add_argument("--hooks", dest="hooks", action="store_true", default=None, help="register hooks after install, no question")
+    p.add_argument("--no-hooks", dest="hooks", action="store_false", help="skip hook registration")
+    p.add_argument("--dry-run", action="store_true", help="print the commands without running them")
+    p.add_argument("--verify", metavar="ARCHIVE", help="check an archive's SHA-256 against SHA256SUMS (hashlib) and exit")
+    p.add_argument("--checksums", metavar="FILE", help="checksum file for --verify (default: SHA256SUMS next to the archive)")
+    return p
+
+
+def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = input) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        if sys.version_info < MIN_PYTHON:
+            raise InstallError(f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]}+ required (this is {sys.version.split()[0]})")
+        if args.verify:
+            return 0 if verify(Path(args.verify), Path(args.checksums) if args.checksums else None) else 1
+        tools = parse_tools(args.only)
+        installer = choose_installer(args.installer)
+        mode = "uninstall" if args.uninstall else "install" if (args.install or args.yes) else ask_mode(input_fn)
+        if mode == "quit":
+            print("Nothing changed.")
+            return 0
+
+        print(f"Python:    {sys.executable}")
+        print(f"Installer: {'uv pip' if installer == 'uv' else 'python -m pip'}  (no console-script exes are created or used)")
+        print(f"Tools:     {', '.join(PACKAGE.format(t) for t in tools)}")
+
+        if mode == "uninstall":
+            if not (args.yes or ask_yes_no("Remove these tools and their hooks (your data stays)?", input_fn=input_fn)):
+                print("Nothing changed.")
+                return 0
+            results = do_uninstall(tools, installer, dry_run=args.dry_run)
+            bad = [t for t, r in results.items() if r == "failed"]
+            print("Done." if not bad else f"Some tools could not be removed: {', '.join(bad)}")
+            return 1 if bad else 0
+
+        source = find_source(args.source)
+        print(f"Source:    {source}")
+        if not (args.yes or ask_yes_no("Install these tools now?", default=True, input_fn=input_fn)):
+            print("Nothing changed.")
+            return 0
+        results = do_install(
+            tools, source, installer, force=args.force, dry_run=args.dry_run, no_build_isolation=args.no_build_isolation
+        )
+        failed = [t for t, r in results.items() if r in ("failed", "missing")]
+        rc = 1 if failed else 0
+        if any(r in ("installed", "planned") for r in results.values()):
+            want_hooks = args.hooks
+            if want_hooks is None:
+                want_hooks = args.yes or ask_yes_no(
+                    "Register hooks and the /promptsuite command for Claude Code and Copilot CLI now?",
+                    default=True,
+                    input_fn=input_fn,
+                )
+            if want_hooks and (args.dry_run or is_installed("suite")):
+                rc = register_hooks(dry_run=args.dry_run) or rc
+            elif want_hooks:
+                print("prompt-suite is not installed, so hooks were not registered. Install it, then run: "
+                      f"{sys.executable} -m prompt_suite init --apply")
+        print(ROUTER_NOTE)
+        print("Next: " + f"{sys.executable} -m prompt_suite on   (turns tools on)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
+        if failed:
+            print(f"Failed or missing: {', '.join(failed)}")
+        return rc
+    except InstallError as exc:
+        print(f"install.py: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:  # pragma: no cover
+        print("\nInterrupted.", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

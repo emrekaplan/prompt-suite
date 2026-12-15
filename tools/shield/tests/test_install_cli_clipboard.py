@@ -7,6 +7,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -155,9 +156,8 @@ class InstallCliClipboardTests(unittest.TestCase):
         with mock.patch.object(clipboard.sys, "platform", "darwin"), mock.patch("shutil.which", return_value="/usr/bin/pb"):
             self.assertEqual(clipboard._read_cmd(), ["pbpaste"])
             self.assertEqual(clipboard._write_cmd(), ["pbcopy"])
-        with mock.patch.object(clipboard.sys, "platform", "win32"):
-            self.assertEqual(clipboard._read_cmd()[0], "powershell")  # type: ignore[index]
-            self.assertEqual(clipboard._write_cmd(), ["clip"])
+        with mock.patch.object(clipboard.sys, "platform", "win32"), mock.patch.dict(os.environ, {"SystemRoot": "C:\\Win"}):
+            self.assertEqual(clipboard._write_cmd(), [os.path.join("C:\\Win", "System32", "clip.exe")])
         with mock.patch.object(clipboard.sys, "platform", "linux"), mock.patch(
             "shutil.which", side_effect=lambda name: "/usr/bin/xclip" if name == "xclip" else None
         ):
@@ -171,9 +171,9 @@ class InstallCliClipboardTests(unittest.TestCase):
             with self.assertRaises(clipboard.ClipboardError):
                 clipboard.write_clipboard("x")
 
-        with mock.patch.object(clipboard, "_read_cmd", return_value=["pbpaste"]), mock.patch.object(
-            clipboard, "_write_cmd", return_value=["pbcopy"]
-        ):
+        with mock.patch.object(clipboard.sys, "platform", "darwin"), mock.patch.object(
+            clipboard, "_read_cmd", return_value=["pbpaste"]
+        ), mock.patch.object(clipboard, "_write_cmd", return_value=["pbcopy"]):
             with mock.patch("subprocess.run", return_value=subprocess.CompletedProcess(["pbpaste"], 0, "ok", "")):
                 self.assertEqual(clipboard.read_clipboard(), "ok")
             with mock.patch("subprocess.run", return_value=subprocess.CompletedProcess(["pbpaste"], 1, "", "err")):
@@ -234,14 +234,25 @@ class InstallCliClipboardTests(unittest.TestCase):
         # on / off / status / doctor
         self.assertEqual(self._run_cli(["on"])[0], 0)
         self.assertEqual(self._run_cli(["status"])[0], 0)
-        with mock.patch("shutil.which", return_value="/usr/local/bin/prompt-shield"):
-            rc, out, _ = self._run_cli(["doctor"])
-            self.assertEqual(rc, 0)
-            self.assertIn("Doctor: OK", out)
-            rc, out, _ = self._run_cli(["doctor", "--json"])
-            self.assertTrue(json.loads(out)["ok"])
-        with mock.patch("shutil.which", return_value=None):
-            self.assertEqual(self._run_cli(["doctor"])[0], 1)
+        rc, out, _ = self._run_cli(["doctor"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Doctor: OK", out)
+        rc, out, _ = self._run_cli(["doctor", "--json"])
+        self.assertTrue(json.loads(out)["ok"])
+        # A hook whose interpreter no longer exists fails at process creation (Windows 0x80070002).
+        path = install.claude_settings_path()
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        for groups in data["hooks"].values():
+            for g in groups:
+                for h in g["hooks"]:
+                    h["command"] = os.path.join(tempfile.gettempdir(), "gone", "python")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        rc, out, _ = self._run_cli(["doctor"])
+        self.assertEqual(rc, 1)
+        self.assertIn("interpreter not found", out)
+        self.assertEqual(self._run_cli(["init", "--apply"])[0], 0)
 
         # scan (stdin, file, --preset, --json, --sarif, --staged) & redact & clip
         rc, out, _ = self._run_cli(["scan", "--preset", "safe"], stdin_text="ssn 123-45-6789")
@@ -376,6 +387,36 @@ class InstallCliClipboardTests(unittest.TestCase):
         self.assertFalse(config.data_dir().exists())
         # Second purge when data dir already gone
         self.assertEqual(self._run_cli(["uninstall", "--purge", "--yes"])[0], 0)
+
+
+class TestWindowsClipboardShield(unittest.TestCase):
+    def test_clip_exe_fallbacks(self) -> None:
+        with mock.patch.dict("os.environ", {"SystemRoot": "", "WINDIR": ""}):
+            self.assertTrue(clipboard._clip_exe().endswith("clip.exe"))
+        with mock.patch.dict("os.environ", {"SystemRoot": "", "WINDIR": "D:\\W"}):
+            self.assertIn("D:", clipboard._clip_exe())
+
+    def test_read_uses_tkinter_not_subprocess(self) -> None:
+        fake_root = mock.Mock()
+        fake_root.clipboard_get.return_value = "hello"
+        fake_tk = mock.Mock(Tk=mock.Mock(return_value=fake_root), TclError=RuntimeError)
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"tkinter": fake_tk}), mock.patch(
+            "subprocess.run"
+        ) as run:
+            self.assertEqual(clipboard.read_clipboard(), "hello")
+            run.assert_not_called()
+        fake_root.destroy.assert_called_once()
+
+    def test_read_errors(self) -> None:
+        fake_root = mock.Mock()
+        fake_root.clipboard_get.side_effect = RuntimeError("empty")
+        fake_tk = mock.Mock(Tk=mock.Mock(return_value=fake_root), TclError=RuntimeError)
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"tkinter": fake_tk}):
+            with self.assertRaises(clipboard.ClipboardError):
+                clipboard.read_clipboard()
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"tkinter": None}):
+            with self.assertRaises(clipboard.ClipboardError):
+                clipboard.read_clipboard()
 
 
 if __name__ == "__main__":

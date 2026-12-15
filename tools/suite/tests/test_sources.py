@@ -408,20 +408,28 @@ class TestSources(unittest.TestCase):
                 sources.detect_installer("uv")
 
         p = Path("/tmp/pkg.whl")
-        self.assertEqual(sources.build_install_cmd("uv", p, force=True), ["uv", "tool", "install", "--force", str(p)])
-        self.assertEqual(sources.build_install_cmd("pip", p, force=False), [sys.executable, "-m", "pip", "install", str(p)])
-        self.assertEqual(sources.build_install_cmd("pip", p, force=True), [sys.executable, "-m", "pip", "install", "--force-reinstall", str(p)])
-        self.assertEqual(sources.build_uninstall_cmd("uv", "prompt-compact"), ["uv", "tool", "uninstall", "prompt-compact"])
-        self.assertEqual(sources.build_uninstall_cmd("pip", "prompt-compact"), [sys.executable, "-m", "pip", "uninstall", "-y", "prompt-compact"])
+        py = sys.executable
+        # Install into the running interpreter (no `uv tool`/pipx: those create exe launchers).
+        self.assertEqual(
+            sources.build_install_cmd("uv", p, force=True), ["uv", "pip", "install", "--python", py, "--reinstall", str(p)]
+        )
+        with mock.patch.object(sources, "_in_virtualenv", return_value=True):
+            self.assertEqual(sources.build_install_cmd("pip", p, force=False), [py, "-m", "pip", "install", str(p)])
+            self.assertEqual(
+                sources.build_install_cmd("pip", p, force=True), [py, "-m", "pip", "install", "--force-reinstall", str(p)]
+            )
+        with mock.patch.object(sources, "_in_virtualenv", return_value=False):
+            self.assertEqual(sources.build_install_cmd("pip", p), [py, "-m", "pip", "install", "--user", str(p)])
+        self.assertEqual(
+            sources.build_uninstall_cmd("uv", "prompt-compact"), ["uv", "pip", "uninstall", "--python", py, "prompt-compact"]
+        )
+        self.assertEqual(sources.build_uninstall_cmd("pip", "prompt-compact"), [py, "-m", "pip", "uninstall", "-y", "prompt-compact"])
+        cmd = sources.build_install_cmd("uv", p)
+        self.assertEqual(cmd[:3], ["uv", "pip", "install"])  # never `uv tool install`
+        self.assertNotIn("pipx", cmd)
 
-    def test_pip_installer_falls_back_to_pipx_when_pip_is_missing(self) -> None:
+    def test_pipx_is_never_used(self) -> None:
         p = Path("/tmp/prompt_compact-1.8.0-py3-none-any.whl")
-        with mock.patch.object(sources, "_pip_missing", return_value=True), mock.patch.object(
-            sources.shutil, "which", return_value="/usr/bin/pipx"
-        ):
-            self.assertEqual(sources.build_install_cmd("pip", p, force=True), ["pipx", "install", "--force", str(p)])
-            self.assertEqual(sources.build_uninstall_cmd("pip", "prompt-compact"), ["pipx", "uninstall", "prompt-compact"])
-        with mock.patch.object(sources, "_pip_missing", return_value=True), mock.patch.object(
-            sources.shutil, "which", return_value=None
-        ):
-            self.assertEqual(sources.build_install_cmd("pip", p), [sys.executable, "-m", "pip", "install", str(p)])
+        with mock.patch.object(sources.shutil, "which", return_value="/usr/bin/pipx"):
+            self.assertNotIn("pipx", sources.build_install_cmd("pip", p, force=True)[0])
+            self.assertNotIn("pipx", sources.build_uninstall_cmd("pip", "prompt-compact")[0])

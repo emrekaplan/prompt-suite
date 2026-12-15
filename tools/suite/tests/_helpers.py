@@ -22,6 +22,23 @@ if sys.gettrace() is not None:  # pragma: no cover - only under the coverage gat
     threading.settrace(sys.gettrace())  # type: ignore[arg-type]
 
 
+@contextlib.contextmanager
+def which_patch(*args: Any, **kwargs: Any) -> Iterator[None]:
+    """Patch shutil.which; a tool counts as installed when `which("prompt-<tool>")` is truthy.
+
+    Tools run as `python -m prompt_<tool>` now, so `registry.tool_installed` is an import check.
+    Tests that used to fake a console script on PATH use this to fake an installed package.
+    """
+    import shutil
+
+    from prompt_suite import registry
+
+    with mock.patch("shutil.which", *args, **kwargs), mock.patch.object(
+        registry, "tool_installed", side_effect=lambda t: bool(shutil.which(f"prompt-{t}"))
+    ):
+        yield
+
+
 def env_for(root: Path) -> dict[str, str]:
     return {
         "PROMPT_SUITE_HOME": str(root / "suite"),

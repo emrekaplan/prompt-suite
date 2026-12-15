@@ -1,0 +1,300 @@
+"""scripts/install.py: sources, commands, prompts, hashlib verification. Stdlib unittest."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import io
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("install_script", HERE.parent / "install.py")
+assert spec and spec.loader
+inst = importlib.util.module_from_spec(spec)
+sys.modules["install_script"] = inst
+spec.loader.exec_module(inst)
+
+
+def done(rc: int = 0, out: str = "", err: str = "") -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess([], rc, out, err)
+
+
+class Recorder:
+    def __init__(self, results: dict[str, int] | None = None) -> None:
+        self.calls: list[list[str]] = []
+        self.results = results or {}
+
+    def __call__(self, cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        self.calls.append(cmd)
+        for needle, rc in self.results.items():
+            if needle in " ".join(cmd):
+                return done(rc, "", "boom")
+        return done()
+
+
+class SourceTests(unittest.TestCase):
+    def test_checkout_and_bundle_layouts(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "tools" / "shield").mkdir(parents=True)
+            (root / "tools" / "shield" / "pyproject.toml").write_text("[project]\n")
+            (root / "scripts").mkdir()
+            self.assertEqual(inst.find_source(None, root / "scripts"), root / "tools")
+            self.assertEqual(inst.target_for(root / "tools", "shield"), root / "tools" / "shield")
+            self.assertIsNone(inst.target_for(root / "tools", "compact"))
+            bundle = root / "bundle"
+            bundle.mkdir()
+            (bundle / "prompt_shield-1.0.0-py3-none-any.whl").write_bytes(b"x")
+            (bundle / "prompt_shield-1.2.0-py3-none-any.whl").write_bytes(b"x")
+            self.assertEqual(inst.find_source(str(bundle)), bundle)
+            self.assertEqual(inst.target_for(bundle, "shield").name, "prompt_shield-1.2.0-py3-none-any.whl")
+            with self.assertRaises(inst.InstallError):
+                inst.find_source(str(root / "nope"))
+
+
+class CommandTests(unittest.TestCase):
+    def test_install_commands_never_use_tool_or_pipx(self) -> None:
+        t = Path("/x/shield")
+        py = sys.executable
+        self.assertEqual(
+            inst.install_cmd("uv", t, force=True), ["uv", "pip", "install", "--python", py, "--reinstall", str(t)]
+        )
+        with mock.patch.object(inst, "in_virtualenv", return_value=True):
+            self.assertEqual(inst.install_cmd("pip", t), [py, "-m", "pip", "install", str(t)])
+        with mock.patch.object(inst, "in_virtualenv", return_value=False):
+            self.assertEqual(inst.install_cmd("pip", t, force=True), [py, "-m", "pip", "install", "--user", "--force-reinstall", str(t)])
+        self.assertEqual(
+            inst.install_cmd("uv", t, no_build_isolation=True), ["uv", "pip", "install", "--python", py, "--no-build-isolation", str(t)]
+        )
+        self.assertIn("--no-build-isolation", inst.install_cmd("pip", t, no_build_isolation=True))
+        self.assertEqual(inst.uninstall_cmd("uv", "prompt-shield"), ["uv", "pip", "uninstall", "--python", py, "prompt-shield"])
+        self.assertEqual(inst.uninstall_cmd("pip", "prompt-shield"), [py, "-m", "pip", "uninstall", "-y", "prompt-shield"])
+
+    def test_choose_installer(self) -> None:
+        with mock.patch("shutil.which", return_value="/bin/uv"):
+            self.assertEqual(inst.choose_installer("auto"), "uv")
+            self.assertEqual(inst.choose_installer("pip"), "pip")
+        with mock.patch("shutil.which", return_value=None):
+            self.assertEqual(inst.choose_installer("auto"), "pip")  # works without uv
+            with self.assertRaises(inst.InstallError):
+                inst.choose_installer("uv")
+
+    def test_run_reports_missing_executable(self) -> None:
+        self.assertEqual(inst.run(["definitely-not-a-real-program-xyz"]).returncode, 127)
+
+    def test_in_virtualenv_and_is_installed(self) -> None:
+        self.assertIsInstance(inst.in_virtualenv(), bool)
+        self.assertFalse(inst.is_installed("no_such_tool_xyz"))
+        with mock.patch("importlib.util.find_spec", side_effect=ValueError):
+            self.assertFalse(inst.is_installed("shield"))
+
+
+class InstallFlowTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.src = Path(tmp.name)
+        for tool in inst.TOOLS:
+            (self.src / tool).mkdir()
+            (self.src / tool / "pyproject.toml").write_text("[project]\n")
+        self.lines: list[str] = []
+
+    def out(self, line: str) -> None:
+        self.lines.append(line)
+
+    def test_installs_one_by_one_in_order_and_continues_after_a_failure(self) -> None:
+        rec = Recorder({"compact": 1})
+        res = inst.do_install(list(inst.TOOLS), self.src, "pip", force=False, dry_run=False, runner=rec, out=self.out)
+        self.assertEqual(len(rec.calls), 6)
+        self.assertEqual([Path(c[-1]).name for c in rec.calls], list(inst.TOOLS))
+        self.assertEqual(res["compact"], "failed")
+        self.assertEqual(res["shield"], "installed")
+        self.assertTrue(any("[2/6]" in line and "FAILED" in line for line in self.lines))
+
+    def test_missing_source_dry_run_and_pep668_hint(self) -> None:
+        res = inst.do_install(["shield"], self.src / "empty", "pip", force=False, dry_run=False, runner=Recorder(), out=self.out)
+        self.assertEqual(res, {"shield": "missing"})
+        rec = Recorder()
+        res = inst.do_install(["shield"], self.src, "uv", force=False, dry_run=True, runner=rec, out=self.out)
+        self.assertEqual((res, rec.calls), ({"shield": "planned"}, []))
+        bad = lambda cmd: done(1, "", "error: externally-managed-environment")
+        inst.do_install(["shield"], self.src, "pip", force=False, dry_run=False, runner=bad, out=self.out)
+        self.assertTrue(any("venv" in line for line in self.lines))
+        nopip = lambda cmd: done(1, "", "No module named pip")
+        inst.do_install(["shield"], self.src, "pip", force=False, dry_run=False, runner=nopip, out=self.out)
+        self.assertTrue(any("ensurepip" in line for line in self.lines))
+
+    def test_uninstall_removes_hooks_then_package_in_reverse_order(self) -> None:
+        rec = Recorder()
+        res = inst.do_uninstall(["shield", "suite"], "pip", dry_run=False, runner=rec, installed=lambda t: True, out=self.out)
+        self.assertEqual(res, {"suite": "removed", "shield": "removed"})
+        flat = [" ".join(c) for c in rec.calls]
+        self.assertIn("prompt_suite uninstall --keep-packages", flat[0])
+        self.assertIn("pip uninstall -y prompt-suite", flat[1])
+        self.assertIn("prompt_shield uninstall", flat[2])
+        self.assertIn("pip uninstall -y prompt-shield", flat[3])
+
+    def test_uninstall_skips_absent_plans_and_reports_failure(self) -> None:
+        self.assertEqual(
+            inst.do_uninstall(["shield"], "pip", dry_run=False, runner=Recorder(), installed=lambda t: False, out=self.out),
+            {"shield": "absent"},
+        )
+        rec = Recorder()
+        res = inst.do_uninstall(["shield"], "uv", dry_run=True, runner=rec, installed=lambda t: True, out=self.out)
+        self.assertEqual((res, rec.calls), ({"shield": "planned"}, []))
+        res = inst.do_uninstall(["shield"], "pip", dry_run=False, runner=Recorder({"pip uninstall": 1}), installed=lambda t: True, out=self.out)
+        self.assertEqual(res, {"shield": "failed"})
+        res = inst.do_uninstall(["shield"], "pip", dry_run=False, runner=Recorder({"prompt_shield uninstall": 1}), installed=lambda t: True, out=self.out)
+        self.assertEqual(res, {"shield": "removed"})  # a hook-removal hiccup does not block package removal
+
+    def test_register_hooks(self) -> None:
+        rec = Recorder()
+        self.assertEqual(inst.register_hooks(dry_run=True, runner=rec, out=self.out), 0)
+        self.assertEqual(rec.calls, [])
+        self.assertEqual(inst.register_hooks(dry_run=False, runner=rec, out=self.out), 0)
+        self.assertEqual(rec.calls[0][1:], ["-m", "prompt_suite", "init", "--apply"])
+        self.assertEqual(inst.register_hooks(dry_run=False, runner=Recorder({"init": 3}), out=self.out), 3)
+
+
+class PromptTests(unittest.TestCase):
+    def test_yes_no_defaults_and_retry(self) -> None:
+        replies = iter(["maybe", "y"])
+        with redirect_stdout(io.StringIO()):
+            self.assertTrue(inst.ask_yes_no("ok?", input_fn=lambda _: next(replies)))
+        self.assertFalse(inst.ask_yes_no("ok?", input_fn=lambda _: ""))
+        self.assertTrue(inst.ask_yes_no("ok?", default=True, input_fn=lambda _: ""))
+        self.assertFalse(inst.ask_yes_no("ok?", input_fn=lambda _: "No"))
+
+        def eof(_: str) -> str:
+            raise EOFError
+
+        self.assertFalse(inst.ask_yes_no("ok?", input_fn=eof))
+        self.assertEqual(inst.ask_mode(input_fn=eof), "quit")
+
+    def test_mode(self) -> None:
+        replies = iter(["x", "U"])
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(inst.ask_mode(input_fn=lambda _: next(replies)), "uninstall")
+        self.assertEqual(inst.ask_mode(input_fn=lambda _: "i"), "install")
+        self.assertEqual(inst.ask_mode(input_fn=lambda _: "quit"), "quit")
+
+    def test_parse_tools(self) -> None:
+        self.assertEqual(inst.parse_tools(None), list(inst.TOOLS))
+        self.assertEqual(inst.parse_tools("shield, prompt-compact"), ["compact", "shield"])
+        with self.assertRaises(inst.InstallError):
+            inst.parse_tools("bogus")
+
+
+class VerifyTests(unittest.TestCase):
+    def test_sha256_without_sha256sum(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            f = root / "prompt-suite-1.0.0.zip"
+            f.write_bytes(b"hello")
+            digest = hashlib.sha256(b"hello").hexdigest()
+            self.assertEqual(inst.sha256_file(f), digest)
+            sums = root / "SHA256SUMS"
+            sums.write_text(f"{digest}  {f.name}\n{'0' * 64} *other.zip\n", encoding="utf-8")
+            self.assertEqual(inst.expected_hash(sums, f.name), digest)
+            self.assertEqual(inst.expected_hash(sums, "other.zip"), "0" * 64)
+            self.assertIsNone(inst.expected_hash(sums, "missing.zip"))
+            with redirect_stdout(io.StringIO()):
+                self.assertTrue(inst.verify(f))
+                f.write_bytes(b"tampered")
+                self.assertFalse(inst.verify(f, sums))
+            with self.assertRaises(inst.InstallError):
+                inst.verify(root / "unlisted.zip", sums)
+            with self.assertRaises(inst.InstallError):
+                inst.expected_hash(root / "nope", "x")
+
+
+class MainTests(unittest.TestCase):
+    def run_main(self, argv: list[str], replies: list[str] | None = None) -> tuple[int, str, str]:
+        it = iter(replies or [])
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = inst.main(argv, input_fn=lambda _: next(it))
+        return rc, out.getvalue(), err.getvalue()
+
+    def make_source(self) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        for tool in inst.TOOLS:
+            (root / tool).mkdir()
+            (root / tool / "pyproject.toml").write_text("[project]\n")
+        return root
+
+    def test_quit_and_decline_change_nothing(self) -> None:
+        with mock.patch.object(inst, "run") as run:
+            rc, out, _ = self.run_main([], ["q"])
+            self.assertEqual((rc, "Nothing changed" in out), (0, True))
+            rc, out, _ = self.run_main(["--source", str(self.make_source())], ["i", "n"])
+            self.assertEqual((rc, "Nothing changed" in out), (0, True))
+            rc, out, _ = self.run_main([], ["u", "n"])
+            self.assertEqual((rc, "Nothing changed" in out), (0, True))
+            run.assert_not_called()
+
+    def test_interactive_install_asks_yes_no_then_hooks(self) -> None:
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "y"])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(rec.calls), 7)  # six tools, then prompt_suite init --apply
+        self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply"])
+        self.assertIn("/promptsuite shield on", out)
+
+    def test_yes_install_with_failure_and_no_hooks(self) -> None:
+        rec = Recorder({"shield": 1})
+        with mock.patch.object(inst, "run", rec):
+            rc, out, _ = self.run_main(["--yes", "--no-hooks", "--source", str(self.make_source()), "--installer", "pip"])
+        self.assertEqual(rc, 1)
+        self.assertIn("Failed or missing: shield", out)
+        self.assertEqual(len(rec.calls), 6)
+
+    def test_hooks_skipped_when_suite_not_installed(self) -> None:
+        with mock.patch.object(inst, "run", Recorder()), mock.patch.object(inst, "is_installed", return_value=False):
+            rc, out, _ = self.run_main(["--yes", "--source", str(self.make_source()), "--installer", "pip", "--only", "shield"])
+        self.assertEqual(rc, 0)
+        self.assertIn("hooks were not registered", out)
+
+    def test_uninstall_flow_and_dry_run(self) -> None:
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
+            rc, out, _ = self.run_main(["--uninstall", "--yes", "--installer", "pip", "--only", "shield"])
+        self.assertEqual((rc, len(rec.calls)), (0, 2))
+        rec2 = Recorder({"pip uninstall": 1})
+        with mock.patch.object(inst, "run", rec2), mock.patch.object(inst, "is_installed", return_value=True):
+            rc, out, _ = self.run_main(["--uninstall", "--yes", "--installer", "pip", "--only", "shield"])
+        self.assertEqual(rc, 1)
+        self.assertIn("could not be removed", out)
+        with mock.patch.object(inst, "run") as run:
+            rc, out, _ = self.run_main(["--yes", "--dry-run", "--source", str(self.make_source()), "--installer", "pip"])
+            self.assertEqual(rc, 0)
+            self.assertIn("would run", out)
+            run.assert_not_called()
+
+    def test_errors_and_verify(self) -> None:
+        rc, _, err = self.run_main(["--only", "bogus"])
+        self.assertEqual((rc, "unknown tool" in err), (2, True))
+        with mock.patch.object(inst, "MIN_PYTHON", (99, 0)):
+            rc, _, err = self.run_main(["--yes"])
+            self.assertEqual((rc, "required" in err), (2, True))
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "a.zip"
+            f.write_bytes(b"z")
+            (Path(td) / "SHA256SUMS").write_text(f"{hashlib.sha256(b'z').hexdigest()}  a.zip\n")
+            self.assertEqual(self.run_main(["--verify", str(f)])[0], 0)
+            f.write_bytes(b"y")
+            self.assertEqual(self.run_main(["--verify", str(f)])[0], 1)
+            self.assertEqual(self.run_main(["--verify", str(f), "--checksums", str(Path(td) / "none")])[0], 2)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    unittest.main()

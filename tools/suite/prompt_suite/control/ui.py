@@ -263,7 +263,7 @@ def _panel_html(mode: str) -> str:
   </div>
   <p class="detail mc-manual">Manual steps (cannot run from the browser):
     <code>/plugin marketplace add lunaai-lab/prompt-suite</code> then <code>/plugin install prompt-router@prompt-suite</code> (Claude Code router plugin)
-    <code>uv tool uninstall prompt-suite</code> (remove the suite itself)
+    <code>python -m pip uninstall prompt-suite</code> (remove the suite itself)
   </p>
 
   <h3>Job log</h3>

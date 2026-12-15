@@ -69,8 +69,10 @@ class ApplyClaudeTests(SandboxCase):
         self.settings.write_text(json.dumps({"hooks": {"Stop": [
             {"hooks": [{"type": "command", "command": "prompt-telemetry hook claude"}]}]}}))
         _, added, _ = install.apply_claude()
-        self.assertNotIn("Stop", added)
-        self.assertEqual(len(json.loads(self.settings.read_text())["hooks"]["Stop"]), 1)
+        self.assertEqual(added.count("Stop"), 1)  # reported once, as a migration
+        groups = json.loads(self.settings.read_text())["hooks"]["Stop"]
+        self.assertEqual(len(groups), 1)  # rewritten in place, not duplicated
+        self.assertIn("-m prompt_telemetry hook claude", groups[0]["hooks"][0]["command"])
 
     def test_unsafe_files_are_left_alone(self):
         self.settings.parent.mkdir(parents=True)

@@ -176,6 +176,9 @@ jobs:
           (cd tools/estimate && python -m build --outdir "$stage")
           (cd tools/suite && python -m build --outdir "$stage")
 
+          # The installer ships in the bundle: `python install.py` installs the wheels next to it.
+          cp scripts/install.py scripts/install.sh scripts/install.ps1 scripts/install.cmd "$stage/"
+
           cd tools/router
           claude="$stage/prompt-router-claude-${VERSION}"
           mkdir -p "$claude/.claude-plugin"
@@ -212,7 +215,8 @@ jobs:
                       "prompt_estimate-${VERSION}-py3-none-any.whl" \
                       "prompt_estimate-${VERSION}.tar.gz" \
                       "prompt_suite-${VERSION}-py3-none-any.whl" \
-                      "prompt_suite-${VERSION}.tar.gz"; do
+                      "prompt_suite-${VERSION}.tar.gz" \
+                      "install.py" "install.sh" "install.ps1" "install.cmd"; do
             grep -qxF "prompt-suite-${VERSION}/$want" <<<"$listing" || { echo "::error::bundle is missing $want"; exit 1; }
           done
           (cd dist && sha256sum "${assets[@]}" > SHA256SUMS)

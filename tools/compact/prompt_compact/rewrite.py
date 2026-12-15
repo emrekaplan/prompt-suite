@@ -13,6 +13,8 @@ import re
 import shlex
 from dataclasses import dataclass
 
+from .launcher import module_argv
+
 # Shell metacharacters/operators that disqualify automatic rewriting.
 _UNSAFE_RAW_TOKENS = (
     "\n",
@@ -135,6 +137,11 @@ def _split_top_level_and(command: str) -> list[str]:
     return parts
 
 
+def _is_compact_module_call(argv: list[str]) -> bool:
+    """True for `<python> -m prompt_compact ...` (already wrapped; never wrap twice)."""
+    return len(argv) >= 3 and argv[1] == "-m" and argv[2] == "prompt_compact"
+
+
 def classify_argv(argv: list[str]) -> tuple[str, str] | None:
     """Return (command_key, family) if argv is an allowlisted command, else None."""
     if not argv:
@@ -142,7 +149,7 @@ def classify_argv(argv: list[str]) -> tuple[str, str] | None:
     exe = os.path.basename(argv[0]).lower().removesuffix(".exe")
     rest = argv[1:]
 
-    if exe == "prompt-compact":
+    if exe == "prompt-compact" or _is_compact_module_call(argv):
         return None
 
     # Git: allow only read-only status, diff, log (and git -C <dir> status/diff/log)
@@ -275,7 +282,7 @@ def plan_rewrite(command: str, disabled_commands: list[str] | None = None) -> Re
     if _is_disabled(command_key, family, disabled_commands or []):
         return None
 
-    wrapped = shlex.join(["prompt-compact", "run", "--", *cmd_tokens])
+    wrapped = shlex.join(module_argv("prompt_compact", "run", "--", *cmd_tokens))
     if env_prefix:
         wrapped = f"{shlex.join(env_prefix)} {wrapped}"
     if cd_prefix:

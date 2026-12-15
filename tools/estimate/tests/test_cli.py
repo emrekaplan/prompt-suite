@@ -7,6 +7,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 from unittest import mock
 
 from helpers import IsolatedCase
@@ -210,14 +211,11 @@ class SetupCommandTests(CliCase):
         self.assertEqual(self.run_cli("statusline", stdin="{}")[1], "")
 
     def test_doctor(self) -> None:
-        with mock.patch("shutil.which", return_value=None):
-            rc, out, _ = self.run_cli("doctor")
+        rc, out, _ = self.run_cli("doctor")
         self.assertEqual(rc, 0)
-        self.assertIn("not on PATH", out)
         self.assertIn("missing", out)
         self.run_cli("init", "--apply", "--statusline")
-        with mock.patch("shutil.which", return_value="/bin/prompt-estimate"):
-            rc, out, _ = self.run_cli("doctor")
+        rc, out, _ = self.run_cli("doctor")
         self.assertIn("hooks installed", out)
         self.assertIn("statusLine owned by", out)
         store.log_error("x", ValueError("old"))
@@ -258,7 +256,7 @@ class SetupCommandTests(CliCase):
         rc, out, _ = self.run_cli("uninstall", "--claude")
         self.assertIn("Claude Code: removed", out)
         self.assertNotIn("Copilot CLI", out)
-        self.assertIn("uv tool uninstall prompt-estimate", out)
+        self.assertIn("python -m pip uninstall prompt-estimate", out)
         rc, out, _ = self.run_cli("uninstall", "--copilot")
         self.assertIn("Copilot CLI: removed", out)
         rc, out, _ = self.run_cli("uninstall")
@@ -292,6 +290,21 @@ class AlignmentTests(CliCase):
         rc, out, _ = self.run_cli("--info", "--json")
         self.assertEqual(rc, 0)
         self.assertEqual(json.loads(out)["version"], __version__)
+
+    def test_doctor_flags_a_hook_whose_interpreter_is_gone(self) -> None:
+        self.run_cli("init", "--apply")
+        path = install.claude_settings_path()
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        for groups in data["hooks"].values():
+            for g in groups:
+                for h in g["hooks"]:
+                    h["command"] = os.path.join(tempfile.gettempdir(), "gone", "python")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        rc, out, _ = self.run_cli("doctor")
+        self.assertEqual(rc, 1)
+        self.assertIn("interpreter not found", out)
 
     def test_doctor_json(self) -> None:
         rc, out, _ = self.run_cli("doctor", "--json")

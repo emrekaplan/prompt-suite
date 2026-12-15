@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sys
 from pathlib import Path
 from typing import Any
 
 from . import __version__, config, discover, forecast, hook, install, store
+from .launcher import dead_interpreters
 
 
 def _emit(data: Any) -> None:
@@ -197,7 +197,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
         rc = 1
     if rc == 0 and args.apply:
         config.save_config(config.load_config())
-        print("Hooks installed but OFF. Enable with: prompt-estimate on")
+        print("Hooks installed but OFF. Enable with: python -m prompt_estimate on")
     elif rc == 0:
         print("Dry run. Re-run with --apply to write.")
     return rc
@@ -306,8 +306,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     notes: list[str] = []
     if sys.version_info < (3, 13):
         problems.append("Python 3.13+ required")
-    if not shutil.which("prompt-estimate"):
-        notes.append("prompt-estimate is not on PATH (hooks need it)")
+    dead = dead_interpreters(install.claude_settings_path(), install.copilot_hooks_path())
+    if dead:
+        problems.append(f"hook interpreter not found: {', '.join(dead)}; run `python -m prompt_estimate init --apply`")
     for label, fn, path in (
         ("Claude Code", install.claude_missing_events, install.claude_settings_path()),
         ("Copilot CLI", install.copilot_missing_events, install.copilot_hooks_path()),
@@ -384,7 +385,7 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             print("Data purged." if install.purge_data() else "No data directory.")
         else:
             print("Purge aborted.")
-    print("Remove the package with: uv tool uninstall prompt-estimate")
+    print("Remove the package with: python -m pip uninstall prompt-estimate  (or: uv pip uninstall prompt-estimate)")
     return rc
 
 

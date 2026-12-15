@@ -8,8 +8,9 @@ import threading
 import unittest
 from unittest import mock
 
-from _helpers import FakeProc, wait_idle
+from _helpers import FakeProc, wait_idle, which_patch
 
+from prompt_suite import registry
 from prompt_suite.control import jobs
 
 
@@ -79,23 +80,23 @@ class TestBuildCommand(unittest.TestCase):
             jobs.build_command("on", params=[1])  # type: ignore[arg-type]
 
     def test_config_commands(self) -> None:
-        with mock.patch("shutil.which", side_effect=lambda n: f"/bin/{n}"):
+        with which_patch(side_effect=lambda n: f"/bin/{n}"):
             self.assertEqual(
                 jobs.build_command("config", {"key": "shield.tool_action", "value": "deny"}),
-                ["/bin/prompt-shield", "config", "tool-action", "deny"],
+                [*registry.tool_argv("shield"), "config", "tool-action", "deny"],
             )
             self.assertEqual(
                 jobs.build_command("config", {"key": "estimate.warn_pct", "value": " 80 "}),
-                ["/bin/prompt-estimate", "config", "warn-pct", "80"],
+                [*registry.tool_argv("estimate"), "config", "warn-pct", "80"],
             )
             self.assertEqual(
                 jobs.build_command("config", {"key": "library.sync_apply"}),
-                ["/bin/prompt-library", "sync", "--apply"],
+                [*registry.tool_argv("library"), "sync", "--apply"],
             )
             self.assertEqual(
                 jobs.build_command("config", {"key": "library.prefix", "value": ""})[-1], ""
             )
-        with mock.patch("shutil.which", return_value=None), self.assertRaises(jobs.ActionError):
+        with which_patch(return_value=None), self.assertRaises(jobs.ActionError):
             jobs.build_command("config", {"key": "compact.ste", "value": "on"})
 
     def test_describe_fields(self) -> None:
