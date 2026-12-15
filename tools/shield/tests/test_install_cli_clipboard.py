@@ -7,7 +7,6 @@ import io
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -243,9 +242,13 @@ class InstallCliClipboardTests(unittest.TestCase):
         # A hook whose interpreter no longer exists fails at process creation (Windows 0x80070002).
         path = install.claude_settings_path()
         with open(path, encoding="utf-8") as fh:
-            body = fh.read()
+            data = json.load(fh)
+        for groups in data["hooks"].values():
+            for g in groups:
+                for h in g["hooks"]:
+                    h["command"] = os.path.join(tempfile.gettempdir(), "gone", "python")
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write(body.replace(json.dumps(sys.executable)[1:-1], json.dumps(os.path.join(os.sep, "gone", "python"))[1:-1]))
+            json.dump(data, fh)
         rc, out, _ = self._run_cli(["doctor"])
         self.assertEqual(rc, 1)
         self.assertIn("interpreter not found", out)

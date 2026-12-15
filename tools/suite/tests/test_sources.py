@@ -424,7 +424,9 @@ class TestSources(unittest.TestCase):
             sources.build_uninstall_cmd("uv", "prompt-compact"), ["uv", "pip", "uninstall", "--python", py, "prompt-compact"]
         )
         self.assertEqual(sources.build_uninstall_cmd("pip", "prompt-compact"), [py, "-m", "pip", "uninstall", "-y", "prompt-compact"])
-        self.assertFalse(any("tool" in part or part == "pipx" for part in sources.build_install_cmd("uv", p)))
+        cmd = sources.build_install_cmd("uv", p)
+        self.assertEqual(cmd[:3], ["uv", "pip", "install"])  # never `uv tool install`
+        self.assertNotIn("pipx", cmd)
 
     def test_pipx_is_never_used(self) -> None:
         p = Path("/tmp/prompt_compact-1.8.0-py3-none-any.whl")

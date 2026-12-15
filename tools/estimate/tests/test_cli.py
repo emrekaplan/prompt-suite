@@ -7,6 +7,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 from unittest import mock
 
 from helpers import IsolatedCase
@@ -294,9 +295,13 @@ class AlignmentTests(CliCase):
         self.run_cli("init", "--apply")
         path = install.claude_settings_path()
         with open(path, encoding="utf-8") as f:
-            text = f.read()
+            data = json.load(f)
+        for groups in data["hooks"].values():
+            for g in groups:
+                for h in g["hooks"]:
+                    h["command"] = os.path.join(tempfile.gettempdir(), "gone", "python")
         with open(path, "w", encoding="utf-8") as f:
-            f.write(text.replace(sys.executable.replace("\\", "\\\\"), os.path.join(os.sep, "gone", "python")))
+            json.dump(data, f)
         rc, out, _ = self.run_cli("doctor")
         self.assertEqual(rc, 1)
         self.assertIn("interpreter not found", out)
