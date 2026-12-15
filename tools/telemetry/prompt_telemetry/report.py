@@ -30,7 +30,6 @@ GROUPS = {
     "user": ("COALESCE(s.username,'(unknown)')", "LEFT JOIN sessions s ON s.session_id=p.session_id"),
     "model": ("COALESCE(p.model,'(none)')", ""),
     "client": ("p.client", ""),
-    "tier": ("COALESCE(p.route_strategy || ' -> ' || p.route_tier, '(unrouted)')", ""),
     "session": ("p.session_id || ' (' || COALESCE(s.repo,'-') || ')'",
                 "LEFT JOIN sessions s ON s.session_id=p.session_id"),
 }
@@ -272,29 +271,6 @@ def alerts(conn, days=1, baseline_days=30, factor=3.0, as_json=False):
     if data["insufficient_baseline"]:
         print(f"\nSkipped (fewer than {data['min_baseline_samples']} baseline prompts): "
               + ", ".join(data["insufficient_baseline"]))
-    return data
-
-
-def routing(conn, days=7, as_json=False):
-    sync(conn)
-    data = insights.routing_savings(conn, days)
-    if as_json:
-        print(json.dumps(data, indent=2))
-        return data
-    pct = lambda v: "" if v is None else f"{v}%"  # noqa: E731
-    rows = [[g["strategy"], g["tier"], g["prompts"], g["escalated"], g["avg_input_tokens"], g["avg_output_tokens"],
-             pct(g["saved_input_pct"]), pct(g["saved_output_pct"])]
-            for g in data["groups"] + ([data["total"]] if data["total"] else [])]
-    print(_table(["strategy", "tier", "prompts", "escalated", "avg_in_tok", "avg_out_tok", "saved_in", "saved_out"],
-                 rows))
-    base = data["unrouted"]
-    if base:
-        print(f"\nCompared with {base['prompts']} unrouted Claude Code prompts in the window (average "
-              f"{base['avg_input_tokens']} in / {base['avg_output_tokens']} out tokens). Routed and unrouted prompts "
-              "are different tasks, so treat the savings as indicative.")
-    else:
-        print(f"\nNo comparison: fewer than {data['min_unrouted_prompts']} unrouted Claude Code prompts "
-              f"({data['unrouted_claude_prompts']}) in the window.")
     return data
 
 

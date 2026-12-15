@@ -43,9 +43,9 @@ MIN_PYTHON = (3, 13)
 TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "suite")
 PACKAGE = "prompt-{}"
 MODULE = "prompt_{}"
-ROUTER_NOTE = (
-    "Prompt Router is a plugin, not a Python package. Claude Code: /plugin marketplace add lunaai-lab/prompt-suite, "
-    "then /plugin install prompt-router@prompt-suite. Copilot CLI: copilot plugin install lunaai-lab/prompt-suite:tools/router"
+ROUTER_REMOVED_NOTE = (
+    "Prompt Router was removed (current Claude Code and Copilot CLI cover it natively). If you installed the plugin, "
+    "remove it: /plugin uninstall prompt-router@prompt-suite (Claude Code) or copilot plugin uninstall prompt-router (Copilot CLI)."
 )
 
 
@@ -674,6 +674,7 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
                 if not purge:
                     print("Your data was kept (recorded prompts, configs). Run the uninstall with --purge to delete it too.")
             print("Done." if not bad else f"Some tools could not be removed: {', '.join(bad)}")
+            print(ROUTER_REMOVED_NOTE)
             return 1 if bad else 0
 
         upgrade = mode == "upgrade"
@@ -721,7 +722,7 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
             rc = toggle_all(toggled, installed_tools, dry_run=args.dry_run) or rc
         elif toggled is not None:
             print(f"prompt-suite is not installed, so tools were not turned {'on' if toggled else 'off'}.")
-        print(ROUTER_NOTE)
+        print(ROUTER_REMOVED_NOTE)
         print(f"Next: {py_cmd('prompt_suite', 'on')}   (turns tools on; `off` turns them off)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
         if failed:
             print(f"Failed or missing: {', '.join(failed)}")

@@ -35,8 +35,7 @@ class SlashTests(unittest.TestCase):
         self.assertIn("name: promptsuite", text)
         self.assertIn("/opt/py/bin/python -m prompt_suite run <tool> <args>", text)
         self.assertIn("allowed-tools: Bash(/opt/py/bin/python -m prompt_suite run:*)", text)
-        for sub in slash.ROUTER_SUBS:
-            self.assertIn(f"`{sub}`", text)
+        self.assertNotIn("router", text.lower())
         self.assertNotIn(".exe", text)
         spaced = slash.render("C:/Program Files/Python/python.exe")
         self.assertIn('"C:/Program Files/Python/python.exe" -m prompt_suite run', spaced)
@@ -89,17 +88,18 @@ class RunTests(unittest.TestCase):
     def test_list_and_unknown(self) -> None:
         rc, out, _ = self.run_cli()
         self.assertEqual(rc, 0)
-        for word in ("shield", "compact", "router", "python -m prompt_shield"):
+        for word in ("shield", "compact", "python -m prompt_shield"):
             self.assertIn(word, out)
         self.assertEqual(self.run_cli("list")[0], 0)
         rc, _, err = self.run_cli("nope")
         self.assertEqual(rc, 2)
         self.assertIn("unknown tool", err)
 
-    def test_router_points_to_chat(self) -> None:
+    def test_router_is_removed(self) -> None:
         rc, _, err = self.run_cli("router", "ste", "on")
         self.assertEqual(rc, 2)
-        self.assertIn("chat plugin", err)
+        self.assertIn("removed", err)
+        self.assertIn("prompt-router", err)
 
     def test_dispatches_to_python_dash_m(self) -> None:
         with mock.patch.object(registry, "tool_installed", return_value=True), \

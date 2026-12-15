@@ -18,8 +18,8 @@ class TestBuildCommand(unittest.TestCase):
     def test_suite_actions(self) -> None:
         base = [sys.executable, "-m", "prompt_suite"]
         self.assertEqual(
-            jobs.build_command("install", {"dry_run": True, "force": True, "tools": ["router", "shield"]}),
-            [*base, "install", "--installer", "auto", "--dry-run", "--force", "--only", "router,shield"],
+            jobs.build_command("install", {"dry_run": True, "force": True, "tools": ["telemetry", "shield"]}),
+            [*base, "install", "--installer", "auto", "--dry-run", "--force", "--only", "telemetry,shield"],
         )
         self.assertEqual(
             jobs.build_command("upgrade", {"source": "github", "version": "v1.2.3", "repo": "a/b", "apply": True, "installer": "uv"}),
@@ -62,7 +62,7 @@ class TestBuildCommand(unittest.TestCase):
             ("install", {"source": "github", "version": "1; rm"}),
             ("install", {"source": "github", "repo": "nope"}),
             ("install", {"installer": "conda"}),
-            ("install", {"tools": "router;ls"}),
+            ("install", {"tools": "telemetry;ls"}),
             ("install", {"tools": "ghost"}),
             ("install", {"tools": 5}),
             ("init", {"target": "etc"}),

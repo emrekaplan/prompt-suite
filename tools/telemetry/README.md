@@ -1,6 +1,6 @@
 # Prompt Telemetry
 
-Local-first per-prompt token, latency, tool-call, and router-tier telemetry for **Claude Code** and **GitHub Copilot**, stored in local SQLite (`0600`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows with no server or outbound traffic.
+Local-first per-prompt token, latency, and tool-call telemetry for **Claude Code** and **GitHub Copilot**, stored in local SQLite (`0600`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows with no server or outbound traffic.
 
 ## Usage
 
@@ -8,10 +8,9 @@ Local-first per-prompt token, latency, tool-call, and router-tier telemetry for 
 
 ```sh
 python -m prompt_telemetry tail [-n 20] [--json]                 # recent prompts with tokens and latency
-python -m prompt_telemetry stats --days 7 --by day              # totals (--by day|repo|model|client|tier|session|user)
+python -m prompt_telemetry stats --days 7 --by day              # totals (--by day|repo|model|client|session|user)
 python -m prompt_telemetry timeline <session_id>                # chronological prompts, model calls, and tools
 python -m prompt_telemetry show <prompt_id>                     # full breakdown for one prompt
-python -m prompt_telemetry routing                              # measured tokens per Prompt Router tier vs. unrouted
 python -m prompt_telemetry dashboard [--days 7] [-o path]       # generate static self-contained HTML report
 python -m prompt_telemetry pr-summary                           # AI usage on the current branch for PR notes
 python -m prompt_telemetry doctor                               # check hooks, OTel files, permissions, and budgets

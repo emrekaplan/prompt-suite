@@ -4,6 +4,11 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING:** the `router` tool is gone from `install`, `upgrade`, `init`, `on`/`off`, `status`, `doctor`, `uninstall`, Mission Control (tool card, tier-mix panel, routed KPI, `routed_pct`/`router` payload keys) and `/promptsuite` (`/promptsuite router ...`). `--only router` is rejected with the plugin uninstall commands. No more router bundle staging or `copilot plugin install`.
+- Migration helpers: `uninstall` removes the legacy `<suite home>/router/` stage dir (refuses symlinks), `doctor` warns when old router plugin leftovers exist, and `scripts/install.py` prints the two plugin uninstall commands.
+
 ### Added
 
 - Installer: `--repair` (reinstall missing or modified code, rewrite hooks and skills) and `--uninstall --purge` (data and `.bak` backups); uninstall lists leftovers. E2E covers tamper, repair and purge.

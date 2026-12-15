@@ -133,7 +133,6 @@ def _initial_chart_svg(daily: list[dict[str, Any]]) -> str:
 
 def _tool_card(tool: str, info: dict[str, Any]) -> str:
     titles = {
-        "router": "Prompt Router",
         "telemetry": "Prompt Telemetry",
         "compact": "Prompt Compact",
         "library": "Prompt Library",
@@ -147,14 +146,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
     badge_cls = "ok"
     badge_text = "Active"
 
-    if tool == "router":
-        c_ok = info["staged"]["claude"]["staged"] or info["hosts"]["claude_code"]["detected"]
-        p_ok = info["staged"]["copilot"]["staged"] or info["hosts"]["copilot_cli"]["detected"]
-        detail = f"Claude: {'yes' if c_ok else 'no'} · Copilot: {'yes' if p_ok else 'no'}"
-        if not installed:
-            badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only router"
-    elif tool == "telemetry":
+    if tool == "telemetry":
         detail = (
             f"Recording: {'on' if info['enabled'] else 'off'} · "
             f"Claude hooks: {info['hooks']['claude_code']['status']}"
@@ -789,14 +781,12 @@ document.querySelectorAll("[data-w]").forEach(function(e){e.style.width=e.getAtt
     const k = win.kpis || {};
     const t = win.telemetry || {};
     const c = win.compact || {};
-    const r = win.router || {};
     const e = win.estimate || {};
 
     setText('kpi-used', fmtTok(k.tokens_used));
     setText('kpi-saved', fmtTok(k.tokens_saved));
     setText('kpi-reduction', fmtPct(k.effective_reduction_pct));
     setText('kpi-cache', fmtPct(k.cache_hit_pct));
-    setText('kpi-routed', fmtPct(k.routed_pct));
     setText('kpi-tools', `${k.active_tools}/${k.total_tools}`);
 
     setText('tel-prompts', fmtInt(t.prompts));
@@ -805,10 +795,6 @@ document.querySelectorAll("[data-w]").forEach(function(e){e.style.width=e.getAtt
     setText('tel-p95', fmtMs(t.latency_p95_ms));
     setText('tel-fail', fmtPct(t.tool_failure_pct));
     setText('tel-errors', fmtInt(t.failed_turns));
-
-    setText('rtr-prompts', fmtInt(r.routed_prompts));
-    setText('rtr-unrouted', fmtInt(r.unrouted_prompts));
-    setText('rtr-esc', `${fmtInt(r.escalated)} (${fmtPct(r.escalation_pct)})`);
 
     setText('cmp-runs', fmtInt(c.runs));
     setText('cmp-saved', fmtTok(c.tokens_saved));
@@ -901,23 +887,6 @@ def _render_budgets(budgets: list[dict[str, Any]]) -> str:
     return f'<ol class="bars">{"".join(items)}</ol>'
 
 
-def _render_router_bars(router: dict[str, Any]) -> str:
-    tiers = router.get("tiers", {})
-    if not tiers:
-        return '<p class="empty">No routed prompts recorded in this window.</p>'
-    peak = max((t["prompts"] for t in tiers.values()), default=1) or 1
-    items = []
-    for name, stats in tiers.items():
-        w = 100.0 * stats["prompts"] / peak
-        items.append(
-            f'<li><div class="bar-label"><span>{html.escape(name)} '
-            f'(avg {_fmt_compact_tokens(stats["avg_in"])} in / {_fmt_compact_tokens(stats["avg_out"])} out)</span>'
-            f'<strong>{_fmt_num(stats["prompts"])} prompts</strong></div>'
-            f'<div class="track"><span data-w="{w:.1f}"></span></div></li>'
-        )
-    return f'<ol class="bars">{"".join(items)}</ol>'
-
-
 def _render_compact_surfaces(cmp_data: dict[str, Any]) -> str:
     surfaces = cmp_data.get("surfaces", {})
     if not surfaces:
@@ -981,7 +950,6 @@ def render_html(
     k = win["kpis"]
     tel = win["telemetry"]
     cmp_data = win["compact"]
-    rtr = win["router"]
     sh_data = win.get(
         "shield",
         {
@@ -1026,7 +994,7 @@ def render_html(
     )
     control_script = f"<script{nonce_attr}>{control_js}</script>" if control_js else ""
     tool_cards = "".join(
-        _tool_card(t, tools[t]) for t in ("router", "telemetry", "compact", "library", "shield", "estimate") if t in tools
+        _tool_card(t, tools[t]) for t in ("telemetry", "compact", "library", "shield", "estimate") if t in tools
     )
     tags_html = (
         "".join(
@@ -1142,7 +1110,6 @@ def render_html(
   <div class="card"><div class="metric">Tokens saved</div><div class="value" id="kpi-saved">{_fmt_compact_tokens(k['tokens_saved'])}</div><div class="detail">Prompt Compact savings</div></div>
   <div class="card"><div class="metric">Effective reduction</div><div class="value" id="kpi-reduction">{_fmt_pct(k['effective_reduction_pct'])}</div><div class="detail">saved / (used + saved)</div></div>
   <div class="card"><div class="metric">Cache hit ratio</div><div class="value" id="kpi-cache">{_fmt_pct(k['cache_hit_pct'])}</div><div class="detail">cache reads / input tokens</div></div>
-  <div class="card"><div class="metric">Routed prompts</div><div class="value" id="kpi-routed">{_fmt_pct(k['routed_pct'])}</div><div class="detail">Prompts via Prompt Router</div></div>
   <div class="card"><div class="metric">Active tools</div><div class="value" id="kpi-tools">{k['active_tools']}/{k['total_tools']}</div><div class="detail">Installed in environment</div></div>
 </section>
 
@@ -1168,17 +1135,6 @@ def render_html(
     </div>
     {_render_budgets(tel['budgets'])}
     <div class="hints">{_copy_snippet("hint-tel", "prompt-telemetry dashboard && python -m prompt_telemetry waste", "Copy telemetry CLI commands")}</div>
-  </article>
-
-  <article class="card">
-    <h2>Router tier mix</h2>
-    <div class="kv-list">
-      <div class="kv"><div class="k">Routed</div><div class="v" id="rtr-prompts">{_fmt_num(rtr['routed_prompts'])}</div></div>
-      <div class="kv"><div class="k">Unrouted</div><div class="v" id="rtr-unrouted">{_fmt_num(rtr['unrouted_prompts'])}</div></div>
-      <div class="kv"><div class="k">Escalated</div><div class="v" id="rtr-esc">{_fmt_num(rtr['escalated'])} ({_fmt_pct(rtr['escalation_pct'])})</div></div>
-    </div>
-    {_render_router_bars(rtr)}
-    <div class="hints">{_copy_snippet("hint-rtr", "prompt-telemetry routing --days 7", "Copy router CLI command")}</div>
   </article>
 
   <article class="card">

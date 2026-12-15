@@ -207,7 +207,7 @@ _JS = r"""
 
 
 def _tool_checks() -> str:
-    names = ("router", "telemetry", "compact", "library", "shield", "estimate")
+    names = ("telemetry", "compact", "library", "shield", "estimate")
     return "".join(
         f'<label><input type="checkbox" class="mc-tool" value="{n}" checked> {n}</label>' for n in names
     )
@@ -262,7 +262,6 @@ def _panel_html(mode: str) -> str:
     <button type="button" class="btn" id="mc-cancel" disabled>Cancel job</button>
   </div>
   <p class="detail mc-manual">Manual steps (cannot run from the browser):
-    <code>/plugin marketplace add lunaai-lab/prompt-suite</code> then <code>/plugin install prompt-router@prompt-suite</code> (Claude Code router plugin)
     <code>python -m pip uninstall prompt-suite</code> (remove the suite itself)
   </p>
 

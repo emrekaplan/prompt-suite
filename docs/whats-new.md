@@ -10,6 +10,13 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 5.0.0 - 2026-12-15
+
+### Changed
+
+- **Prompt Router is removed.** Current Claude Code and Copilot CLI route models themselves, so PromptSuite no longer ships the router plugin, its release folders or the `/promptsuite router` command. If you installed it, run `/plugin uninstall prompt-router@prompt-suite` in Claude Code and `copilot plugin uninstall prompt-router` in Copilot CLI. `python -m prompt_suite uninstall` clears the old staging folder, and `doctor` tells you if anything is left over. Mission Control no longer shows router tiles.
+- **Telemetry drops its routing features.** The `routing` command, `stats --by tier`, the MCP `routing_savings` tool, the tier column and the `last tier` status-line part are gone. The old route columns are removed from your database on first use; the rest of your data is kept.
+
 ## 4.3.0 - 2026-12-15
 
 ### Added

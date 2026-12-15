@@ -7,7 +7,7 @@ import shlex
 import subprocess
 import sys
 
-from . import registry, slash
+from . import registry
 from .launcher import localize
 
 # `/promptsuite install ...` is not offered: the slash command runs unattended in a chat.
@@ -49,9 +49,8 @@ def usage() -> str:
     for tool in registry.PYTHON_TOOLS:
         lines.append(f"  {tool:<10} python -m prompt_{tool} ...   {registry.TOOL_META[tool]['description']}")
     lines.append("  suite      python -m prompt_suite ...      status, doctor, on, off, init")
-    lines.append(f"  router     chat plugin, no CLI: {', '.join(slash.ROUTER_SUBS)} (use /promptsuite router <sub> in chat)")
     lines.append("")
-    lines.append("Examples: shield on | compact status | estimate doctor | router ste on")
+    lines.append("Examples: shield on | compact status | estimate doctor")
     return "\n".join(lines)
 
 
@@ -62,8 +61,9 @@ def run_tool(tool: str | None, args: list[str]) -> int:
         print(usage())
         return 0
     if tool == "router":
-        print("router is a chat plugin with no command line. In Claude Code or Copilot chat use "
-              f"`/promptsuite router <{'|'.join(slash.ROUTER_SUBS)}> [args]`.", file=sys.stderr)
+        print("router was removed from PromptSuite (current Claude Code and Copilot CLI cover it natively). "
+              "Remove the plugin: `/plugin uninstall prompt-router@prompt-suite` or "
+              "`copilot plugin uninstall prompt-router`.", file=sys.stderr)
         return 2
     if tool == "suite":
         if args and args[0] in _BLOCKED_SUITE_COMMANDS:

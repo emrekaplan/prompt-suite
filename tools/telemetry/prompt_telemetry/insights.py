@@ -1,4 +1,4 @@
-"""Derived signals over local telemetry: avoidable cache rebuilds, token/tool-count outliers, routing
+"""Derived signals over local telemetry: avoidable cache rebuilds, token/tool-count outliers
 and per-branch usage.
 
 Everything here is computed from token counts and timestamps already in the database; nothing new is
@@ -183,67 +183,11 @@ def find_anomalies(conn, days=1, baseline_days=30, factor=3.0):
     }
 
 
-# ---- routing (Prompt Router) ----------------------------------------------
-
-MIN_UNROUTED_PROMPTS = 5   # fewer unrouted prompts than this: no comparison is shown
-
-_ROUTED_SQL = """
-SELECT route_strategy, route_tier, COUNT(*), SUM(COALESCE(route_escalated, 0)),
-       SUM(input_tokens + cache_read_tokens + cache_write_tokens), SUM(output_tokens)
-FROM prompts WHERE started_at >= ? AND route_tier IS NOT NULL AND NOT (prompt_id LIKE 'cph:%' AND status = 'open')
-GROUP BY route_strategy, route_tier ORDER BY route_strategy, route_tier
-"""
-
-_UNROUTED_SQL = """
-SELECT COUNT(*), SUM(input_tokens + cache_read_tokens + cache_write_tokens), SUM(output_tokens)
-FROM prompts WHERE started_at >= ? AND client = 'claude-code' AND route_tier IS NULL
-  AND status = 'done' AND llm_call_count > 0
-"""
-
-
-def _pct_saved(value, base):
-    return None if not base else round(100 * (1 - value / base), 1)
-
-
-def routing_savings(conn, days=7):
-    """Measured tokens per Prompt Router strategy and tier, against unrouted Claude Code prompts.
-
-    Per prompt averages: input (including cache reads and writes) and output tokens. The comparison is
-    with the average unrouted prompt in the same window, so it is only indicative: routed and
-    unrouted prompts are different tasks.
-    """
-    since = _since(days)
-    n, base_in, base_out = conn.execute(_UNROUTED_SQL, (since,)).fetchone()
-    base = None
-    if n >= MIN_UNROUTED_PROMPTS:
-        base = {"prompts": n, "avg_input_tokens": round(base_in / n), "avg_output_tokens": round(base_out / n)}
-    rows = []
-    totals = {"prompts": 0, "escalated": 0, "input": 0, "output": 0}
-    for strategy, tier, count, esc, tin, tout in conn.execute(_ROUTED_SQL, (since,)):
-        avg_in, avg_out = round(tin / count), round(tout / count)
-        rows.append({"strategy": strategy, "tier": tier, "prompts": count, "escalated": esc,
-                     "avg_input_tokens": avg_in, "avg_output_tokens": avg_out,
-                     "saved_input_pct": _pct_saved(avg_in, base and base["avg_input_tokens"]),
-                     "saved_output_pct": _pct_saved(avg_out, base and base["avg_output_tokens"])})
-        totals["prompts"] += count
-        totals["escalated"] += esc
-        totals["input"] += tin
-        totals["output"] += tout
-    total = None
-    if totals["prompts"]:
-        avg_in, avg_out = round(totals["input"] / totals["prompts"]), round(totals["output"] / totals["prompts"])
-        total = {"strategy": "(all)", "tier": "(all)", "prompts": totals["prompts"], "escalated": totals["escalated"],
-                 "avg_input_tokens": avg_in, "avg_output_tokens": avg_out,
-                 "saved_input_pct": _pct_saved(avg_in, base and base["avg_input_tokens"]),
-                 "saved_output_pct": _pct_saved(avg_out, base and base["avg_output_tokens"])}
-    return {"window_days": days, "groups": rows, "total": total, "unrouted": base,
-            "unrouted_claude_prompts": n, "min_unrouted_prompts": MIN_UNROUTED_PROMPTS}
-
 # ---- AI usage summary for a pull request ----------------------------------------
 
 _PR_SQL = """
 SELECT p.prompt_id, p.client, p.session_id, p.started_at, p.model, p.status, p.tool_call_count,
-       p.input_tokens, p.output_tokens, p.cache_read_tokens, p.cache_write_tokens, p.ai_units, p.route_tier
+       p.input_tokens, p.output_tokens, p.cache_read_tokens, p.cache_write_tokens, p.ai_units
 FROM prompts p JOIN sessions s ON s.session_id = p.session_id
 WHERE s.repo = ? AND s.git_branch = ? AND p.started_at >= ? AND NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
 ORDER BY p.started_at
@@ -258,18 +202,15 @@ def pr_usage(conn, repo: str, branch: str, days: int | None = None) -> dict:
     since = _since(days) if days else ""
     rows = conn.execute(_PR_SQL, (repo, branch, since)).fetchall()
     models: dict = {}
-    tiers: dict = {}
     out: dict = {"repo": repo, "branch": branch, "window_days": days, "prompts": len(rows),
                  "sessions": len({r[2] for r in rows}), "first": rows[0][3][:10] if rows else None,
                  "last": rows[-1][3][:10] if rows else None, "failed_prompts": 0, "tool_calls": 0,
                  "input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0,
                  "total_tokens": 0, "ai_units": 0.0, "clients": {}}
-    for (_, client, _, _, model, status, tools, i, o, cr, cw, aiu, tier) in rows:
+    for (_, client, _, _, model, status, tools, i, o, cr, cw, aiu) in rows:
         out["clients"][client] = out["clients"].get(client, 0) + 1
         if model:
             models[model] = models.get(model, 0) + 1
-        if tier:
-            tiers[tier] = tiers.get(tier, 0) + 1
         out["failed_prompts"] += status == "error"
         out["tool_calls"] += tools
         out["input_tokens"] += i
@@ -280,7 +221,6 @@ def pr_usage(conn, repo: str, branch: str, days: int | None = None) -> dict:
         out["ai_units"] += aiu or 0
     out["ai_units"] = round(out["ai_units"], 2)
     out["models"] = dict(sorted(models.items(), key=lambda kv: (-kv[1], kv[0])))
-    out["route_tiers"] = dict(sorted(tiers.items(), key=lambda kv: (-kv[1], kv[0])))
     return out
 
 
@@ -296,8 +236,6 @@ def pr_markdown(u: dict) -> str:
                        f"({tokens(u['cache_read_tokens'])} cache reads) · {tokens(u['output_tokens'])} out"),
             ("Total tokens", tokens(u["total_tokens"]) + (f" · {u['ai_units']:g} AI units (Copilot)" if u["ai_units"] else "")),
             ("Tool calls", f"{u['tool_calls']}" + (f" · {u['failed_prompts']} failed turns" if u["failed_prompts"] else ""))]
-    if u["route_tiers"]:
-        rows.append(("Router tiers", ", ".join(f"{t} ({c})" for t, c in u["route_tiers"].items())))
     body = "\n".join(f"| {k} | {v} |" for k, v in rows)
     return ("### AI usage\n\n| | |\n|---|---|\n" + body +
             "\n\n<sub>Recorded locally by Prompt Telemetry for this branch. Token counts only; no prompt text "

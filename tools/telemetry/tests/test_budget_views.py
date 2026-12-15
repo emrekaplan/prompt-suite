@@ -23,7 +23,7 @@ from prompt_telemetry import (
 class ViewTests(DataCase):
     def setUp(self):
         super().setUp()
-        self.prompt("p1", db.now_iso(), route=("balanced", "eco", "low"))
+        self.prompt("p1", db.now_iso())
         self.call("p1", "k1", db.now_iso(), tool="t1")
         self.prompt("cph:x", db.now_iso())  # Copilot hook placeholder: not a real prompt
         self.conn.execute("UPDATE prompts SET status='open' WHERE prompt_id='cph:x'")
@@ -34,8 +34,9 @@ class ViewTests(DataCase):
         cols = lambda v: [r[1] for r in self.conn.execute(f"PRAGMA table_info({v})")]  # noqa: E731
         self.assertEqual(set(db.VIEWS), {"v_prompts", "v_llm_calls", "v_tool_calls", "v_daily"})
         self.assertNotIn("prompt_preview", cols("v_prompts"))
-        for c in ("prompt_id", "repo", "day", "total_tokens", "ai_units", "route_tier", "feedback_score"):
+        for c in ("prompt_id", "repo", "day", "total_tokens", "ai_units", "feedback_score"):
             self.assertIn(c, cols("v_prompts"))
+        self.assertFalse([c for c in cols("v_prompts") if c.startswith("route_")])
         for c in ("ts", "ended_at", "duration_ms"):
             self.assertIn(c, cols("v_tool_calls"))
         self.assertEqual({r[0] for r in self.conn.execute("SELECT prompt_id FROM v_prompts")}, {"p1", "p2"})
@@ -48,7 +49,7 @@ class ViewTests(DataCase):
         daily = {r[0]: r[1:] for r in self.conn.execute("SELECT client, prompts, ai_units FROM v_daily")}
         self.assertEqual(daily["claude-code"][0], 1)
         self.assertEqual(daily["copilot-cli"], (1, 1.5))
-        self.assertEqual(self.conn.execute("SELECT value FROM meta WHERE key='views_version'").fetchone()[0], "2")
+        self.assertEqual(self.conn.execute("SELECT value FROM meta WHERE key='views_version'").fetchone()[0], "3")
         self.assertNotIn("cost_usd", cols("v_prompts") + cols("v_llm_calls") + cols("v_daily"))
 
     def test_views_are_recreated(self):

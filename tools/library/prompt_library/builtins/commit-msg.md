@@ -9,7 +9,7 @@ vars:
     required: true
     description: "Staged git diff"
   scope:
-    description: "Optional Conventional Commit scope (e.g. router, telemetry, compact, library)"
+    description: "Optional Conventional Commit scope (e.g. telemetry, compact, library)"
 ---
 Write a Conventional Commit message for the staged diff below.
 

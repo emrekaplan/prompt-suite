@@ -22,12 +22,6 @@ def _make_bundle(bundle: Path, version: str = __version__) -> None:
     bundle.mkdir(parents=True, exist_ok=True)
     for stem in ("prompt_telemetry", "prompt_compact", "prompt_library", "prompt_shield", "prompt_estimate"):
         (bundle / f"{stem}-{version}-py3-none-any.whl").write_bytes(b"whl")
-    c_dir = bundle / f"prompt-router-claude-{version}" / ".claude-plugin"
-    c_dir.mkdir(parents=True)
-    (c_dir / "plugin.json").write_text(json.dumps({"name": "prompt-router", "version": version}), encoding="utf-8")
-    p_dir = bundle / f"prompt-router-copilot-{version}"
-    p_dir.mkdir(parents=True)
-    (p_dir / "plugin.json").write_text(json.dumps({"name": "prompt-router", "version": version}), encoding="utf-8")
 
 
 class TestOpsAndCLI(unittest.TestCase):
@@ -123,14 +117,13 @@ class TestOpsAndCLI(unittest.TestCase):
                 with which_patch(return_value="/bin/tool"), mock.patch("subprocess.run", side_effect=fake_run):
                     rc_inst, out_inst, _ = self._run_cli(["install", "--from", str(bundle)])
                     self.assertEqual(rc_inst, 0)
-                    self.assertIn("staged", out_inst)
-                    self.assertTrue(any("copilot" in c[0] for c in calls))
+                    self.assertIn("installed", out_inst)
+                    self.assertFalse(any("copilot" in c[0] for c in calls))
 
                     # Upgrade --apply with copilot detected
-                    with mock.patch("prompt_suite.registry.inspect_router", return_value={"hosts": {"copilot_cli": {"detected": True}}}):
-                        rc_upg, out_upg, _ = self._run_cli(["upgrade", "--from", str(bundle), "--apply"])
-                        self.assertEqual(rc_upg, 0)
-                        self.assertIn("refreshed telemetry", out_upg)
+                    rc_upg, out_upg, _ = self._run_cli(["upgrade", "--from", str(bundle), "--apply"])
+                    self.assertEqual(rc_upg, 0)
+                    self.assertIn("refreshed telemetry", out_upg)
 
                     # Upgrade without --apply
                     rc_upg2, out_upg2, _ = self._run_cli(["upgrade", "--from", str(bundle)])
@@ -162,7 +155,8 @@ class TestOpsAndCLI(unittest.TestCase):
                 ):
                     rc_st, out_st, _ = self._run_cli(["status"])
                     self.assertEqual(rc_st, 0)
-                    self.assertIn("router", out_st)
+                    self.assertIn("telemetry", out_st)
+                    self.assertNotIn("router", out_st)
                     rc_doc, out_doc, _ = self._run_cli(["doctor", "--strict"])
                     self.assertEqual(rc_doc, 0)
                     self.assertIn("[OK] telemetry", out_doc)
@@ -237,7 +231,7 @@ class TestOpsAndCLI(unittest.TestCase):
                 with which_patch(return_value=None):
                     rc_ds, out_ds, _ = self._run_cli(["doctor", "--strict"])
                     self.assertEqual(rc_ds, 1)
-                    self.assertIn("[FAIL] router", out_ds)
+                    self.assertIn("[FAIL] telemetry", out_ds)
                 (root / "tel" / "config.json").write_text("{}", encoding="utf-8")
                 with (
                     which_patch(return_value="/bin/tool"),
@@ -246,11 +240,8 @@ class TestOpsAndCLI(unittest.TestCase):
                     rc_dm, out_dm, _ = self._run_cli(["doctor", "--only", "telemetry"])
                     self.assertEqual(rc_dm, 1)
                     self.assertIn("warning:", out_dm)
-                with (
-                    which_patch(return_value=None),
-                    mock.patch("prompt_suite.registry.inspect_router", return_value={"installed": True, "version": "9.9.9", "issues": []}),
-                ):
-                    rc_dw, d_dw = ops.run_doctor(["router", "telemetry"], strict=False)
+                with which_patch(return_value=None):
+                    rc_dw, d_dw = ops.run_doctor(["compact", "telemetry"], strict=False)
                     self.assertEqual(rc_dw, 0)
                     self.assertEqual(len(d_dw["warnings"]), 2)
 
@@ -268,11 +259,13 @@ class TestOpsAndCLI(unittest.TestCase):
                 with (
                     which_patch(return_value="/bin/tool"),
                     mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout="", stderr="")),
-                    mock.patch("prompt_suite.registry.inspect_router", return_value={"hosts": {"copilot_cli": {"detected": True}}}),
                 ):
-                    rc_keep, out_keep, _ = self._run_cli(["uninstall", "--keep-packages", "--only", "telemetry,router"])
+                    (root / "suite" / "router" / "claude").mkdir(parents=True, exist_ok=True)
+                    rc_keep, out_keep, _ = self._run_cli(["uninstall", "--keep-packages", "--only", "telemetry"])
                     self.assertEqual(rc_keep, 0)
                     self.assertIn("package=kept", out_keep)
+                    self.assertIn("removed tool", out_keep)  # the legacy router stage created above is cleaned up
+                    self.assertFalse((root / "suite" / "router").exists())
 
                     with mock.patch("sys.stdin.isatty", return_value=True), mock.patch("builtins.input", return_value="DELETE"):
                         rc_tty, d_tty = ops.run_uninstall(["telemetry"], purge=True)
@@ -319,20 +312,12 @@ class TestOpsAndCLI(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 parsed = json.loads(out)
                 self.assertIn("library", parsed["tools"])
-                with mock.patch("prompt_suite.registry.inspect_router", return_value={
-                    "installed": True,
-                    "version": "1.8.0",
-                    "staged": {"claude": {"staged": True, "path": "/c"}, "copilot": {"staged": False, "path": "/p"}},
-                    "hosts": {"claude_code": {"detected": False}, "copilot_cli": {"detected": False}},
-                    "routed_prompts": 5,
-                    "issues": [],
-                }):
-                    rc_t, out_t, _ = self._run_cli(["status", "--only", "router"])
-                    self.assertEqual(rc_t, 0)
-                    self.assertIn("routed=5", out_t)
+                rc_t, out_t, err_t = self._run_cli(["status", "--only", "router"])
+                self.assertNotEqual(rc_t, 0)
+                self.assertIn("router tool was removed", out_t + err_t)
 
                 # Non-strict doctor missing tools emits warnings and returns 0
-                rc_ns, d_ns = ops.run_doctor(["router", "telemetry"], strict=False)
+                rc_ns, d_ns = ops.run_doctor(["compact", "telemetry"], strict=False)
                 self.assertEqual(rc_ns, 0)
                 self.assertEqual(len(d_ns["warnings"]), 2)
 

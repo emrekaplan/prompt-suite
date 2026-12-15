@@ -1,6 +1,6 @@
 # PromptSuite CLI Command Reference
 
-All subcommands accept `--only <mods>`, `--skip <mods>`, and `--json`. Valid tool names are `router`, `telemetry`, `compact`, `library`, `shield`, and `estimate`.
+All subcommands accept `--only <mods>`, `--skip <mods>`, and `--json`. Valid tool names are `telemetry`, `compact`, `library`, `shield`, and `estimate`.
 
 ## Top-level flags
 
@@ -20,7 +20,7 @@ python -m prompt_suite upgrade [--from PATH_OR_URL] [--github [VERSION]] [--repo
 - **Where tools go:** into the interpreter running the suite (`uv pip install --python <it>` or `python -m pip install`, with `--user` outside a venv). Never `uv tool` or `pipx`: those add per-tool venvs and console-script `.exe` launchers. A standalone script does the same one tool at a time: `python scripts/install.py` (see the [root README](../../../README.md#install)).
 - **Source precedence:** explicit `--from` > explicit `--github` > auto-detected local bundle or repo clone from the current working directory.
 - **Archive & download security:** Remote `--from` URLs and `--github` downloads accept `https://` only; `--github` verifies `SHA256SUMS` using constant-time SHA-256 comparison; `.zip` and `.tar.gz` extraction rejects path traversal (`..`), absolute paths, and symlinks.
-- **Router handling:** Stages Claude and Copilot plugin directories under `~/.local/share/prompt-suite/router/` (`%LOCALAPPDATA%\prompt-suite\router` on Windows). Never edits Claude Code's internal plugin registry; invokes `copilot plugin install` / `update` if `copilot` CLI is on `PATH` and prints exact Claude `/plugin` and `--plugin-dir` commands.
+- **Removed router:** `install` no longer stages router bundles or touches Copilot plugins. `doctor` warns when leftovers of the old Prompt Router plugin are detected.
 
 ## `init`
 
@@ -52,13 +52,11 @@ In Claude Code and Copilot CLI chat:
 | `/promptsuite shield on` | `python -m prompt_suite run shield on` |
 | `/promptsuite compact ste on` | `python -m prompt_suite run compact ste on` |
 | `/promptsuite estimate doctor` | `python -m prompt_suite run estimate doctor` |
-| `/promptsuite router ste on` | no command: follows the router plugin's `ste` skill (`eco`, `balanced`, `smart`, `off`, `ste`, `strategy` map the same way) |
 | `/promptsuite` | `run list` |
 
 - Not available through `/promptsuite`: `suite install`, `upgrade`, `uninstall`, `control` (run them in a terminal). Arguments with shell characters are refused by the skill.
 - The skill is user-level and `disable-model-invocation`: only you can start it. Claude Code gets an `allowed-tools` rule for exactly `<python> -m prompt_suite run`, so it runs without a prompt (not written when the Python path contains spaces).
 - **Toggles run in your terminal.** `run` executes read-only commands (`status`, `doctor`, `stats`, `tail`, `config show`, `list`, ...). Anything that changes settings (`on`, `off`, `config ...`, `prune`, `ste on`, ...) is not run: it prints the exact command and exits with code 3. In Claude Code type `!` and paste it (it runs as you, outside the sandbox); in Copilot CLI use a terminal. Reason: Claude Code's sandbox blocks writes to `~/.local/share/prompt-*` (`Operation not permitted`), and auto mode refuses an agent switching guardrail tools on or off. Unknown commands count as changes.
-- Router has no command line; STE on router is a per-session chat setting, so the skill forwards to the router skill.
 
 ## `on` & `off`
 
@@ -77,7 +75,7 @@ python -m prompt_suite status [--only MODS] [--skip MODS] [--json]
 python -m prompt_suite doctor [--strict] [--only MODS] [--skip MODS] [--json]
 ```
 
-- `status` is strictly read-only and reports installed state, versions, hook coverage, synced template counts, shield event counts, and detected/staged router status.
+- `status` is strictly read-only and reports installed state, versions, hook coverage, synced template counts and shield event counts. `--only router` is rejected with a pointer to the plugin uninstall commands.
 - `doctor` checks Python 3.13+, `uv`/`claude`/`copilot` availability, config parse health, version alignment against `prompt-suite`, and runs each installed tool's `doctor` command. Pass `--strict` to exit `1` if any selected tool is missing.
 
 ## `uninstall`
@@ -87,7 +85,7 @@ python -m prompt_suite uninstall [--claude] [--copilot] [--purge] [--yes] [--kee
   [--installer auto|uv|pip] [--only MODS] [--skip MODS] [--json]
 ```
 
-- **Two-stage removal:** First runs each selected tool's `uninstall` to remove Claude/Copilot hooks and managed library sync files, plus removes staged router bundles (and runs `copilot plugin uninstall prompt-router` if installed). Then uninstalls sibling Python packages unless `--keep-packages` is set.
+- **Two-stage removal:** First runs each selected tool's `uninstall` to remove Claude/Copilot hooks and managed library sync files, plus removes the legacy `router/` stage dir left by older releases (only our own directory, never a symlink target). It does not touch Claude Code or Copilot plugin registries: it prints `/plugin uninstall prompt-router@prompt-suite` and `copilot plugin uninstall prompt-router` when leftovers are found. Then uninstalls sibling Python packages unless `--keep-packages` is set.
 - Local SQLite databases, JSONL event logs, templates, and configs are preserved unless `--purge` is passed and confirmed by typing `DELETE` (or `--yes` in scripts).
 
 ## `control`
@@ -99,7 +97,7 @@ python -m prompt_suite control [--days 7] [--open] [--tui] [--port 0] [--read-on
 `--snapshot PATH` writes a static, read-only HTML page. `--json` prints the same status data as JSON. `--tui` opens the terminal UI.
 
 - **Web UI (default):** serves on `127.0.0.1` only (`--port 0` picks a free port). Shows tool health cards, KPIs, the daily used/saved chart, per-tool summaries, **in-flight turns** (telemetry `open`, estimate `pending`), a unified recent-activity feed, and live job logs over Server-Sent Events (polling fallback). Numbers and ids only: no prompt text, commands, paths or secrets.
-- **Lifecycle:** install, upgrade, init, on/off and uninstall with a source picker (auto, GitHub release, path or URL), tool filter, and a dry-run preview for install, upgrade and init. Uninstall asks for confirmation in a modal; `--purge` needs a typed `DELETE`. Manual steps (the Claude Code router plugin, removing the suite itself) are shown as commands.
+- **Lifecycle:** install, upgrade, init, on/off and uninstall with a source picker (auto, GitHub release, path or URL), tool filter, and a dry-run preview for install, upgrade and init. Uninstall asks for confirmation in a modal; `--purge` needs a typed `DELETE`. Manual steps (removing the suite itself) are shown as commands.
 - **Configure:** forms for compact (preset, guard, guard tokens, STE), telemetry budgets, shield (preset, tool action, fail-closed, surfaces), estimate (preset, advisory, thresholds) and library (prefix, built-ins, sync). Every field is validated in the suite and then applied through the owning tool's own CLI.
 - **Jobs:** one job at a time, cancellable, with a 500-line in-memory log. Jobs run as subprocesses of `prompt-suite`, so they take the same `ops.lock` as the CLI.
 - **Security model:** the web UI starts read-only. A single-use 8-digit code printed in the terminal (5 wrong attempts burn it) or `--writable` yields an `HttpOnly; SameSite=Strict` session cookie. Every write also requires a matching `Host`, `Origin`, `Sec-Fetch-Site`, `Content-Type: application/json` and `X-CSRF-Token`. `--read-only` never issues a session and answers `405` to every write. CSP is nonce-only (`default-src 'none'`, no `unsafe-inline`). `--writable` skips the code, so any local page that can reach the URL can act: use it only on a trusted machine.

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "prompt-suite"
 dynamic = ["version"]
-description = "Unified CLI and local manager for PromptSuite tools (Router, Telemetry, Compact, Library, Shield, Estimate)"
+description = "Unified CLI and local manager for PromptSuite tools (Telemetry, Compact, Library, Shield, Estimate)"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = []

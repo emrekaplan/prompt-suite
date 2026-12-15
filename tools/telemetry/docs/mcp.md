@@ -13,7 +13,6 @@
 | `tool_stats` | Recorded tool calls and prompts per client |
 | `waste_report` (`days`, `limit`) | Same data as `python -m prompt_telemetry waste` |
 | `anomaly_alerts` (`days`, `baseline_days`, `factor`) | Same data as `python -m prompt_telemetry alerts` |
-| `routing_savings` (`days`) | Same data as `python -m prompt_telemetry routing` |
 | `pr_summary` (`repo`, `branch`, `days`) | Same data as `pr-summary`, plus its Markdown and trailer text |
 | `record_feedback` (`prompt_id`, `score` 1-5, `note`) | The only write: stores a rating on a prompt |
 

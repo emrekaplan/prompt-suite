@@ -23,12 +23,6 @@ class TestDashboardHTML(unittest.TestCase):
             "suite_version": "1.9.0",
             "default_days": 7,
             "tools": {
-                "router": {
-                    "installed": True,
-                    "version": "1.9.0",
-                    "staged": {"claude": {"staged": True, "path": "/c"}, "copilot": {"staged": False, "path": "/p"}},
-                    "hosts": {"claude_code": {"detected": True}, "copilot_cli": {"detected": False}},
-                },
                 "telemetry": {
                     "installed": True,
                     "version": "1.9.0",
@@ -53,7 +47,6 @@ class TestDashboardHTML(unittest.TestCase):
                     "missing_synced": 1,
                 },
             },
-            "router_status": {},
             "library": {
                 "installed": True,
                 "prefix": "pl-",
@@ -77,7 +70,6 @@ class TestDashboardHTML(unittest.TestCase):
                         "cache_hit_pct": 72.5,
                         "prompts": 42,
                         "compact_runs": 18,
-                        "routed_pct": 80.0,
                         "active_tools": 3,
                         "total_tools": 4,
                     },
@@ -112,13 +104,6 @@ class TestDashboardHTML(unittest.TestCase):
                         "raw_failures": 2,
                         "surfaces": {"run": {"runs": 18, "tokens_in": 550_000, "tokens_saved": 250_000, "pct_saved": 45.5}},
                         "commands": [{"command": "pytest -q", "runs": 18, "tokens_in": 550_000, "tokens_saved": 250_000, "pct_saved": 45.5}],
-                    },
-                    "router": {
-                        "routed_prompts": 34,
-                        "unrouted_prompts": 8,
-                        "escalated": 2,
-                        "escalation_pct": 5.9,
-                        "tiers": {"eco": {"prompts": 20, "avg_in": 1500, "avg_out": 200, "escalated": 0}},
                     },
                 }
             },

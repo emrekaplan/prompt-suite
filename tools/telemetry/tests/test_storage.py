@@ -174,7 +174,7 @@ class JsonlStoreTests(JsonlCase):
         self.assertEqual((r["repo"], r["git_branch"], r["input_tokens"]), ("repo-x", "main", 2000))
         self.assertNotIn("cost_usd", r)
         self.assertEqual(sorted(t["status"] for t in r["tools"]), ["error", "unknown"])
-        self.assertEqual((r["route_strategy"], r["route_tier"], r["route_effort"]), ("balanced", "eco", "low"))
+        self.assertFalse([k for k in r if k.startswith("route_")])
         if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
             self.assertEqual(os.stat(jsonl_store.records_path()).st_mode & 0o777, 0o600)
 
@@ -330,7 +330,7 @@ class JsonlCliTests(JsonlCase):
         line = out.getvalue().strip()
         self.assertTrue(line.startswith("PT today 1.1K tok"), line)
         self.assertIn("session 1.1K tok", line)
-        self.assertIn("last tier eco", line)
+        self.assertNotIn("tier", line)
         settings.set_enabled(False)
         out = io.StringIO()
         statusline.run(io.StringIO(""), out)
@@ -350,7 +350,6 @@ class JsonlCliTests(JsonlCase):
         self.assertEqual(row[2], rec["input_tokens"])
         self.assertEqual(row[3], rec["latency_ms"])
         self.assertEqual(self.conn.execute("SELECT repo FROM sessions").fetchone()[0], "repo-x")
-        self.assertEqual(self.conn.execute("SELECT route_tier FROM prompts").fetchone()[0], "eco")
         # re-running from an explicit file is safe, and bad rows are skipped
         src = jsonl_store.records_path() + ".imported"
         write_lines(src, [{"started_at": "2026-01-01T00:00:00Z"}], "a")
@@ -400,9 +399,8 @@ class SummaryTests(DataCase):
 
     def test_group_keys_and_empty(self):
         ps = [{"started_at": "2026-01-01T10:00:00Z", "session_id": "a", "client": "c", "input_tokens": 1000, "output_tokens": 50,
-               "ai_units": 2.0, "latency_ms": 2000, "route_strategy": "balanced", "route_tier": "eco"},
+               "ai_units": 2.0, "latency_ms": 2000},
               {"started_at": "", "session_id": "b", "client": "c"}]
-        self.assertEqual(summary.group(ps, "tier")[0][0], "balanced -> eco")
         self.assertEqual({r[0] for r in summary.group(ps, "day")}, {"(none)", summary._local_day(ps[0]["started_at"])})
         row = [r for r in summary.group(ps, "session") if r[0].startswith("a")][0]
         self.assertEqual(row[1:], [1, 1000, 50, 0, 0, 1050, 2.0, 2.0])

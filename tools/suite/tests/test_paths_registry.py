@@ -40,8 +40,7 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
                 mock.patch.object(sys, "platform", "linux"),
             ):
                 self.assertEqual(paths.suite_home(), root / "xdg" / "prompt-suite")
-                self.assertEqual(paths.router_claude_dir(), root / "xdg" / "prompt-suite" / "router" / "claude")
-                self.assertEqual(paths.router_copilot_dir(), root / "xdg" / "prompt-suite" / "router" / "copilot")
+                self.assertEqual(paths.legacy_router_stage_dir(), root / "xdg" / "prompt-suite" / "router")
                 self.assertEqual(paths.cache_dir(), root / "xdg" / "prompt-suite" / "cache")
                 self.assertEqual(paths.telemetry_home(), root / "xdg" / "prompt-telemetry")
                 self.assertEqual(paths.compact_home(), root / "xdg" / "prompt-compact")
@@ -94,7 +93,8 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
             self.assertIsNone(paths.detect_local_source(root))
 
             bundle = root / "bundle"
-            (bundle / "prompt-router-claude-1.8.0").mkdir(parents=True)
+            bundle.mkdir(parents=True)
+            (bundle / "prompt_telemetry-1.8.0-py3-none-any.whl").write_bytes(b"")
             sub = bundle / "sub"
             sub.mkdir()
             self.assertEqual(paths.detect_local_source(bundle), ("bundle", bundle.resolve()))
@@ -103,7 +103,7 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
             repo = root / "repo"
             repo.mkdir()
             (repo / "VERSION").write_text("1.3.0\n", encoding="utf-8")
-            for mod in ("router", "telemetry", "compact", "library"):
+            for mod in ("telemetry", "compact", "library"):
                 (repo / "tools" / mod).mkdir(parents=True)
             nested = repo / "tools" / "telemetry"
             self.assertEqual(paths.detect_local_source(nested), ("repo", repo.resolve()))
@@ -113,15 +113,17 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
     def test_resolve_tools(self) -> None:
         self.assertEqual(
             registry.resolve_tools(),
-            ["router", "telemetry", "compact", "library", "shield", "estimate"],
+            ["telemetry", "compact", "library", "shield", "estimate"],
         )
         self.assertEqual(
-            registry.resolve_tools(only=["library, router"], skip=["router"]),
+            registry.resolve_tools(only=["library, compact"], skip=["compact"]),
             ["library"],
         )
         self.assertEqual(registry.resolve_tools(only=["", "compact"]), ["compact"])
         with self.assertRaises(ValueError):
             registry.resolve_tools(only=["bogus"])
+        with self.assertRaisesRegex(ValueError, "router tool was removed"):
+            registry.resolve_tools(only=["router"])
 
     def test_hook_tool_order_is_canonical_whatever_the_flag_order(self) -> None:
         # Claude Code runs matching hooks in parallel, so install order cannot let a later hook
@@ -176,8 +178,8 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
             (root / "tel" / "config.json").write_text(json.dumps({"enabled": True, "capture": "off"}), encoding="utf-8")
             db = root / "tel" / "prompt-telemetry.db"
             conn = sqlite3.connect(db)
-            conn.execute("CREATE TABLE prompts (prompt_id TEXT, route_tier TEXT)")
-            conn.execute("INSERT INTO prompts VALUES ('p1', 'eco'), ('p2', NULL)")
+            conn.execute("CREATE TABLE prompts (prompt_id TEXT)")
+            conn.execute("INSERT INTO prompts VALUES ('p1'), ('p2')")
             conn.commit()
             conn.close()
 
@@ -206,7 +208,7 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
             (proj / ".prompt-library").mkdir(parents=True)
             (proj / ".prompt-library" / "p.md").write_text("# proj", encoding="utf-8")
 
-            # Claude & Copilot hooks + router plugins
+            # Claude & Copilot hooks + leftovers of the removed router plugin
             (root / "claude" / "plugins" / "prompt-router" / ".claude-plugin").mkdir(parents=True)
             (root / "claude" / "plugins" / "prompt-router" / ".claude-plugin" / "plugin.json").write_text(
                 json.dumps({"name": "prompt-router", "version": "1.7.0"}), encoding="utf-8"
@@ -245,7 +247,7 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
                 json.dumps({"name": "prompt-router", "version": "1.7.0"}), encoding="utf-8"
             )
 
-            # Staged router
+            # Legacy staged router
             (root / "suite" / "router" / "claude" / ".claude-plugin").mkdir(parents=True)
             (root / "suite" / "router" / "claude" / ".claude-plugin" / "plugin.json").write_text(
                 json.dumps({"name": "prompt-router", "version": "1.8.0"}), encoding="utf-8"
@@ -257,6 +259,7 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
                 mock.patch("shutil.which", return_value="/bin/copilot"),
             ):
                 all_info = registry.inspect_all(cwd=proj)
+                legacy = registry.legacy_router_leftovers()
 
             self.assertEqual(all_info["telemetry"]["hooks"]["claude_code"]["status"], "partial (1/5)")
             self.assertEqual(all_info["telemetry"]["hooks"]["copilot_cli"]["status"], "installed")
@@ -268,9 +271,11 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
             self.assertEqual(all_info["library"]["project_templates"], 1)
             self.assertEqual(all_info["library"]["synced_total"], 2)
             self.assertEqual(all_info["library"]["missing_synced"], 1)
-            self.assertEqual(all_info["router"]["routed_prompts"], 1)
-            self.assertTrue(all_info["router"]["hosts"]["claude_code"]["enabled"])
-            self.assertTrue(all_info["router"]["hosts"]["copilot_cli"]["detected"])
+            self.assertNotIn("router", all_info)
+            self.assertTrue(legacy["found"])
+            self.assertTrue(legacy["staged"])
+            self.assertTrue(legacy["claude_plugin"])
+            self.assertTrue(legacy["copilot_plugin"])
 
     def test_inspect_edge_cases_and_json_errors(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -309,7 +314,6 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
             ):
                 self.assertEqual(registry.inspect_telemetry()["hooks"]["claude_code"]["status"], "error (expected JSON object)")
                 self.assertEqual(registry.inspect_telemetry()["hooks"]["copilot_cli"]["status"], "not installed")
-                self.assertIsNone(registry._telemetry_routed_count(bad_db))
                 self.assertIsNone(registry._find_project_library_dir(nested))
                 self.assertIsNone(registry._find_project_library_dir("/"))
                 self.assertTrue(registry._find_copilot_router()["detected"])
@@ -321,5 +325,3 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
                 self.assertIsNone(data)
                 self.assertEqual(err, "perm")
 
-            with mock.patch("sqlite3.connect", side_effect=sqlite3.OperationalError("boom")):
-                self.assertIsNone(registry._telemetry_routed_count(bad_db))

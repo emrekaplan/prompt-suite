@@ -19,13 +19,13 @@ class DataCase(HomeCase):
     HOME_DIR = "data"
     CONNECT = True
 
-    def prompt(self, pid, started, session="s1", client="claude-code", preview="hello", route=None, aiu=None):
+    def prompt(self, pid, started, session="s1", client="claude-code", preview="hello", aiu=None):
         db.upsert_session(self.conn, session, client, started, repo="repo-a")
         self.conn.execute(
             "INSERT INTO prompts (prompt_id, session_id, client, started_at, status, prompt_preview, "
-            "route_strategy, route_tier, route_effort, trace_id) VALUES (?,?,?,?,'done',?,?,?,?,?)",
+            "trace_id) VALUES (?,?,?,?,'done',?,?)",
             (pid, session, client, started, preview,
-             *(route or (None, None, None)), f"t-{pid}" if aiu else None))
+             f"t-{pid}" if aiu else None))
         if aiu:
             self.conn.execute("INSERT INTO otel_roots (trace_id) VALUES (?)", (f"t-{pid}",))
 
@@ -51,8 +51,8 @@ def ago(days):
 
 
 class ShowTests(DataCase):
-    def test_detail_by_prefix_with_calls_tools_and_route(self):
-        self.prompt("cc:s1:111", db.now_iso(), route=("balanced", "eco", "medium"))
+    def test_detail_by_prefix_with_calls_and_tools(self):
+        self.prompt("cc:s1:111", db.now_iso())
         self.call("cc:s1:111", "k1", db.now_iso(), tool="t1")
         self.call("cc:s1:111", "k2", db.now_iso(), model="mystery")
         d = manage.prompt_detail(self.conn, "cc:s1:1")
@@ -60,7 +60,7 @@ class ShowTests(DataCase):
         self.assertNotIn("cost_usd", d)
         rc, out, _ = self.cli(["show", "cc:s1:111"])
         self.assertEqual(rc, 0)
-        for text in ("route    balanced -> eco (medium)", "tokens   in 2,000", "mystery", "preview  hello"):
+        for text in ("tokens   in 2,000", "mystery", "preview  hello"):
             self.assertIn(text, out)
         rc, out, _ = self.cli(["show", "cc:s1:111", "--json"])
         self.assertEqual(json.loads(out)["calls"][0]["call_key"], "k1")
@@ -151,8 +151,8 @@ class PruneTests(DataCase):
 
 
 class StatuslineTests(DataCase):
-    def test_line_with_session_route_and_copilot_units(self):
-        self.prompt("a", db.now_iso(), session="s1", route=("balanced", "smart", "high"))
+    def test_line_with_session_and_copilot_units(self):
+        self.prompt("a", db.now_iso(), session="s1")
         self.call("a", "k1", db.now_iso(), inp=1_000_000)          # 1,000,000 in + 100 out
         self.prompt("b", db.now_iso(), session="cp", client="copilot-cli", aiu=2.5)
         self.call("b", "k2", db.now_iso(), model="mystery", aiu=2.5)
@@ -161,7 +161,7 @@ class StatuslineTests(DataCase):
         rc, out, _ = self.cli(["statusline"], stdin=json.dumps({"session_id": "s1", "cost": {}}))
         self.assertEqual(rc, 0)
         # today: 1,000,100 (a) + 1,100 (b); session s1: a + y (3 days ago)
-        self.assertEqual(out, "PT today 1.0M tok + 2.5 AIU · session 2.0M tok · last tier smart\n")
+        self.assertEqual(out, "PT today 1.0M tok + 2.5 AIU · session 2.0M tok\n")
 
     def test_never_fails(self):
         for stdin in ("", "not json", "[]", json.dumps({"session_id": 5})):

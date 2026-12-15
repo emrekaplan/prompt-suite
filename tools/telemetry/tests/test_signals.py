@@ -163,12 +163,3 @@ class StatuslineSignalTests(DataCase):
         s = summary.build(1)
         self.assertEqual(s["totals"]["failed_prompts"], 1)
         self.assertIn("1 failed turns", summary.render_md(s))
-
-
-class RouteLineTests(DataCase):
-    def test_route_line_accepts_any_effort_word_and_alias_names(self):
-        self.assertEqual(claude.parse_route("↳ balanced → eco · Haiku · low · rename · saved ~-100% in / ~40% out "
-                                            "tokens (est.)"), ("balanced", "eco", "low", 0))
-        self.assertEqual(claude.parse_route("↳ smart → smart · Opus 6 · ultra · design"),
-                         ("smart", "smart", "ultra", 0))
-        self.assertIsNone(claude.parse_route("↳ smart → smart · Opus · High · design"))

@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-_REPO_TOOLS = ("router", "telemetry", "compact", "library")
+_REPO_TOOLS = ("telemetry", "compact", "library")
 
 
 def _platform_data_dir(app_name: str, env_var: str) -> Path:
@@ -25,16 +25,9 @@ def suite_home() -> Path:
     return _platform_data_dir("prompt-suite", "PROMPT_SUITE_HOME")
 
 
-def router_stage_dir() -> Path:
+def legacy_router_stage_dir() -> Path:
+    """Staging dir written by PromptSuite releases before the router was removed (cleanup only)."""
     return suite_home() / "router"
-
-
-def router_claude_dir() -> Path:
-    return router_stage_dir() / "claude"
-
-
-def router_copilot_dir() -> Path:
-    return router_stage_dir() / "copilot"
 
 
 def cache_dir() -> Path:
@@ -94,7 +87,6 @@ def is_bundle_dir(path: Path) -> bool:
     if not path.is_dir():
         return False
     patterns = (
-        "prompt-router-claude-*",
         "prompt_telemetry-*.whl",
         "prompt_compact-*.whl",
         "prompt_library-*.whl",

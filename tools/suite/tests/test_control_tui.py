@@ -13,7 +13,7 @@ from prompt_suite.control import jobs, tui
 PAYLOAD = {
     "default_days": 7,
     "tools": {
-        "router": {"installed": True, "version": "1", "enabled": None},
+        "telemetry": {"installed": True, "version": "1", "enabled": None},
         "shield": {"installed": False, "version": None, "enabled": False},
         "compact": {"installed": True, "version": "1", "enabled": True},
     },
@@ -41,7 +41,7 @@ class TestTui(unittest.TestCase):
         self.assertIn("(press r to load)", "\n".join(t.render(80, 20)))
         t.refresh()
         text = "\n".join(t.render(80, 20))
-        self.assertIn("router", text)
+        self.assertIn("telemetry", text)
         self.assertIn("used=1", text)
         for key, needle in (("2", "In flight"), ("3", "install"), ("4", "compact.preset"), ("5", "No job has run")):
             t.handle_key(key)

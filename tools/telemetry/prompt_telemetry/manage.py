@@ -10,7 +10,7 @@ from . import db
 
 _PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_at", "ended_at", "latency_ms",
                 "model", "llm_call_count", "tool_call_count", "input_tokens", "output_tokens",
-                "cache_read_tokens", "cache_write_tokens", "ai_units", "route_strategy", "route_tier", "route_effort", "route_escalated",
+                "cache_read_tokens", "cache_write_tokens", "ai_units",
                 "feedback_score", "feedback_note", "error_type", "prompt_preview")
 _CALL_COLS = ("call_key", "ts", "model", "is_subagent", "duration_ms", "input_tokens", "output_tokens",
               "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens", "tool_uses", "nano_aiu", "status")
@@ -57,9 +57,6 @@ def format_detail(d: dict) -> str:
              f"tokens   in {d['input_tokens']:,}  out {d['output_tokens']:,}  cache read "
              f"{d['cache_read_tokens']:,}  cache write {d['cache_write_tokens']:,}"
              + ("" if d["ai_units"] is None else f"  AI units {d['ai_units']:.2f}")]
-    if d["route_tier"]:
-        lines.append(f"route    {d['route_strategy']} -> {d['route_tier']} ({d['route_effort']})"
-                     + (" escalated" if d["route_escalated"] else ""))
     if d.get("error_type"):
         lines.append(f"error    {d['error_type']} (the turn ended on an API error)")
     if d["feedback_score"] is not None:

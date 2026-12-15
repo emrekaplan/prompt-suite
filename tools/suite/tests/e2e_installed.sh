@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end smoke: build wheels for suite + telemetry + compact + library + shield + estimate and stage
-# router bundles into a bundle directory, install `prompt-suite` via `pip install` into a venv,
+# End-to-end smoke: build wheels for suite + telemetry + compact + library + shield + estimate
+# into a bundle directory, install `prompt-suite` via `pip install` into a venv,
 # then run `install --from`, `init --apply`, `on`, `status --json`, `doctor`, `off`,
 # and `uninstall --purge --yes` inside a clean HOME.
 set -euo pipefail
@@ -19,19 +19,6 @@ mkdir -p "$bundle"
 for mod in suite telemetry compact library shield estimate; do
   uv build --wheel --out-dir "$bundle" "$repo_root/tools/$mod" >/dev/null
 done
-
-claude_router="$bundle/prompt-router-claude-$ver"
-mkdir -p "$claude_router/.claude-plugin"
-cp "$repo_root/tools/router/.claude-plugin/plugin.json" "$claude_router/.claude-plugin/"
-cp -r "$repo_root/tools/router/agents" "$repo_root/tools/router/skills" \
-  "$repo_root/tools/router/strategies" "$repo_root/tools/router/calculation_details.md" \
-  "$repo_root/tools/router/settings.json" "$claude_router/"
-
-copilot_router="$bundle/prompt-router-copilot-$ver"
-mkdir -p "$copilot_router"
-cp -r "$repo_root/tools/router/plugin.json" "$repo_root/tools/router/calculation_details.md" \
-  "$repo_root/tools/router/com.github.copilot" "$repo_root/tools/router/skills" \
-  "$repo_root/tools/router/strategies" "$copilot_router/"
 
 # One venv, wheels only: the suite installs the other tools into this same interpreter,
 # so hooks can call `<python> -m prompt_<tool>`; no console-script launchers are created.
@@ -53,8 +40,6 @@ python -c "import prompt_compact"
 python -c "import prompt_library"
 python -c "import prompt_shield"
 python -c "import prompt_estimate"
-test -f "$XDG_DATA_HOME/prompt-suite/router/claude/.claude-plugin/plugin.json"
-test -f "$XDG_DATA_HOME/prompt-suite/router/copilot/plugin.json"
 
 python -m prompt_suite init --apply >/dev/null
 test -f "$HOME/.claude/settings.json"

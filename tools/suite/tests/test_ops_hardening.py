@@ -8,45 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import ops, paths, sources
-
-
-class TestReplaceDirRollback(unittest.TestCase):
-    def test_failed_swap_keeps_previous_dir(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            target = root / "claude"
-            target.mkdir()
-            (target / "old.txt").write_text("old", encoding="utf-8")
-            tmp = root / ".tmp-claude"
-            tmp.mkdir()
-            (tmp / "new.txt").write_text("new", encoding="utf-8")
-            real_replace = os.replace
-
-            def flaky(src: object, dst: object) -> None:
-                if Path(str(src)) == tmp:
-                    raise OSError("boom")
-                real_replace(src, dst)  # type: ignore[arg-type]
-
-            with mock.patch("prompt_suite.sources.os.replace", side_effect=flaky):
-                with self.assertRaises(OSError):
-                    sources._replace_dir(tmp, target)
-            self.assertEqual((target / "old.txt").read_text(encoding="utf-8"), "old")
-            self.assertFalse((root / "claude.old").exists())
-
-    def test_successful_swap_removes_backup(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            target = root / "claude"
-            target.mkdir()
-            (target / "old.txt").write_text("old", encoding="utf-8")
-            tmp = root / ".tmp-claude"
-            tmp.mkdir()
-            (tmp / "new.txt").write_text("new", encoding="utf-8")
-            sources._replace_dir(tmp, target)
-            self.assertTrue((target / "new.txt").exists())
-            self.assertFalse((target / "old.txt").exists())
-            self.assertFalse((root / "claude.old").exists())
+from prompt_suite import ops, paths
 
 
 class TestOpsLock(unittest.TestCase):
@@ -126,7 +88,7 @@ class TestLockEdges(unittest.TestCase):
 
 
 class TestContainment(unittest.TestCase):
-    def test_uninstall_router_refuses_symlinked_stage_dir(self) -> None:
+    def test_uninstall_legacy_router_stage_refuses_symlink(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             victim = root / "victim"
@@ -136,10 +98,23 @@ class TestContainment(unittest.TestCase):
             home.mkdir()
             (home / "router").symlink_to(victim, target_is_directory=True)
             with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(home)}):
-                rc, data = ops.run_uninstall(["router"])
-            self.assertEqual(rc, 1)
+                with mock.patch.object(ops.registry, "tool_installed", return_value=False):
+                    rc, data = ops.run_uninstall(["shield"], keep_packages=True)
             self.assertTrue((victim / "keep.txt").exists())
-            self.assertIn("refusing", data["tools"]["router"]["error"])
+            self.assertFalse(data["legacy_router"]["removed_stage"])
+            self.assertIn("refusing", data["legacy_router"]["error"])
+
+    def test_uninstall_removes_legacy_router_stage(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td) / "suite"
+            (home / "router" / "claude").mkdir(parents=True)
+            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(home)}):
+                with mock.patch.object(ops.registry, "tool_installed", return_value=False):
+                    rc, data = ops.run_uninstall(["shield"], keep_packages=True)
+            self.assertEqual(rc, 0)
+            self.assertFalse((home / "router").exists())
+            self.assertTrue(data["legacy_router"]["removed_stage"])
+            self.assertTrue(any("prompt-router" in line for line in data["legacy_router"]["instructions"]))
 
     def test_purge_refuses_dangerous_suite_home(self) -> None:
         with tempfile.TemporaryDirectory() as td:

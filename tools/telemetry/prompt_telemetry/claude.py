@@ -1,32 +1,11 @@
 import json
 import os
-import re
 import time
 
 from . import db, settings
 from .redact import preview, sha256
 
 CLIENT = "claude-code"
-
-# Prompt Router's routing line: "↳ <strategy> → <tier> · <model> · <effort> · [STE · ]<reason>".
-# Only these structured fields are stored; the reply text itself never is. The model and effort
-# come from the router's tiers.json, so any model name and any lower-case effort word is accepted.
-ROUTE_RE = re.compile(
-    r"^\s*↳\s*(?P<strategy>[\w.-]+)\s*→\s*(?P<tier>[\w.-]+)\s*·\s*[^·\n]+?\s*·\s*"
-    r"(?P<effort>[a-z]+)\b[^·\n]*·(?P<rest>[^\n]*)$", re.M)
-
-
-def parse_route(text):
-    """(strategy, tier, effort, escalated) from the last routing line in text, or None."""
-    if not isinstance(text, str) or "↳" not in text:
-        return None
-    m = None
-    for m in ROUTE_RE.finditer(text):
-        pass
-    if m is None:
-        return None
-    return m["strategy"], m["tier"], m["effort"], int("escalated:" in m["rest"])
-
 
 def _git_info(cwd):
     """(repo name, branch) from the nearest .git, without spawning git."""
@@ -92,24 +71,21 @@ def assistant_call(e: dict):
     cw1h = int(cc.get("ephemeral_1h_input_tokens") or 0)
     cw = int(u.get("cache_creation_input_tokens") or 0) or (
         cw1h + int(cc.get("ephemeral_5m_input_tokens") or 0))
-    tools, texts = [], []
+    tools = []
     for i, b in enumerate(msg.get("content") or []):
         if isinstance(b, dict) and b.get("type") == "tool_use":
             tools.append((b.get("id") or f"{key}#{i}",
                           b["name"][:200] if isinstance(b.get("name"), str) else None))
-        elif isinstance(b, dict) and b.get("type") == "text":
-            texts.append(b.get("text"))
     return {"key": key, "model": model, "ts": db.norm_ts(e.get("timestamp")),
             "input_tokens": int(u.get("input_tokens") or 0), "output_tokens": int(u.get("output_tokens") or 0),
             "cache_read_tokens": int(u.get("cache_read_input_tokens") or 0),
-            "cache_write_tokens": cw, "cache_write_1h_tokens": min(cw1h, cw), "tools": tools, "texts": texts}
+            "cache_write_tokens": cw, "cache_write_1h_tokens": min(cw1h, cw), "tools": tools}
 
 
 def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
     calls: dict[str, dict] = {}
     tool_results: dict[str, tuple[str, str]] = {}
     tool_names: dict[str, str] = {}
-    routes: dict[str, tuple] = {}
     periods = settings.off_periods()
     for line in lines:
         line = line.strip()
@@ -148,16 +124,10 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
         if not pid:
             continue
         tool_ids = []
-        main_thread = not (forced_sub or e.get("isSidechain"))
         for tid, name in c["tools"]:
             tool_ids.append(tid)
             if name:
                 tool_names[tid] = name
-        if main_thread:
-            for text in c["texts"]:
-                route = parse_route(text)
-                if route:
-                    routes[pid] = route
         key = c["key"]
         prev = calls.get(key)
         calls[key] = {  # last copy wins: streamed chunks repeat the usage
@@ -199,10 +169,6 @@ def _parse_batch(conn, lines, forced_prompt, forced_session, forced_sub):
             (tool_id, pid, status, result_ts,
              db.ms_between(started, result_ts) if started and result_ts else None),
         )
-        touched.add(pid)
-    for pid, (strategy, tier, effort, escalated) in routes.items():
-        conn.execute("UPDATE prompts SET route_strategy=?, route_tier=?, route_effort=?, route_escalated=? "
-                     "WHERE prompt_id=?", (strategy, tier, effort, escalated, pid))
         touched.add(pid)
     for pid in touched:
         db.recompute_prompt(conn, pid)
