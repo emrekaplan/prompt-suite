@@ -141,7 +141,7 @@ class RunTests(unittest.TestCase):
     def test_oserror_is_reported(self) -> None:
         with mock.patch.object(registry, "tool_installed", return_value=True), \
                 mock.patch("subprocess.run", side_effect=OSError("boom")):
-            rc, _, err = self.run_cli("shield", "on")
+            rc, _, err = self.run_cli("shield", "status")
         self.assertEqual(rc, 127)
         self.assertIn("boom", err)
 
