@@ -155,10 +155,7 @@ class InstallCliClipboardTests(unittest.TestCase):
         with mock.patch.object(clipboard.sys, "platform", "darwin"), mock.patch("shutil.which", return_value="/usr/bin/pb"):
             self.assertEqual(clipboard._read_cmd(), ["pbpaste"])
             self.assertEqual(clipboard._write_cmd(), ["pbcopy"])
-        with mock.patch.object(clipboard.sys, "platform", "win32"), mock.patch.dict(os.environ, {"PROMPT_CLIPBOARD_WINDOWS": ""}):
-            self.assertIsNone(clipboard._read_cmd())
-            self.assertIsNone(clipboard._write_cmd())
-        with mock.patch.object(clipboard.sys, "platform", "win32"), mock.patch.dict(os.environ, {"PROMPT_CLIPBOARD_WINDOWS": "1"}):
+        with mock.patch.object(clipboard.sys, "platform", "win32"):
             self.assertEqual(clipboard._read_cmd()[0], "powershell")  # type: ignore[index]
             self.assertEqual(clipboard._write_cmd(), ["clip"])
         with mock.patch.object(clipboard.sys, "platform", "linux"), mock.patch(
