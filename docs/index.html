@@ -876,7 +876,7 @@
     grid-column: 2 / span 4;
   }
 
-  .map li.router {
+  .map li.compact {
     grid-column: 1 / span 3;
   }
 
@@ -889,7 +889,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .map li,
-    .map li.router,
+    .map li.compact,
     .map li.telemetry {
       grid-column: span 1;
     }
@@ -1810,7 +1810,7 @@
   <section class="hero">
     <div class="hero-copy">
       <h1 id="main-content" tabindex="-1">Better prompts.<br><span>On your terms.</span></h1>
-      <p class="lead">PromptSuite is a local-first toolkit for Claude Code and GitHub Copilot. It routes prompts to the right model tier, compacts noisy context, manages reusable prompt templates, blocks secret and PII leaks, and measures local token usage — all offline with zero external Python dependencies.</p>
+      <p class="lead">PromptSuite is a local-first toolkit for Claude Code and GitHub Copilot. It compacts noisy context, manages reusable prompt templates, blocks secret and PII leaks, and measures local token usage — all offline with zero external Python dependencies.</p>
       <div class="actions">
         <a class="btn-primary" href="#download">Get PromptSuite <span aria-hidden="true">↗</span></a>
         <a class="btn-secondary" href="#tools">Explore the tools <span aria-hidden="true">↓</span></a>
@@ -1825,19 +1825,13 @@
     <figure class="blueprint">
       <figcaption class="blueprint-head">
         <span>PromptSuite / system map</span>
-        <span>7 independent tools</span>
+        <span>6 independent tools</span>
       </figcaption>
-      <ul class="map" role="list" aria-label="Seven independent PromptSuite tools">
+      <ul class="map" role="list" aria-label="Six independent PromptSuite tools">
         <li class="cli">
           <a class="map-link" href="#install">
             <strong>PromptSuite CLI</strong>
             <small>Install · init · inspect</small>
-          </a>
-        </li>
-        <li class="router">
-          <a class="map-link" href="#use-router">
-            <strong>Router</strong>
-            <small>Choose a tier</small>
           </a>
         </li>
         <li class="telemetry">
@@ -1846,7 +1840,7 @@
             <small>Measure usage</small>
           </a>
         </li>
-        <li>
+        <li class="compact">
           <a class="map-link" href="#use-compact">
             <strong>Compact</strong>
             <small>Reduce context</small>
@@ -1884,7 +1878,7 @@
   </section>
 
   <section id="tools" tabindex="-1" class="section">
-    <h2 class="section-title">One toolkit.<br>Seven independent tools.</h2>
+    <h2 class="section-title">One toolkit.<br>Six independent tools.</h2>
     <ul class="tools-list" role="list">
       <li class="tool-row">
         <h3>PromptSuite CLI</h3>
@@ -1892,13 +1886,8 @@
         <a class="tool-row-link" href="#install">Install CLI <span aria-hidden="true">→</span></a>
       </li>
       <li class="tool-row">
-        <h3>Prompt Router</h3>
-        <p>Markdown-only plugin that routes each prompt to an <em>eco</em>, <em>balanced</em> or <em>smart</em> model tier with pluggable strategies and optional STE-style concise writing.</p>
-        <a class="tool-row-link" href="#use-router">Router guide <span aria-hidden="true">→</span></a>
-      </li>
-      <li class="tool-row">
         <h3>Prompt Telemetry</h3>
-        <p>Local per-prompt token, latency, tool-call and router-tier tracking in SQLite, with budgets, anomaly alerts, PR summaries, MCP and an HTML dashboard.</p>
+        <p>Local per-prompt token, latency, tool-call and tier tracking in SQLite, with budgets, anomaly alerts, PR summaries, MCP and an HTML dashboard.</p>
         <a class="tool-row-link" href="#use-telemetry">Telemetry guide <span aria-hidden="true">→</span></a>
       </li>
       <li class="tool-row">
@@ -1928,7 +1917,7 @@
   <div class="documentation">
     <section id="download" tabindex="-1" class="download-section">
       <h2>Download the latest release</h2>
-      <p>One archive contains all tools: the router packages for Claude Code and Copilot, and the suite, telemetry, compact, library, shield, and estimate wheels and sdists.</p>
+      <p>One archive contains all tools: the suite, telemetry, compact, library, shield, and estimate wheels and sdists.</p>
       <ul class="dl">
         <li><a class="dl-link" href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
         <li><a class="dl-link" href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
@@ -2001,7 +1990,6 @@ python3 install.py --uninstall --yes --keep-packages   # remove hooks only</code
       <pre tabindex="0"><code>/promptsuite shield on
 /promptsuite compact ste on
 /promptsuite estimate doctor
-/promptsuite router ste on        # router is a chat plugin: also eco, balanced, smart, off, strategy
 /promptsuite                      # lists the tools</code></pre>
       <p class="note">It runs <code>python -m prompt_suite run &lt;tool&gt; &lt;command&gt;</code>, which works in any terminal too. Install, upgrade, uninstall and Mission Control stay terminal-only.</p>
 
@@ -2013,51 +2001,6 @@ python3 install.py --uninstall --yes --keep-packages   # remove hooks only</code
             <span class="collapse">Collapse all</span>
           </button>
         </div>
-
-        <details>
-          <summary><span class="summary-title">Prompt Router, Claude Code</span><span class="summary-meta">version 2.1.275 or later</span></summary>
-          <div class="details-body">
-            <figure class="code-block copyable">
-              <figcaption id="cap-install-router-claude" class="code-head">
-                <span>Prompt Router, Claude Code</span>
-                <span class="code-meta">version 2.1.275 or later</span>
-              </figcaption>
-              <div class="code-body">
-                <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-router-claude" aria-label="Copy Prompt Router Claude Code install command">
-                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
-                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
-                  </button>
-                  <span class="tip" role="status"></span>
-                </span>
-                <pre role="region" aria-labelledby="cap-install-router-claude" tabindex="0"><code id="code-install-router-claude">claude --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}</code></pre>
-              </div>
-            </figure>
-            <p class="note">With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
-          </div>
-        </details>
-
-        <details>
-          <summary><span class="summary-title">Prompt Router, GitHub Copilot CLI</span><span class="summary-meta">plugin directory</span></summary>
-          <div class="details-body">
-            <figure class="code-block copyable">
-              <figcaption id="cap-install-router-copilot" class="code-head">
-                <span>Prompt Router, GitHub Copilot CLI</span>
-              </figcaption>
-              <div class="code-body">
-                <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-router-copilot" aria-label="Copy Prompt Router Copilot CLI install command">
-                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
-                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
-                  </button>
-                  <span class="tip" role="status"></span>
-                </span>
-                <pre role="region" aria-labelledby="cap-install-router-copilot" tabindex="0"><code id="code-install-router-copilot">copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}</code></pre>
-              </div>
-            </figure>
-            <p class="note">With <code>--plugin-dir</code> the router uses the <code>balanced</code> strategy.</p>
-          </div>
-        </details>
 
         <details>
           <summary><span class="summary-title">Prompt Telemetry</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
@@ -2175,13 +2118,11 @@ python -m prompt_estimate init --apply &amp;&amp; python -m prompt_estimate on</
         </details>
 
         <details>
-          <summary><span class="summary-title">Inside <code>prompt-suite-{{VERSION}}/</code></span><span class="summary-meta">14 release files</span></summary>
+          <summary><span class="summary-title">Inside <code>prompt-suite-{{VERSION}}/</code></span><span class="summary-meta">12 release files</span></summary>
           <div class="details-body">
             <ul>
               <li><code>prompt_suite-{{VERSION}}-py3-none-any.whl</code>: unified suite CLI (install this)</li>
               <li><code>prompt_suite-{{VERSION}}.tar.gz</code>: unified suite CLI source</li>
-              <li><code>prompt-router-claude-{{VERSION}}/</code>: router plugin for Claude Code</li>
-              <li><code>prompt-router-copilot-{{VERSION}}/</code>: router plugin for GitHub Copilot CLI</li>
               <li><code>prompt_telemetry-{{VERSION}}-py3-none-any.whl</code>: telemetry program (install this)</li>
               <li><code>prompt_telemetry-{{VERSION}}.tar.gz</code>: telemetry source</li>
               <li><code>prompt_compact-{{VERSION}}-py3-none-any.whl</code>: compact program (install this)</li>
@@ -2228,9 +2169,6 @@ python -m prompt_estimate init --apply &amp;&amp; python -m prompt_estimate on</
                 <pre role="region" aria-labelledby="cap-upgrade-all" tabindex="0"><code id="code-upgrade-all"># Unified Suite CLI (upgrades all tools + refreshes hooks and sync)
 python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
 python -m prompt_suite upgrade --from ./prompt-suite-{{VERSION}} --apply
-# Router (Claude Code and Copilot CLI): extract the new zip, then start with the new folder
-claude  --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}
-copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}
 # Telemetry
 python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
 python -m prompt_telemetry init --apply
@@ -2252,16 +2190,16 @@ python -m prompt_estimate init --apply</code></pre>
             <ul class="callout-notes">
               <li>After upgrading from an earlier release, run <code>python -m prompt_telemetry init --apply</code> again: the old <code>prompt_telemetry</code> command no longer exists, so older hooks must be rewritten.</li>
               <li>Upgrading to 4.0 or later: no <code>prompt-*</code> command or <code>.exe</code> exists any more. Run <code>python -m prompt_suite init --apply</code> once; it rewrites old hooks to <code>&lt;python&gt; -m prompt_&lt;tool&gt;</code> and adds <code>/promptsuite</code>. Copilot CLI on Windows with the sandbox on: see the <a href="https://github.com/lunaai-lab/prompt-suite/blob/main/tools/shield/README.md#copilot-cli-sandbox-hook-failed-0x80070002">0x80070002 fix</a>.</li>
-              <li>For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</li>
+              <li>Prompt Router was removed. If you installed it, run <code>/plugin uninstall prompt-router@prompt-suite</code> in Claude Code or <code>copilot plugin uninstall prompt-router</code> in Copilot CLI (see <a href="#removed-router">Prompt Router was removed</a>).</li>
               <li>Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</li>
             </ul>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Uninstall — PromptSuite CLI</span><span class="summary-meta">removes hooks, synced files, staged router, and sibling packages</span></summary>
+          <summary><span class="summary-title">Uninstall — PromptSuite CLI</span><span class="summary-meta">removes hooks, synced files, the old router stage, and sibling packages</span></summary>
           <div class="details-body">
-            <p>Removes hooks, synced files, staged router, and sibling packages; keeps data unless <code>--purge</code> is passed.</p>
+            <p>Removes hooks, synced files, the old router stage directory, and sibling packages; keeps data unless <code>--purge</code> is passed.</p>
             <figure class="code-block copyable">
               <figcaption id="cap-uninstall-cli" class="code-head">
                 <span>PromptSuite CLI</span>
@@ -2282,10 +2220,16 @@ python -m pip uninstall prompt-suite</code></pre>
           </div>
         </details>
 
-        <details>
-          <summary><span class="summary-title">Uninstall — Prompt Router</span><span class="summary-meta">stop passing --plugin-dir</span></summary>
+        <details id="removed-router">
+          <summary><span class="summary-title">Prompt Router was removed</span><span class="summary-meta">current Claude Code and Copilot CLI cover it</span></summary>
           <div class="details-body">
-            <p>Stop passing <code>--plugin-dir</code> (and remove it from any shell alias), then delete the extracted router folder. The router stores nothing outside that folder.</p>
+            <p>Model routing is built into current Claude Code and GitHub Copilot CLI, so PromptSuite no longer ships the Prompt Router plugin. If you installed it, remove it with one command per host:</p>
+            <ul>
+              <li>Claude Code: <code>/plugin uninstall prompt-router@prompt-suite</code></li>
+              <li>Copilot CLI: <code>copilot plugin uninstall prompt-router</code></li>
+              <li>Started it with <code>--plugin-dir</code>? Stop passing that flag (also in shell aliases) and delete the extracted router folder.</li>
+              <li><code>python -m prompt_suite uninstall</code> and <code>python -m prompt_suite doctor</code> detect and clean up what they can: they remove the old <code>router/</code> stage directory and print the two commands above if plugin leftovers are found.</li>
+            </ul>
           </div>
         </details>
 
@@ -2443,21 +2387,6 @@ python -m prompt_suite control --open       # Mission Control in your browser (r
           </div>
         </details>
 
-        <details id="use-router">
-          <summary><span class="summary-title">Prompt Router</span><span class="summary-meta">model tier routing, strategies, STE writing</span></summary>
-          <div class="details-body">
-            <ul>
-              <li><strong>Routing:</strong> with the plugin on, a small router agent reads each prompt and sends it to an <em>eco</em> (Haiku), <em>balanced</em> (Sonnet) or <em>smart</em> (Opus) tier on Claude Code. Copilot uses GPT-6 Luna, GPT-6.1 Terra or GPT-6.1 Sol for those tiers.</li>
-              <li><strong>Routing line:</strong> every reply ends with <code>↳ strategy → tier · model · effort · reason</code> and an estimate of tokens saved.</li>
-              <li><strong>Copilot:</strong> start with <code>copilot --agent prompt-router</code>, or choose <code>/agent</code>. In VS Code pick <strong>prompt-router</strong> in the agents dropdown.</li>
-              <li><strong>Strategy:</strong> <code>/prompt-router:strategy</code> lists them; <code>/prompt-router:strategy eco</code> switches for the session. Options: <code>balanced</code> (default), <code>eco</code>, <code>smart</code>. On Copilot the commands have no prefix, e.g. <code>/strategy eco</code>.</li>
-              <li><strong>One tier only:</strong> <code>/prompt-router:eco &lt;task&gt;</code>, <code>:balanced</code> or <code>:smart</code>.</li>
-              <li><strong>STE writing:</strong> on by default; <code>/prompt-router:ste off</code> turns it off.</li>
-              <li><strong>Off:</strong> <code>/prompt-router:off</code> sends everything to the balanced tier for the session.</li>
-            </ul>
-          </div>
-        </details>
-
         <details id="use-telemetry">
           <summary><span class="summary-title">Prompt Telemetry</span><span class="summary-meta">local SQLite tracking, budgets, dashboards</span></summary>
           <div class="details-body">
@@ -2482,7 +2411,6 @@ python -m prompt_telemetry tail --json    # recent prompts, as JSON</code></pre>
               <li><code>python -m prompt_telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
               <li><code>python -m prompt_telemetry tools</code>: tool-call outcomes.</li>
               <li><code>python -m prompt_telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
-              <li><code>python -m prompt_telemetry routing</code>: real tokens per router tier.</li>
               <li><code>python -m prompt_telemetry budget set --daily 2M --monthly 40M</code>: configure local usage budgets and anomaly alerts.</li>
               <li><code>python -m prompt_telemetry dashboard -o report.html</code>: a local HTML report.</li>
               <li><code>python -m prompt_telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>

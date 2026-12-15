@@ -142,13 +142,39 @@ def _run_cmd(cmd: list[str], *, timeout: int = 120) -> dict[str, Any]:
         }
 
 
-def _claude_router_instructions() -> list[str]:
-    staged = paths.router_claude_dir()
-    return [
-        "/plugin marketplace add lunaai-lab/prompt-suite",
-        "/plugin install prompt-router@prompt-suite",
-        f"claude --plugin-dir {staged}",
-    ]
+LEGACY_ROUTER_INSTRUCTIONS = [
+    "Claude Code: /plugin uninstall prompt-router@prompt-suite",
+    "Copilot CLI: copilot plugin uninstall prompt-router",
+]
+
+
+def _cleanup_legacy_router() -> dict[str, Any]:
+    """Remove the stage dir of the removed Prompt Router (our own files only); print plugin uninstall steps."""
+    left = registry.legacy_router_leftovers()
+    removed = False
+    error: str | None = None
+    stage = paths.legacy_router_stage_dir()
+    if left["staged"]:
+        reason = _unsafe_reason(stage)
+        if reason:
+            error = reason
+        else:
+            try:
+                if stage.is_symlink():
+                    stage.unlink()
+                else:
+                    shutil.rmtree(stage)
+                removed = True
+            except OSError as exc:
+                error = str(exc)
+    plugins_left = left["claude_plugin"] or left["copilot_plugin"]
+    return {
+        "found": bool(left["found"]),
+        "removed_stage": removed,
+        "error": error,
+        "plugin_detected": plugins_left,
+        "instructions": LEGACY_ROUTER_INSTRUCTIONS if (plugins_left or left["found"]) else [],
+    }
 
 
 @_locked
@@ -164,7 +190,7 @@ def run_install(
     repo: str | None = None,
     cwd: str | Path | None = None,
 ) -> tuple[int, dict[str, Any]]:
-    """Install selected Python tools and/or stage Prompt Router bundles."""
+    """Install selected Python tools."""
     if not tools:
         return (0, {"source": None, "tools": {}, "warnings": ["no tools selected"]})
     try:
@@ -184,28 +210,6 @@ def run_install(
     results: dict[str, Any] = {}
 
     for mod in tools:
-        if mod == "router":
-            stage_info = sources.stage_router(source, dry_run=dry_run)
-            copilot_res: dict[str, Any] | None = None
-            copilot_bin = shutil.which("copilot")
-            if copilot_bin:
-                target = (
-                    str(paths.router_copilot_dir())
-                    if source.kind == "bundle"
-                    else f"{repo or sources.DEFAULT_REPO}:tools/router"
-                )
-                cmd = ["copilot", "plugin", "install", target]
-                copilot_res = (
-                    {"cmd": cmd, "dry_run": True} if dry_run else _run_cmd(cmd)
-                )
-            results["router"] = {
-                "status": "planned" if dry_run else "staged",
-                "staging": stage_info,
-                "copilot": copilot_res,
-                "claude_instructions": _claude_router_instructions(),
-            }
-            continue
-
         assert chosen_installer is not None
         pkg_target = source.wheels.get(mod)
         if pkg_target is None:
@@ -271,10 +275,6 @@ def run_upgrade(
     refreshed: dict[str, Any] = {}
     if apply and not dry_run:
         for mod in tools:
-            if mod == "router":
-                if shutil.which("copilot") and registry.inspect_router()["hosts"]["copilot_cli"]["detected"]:
-                    refreshed["router"] = _run_cmd(["copilot", "plugin", "update", "prompt-router"])
-                continue
             if install_data["tools"].get(mod, {}).get("status") != "installed":
                 continue
             argv = registry.tool_argv(mod)
@@ -307,20 +307,6 @@ def run_init(
     host_flags = (["--claude"] if claude else []) + (["--copilot"] if copilot else [])
 
     for mod in tools:
-        if mod == "router":
-            router_info = registry.inspect_router()
-            results["router"] = {
-                "status": "ready" if router_info["installed"] else "not_installed",
-                "staged_claude": router_info["staged"]["claude"]["path"],
-                "staged_copilot": router_info["staged"]["copilot"]["path"],
-                "claude_instructions": _claude_router_instructions(),
-                "copilot_instructions": [
-                    "copilot plugin install lunaai-lab/prompt-suite:tools/router",
-                    f"copilot --plugin-dir {router_info['staged']['copilot']['path']}",
-                ],
-            }
-            continue
-
         cli = registry.TOOL_META[mod]["cli"]
         argv = registry.tool_argv(mod)
         if not registry.tool_installed(mod):
@@ -360,7 +346,7 @@ def run_init(
         else ["python -m prompt_suite init --apply"]
     )
     slash_paths: dict[str, str] | None = None
-    if apply and any(m != "router" for m in tools):
+    if apply and tools:
         try:
             slash_paths = slash.install(slash.hosts_for(claude, copilot))
         except OSError as exc:
@@ -386,12 +372,6 @@ def run_toggle(
     results: dict[str, Any] = {}
 
     for mod in tools:
-        if mod == "router":
-            results["router"] = {
-                "status": "manual",
-                "note": "Toggle per session in chat with `/prompt-router:strategy <id>` or `/prompt-router:off`.",
-            }
-            continue
         if mod == "library":
             results["library"] = {
                 "status": "manual",
@@ -464,33 +444,16 @@ def run_doctor(
     env["copilot_sandbox"] = sandbox_info
     if sys.platform == "win32":  # the sandbox startup failure is Windows-specific
         warnings.extend(sandbox_info["warnings"])
+    if registry.legacy_router_leftovers()["found"]:
+        warnings.append(
+            "leftovers of the removed Prompt Router found; remove the plugin: " + "; ".join(LEGACY_ROUTER_INSTRUCTIONS)
+        )
 
     for mod in tools:
         info = inspected[mod]
         issues = list(info.get("issues", []))
         if issues:
             rc = 1
-        if mod == "router":
-            ok = bool(info["installed"]) if strict else not issues
-            if not info["installed"]:
-                msg = "prompt-router is neither staged nor detected in Claude/Copilot"
-                if strict:
-                    issues.append(msg)
-                    rc = 1
-                else:
-                    warnings.append(msg)
-            elif info["version"] and info["version"] != __version__:
-                warnings.append(
-                    f"router version ({info['version']}) differs from prompt-suite ({__version__})"
-                )
-            checks["router"] = {
-                "ok": ok,
-                "installed": info["installed"],
-                "version": info["version"],
-                "issues": issues,
-            }
-            continue
-
         cli = registry.TOOL_META[mod]["cli"]
         if not info["installed"]:
             if strict:
@@ -547,7 +510,7 @@ def run_uninstall(
     installer: str = "auto",
     confirm_fn: Callable[[str], str] | None = None,
 ) -> tuple[int, dict[str, Any]]:
-    """Safely remove hooks/sync/staged router first, then optionally uninstall packages and purge data."""
+    """Safely remove hooks/sync and the legacy router stage first, then optionally uninstall packages and purge data."""
     purge_confirmed = False
     purge_aborted = False
     if purge:
@@ -587,27 +550,6 @@ def run_uninstall(
     results: dict[str, Any] = {}
 
     for mod in tools:
-        if mod == "router":
-            stage_dir = paths.router_stage_dir()
-            removed_stage = False
-            if stage_dir.exists() or stage_dir.is_symlink():
-                reason = _unsafe_reason(stage_dir)
-                if reason:
-                    rc = 1
-                    results["router"] = {"removed_stage": False, "error": reason}
-                    continue
-                shutil.rmtree(stage_dir)
-                removed_stage = True
-            copilot_un: dict[str, Any] | None = None
-            if shutil.which("copilot") and registry.inspect_router()["hosts"]["copilot_cli"]["detected"]:
-                copilot_un = _run_cmd(["copilot", "plugin", "uninstall", "prompt-router"])
-            results["router"] = {
-                "removed_stage": removed_stage,
-                "copilot": copilot_un,
-                "claude_instructions": ["/plugin uninstall prompt-router@prompt-suite"],
-            }
-            continue
-
         installed = registry.tool_installed(mod)
         hook_proc: dict[str, Any] | None = None
         if installed:
@@ -638,6 +580,7 @@ def run_uninstall(
         }
 
     slash_removed = slash.remove(slash.hosts_for(claude, copilot))
+    legacy_router = _cleanup_legacy_router()
 
     suite_purged = False
     if purge_confirmed:
@@ -667,6 +610,7 @@ def run_uninstall(
             "suite_purged": suite_purged,
             "tools": results,
             "slash_command_removed": slash_removed,
+            "legacy_router": legacy_router,
             "final_step": "python -m pip uninstall prompt-suite  # or: uv pip uninstall prompt-suite",
         },
     )

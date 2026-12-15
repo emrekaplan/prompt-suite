@@ -4,6 +4,11 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING:** the `router` tool is gone from `install`, `upgrade`, `init`, `on`/`off`, `status`, `doctor`, `uninstall`, Mission Control (tool card, tier-mix panel, routed KPI, `routed_pct`/`router` payload keys) and `/promptsuite` (`/promptsuite router ...`). `--only router` is rejected with the plugin uninstall commands. No more router bundle staging or `copilot plugin install`.
+- Migration helpers: `uninstall` removes the legacy `<suite home>/router/` stage dir (refuses symlinks), `doctor` warns when old router plugin leftovers exist, and `scripts/install.py` prints the two plugin uninstall commands.
+
 ### Changed
 
 - Installer: per-host questions (Claude Code, Copilot CLI) for install, upgrade and uninstall, plus `--hosts` and `--keep-packages`. It passes `--claude`/`--copilot` to `init` and each tool's `uninstall`; the suite CLI itself is unchanged.

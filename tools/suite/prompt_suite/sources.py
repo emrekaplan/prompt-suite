@@ -1,4 +1,4 @@
-"""Resolve PromptSuite install sources (bundle, repo, HTTPS archive, GitHub release) and stage router files."""
+"""Resolve PromptSuite install sources (bundle, repo, HTTPS archive, GitHub release)."""
 
 from __future__ import annotations
 
@@ -23,22 +23,6 @@ from typing import Any
 from . import paths, registry
 
 DEFAULT_REPO = "lunaai-lab/prompt-suite"
-_CLAUDE_REPO_ITEMS = (
-    ".claude-plugin/plugin.json",
-    "agents",
-    "skills",
-    "strategies",
-    "calculation_details.md",
-    "settings.json",
-)
-_COPILOT_REPO_ITEMS = (
-    "plugin.json",
-    "calculation_details.md",
-    "com.github.copilot",
-    "skills",
-    "strategies",
-)
-_DIR_VER_RE = re.compile(r"(\d+\.\d+\.\d+(?:[.\w+-]*)?)$")
 _REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _VERSION_ARG_RE = re.compile(r"^v?[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$")
 _SAFE_SEG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")
@@ -53,14 +37,12 @@ class SourceError(RuntimeError):
 
 @dataclass(frozen=True)
 class ResolvedSource:
-    """Resolved local directory holding Python tool targets and router plugin files."""
+    """Resolved local directory holding Python tool targets."""
 
     kind: str  # "bundle" | "repo"
     root: Path
     version: str | None
     wheels: dict[str, Path]
-    router_claude: Path | None
-    router_copilot: Path | None
 
 
 def _validate_rel_parts(member_name: str) -> list[str]:
@@ -306,17 +288,9 @@ def _resolve_bundle(bundle_dir: Path) -> ResolvedSource:
             matches = sorted(bundle_dir.glob(f"{stem}-*.tar.gz"))
         if matches:
             wheels[tool] = matches[-1]
-    claude_dirs = sorted(p for p in bundle_dir.glob("prompt-router-claude-*") if p.is_dir())
-    copilot_dirs = sorted(p for p in bundle_dir.glob("prompt-router-copilot-*") if p.is_dir())
-    router_claude = claude_dirs[-1] if claude_dirs else None
-    router_copilot = copilot_dirs[-1] if copilot_dirs else None
-    if not wheels and not router_claude and not router_copilot:
-        raise SourceError(f"directory {bundle_dir} contains no PromptSuite packages or router bundles")
+    if not wheels:
+        raise SourceError(f"directory {bundle_dir} contains no PromptSuite packages")
     version: str | None = None
-    if router_claude:
-        m = _DIR_VER_RE.search(router_claude.name)
-        if m:
-            version = m.group(1)
     if version is None and wheels:
         first = next(iter(wheels.values())).name
         parts = first.split("-")
@@ -327,8 +301,6 @@ def _resolve_bundle(bundle_dir: Path) -> ResolvedSource:
         root=bundle_dir,
         version=version,
         wheels=wheels,
-        router_claude=router_claude,
-        router_copilot=router_copilot,
     )
 
 
@@ -340,15 +312,11 @@ def _resolve_repo(repo_dir: Path) -> ResolvedSource:
         for tool in registry.PYTHON_TOOLS
         if (repo_dir / "tools" / tool).is_dir()
     }
-    router_dir = repo_dir / "tools" / "router"
-    router_path = router_dir if router_dir.is_dir() else None
     return ResolvedSource(
         kind="repo",
         root=repo_dir,
         version=version,
         wheels=wheels,
-        router_claude=router_path,
-        router_copilot=router_path,
     )
 
 
@@ -404,78 +372,6 @@ def resolve_source(
         )
     kind, root = detected
     return _resolve_repo(root) if kind == "repo" else _resolve_bundle(root)
-
-
-def _copy_items(src: Path, dst: Path, items: tuple[str, ...]) -> None:
-    for rel in items:
-        s = src / rel
-        d = dst / rel
-        if s.is_dir():
-            shutil.copytree(s, d, dirs_exist_ok=True)
-        elif s.is_file():
-            d.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(s, d)
-
-
-def _replace_dir(src_tmp: Path, target: Path) -> None:
-    """Swap `src_tmp` into `target`, restoring the previous directory if the swap fails."""
-    backup = target.with_name(target.name + ".old")
-    if backup.exists():
-        shutil.rmtree(backup)
-    had_previous = target.exists()
-    if had_previous:
-        os.replace(target, backup)
-    try:
-        os.replace(src_tmp, target)
-    except BaseException:
-        if had_previous:
-            os.replace(backup, target)
-        raise
-    if had_previous:
-        shutil.rmtree(backup, ignore_errors=True)
-
-
-def stage_router(source: ResolvedSource, *, dry_run: bool = False) -> dict[str, Any]:
-    """Stage Claude and Copilot router plugin directories under `suite_home()/router/`."""
-    claude_dest = paths.router_claude_dir()
-    copilot_dest = paths.router_copilot_dir()
-    if dry_run:
-        return {
-            "staged": False,
-            "dry_run": True,
-            "claude_dir": str(claude_dest),
-            "copilot_dir": str(copilot_dest),
-            "version": source.version,
-        }
-    stage_root = paths.router_stage_dir()
-    stage_root.mkdir(parents=True, exist_ok=True)
-    if source.router_claude and source.router_claude.is_dir():
-        tmp_c = stage_root / ".tmp-claude"
-        if tmp_c.exists():
-            shutil.rmtree(tmp_c)
-        if source.kind == "repo":
-            tmp_c.mkdir(parents=True, exist_ok=True)
-            _copy_items(source.router_claude, tmp_c, _CLAUDE_REPO_ITEMS)
-        else:
-            shutil.copytree(source.router_claude, tmp_c)
-        _replace_dir(tmp_c, claude_dest)
-    if source.router_copilot and source.router_copilot.is_dir():
-        tmp_p = stage_root / ".tmp-copilot"
-        if tmp_p.exists():
-            shutil.rmtree(tmp_p)
-        if source.kind == "repo":
-            tmp_p.mkdir(parents=True, exist_ok=True)
-            _copy_items(source.router_copilot, tmp_p, _COPILOT_REPO_ITEMS)
-        else:
-            shutil.copytree(source.router_copilot, tmp_p)
-        _replace_dir(tmp_p, copilot_dest)
-    return {
-        "staged": True,
-        "dry_run": False,
-        "claude_dir": str(claude_dest) if claude_dest.exists() else None,
-        "copilot_dir": str(copilot_dest) if copilot_dest.exists() else None,
-        "version": source.version,
-    }
 
 
 def detect_installer(choice: str = "auto") -> str:

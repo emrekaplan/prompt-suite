@@ -14,16 +14,10 @@ from typing import Any
 
 from . import paths
 
-ALL_TOOLS = ("router", "telemetry", "compact", "library", "shield", "estimate")
+ALL_TOOLS = ("telemetry", "compact", "library", "shield", "estimate")
 PYTHON_TOOLS = ("telemetry", "compact", "library", "shield", "estimate")
 
 TOOL_META: dict[str, dict[str, str]] = {
-    "router": {
-        "package": "prompt-router",
-        "cli": "",
-        "wheel": "",
-        "description": "Markdown agent plugin routing prompts to eco, balanced, or smart tiers",
-    },
     "telemetry": {
         "package": "prompt-telemetry",
         "cli": "python -m prompt_telemetry",
@@ -76,6 +70,12 @@ def _parse_tool_items(items: list[str] | None) -> set[str]:
             name = part.strip().lower()
             if not name:
                 continue
+            if name == "router":
+                raise ValueError(
+                    "the router tool was removed from PromptSuite; "
+                    "uninstall the plugin with `/plugin uninstall prompt-router@prompt-suite` (Claude Code) "
+                    "or `copilot plugin uninstall prompt-router` (Copilot CLI)"
+                )
             if name not in ALL_TOOLS:
                 raise ValueError(
                     f"unknown tool {name!r}; expected one of: {', '.join(ALL_TOOLS)}"
@@ -220,23 +220,6 @@ def _copilot_hook_status(
     else:
         status = f"partial ({present}/{len(events)})"
     return {"path": str(hook_path), "status": status}
-
-
-def _telemetry_routed_count(db_file: Path) -> int | None:
-    if not db_file.exists():
-        return None
-    try:
-        uri = f"{db_file.resolve().as_uri()}?mode=ro"
-        conn = sqlite3.connect(uri, uri=True, timeout=2.0)
-    except sqlite3.Error:
-        return None
-    try:
-        row = conn.execute("SELECT COUNT(*) FROM prompts WHERE route_tier IS NOT NULL").fetchone()
-        return int(row[0]) if row else 0
-    except sqlite3.Error:
-        return None
-    finally:
-        conn.close()
 
 
 def inspect_telemetry() -> dict[str, Any]:
@@ -416,41 +399,17 @@ def _find_copilot_router() -> dict[str, Any]:
     }
 
 
-def inspect_router() -> dict[str, Any]:
-    """Inspect staged Prompt Router bundles and detected Claude/Copilot installs."""
-    claude_stage = paths.router_claude_dir()
-    copilot_stage = paths.router_copilot_dir()
-    c_manifest, c_err = _read_json_obj(claude_stage / ".claude-plugin" / "plugin.json")
-    p_manifest, p_err = _read_json_obj(copilot_stage / "plugin.json")
-    staged_claude_ok = bool(c_manifest and c_manifest.get("name") == "prompt-router")
-    staged_copilot_ok = bool(p_manifest and p_manifest.get("name") == "prompt-router")
-    claude_host = _find_claude_router()
-    copilot_host = _find_copilot_router()
-    staged_version = (
-        str(c_manifest.get("version"))
-        if c_manifest and c_manifest.get("version")
-        else (str(p_manifest.get("version")) if p_manifest and p_manifest.get("version") else None)
-    )
-    version = claude_host["version"] or copilot_host["version"] or staged_version
-    routed_prompts = _telemetry_routed_count(paths.telemetry_home() / "prompt-telemetry.db")
-    issues = [msg for msg in (
-        c_err and f"staged claude manifest: {c_err}",
-        p_err and f"staged copilot manifest: {p_err}",
-        claude_host["error"] and f"claude settings.json: {claude_host['error']}",
-    ) if msg]
+def legacy_router_leftovers() -> dict[str, Any]:
+    """Detect leftovers of the removed Prompt Router plugin (read-only; never modifies anything)."""
+    stage = paths.legacy_router_stage_dir()
+    claude = _find_claude_router()
+    copilot = _find_copilot_router()
     return {
-        "tool": "router",
-        "installed": bool(
-            staged_claude_ok or staged_copilot_ok or claude_host["detected"] or copilot_host["detected"]
-        ),
-        "version": version,
-        "staged": {
-            "claude": {"staged": staged_claude_ok, "path": str(claude_stage)},
-            "copilot": {"staged": staged_copilot_ok, "path": str(copilot_stage)},
-        },
-        "hosts": {"claude_code": claude_host, "copilot_cli": copilot_host},
-        "routed_prompts": routed_prompts,
-        "issues": issues,
+        "staged": stage.exists() or stage.is_symlink(),
+        "stage_path": str(stage),
+        "claude_plugin": bool(claude["detected"]),
+        "copilot_plugin": bool(copilot["detected"]),
+        "found": bool(stage.exists() or stage.is_symlink() or claude["detected"] or copilot["detected"]),
     }
 
 
@@ -543,9 +502,7 @@ def inspect_all(
     selected = list(ALL_TOOLS) if tools is None else tools
     out: dict[str, dict[str, Any]] = {}
     for tool in selected:
-        if tool == "router":
-            out[tool] = inspect_router()
-        elif tool == "telemetry":
+        if tool == "telemetry":
             out[tool] = inspect_telemetry()
         elif tool == "compact":
             out[tool] = inspect_compact()

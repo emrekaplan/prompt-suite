@@ -130,8 +130,6 @@ jobs:
         # v<version> tag is the source of truth for the latest release.
         run: |
           echo "$VERSION" > VERSION
-          sed -i -E "0,/\"version\": *\"[^\"]*\"/s//\"version\": \"$VERSION\"/" \
-            tools/router/plugin.json tools/router/.claude-plugin/plugin.json
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/telemetry/prompt_telemetry/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/compact/prompt_compact/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/library/prompt_library/__init__.py
@@ -143,7 +141,6 @@ jobs:
         run: |
           fail() { echo "::error::$1"; exit 1; }
           suite=$(tr -d '[:space:]' < VERSION)
-          router=$(jq -r .version tools/router/.claude-plugin/plugin.json)
           telemetry=$(cd tools/telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
           compact=$(cd tools/compact && python -c 'import prompt_compact; print(prompt_compact.__version__)')
           library=$(cd tools/library && python -c 'import prompt_library; print(prompt_library.__version__)')
@@ -151,8 +148,6 @@ jobs:
           estimate=$(cd tools/estimate && python -c 'import prompt_estimate; print(prompt_estimate.__version__)')
           suite_pkg=$(cd tools/suite && python -c 'import prompt_suite; print(prompt_suite.__version__)')
           [ "$suite" = "$VERSION" ] || fail "VERSION ($suite) differs from the planned version ($VERSION)"
-          [ "$(jq -r .version tools/router/plugin.json)" = "$router" ] || fail "router manifests disagree on the version"
-          [ "$router" = "$suite" ] || fail "router version ($router) differs from suite version ($suite)"
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
           [ "$compact" = "$suite" ] || fail "compact version ($compact) differs from suite version ($suite)"
           [ "$library" = "$suite" ] || fail "library version ($library) differs from suite version ($suite)"
@@ -161,8 +156,7 @@ jobs:
           [ "$suite_pkg" = "$suite" ] || fail "suite package version ($suite_pkg) differs from suite version ($suite)"
 
       - name: Build the suite bundle (one .zip and one .tar.gz)
-        # Only the bundle is published; it holds the router host packages plus
-        # the telemetry, compact, library, shield, estimate, and suite wheels and sdists.
+        # Only the bundle is published; it holds the telemetry, compact, library, shield, estimate, and suite wheels and sdists.
         run: |
           bundle="prompt-suite-${VERSION}"
           stage="$RUNNER_TEMP/$bundle"
@@ -179,15 +173,6 @@ jobs:
           # The installer ships in the bundle: `python install.py` installs the wheels next to it.
           cp scripts/install.py scripts/install.sh scripts/install.ps1 scripts/install.cmd "$stage/"
 
-          cd tools/router
-          claude="$stage/prompt-router-claude-${VERSION}"
-          mkdir -p "$claude/.claude-plugin"
-          cp .claude-plugin/plugin.json "$claude/.claude-plugin/"
-          cp -r agents skills strategies calculation_details.md settings.json "$claude/"  # settings.json makes the router the default agent
-          copilot="$stage/prompt-router-copilot-${VERSION}"
-          mkdir "$copilot"
-          cp -r plugin.json calculation_details.md com.github.copilot skills strategies "$copilot/"
-
           cd "$RUNNER_TEMP"
           zip -rq "$GITHUB_WORKSPACE/dist/$bundle.zip" "$bundle"
           tar -czf "$GITHUB_WORKSPACE/dist/$bundle.tar.gz" "$bundle"
@@ -202,9 +187,7 @@ jobs:
           [ "$count" = "${#assets[@]}" ] || { echo "::error::expected ${#assets[@]} release assets, found $count"; exit 1; }
           # The bundle must contain every install package.
           listing=$(tar -tzf "dist/prompt-suite-${VERSION}.tar.gz")
-          for want in "prompt-router-claude-${VERSION}/.claude-plugin/plugin.json" \
-                      "prompt-router-copilot-${VERSION}/plugin.json" \
-                      "prompt_telemetry-${VERSION}-py3-none-any.whl" \
+          for want in "prompt_telemetry-${VERSION}-py3-none-any.whl" \
                       "prompt_telemetry-${VERSION}.tar.gz" \
                       "prompt_compact-${VERSION}-py3-none-any.whl" \
                       "prompt_compact-${VERSION}.tar.gz" \
@@ -233,13 +216,12 @@ jobs:
             echo "| Component | Version | In the bundle |"
             echo "|---|---|---|"
             echo "| PromptSuite CLI | $VERSION | \`prompt_suite-$VERSION\` wheel and sdist |"
-            echo "| Prompt Router | $VERSION | \`prompt-router-claude-$VERSION/\`, \`prompt-router-copilot-$VERSION/\` |"
             echo "| Prompt Telemetry | $VERSION | \`prompt_telemetry-$VERSION\` wheel and sdist |"
             echo "| Prompt Compact | $VERSION | \`prompt_compact-$VERSION\` wheel and sdist |"
             echo "| Prompt Library | $VERSION | \`prompt_library-$VERSION\` wheel and sdist |"
             echo "| Prompt Shield | $VERSION | \`prompt_shield-$VERSION\` wheel and sdist |"
             echo "| Prompt Estimate | $VERSION | \`prompt_estimate-$VERSION\` wheel and sdist |"
-            for m in suite:"PromptSuite CLI" router:"Prompt Router" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library" shield:"Prompt Shield" estimate:"Prompt Estimate"; do
+            for m in suite:"PromptSuite CLI" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library" shield:"Prompt Shield" estimate:"Prompt Estimate"; do
               body=$(section "tools/${m%%:*}/CHANGELOG.md" "$VERSION")
               [ -n "$body" ] && printf '\n## %s %s\n%s\n' "${m#*:}" "$VERSION" "$body"
             done

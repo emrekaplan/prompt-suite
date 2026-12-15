@@ -1,6 +1,6 @@
 # PromptSuite CLI
 
-Unified installer, lifecycle manager, health checker, and Mission Control (web and terminal UI) for all PromptSuite tools (`router`, `telemetry`, `compact`, `library`, `shield`, `estimate`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
+Unified installer, lifecycle manager, health checker, and Mission Control (web and terminal UI) for all PromptSuite tools (`telemetry`, `compact`, `library`, `shield`, `estimate`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
 
 ## Usage
 
@@ -33,10 +33,10 @@ python -m prompt_suite off                         # disable recording, compacti
 
 All subcommands accept tool filters and output flags:
 
-- `--only <mods>` / `--skip <mods>`: target specific tools (`router`, `telemetry`, `compact`, `library`, `shield`, `estimate`).
+- `--only <mods>` / `--skip <mods>`: target specific tools (`telemetry`, `compact`, `library`, `shield`, `estimate`).
 - `--claude` / `--copilot`: limit `init` or `uninstall` to one host; `--target user|project` and `--prune` control `library` sync.
 - `--installer auto|uv|pip`, `--dry-run`, and `--json` for scripting.
-- Suite data & staged router bundles live in `~/.local/share/prompt-suite` (`%LOCALAPPDATA%\prompt-suite` on Windows).
+- Suite data lives in `~/.local/share/prompt-suite` (`%LOCALAPPDATA%\prompt-suite` on Windows).
 
 ## Install, update, and uninstall
 
@@ -63,7 +63,7 @@ python -m prompt_suite init --apply                                   # write ho
 python -m prompt_suite on && python -m prompt_suite doctor
 ```
 
-`install` installs the Python tools into the running interpreter, stages Prompt Router bundles locally, installs the Copilot CLI router if `copilot` is on `PATH`, and prints the exact Claude Code `/plugin` or `--plugin-dir` command. `init --apply` also writes the `/promptsuite` skill for both hosts (see [`/promptsuite`](docs/commands.md#promptsuite-slash-command)).
+`install` installs the Python tools into the running interpreter, and nothing else. `init --apply` also writes the `/promptsuite` skill for both hosts (see [`/promptsuite`](docs/commands.md#promptsuite-slash-command)).
 
 - Unzip the release first (the zip holds the wheels; `pip install <zip>` does not work). Verify it with `python scripts/install.py --verify prompt-suite-<version>.zip` (hashlib; no `sha256sum`). See [Verify checksums](../../README.md#verify-the-download).
 - Wheels need no build step and no network. Installing from a source folder (`tools/<name>`) makes pip fetch `setuptools` once.
@@ -84,7 +84,7 @@ python -m prompt_suite upgrade --github --apply    # or --from ./prompt-suite-<v
 
 ```sh
 python scripts/install.py --uninstall              # one by one: each tool's hooks, then its package
-python -m prompt_suite uninstall                   # removes hooks, /promptsuite, synced files, staged router, then sibling packages
+python -m prompt_suite uninstall                   # removes hooks, /promptsuite, synced files, the legacy router stage dir, then sibling packages
 python -m prompt_suite uninstall --purge           # also deletes local data (asks for DELETE; --yes skips)
 python -m pip uninstall prompt-suite
 ```

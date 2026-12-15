@@ -166,8 +166,7 @@ class TestDashboardData(unittest.TestCase):
             self.assertEqual(win7["telemetry"]["failed_turns"], 1)
             self.assertEqual(len(win7["telemetry"]["budgets"]), 3)
             self.assertEqual(dashboard_data._read_telemetry_budgets(mock.Mock()), [])
-            self.assertEqual(win7["router"]["routed_prompts"], 2)
-            self.assertEqual(win7["router"]["escalated"], 1)
+            self.assertNotIn("router", win7)
             self.assertEqual(len(win7["repos"]), 2)
             self.assertEqual(win7["repos"][0]["repo"], "alpha")
 
@@ -214,7 +213,7 @@ class TestDashboardData(unittest.TestCase):
             self.assertEqual(tel["source"], "jsonl")
             self.assertEqual(tel["prompts"], 2)
             self.assertEqual(tel["failed_turns"], 1)
-            self.assertEqual(tel["router"]["routed_prompts"], 1)
+            self.assertNotIn("router", tel)
             self.assertFalse(payload["windows"]["7"]["compact"]["available"])
 
             with self.assertRaises(ValueError):

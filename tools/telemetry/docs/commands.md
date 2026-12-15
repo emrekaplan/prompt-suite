@@ -22,7 +22,7 @@
 | `python -m prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with the tokens rebuilt |
 | `python -m prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose token or tool/model-call count is far above your own p95 |
 | `python -m prompt_telemetry pr-summary [--repo R] [--branch B] [--days N] [--format md\|trailer\|json]` | AI usage on the current branch for a PR description or git trailer (see [PR usage summary](commands.md#pr-usage-summary)) |
-| `python -m prompt_telemetry routing [--days 7] [--json]` | Measured tokens per Prompt Router strategy and tier, against unrouted Claude Code prompts (see [Prompt Router tiers](commands.md#prompt-router-tiers)) |
+| `python -m prompt_telemetry routing [--days 7] [--json]` | Legacy: tokens per routing strategy and tier from transcripts written while the removed Prompt Router was in use (see [Routing tiers (legacy)](commands.md#routing-tiers-legacy)) |
 | `python -m prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard: totals, daily token and cache-hit charts, tokens per tool, cache waste, anomaly alerts and failed turns |
 | `python -m prompt_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
 | `python -m prompt_telemetry export [--table prompts\|calls] [--format csv\|json\|md] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV, JSON or Markdown tables. Previews are left out unless asked for; `-o` files are created `0600` |
@@ -169,7 +169,7 @@ python -m prompt_telemetry pr-summary --format trailer    # AI-Usage: 23 prompts
 gh pr create --body "$(python -m prompt_telemetry pr-summary)"
 ```
 
-- It counts prompts, sessions, models, tokens, tool calls, failed turns, Prompt Router tiers and total tokens (plus AI units for Copilot). **No prompt text or preview is included.**
+- It counts prompts, sessions, models, tokens, tool calls, failed turns, routing tiers (legacy) and total tokens (plus AI units for Copilot). **No prompt text or preview is included.**
 - Sessions are matched by the repository folder name and the branch they **started** on. A branch switched to mid-session is not seen; pass `--repo`/`--branch` to pick another, and `--days` to limit the window.
 - `--format trailer` prints one `AI-Usage:` line for a commit message (`git commit --trailer "$(python -m prompt_telemetry pr-summary --format trailer)"` with git 2.32+).
 - Sharing is your choice: nothing is sent anywhere by the tool.
@@ -218,9 +218,9 @@ monthly_tokens = 40_000_000
 - Budgets warn; they never block a prompt.
 - Without SQLite, budgets are read from `prompts.jsonl`.
 
-## Prompt Router tiers
+## Routing tiers (legacy)
 
-If you use [Prompt Router](../../router/), telemetry reads its routing line (`↳ <strategy> → <tier> · <model> · <effort> · <reason>`) from the final reply in the Claude Code transcript. It stores only the strategy, tier, effort and whether the prompt escalated, never the reply text. `routing` then shows the measured tokens per prompt for each tier (input including cache reads and writes, and output) and compares them with the average unrouted Claude Code prompt in the same window (finished prompts with at least one model call; at least 5 are needed). The router prints its own token estimate per reply; this adds measured tokens. The comparison is indicative only: routed and unrouted prompts are different tasks, so a negative saving for the `smart` tier is normal.
+Prompt Router was removed from PromptSuite, but telemetry still reads its routing line (`↳ <strategy> → <tier> · <model> · <effort> · <reason>`) from the final reply in the Claude Code transcript. It stores only the strategy, tier, effort and whether the prompt escalated, never the reply text. `routing` then shows the measured tokens per prompt for each tier (input including cache reads and writes, and output) and compares them with the average unrouted Claude Code prompt in the same window (finished prompts with at least one model call; at least 5 are needed). The router prints its own token estimate per reply; this adds measured tokens. The comparison is indicative only: routed and unrouted prompts are different tasks, so a negative saving for the `smart` tier is normal.
 
 - Claude Code only: Copilot OTel exports carry no reply text while content capture is off.
 - Older prompts may have no tier. `python -m prompt_telemetry rescan --all` re-reads the transcripts and fills it in where they still exist.

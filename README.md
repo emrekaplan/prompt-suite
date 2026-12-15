@@ -72,8 +72,6 @@ Wrappers for shells: `scripts/install.sh`, `scripts/install.ps1`, `scripts/insta
 /promptsuite shield on              # python -m prompt_shield on
 /promptsuite compact ste on         # python -m prompt_compact ste on
 /promptsuite estimate doctor
-/promptsuite router ste on          # router is a chat plugin: follows its own ste skill
-/promptsuite router strategy eco    # also: eco, balanced, smart, off
 /promptsuite                        # lists the tools
 ```
 
@@ -83,7 +81,7 @@ Python tools run through `python -m prompt_suite run <tool> <args>` (the same di
 
 ### [PromptSuite CLI](tools/suite/README.md)
 
-Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), router bundle stager, and Mission Control (`python -m prompt_suite control`, web or terminal UI) across all tools. Mission Control starts read-only and unlocks actions with a one-time code. See [tool README](tools/suite/README.md) for details.
+Unified installer, lifecycle manager (`install`, `init`, `on`/`off`, `status`, `doctor`, `upgrade`, `uninstall`), and Mission Control (`python -m prompt_suite control`, web or terminal UI) across all tools. Mission Control starts read-only and unlocks actions with a one-time code. See [tool README](tools/suite/README.md) for details.
 
 ```sh
 python -m prompt_suite install --github && python -m prompt_suite init --apply && python -m prompt_suite on
@@ -113,24 +111,14 @@ certutil -hashfile prompt-suite-<version>.zip SHA256          # Windows cmd
 
 Then unzip (Windows: `Expand-Archive .\prompt-suite-<version>.zip .` or `tar -xf`) and run `python install.py` inside the folder. See [install without uv](tools/suite/README.md#without-uv-pip-or-pipx).
 
-### [Prompt Router](tools/router/README.md)
-
-Markdown-only plugin that routes each prompt to an `eco`, `balanced`, or `smart` model tier using pluggable strategies and optional STE-style concise writing. See [tool README](tools/router/README.md) for details.
-
-```text
-/prompt-router:strategy eco              # switch routing strategy (Copilot: /strategy eco)
-/prompt-router:eco <task>                # run a single task on a tier (also :balanced, :smart)
-/prompt-router:off                       # turn routing off for this session
-```
-
 ### [Prompt Telemetry](tools/telemetry/README.md)
 
-Local per-prompt token, latency, tool-call, and router-tier tracking in SQLite (`0600`) with budgets, anomaly alerts, PR summaries, MCP server, and HTML dashboard. See [tool README](tools/telemetry/README.md) for details.
+Local per-prompt token, latency, tool-call, and tracking in SQLite (`0600`) with budgets, anomaly alerts, PR summaries, MCP server, and HTML dashboard. See [tool README](tools/telemetry/README.md) for details.
 
 ```sh
 python -m prompt_telemetry init --apply && python -m prompt_telemetry on
 python -m prompt_telemetry stats --days 7 --by model && python -m prompt_telemetry tail --json
-python -m prompt_telemetry routing && python -m prompt_telemetry dashboard
+python -m prompt_telemetry dashboard
 ```
 
 ### [Prompt Compact](tools/compact/README.md)

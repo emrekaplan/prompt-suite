@@ -89,15 +89,6 @@ def _empty_telemetry(mod_info: dict[str, Any]) -> dict[str, Any]:
         "daily": {},
         "repos": [],
         "models": [],
-        "router": {
-            "routed_prompts": 0,
-            "unrouted_prompts": 0,
-            "routed_pct": None,
-            "escalated": 0,
-            "escalation_pct": None,
-            "tiers": {},
-            "strategies": {},
-        },
     }
 
 
@@ -158,34 +149,6 @@ def _read_telemetry_budgets(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return out
 
 
-def _finalize_router_stats(
-    routed: int,
-    unrouted: int,
-    escalated: int,
-    tiers_acc: dict[str, dict[str, int]],
-    strategies: dict[str, int],
-) -> dict[str, Any]:
-    total = routed + unrouted
-    tiers_out: dict[str, dict[str, Any]] = {}
-    for tier, acc in sorted(tiers_acc.items()):
-        cnt = acc["prompts"]
-        tiers_out[tier] = {
-            "prompts": cnt,
-            "avg_in": round(acc["input"] / cnt) if cnt else 0,
-            "avg_out": round(acc["output"] / cnt) if cnt else 0,
-            "escalated": acc["escalated"],
-        }
-    return {
-        "routed_prompts": routed,
-        "unrouted_prompts": unrouted,
-        "routed_pct": round(100.0 * routed / total, 1) if total else None,
-        "escalated": escalated,
-        "escalation_pct": round(100.0 * escalated / routed, 1) if routed else None,
-        "tiers": tiers_out,
-        "strategies": dict(sorted(strategies.items())),
-    }
-
-
 def _collect_telemetry_jsonl(days: int, mod_info: dict[str, Any]) -> dict[str, Any]:
     out = _empty_telemetry(mod_info)
     jpath = paths.telemetry_home() / "prompts.jsonl"
@@ -196,9 +159,6 @@ def _collect_telemetry_jsonl(days: int, mod_info: dict[str, Any]) -> dict[str, A
     daily: dict[str, dict[str, Any]] = {}
     repos_acc: dict[str, dict[str, Any]] = {}
     models_acc: dict[str, dict[str, Any]] = {}
-    tiers_acc: dict[str, dict[str, int]] = {}
-    strategies: dict[str, int] = {}
-    routed = unrouted = escalated = 0
     cache_read = cache_in_total = 0
 
     try:
@@ -272,23 +232,6 @@ def _collect_telemetry_jsonl(days: int, mod_info: dict[str, Any]) -> dict[str, A
         m_ent["tokens_used"] += total_tok
         m_ent["output_tokens"] += tout
 
-        tier = rec.get("route_tier")
-        if tier:
-            routed += 1
-            esc = 1 if rec.get("route_escalated") else 0
-            escalated += esc
-            t_ent = tiers_acc.setdefault(
-                str(tier), {"prompts": 0, "input": 0, "output": 0, "escalated": 0}
-            )
-            t_ent["prompts"] += 1
-            t_ent["input"] += tin + cread + cwrite
-            t_ent["output"] += tout
-            t_ent["escalated"] += esc
-            strat = str(rec.get("route_strategy") or "default")
-            strategies[strat] = strategies.get(strat, 0) + 1
-        else:
-            unrouted += 1
-
     out["cache_read_tokens"] = cache_read
     out["cache_input_total"] = cache_in_total
     out["cache_hit_pct"] = round(100.0 * cache_read / cache_in_total, 1) if cache_in_total else None
@@ -301,7 +244,6 @@ def _collect_telemetry_jsonl(days: int, mod_info: dict[str, Any]) -> dict[str, A
     out["daily"] = daily
     out["repos"] = sorted(repos_acc.values(), key=lambda x: (-x["tokens_used"], x["repo"]))
     out["models"] = sorted(models_acc.values(), key=lambda x: (-x["tokens_used"], x["model"]))
-    out["router"] = _finalize_router_stats(routed, unrouted, escalated, tiers_acc, strategies)
     return out
 
 
@@ -374,16 +316,6 @@ def _collect_telemetry(days: int, mod_info: dict[str, Any]) -> dict[str, Any]:
                GROUP BY m ORDER BY 3 DESC, m ASC""",
             (since,),
         ).fetchall()
-        route_rows = conn.execute(
-            """SELECT route_tier, COALESCE(route_strategy, 'default'), COUNT(*),
-                      COALESCE(SUM(input_tokens + cache_read_tokens + cache_write_tokens), 0),
-                      COALESCE(SUM(output_tokens), 0),
-                      COALESCE(SUM(CASE WHEN route_escalated = 1 THEN 1 ELSE 0 END), 0)
-               FROM prompts
-               WHERE started_at >= ? AND NOT (prompt_id LIKE 'cph:%' AND status = 'open')
-               GROUP BY route_tier, route_strategy""",
-            (since,),
-        ).fetchall()
         budgets = _read_telemetry_budgets(conn)
     except sqlite3.Error:
         conn.close()
@@ -443,27 +375,6 @@ def _collect_telemetry(days: int, mod_info: dict[str, Any]) -> dict[str, Any]:
         }
         for m, cnt, tok, tout in model_rows[:15]
     ]
-
-    routed = unrouted = escalated = 0
-    tiers_acc: dict[str, dict[str, int]] = {}
-    strategies: dict[str, int] = {}
-    for tier, strat, cnt, tin, tout, esc in route_rows:
-        n = int(cnt or 0)
-        if not tier:
-            unrouted += n
-            continue
-        routed += n
-        esc_n = int(esc or 0)
-        escalated += esc_n
-        t_ent = tiers_acc.setdefault(
-            str(tier), {"prompts": 0, "input": 0, "output": 0, "escalated": 0}
-        )
-        t_ent["prompts"] += n
-        t_ent["input"] += int(tin or 0)
-        t_ent["output"] += int(tout or 0)
-        t_ent["escalated"] += esc_n
-        strategies[str(strat)] = strategies.get(str(strat), 0) + n
-    out["router"] = _finalize_router_stats(routed, unrouted, escalated, tiers_acc, strategies)
     return out
 
 
@@ -842,7 +753,7 @@ def collect_window_data(
     tools: dict[str, dict[str, Any]] | None = None,
     cwd: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Collect read-only Telemetry, Compact, Router, Shield, and Estimate metrics for the last `days` local days."""
+    """Collect read-only Telemetry, Compact, Shield, and Estimate metrics for the last `days` local days."""
     if days < 1 or days > 365:
         raise ValueError("days must be between 1 and 365")
     tool_map = tools if tools is not None else registry.inspect_all(cwd=cwd)
@@ -881,7 +792,6 @@ def collect_window_data(
         "compact_runs": cmp_data["runs"],
         "shield_events": sh_data["events"],
         "estimates": est_data["estimates"],
-        "routed_pct": tel["router"]["routed_pct"],
         "active_tools": active_count,
         "total_tools": len(registry.ALL_TOOLS),
     }
@@ -892,7 +802,6 @@ def collect_window_data(
         "repos": repos,
         "telemetry": tel,
         "compact": cmp_data,
-        "router": {**tel["router"], "host": tool_map["router"]},
         "shield": sh_data,
         "estimate": est_data,
     }
@@ -919,7 +828,6 @@ def collect_dashboard_payload(
         "suite_version": __version__,
         "default_days": days,
         "tools": tool_map,
-        "router_status": tool_map["router"],
         "library": lib,
         "windows": windows,
     }

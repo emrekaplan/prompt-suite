@@ -3,8 +3,7 @@
 One user-level skill per host. It tells the agent to run
 `<absolute python> -m prompt_suite run <tool> <args>`, which dispatches to
 `<python> -m prompt_<tool> <args>`. No console-script exe is involved, and the interpreter
-path is absolute so it resolves inside the Copilot sandbox. Router has no CLI (it is a chat
-plugin), so the skill maps `router <sub>` onto the router plugin's own skills.
+path is absolute so it resolves inside the Copilot sandbox.
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ from . import paths
 NAME = "promptsuite"
 MARKER = "<!-- managed by prompt-suite: `python -m prompt_suite init --apply` rewrites this file -->"
 PYTHON_TOOLS = ("shield", "compact", "estimate", "telemetry", "library", "suite")
-ROUTER_SUBS = ("eco", "balanced", "smart", "off", "ste", "strategy")
 
 
 def skill_dir(host: str) -> Path:
@@ -36,8 +34,8 @@ def render(python: str | None = None) -> str:
     allowed = "" if " " in py else f"allowed-tools: Bash({py} -m prompt_suite run:*)\n"
     return f"""---
 name: {NAME}
-description: Run a PromptSuite tool command, e.g. `/promptsuite shield on`, `/promptsuite compact status`, `/promptsuite router ste on`.
-argument-hint: "<tool> <command...>  (shield, compact, estimate, telemetry, library, suite, router)"
+description: Run a PromptSuite tool command, e.g. `/promptsuite shield on`, `/promptsuite compact status`.
+argument-hint: "<tool> <command...>  (shield, compact, estimate, telemetry, library, suite)"
 disable-model-invocation: true
 {allowed}---
 {MARKER}
@@ -57,12 +55,6 @@ tool and show its output as is. Add nothing else.
   `- _ . / = : , @`. Ask the user instead.
 - On PowerShell, put `&` in front of the quoted path.
 - If the output says a tool is not installed, show it and stop.
-
-**router** has no command line. It is a chat plugin. Map the second word to the router skill
-of the same name and follow that skill with the remaining words as its arguments:
-`{"`, `".join(ROUTER_SUBS)}`. Examples: `/promptsuite router ste on` follows the router `ste`
-skill with `on`; `/promptsuite router strategy balanced` follows `strategy` with `balanced`.
-If the router plugin is not installed, say so.
 
 If no tool is given, or the tool is unknown, run `{quoted} -m prompt_suite run list` and show the output.
 """

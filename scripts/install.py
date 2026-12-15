@@ -38,9 +38,9 @@ MIN_PYTHON = (3, 13)
 TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "suite")
 PACKAGE = "prompt-{}"
 MODULE = "prompt_{}"
-ROUTER_NOTE = (
-    "Prompt Router is a plugin, not a Python package. Claude Code: /plugin marketplace add lunaai-lab/prompt-suite, "
-    "then /plugin install prompt-router@prompt-suite. Copilot CLI: copilot plugin install lunaai-lab/prompt-suite:tools/router"
+ROUTER_REMOVED_NOTE = (
+    "Prompt Router was removed (current Claude Code and Copilot CLI cover it natively). If you installed the plugin, "
+    "remove it: /plugin uninstall prompt-router@prompt-suite (Claude Code) or copilot plugin uninstall prompt-router (Copilot CLI)."
 )
 
 
@@ -470,6 +470,7 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
             )
             bad = [t for t, r in results.items() if r == "failed"]
             print("Done." if not bad else f"Some tools could not be removed: {', '.join(bad)}")
+            print(ROUTER_REMOVED_NOTE)
             return 1 if bad else 0
 
         upgrade = mode == "upgrade"
@@ -496,7 +497,7 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
                       f"{sys.executable} -m prompt_suite init --apply {' '.join(host_flags(hosts))}".strip())
             else:
                 print("Hooks were not registered. Later: " f"{sys.executable} -m prompt_suite init --apply [--claude|--copilot]")
-        print(ROUTER_NOTE)
+        print(ROUTER_REMOVED_NOTE)
         print("Next: " + f"{sys.executable} -m prompt_suite on   (turns tools on)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
         if failed:
             print(f"Failed or missing: {', '.join(failed)}")

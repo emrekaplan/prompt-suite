@@ -23,12 +23,6 @@ def _make_bundle(bundle: Path, version: str = "1.8.0") -> None:
     bundle.mkdir(parents=True, exist_ok=True)
     for stem in ("prompt_telemetry", "prompt_compact", "prompt_library"):
         (bundle / f"{stem}-{version}-py3-none-any.whl").write_bytes(b"whl")
-    c_dir = bundle / f"prompt-router-claude-{version}" / ".claude-plugin"
-    c_dir.mkdir(parents=True)
-    (c_dir / "plugin.json").write_text(json.dumps({"name": "prompt-router", "version": version}), encoding="utf-8")
-    p_dir = bundle / f"prompt-router-copilot-{version}"
-    p_dir.mkdir(parents=True)
-    (p_dir / "plugin.json").write_text(json.dumps({"name": "prompt-router", "version": version}), encoding="utf-8")
 
 
 def _make_repo(repo: Path, version: str = "1.3.0") -> None:
@@ -36,19 +30,10 @@ def _make_repo(repo: Path, version: str = "1.3.0") -> None:
     (repo / "VERSION").write_text(f"{version}\n", encoding="utf-8")
     for mod in ("telemetry", "compact", "library"):
         (repo / "tools" / mod).mkdir(parents=True)
-    r = repo / "tools" / "router"
-    (r / ".claude-plugin").mkdir(parents=True)
-    (r / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "prompt-router", "version": version}), encoding="utf-8")
-    (r / "plugin.json").write_text(json.dumps({"name": "prompt-router", "version": version}), encoding="utf-8")
-    for sub in ("agents", "skills", "strategies", "com.github.copilot"):
-        (r / sub).mkdir(parents=True)
-        (r / sub / "dummy.md").write_text("x", encoding="utf-8")
-    (r / "calculation_details.md").write_text("calc", encoding="utf-8")
-    (r / "settings.json").write_text("{}", encoding="utf-8")
 
 
 class TestSources(unittest.TestCase):
-    def test_resolve_repo_bundle_and_stage_router(self) -> None:
+    def test_resolve_repo_and_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             env = {"PROMPT_SUITE_HOME": str(root / "suite")}
@@ -64,28 +49,9 @@ class TestSources(unittest.TestCase):
                 src_repo_explicit = sources.resolve_source(from_arg=str(repo))
                 self.assertEqual(src_repo_explicit.kind, "repo")
 
-                dry = sources.stage_router(src_repo, dry_run=True)
-                self.assertTrue(dry["dry_run"])
-                self.assertFalse(paths.router_claude_dir().exists())
-
-                staged = sources.stage_router(src_repo, dry_run=False)
-                self.assertTrue(staged["staged"])
-                self.assertTrue((paths.router_claude_dir() / ".claude-plugin" / "plugin.json").is_file())
-                self.assertTrue((paths.router_copilot_dir() / "plugin.json").is_file())
-
-                # Re-staging over existing directories & staging from bundle
                 src_bundle = sources.resolve_source(from_arg=str(bundle))
                 self.assertEqual(src_bundle.kind, "bundle")
                 self.assertEqual(src_bundle.version, "1.8.0")
-                staged2 = sources.stage_router(src_bundle, dry_run=False)
-                self.assertTrue(staged2["staged"])
-                self.assertIn("1.8.0", (paths.router_copilot_dir() / "plugin.json").read_text(encoding="utf-8"))
-
-            # Pre-populated temp dirs during staging
-            with mock.patch.dict(os.environ, env, clear=False):
-                (paths.router_stage_dir() / ".tmp-claude").mkdir(parents=True, exist_ok=True)
-                (paths.router_stage_dir() / ".tmp-copilot").mkdir(parents=True, exist_ok=True)
-                sources.stage_router(src_bundle)
 
             empty = root / "empty"
             empty.mkdir()

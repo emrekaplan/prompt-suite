@@ -62,14 +62,7 @@ def _print_status(data: dict[str, Any]) -> None:
     for mod, info in data["tools"].items():
         inst = "yes" if info["installed"] else "no"
         ver = info["version"] or "-"
-        if mod == "router":
-            c_ok = info["staged"]["claude"]["staged"] or info["hosts"]["claude_code"]["detected"]
-            p_ok = info["staged"]["copilot"]["staged"] or info["hosts"]["copilot_cli"]["detected"]
-            routed = info["routed_prompts"]
-            detail = f"claude={'yes' if c_ok else 'no'}, copilot={'yes' if p_ok else 'no'}"
-            if routed is not None:
-                detail += f", routed={routed}"
-        elif mod == "telemetry":
+        if mod == "telemetry":
             detail = (
                 f"recording={'on' if info['enabled'] else 'off'}, "
                 f"claude={info['hooks']['claude_code']['status']}, "
@@ -132,10 +125,7 @@ def _print_install_or_upgrade(data: dict[str, Any], verb: str) -> None:
         print(f"  {mod:<10} {info['status']}")
         if info.get("error"):
             print(f"    error: {info['error']}", file=sys.stderr)
-        if mod == "router":
-            for line in info.get("claude_instructions", []):
-                print(f"    Claude Code: {line}")
-        elif info.get("returncode") not in (None, 0) and info.get("stderr"):
+        if info.get("returncode") not in (None, 0) and info.get("stderr"):
             print(f"    {info['stderr']}", file=sys.stderr)
     for mod, ref in data.get("refreshed", {}).items():
         print(f"  refreshed {mod} (exit {ref['returncode']})")
@@ -156,11 +146,6 @@ def _print_init(data: dict[str, Any]) -> None:
                 print(f"    {line}", file=sys.stderr)
         if info.get("error"):
             print(f"    {info['error']}", file=sys.stderr)
-        if mod == "router":
-            for line in info["claude_instructions"]:
-                print(f"    Claude:  {line}")
-            for line in info["copilot_instructions"]:
-                print(f"    Copilot: {line}")
     for step in data["next_steps"]:
         print(f"Next: {step}")
 
@@ -182,17 +167,17 @@ def _print_uninstall(data: dict[str, Any]) -> None:
     if data["purge_aborted"]:
         print("Purge not confirmed (type DELETE or pass --yes); local data kept.")
     for mod, info in data["tools"].items():
-        if mod == "router":
-            print(f"  router     stage_removed={info['removed_stage']}")
-            for line in info["claude_instructions"]:
-                print(f"    Claude: {line}")
-            continue
         if not info["installed"]:
             print(f"  {mod:<10} not installed (skipped)")
             continue
         hook_rc = info["hooks"]["returncode"] if info["hooks"] else "-"
         pkg_rc = info["package"]["returncode"] if info["package"] else "kept"
         print(f"  {mod:<10} hooks={hook_rc}, package={pkg_rc}")
+    legacy = data.get("legacy_router")
+    if legacy and legacy.get("found"):
+        print(f"  router     removed tool: stage_removed={legacy['removed_stage']}")
+        for line in legacy["instructions"]:
+            print(f"    {line}")
     print(f"Last step: {data['final_step']}")
 
 
@@ -201,7 +186,7 @@ def _add_tool_filters(parser: argparse.ArgumentParser) -> None:
         "--only",
         action="append",
         metavar="MODS",
-        help="comma-separated or repeated subset of tools (router, telemetry, compact, library, shield, estimate)",
+        help="comma-separated or repeated subset of tools (telemetry, compact, library, shield, estimate)",
     )
     parser.add_argument(
         "--skip",
@@ -224,7 +209,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd")
 
     for name, help_text in (
-        ("install", "install Python tools and stage Prompt Router bundles"),
+        ("install", "install Python tools"),
         ("upgrade", "force-upgrade tools from bundle, repo, or GitHub release"),
     ):
         p = sub.add_parser(name, help=help_text)
@@ -279,7 +264,7 @@ def build_parser() -> argparse.ArgumentParser:
             p_t.add_argument("--max-tokens", type=int, default=None, help="set guardrail max tokens when enabling")
         _add_tool_filters(p_t)
 
-    p_un = sub.add_parser("uninstall", help="remove hooks/sync/staged router, then uninstall packages")
+    p_un = sub.add_parser("uninstall", help="remove hooks/sync/legacy router stage, then uninstall packages")
     p_un.add_argument("--claude", action="store_true", help="only remove Claude Code hooks/files")
     p_un.add_argument("--copilot", action="store_true", help="only remove Copilot hooks/files")
     p_un.add_argument("--purge", action="store_true", help="also delete local tool and suite data")

@@ -226,7 +226,7 @@ class TestCliContracts(CrossToolCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         data = json.loads(res.stdout)
         self.assertEqual(
-            set(data["tools"]), {"router", "telemetry", "compact", "library", "shield", "estimate"}
+            set(data["tools"]), {"telemetry", "compact", "library", "shield", "estimate"}
         )
 
     def test_json_stdout_is_pure_json_even_with_stderr_noise(self) -> None:
