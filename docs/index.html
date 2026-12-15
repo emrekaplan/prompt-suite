@@ -2047,44 +2047,131 @@ python -m promptsuite control --open</code></pre>
         </div>
       </figure>
 
-      <h3 id="upgrade-uninstall-all">Upgrade all or uninstall all</h3>
-      <p>The same script upgrades or removes every tool in one run. Uninstall also removes the hooks and status line for Claude Code and Copilot CLI and the <code>/promptsuite</code> command. Your local data stays.</p>
-      <pre tabindex="0"><code># Windows (PowerShell or cmd), from the new release folder
+      <div class="accordion" id="install-chapter-accordion">
+        <details>
+          <summary><span class="summary-title">Upgrade all or uninstall all</span><span class="summary-meta">upgrade or remove all tools</span></summary>
+          <div class="details-body">
+          <p>The same script upgrades or removes every tool in one run. Uninstall also removes the hooks and status line for Claude Code and Copilot CLI and the <code>/promptsuite</code> command. Your local data stays.</p>
+          <figure class="code-block copyable">
+            <figcaption id="cap-upgrade-uninstall-all-1" class="code-head">
+              <span>Upgrade all or uninstall all</span>
+            </figcaption>
+            <div class="code-body">
+              <span class="copy">
+                <button type="button" class="copy-button" command="--copy" commandfor="code-upgrade-uninstall-all-1" aria-label="Copy Upgrade all or uninstall all commands">
+                  <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                  <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                </button>
+                <span class="tip" role="status"></span>
+              </span>
+              <pre role="region" aria-labelledby="cap-upgrade-uninstall-all-1" tabindex="0"><code id="code-upgrade-uninstall-all-1"># Windows (PowerShell or cmd), from the new release folder
 py -3 install.py --upgrade --yes        # upgrade all, refreshes hooks
 py -3 install.py --uninstall --yes      # uninstall all
-
 # macOS and Linux
 python3 install.py --upgrade --yes         # or: sh install.sh --upgrade --yes
 python3 install.py --uninstall --yes       # or: sh install.sh --uninstall --yes
-
 # Only some tools, or preview first
 python3 install.py --upgrade --only shield,compact --dry-run</code></pre>
-
-      <h3 id="installer-hosts">Only Claude Code or only Copilot CLI</h3>
-      <p>The installer asks about each host separately on install, upgrade and uninstall. Use <code>--hosts</code> to skip the questions. Upgrade defaults to the hosts that already have hooks.</p>
-      <pre tabindex="0"><code>python3 install.py --yes --hosts claude              # Claude Code hooks only
+            </div>
+          </figure>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Only Claude Code or only Copilot CLI</span><span class="summary-meta">Claude Code, Copilot CLI or both</span></summary>
+          <div class="details-body">
+          <p>The installer asks about each host separately on install, upgrade and uninstall. Use <code>--hosts</code> to skip the questions. Upgrade defaults to the hosts that already have hooks.</p>
+          <figure class="code-block copyable">
+            <figcaption id="cap-installer-hosts-1" class="code-head">
+              <span>Only Claude Code or only Copilot CLI</span>
+            </figcaption>
+            <div class="code-body">
+              <span class="copy">
+                <button type="button" class="copy-button" command="--copy" commandfor="code-installer-hosts-1" aria-label="Copy Only Claude Code or only Copilot CLI commands">
+                  <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                  <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                </button>
+                <span class="tip" role="status"></span>
+              </span>
+              <pre role="region" aria-labelledby="cap-installer-hosts-1" tabindex="0"><code id="code-installer-hosts-1">python3 install.py --yes --hosts claude              # Claude Code hooks only
 python3 install.py --yes --hosts copilot             # Copilot CLI hooks only
 python3 install.py --yes --hosts none                # packages only
 python3 install.py --uninstall --yes --hosts copilot   # remove Copilot hooks; Claude's hooks stay, so the packages stay too
 python3 install.py --uninstall --yes --keep-packages   # remove hooks only</code></pre>
-      <h3 id="installer-repair">Repair, upgrade and complete uninstall</h3>
-      <p><code>--repair</code> (or <code>r</code> in the menu) compares every installed tool with the release, reinstalls anything missing or modified, deletes stray files inside the packages, and rewrites the hooks and <code>/promptsuite</code> skills for the hosts you choose. <code>--upgrade</code> reinstalls everything and rewrites old-style hooks. <code>--uninstall --yes --purge</code> removes packages, hooks, skills, data and <code>.bak</code> backups, then lists anything left; without <code>--purge</code> your data stays.</p>
-      <pre tabindex="0"><code>python3 install.py --repair --yes
+            </div>
+          </figure>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Repair, upgrade and complete uninstall</span><span class="summary-meta">repair, upgrade or complete uninstall</span></summary>
+          <div class="details-body">
+          <p><code>--repair</code> (or <code>r</code> in the menu) compares every installed tool with the release, reinstalls anything missing or modified, deletes stray files inside the packages, and rewrites the hooks and <code>/promptsuite</code> skills for the hosts you choose. <code>--upgrade</code> reinstalls everything and rewrites old-style hooks. <code>--uninstall --yes --purge</code> removes packages, hooks, skills, data and <code>.bak</code> backups, then lists anything left; without <code>--purge</code> your data stays.</p>
+          <figure class="code-block copyable">
+            <figcaption id="cap-installer-repair-1" class="code-head">
+              <span>Repair, upgrade and complete uninstall</span>
+            </figcaption>
+            <div class="code-body">
+              <span class="copy">
+                <button type="button" class="copy-button" command="--copy" commandfor="code-installer-repair-1" aria-label="Copy Repair, upgrade and complete uninstall commands">
+                  <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                  <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                </button>
+                <span class="tip" role="status"></span>
+              </span>
+              <pre role="region" aria-labelledby="cap-installer-repair-1" tabindex="0"><code id="code-installer-repair-1">python3 install.py --repair --yes
 python3 install.py --uninstall --yes --purge</code></pre>
-      <h3 id="installer-enable">Turn everything on or off</h3>
-      <p>Tools install switched off. Add <code>--enable-all</code> or <code>--disable-all</code> (install and upgrade only) to switch every installed tool in one step, or answer the "Turn all tools on now?" question (default no, because telemetry then records prompts). It runs <code>promptsuite on</code> or <code>off</code>, which applies per tool, not per host. Hints printed by the installer and the tools show the exact Python that was used, so they work even if another <code>python</code> comes first on PATH.</p>
-      <pre tabindex="0"><code>python3 install.py --yes --enable-all     # install, then turn all tools on
+            </div>
+          </figure>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Turn everything on or off</span><span class="summary-meta">switch every tool on or off</span></summary>
+          <div class="details-body">
+          <p>Tools install switched off. Add <code>--enable-all</code> or <code>--disable-all</code> (install and upgrade only) to switch every installed tool in one step, or answer the "Turn all tools on now?" question (default no, because telemetry then records prompts). It runs <code>promptsuite on</code> or <code>off</code>, which applies per tool, not per host. Hints printed by the installer and the tools show the exact Python that was used, so they work even if another <code>python</code> comes first on PATH.</p>
+          <figure class="code-block copyable">
+            <figcaption id="cap-installer-enable-1" class="code-head">
+              <span>Turn everything on or off</span>
+            </figcaption>
+            <div class="code-body">
+              <span class="copy">
+                <button type="button" class="copy-button" command="--copy" commandfor="code-installer-enable-1" aria-label="Copy Turn everything on or off commands">
+                  <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                  <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                </button>
+                <span class="tip" role="status"></span>
+              </span>
+              <pre role="region" aria-labelledby="cap-installer-enable-1" tabindex="0"><code id="code-installer-enable-1">python3 install.py --yes --enable-all     # install, then turn all tools on
 python3 install.py --upgrade --yes --disable-all</code></pre>
-
-      <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m promptsuite_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
-
-      <h3 id="promptsuite-command">Run any tool from chat: <code>/promptsuite</code></h3>
-      <p>The installer (or <code>python -m promptsuite init --apply</code>) adds one slash command to Claude Code and Copilot CLI:</p>
-      <pre tabindex="0"><code>/promptsuite shield on
+            </div>
+          </figure>
+          <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m promptsuite_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Run any tool from chat: <code>/promptsuite</code></span><span class="summary-meta">one slash command for both hosts</span></summary>
+          <div class="details-body">
+          <p>The installer (or <code>python -m promptsuite init --apply</code>) adds one slash command to Claude Code and Copilot CLI:</p>
+          <figure class="code-block copyable">
+            <figcaption id="cap-promptsuite-command-1" class="code-head">
+              <span>Run any tool from chat: /promptsuite</span>
+            </figcaption>
+            <div class="code-body">
+              <span class="copy">
+                <button type="button" class="copy-button" command="--copy" commandfor="code-promptsuite-command-1" aria-label="Copy Run any tool from chat: /promptsuite commands">
+                  <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                  <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                </button>
+                <span class="tip" role="status"></span>
+              </span>
+              <pre role="region" aria-labelledby="cap-promptsuite-command-1" tabindex="0"><code id="code-promptsuite-command-1">/promptsuite shield on
 /promptsuite compact ste on
 /promptsuite estimate doctor
 /promptsuite                      # lists the tools</code></pre>
-      <p class="note">It runs <code>python -m promptsuite run &lt;tool&gt; &lt;command&gt;</code>, which works in any terminal too. Install, upgrade, uninstall and Mission Control stay terminal-only. Read-only commands run in chat; commands that change settings (<code>on</code>, <code>off</code>, <code>config</code>, <code>prune</code>) print the exact command for you to run with <code>!</code> in Claude Code or in a terminal, because the agent sandbox blocks those writes.</p>
+            </div>
+          </figure>
+          <p class="note">It runs <code>python -m promptsuite run &lt;tool&gt; &lt;command&gt;</code>, which works in any terminal too. Install, upgrade, uninstall and Mission Control stay terminal-only. Read-only commands run in chat; commands that change settings (<code>on</code>, <code>off</code>, <code>config</code>, <code>prune</code>) print the exact command for you to run with <code>!</code> in Claude Code or in a terminal, because the agent sandbox blocks those writes.</p>
+          </div>
+        </details>
+      </div>
 
       <div class="accordion" id="install-accordion">
         <div class="accordion-header">
