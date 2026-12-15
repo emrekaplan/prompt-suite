@@ -4,19 +4,20 @@ All subcommands accept `--only <mods>`, `--skip <mods>`, and `--json`. Valid too
 
 ## Top-level flags
 
-- `prompt-suite --version` / `-V`: Print installed `prompt-suite` version.
-- `prompt-suite --info [--json]`: Show Python version, suite data directory, auto-detected local source, and installed tool versions.
+- `python -m prompt_suite --version` / `-V`: Print installed `prompt-suite` version.
+- `python -m prompt_suite --info [--json]`: Show Python version, suite data directory, auto-detected local source, and installed tool versions.
 
 ## `install` & `upgrade`
 
 ```sh
-prompt-suite install [--from PATH_OR_URL] [--github [VERSION]] [--repo OWNER/REPO] \
+python -m prompt_suite install [--from PATH_OR_URL] [--github [VERSION]] [--repo OWNER/REPO] \
   [--installer auto|uv|pip] [--force] [--dry-run] [--only MODS] [--skip MODS] [--json]
 
-prompt-suite upgrade [--from PATH_OR_URL] [--github [VERSION]] [--repo OWNER/REPO] \
+python -m prompt_suite upgrade [--from PATH_OR_URL] [--github [VERSION]] [--repo OWNER/REPO] \
   [--installer auto|uv|pip] [--apply] [--dry-run] [--only MODS] [--skip MODS] [--json]
 ```
 
+- **Where tools go:** into the interpreter running the suite (`uv pip install --python <it>` or `python -m pip install`, with `--user` outside a venv). Never `uv tool` or `pipx`: those add per-tool venvs and console-script `.exe` launchers. A standalone script does the same one tool at a time: `python scripts/install.py` (see the [root README](../../../README.md#install)).
 - **Source precedence:** explicit `--from` > explicit `--github` > auto-detected local bundle or repo clone from the current working directory.
 - **Archive & download security:** Remote `--from` URLs and `--github` downloads accept `https://` only; `--github` verifies `SHA256SUMS` using constant-time SHA-256 comparison; `.zip` and `.tar.gz` extraction rejects path traversal (`..`), absolute paths, and symlinks.
 - **Router handling:** Stages Claude and Copilot plugin directories under `~/.local/share/prompt-suite/router/` (`%LOCALAPPDATA%\prompt-suite\router` on Windows). Never edits Claude Code's internal plugin registry; invokes `copilot plugin install` / `update` if `copilot` CLI is on `PATH` and prints exact Claude `/plugin` and `--plugin-dir` commands.
@@ -24,18 +25,45 @@ prompt-suite upgrade [--from PATH_OR_URL] [--github [VERSION]] [--repo OWNER/REP
 ## `init`
 
 ```sh
-prompt-suite init [--apply] [--claude] [--copilot] [--target user|project] [--prune] \
+python -m prompt_suite init [--apply] [--claude] [--copilot] [--target user|project] [--prune] \
   [--only MODS] [--skip MODS] [--json]
 ```
 
-- Dry-run by default. With `--apply`, runs `prompt-telemetry init --apply`, `prompt-compact init --apply`, `prompt-shield init --apply`, `prompt-estimate init --apply`, and `prompt-library sync --apply`.
+- Dry-run by default. With `--apply`, runs `python -m prompt_telemetry init --apply`, `python -m prompt_compact init --apply`, `python -m prompt_shield init --apply`, `python -m prompt_estimate init --apply`, and `python -m prompt_library sync --apply`.
+- Also writes the `/promptsuite` skill to `~/.claude/skills/promptsuite/SKILL.md` and `~/.copilot/skills/promptsuite/SKILL.md` (only for the hosts selected by `--claude`/`--copilot`; both when neither is given). `uninstall` removes it again; a file without the "managed by prompt-suite" marker is left alone.
+- Hooks are written as `<absolute python> -m prompt_<tool> hook <client>`. Older entries that name a console script (`prompt-shield`, ...) are rewritten in place on the next `init --apply`.
 - Telemetry recording, Compact `PreToolUse` compaction, Shield hooks, and Estimate hooks stay **off** after `init --apply`.
+
+## `run` and the `/promptsuite` slash command
+
+```sh
+python -m prompt_suite run <tool> [args...]     # tool: shield, compact, estimate, telemetry, library, suite
+python -m prompt_suite run list                 # tools and examples
+```
+
+`run` executes `<python> -m prompt_<tool> <args>` and passes through the exit code. It is what the `/promptsuite` skill calls, so no exe is involved and the interpreter path is absolute (it resolves inside the Copilot CLI sandbox).
+
+<a id="promptsuite-slash-command"></a>
+
+In Claude Code and Copilot CLI chat:
+
+| Chat | Runs |
+| --- | --- |
+| `/promptsuite shield on` | `python -m prompt_suite run shield on` |
+| `/promptsuite compact ste on` | `python -m prompt_suite run compact ste on` |
+| `/promptsuite estimate doctor` | `python -m prompt_suite run estimate doctor` |
+| `/promptsuite router ste on` | no command: follows the router plugin's `ste` skill (`eco`, `balanced`, `smart`, `off`, `ste`, `strategy` map the same way) |
+| `/promptsuite` | `run list` |
+
+- Not available through `/promptsuite`: `suite install`, `upgrade`, `uninstall`, `control` (run them in a terminal). Arguments with shell characters are refused by the skill.
+- The skill is user-level and `disable-model-invocation`: only you can start it. Claude Code gets an `allowed-tools` rule for exactly `<python> -m prompt_suite run`, so it runs without a prompt (not written when the Python path contains spaces).
+- Router has no command line; STE on router is a per-session chat setting, so the skill forwards to the router skill.
 
 ## `on` & `off`
 
 ```sh
-prompt-suite on [--guard] [--max-tokens N] [--only MODS] [--skip MODS] [--json]
-prompt-suite off [--guard] [--only MODS] [--skip MODS] [--json]
+python -m prompt_suite on [--guard] [--max-tokens N] [--only MODS] [--skip MODS] [--json]
+python -m prompt_suite off [--guard] [--only MODS] [--skip MODS] [--json]
 ```
 
 - Toggles `prompt-telemetry` recording, `prompt-compact` `PreToolUse` rewriting, and `prompt-shield` prompt/tool-call guarding, plus `prompt-estimate` advisory hooks.
@@ -44,8 +72,8 @@ prompt-suite off [--guard] [--only MODS] [--skip MODS] [--json]
 ## `status` & `doctor`
 
 ```sh
-prompt-suite status [--only MODS] [--skip MODS] [--json]
-prompt-suite doctor [--strict] [--only MODS] [--skip MODS] [--json]
+python -m prompt_suite status [--only MODS] [--skip MODS] [--json]
+python -m prompt_suite doctor [--strict] [--only MODS] [--skip MODS] [--json]
 ```
 
 - `status` is strictly read-only and reports installed state, versions, hook coverage, synced template counts, shield event counts, and detected/staged router status.
@@ -54,7 +82,7 @@ prompt-suite doctor [--strict] [--only MODS] [--skip MODS] [--json]
 ## `uninstall`
 
 ```sh
-prompt-suite uninstall [--claude] [--copilot] [--purge] [--yes] [--keep-packages] \
+python -m prompt_suite uninstall [--claude] [--copilot] [--purge] [--yes] [--keep-packages] \
   [--installer auto|uv|pip] [--only MODS] [--skip MODS] [--json]
 ```
 
@@ -64,7 +92,7 @@ prompt-suite uninstall [--claude] [--copilot] [--purge] [--yes] [--keep-packages
 ## `control`
 
 ```sh
-prompt-suite control [--days 7] [--open] [--tui] [--port 0] [--read-only | --writable] [--json] [--snapshot PATH]
+python -m prompt_suite control [--days 7] [--open] [--tui] [--port 0] [--read-only | --writable] [--json] [--snapshot PATH]
 ```
 
 `--snapshot PATH` writes a static, read-only HTML page. `--json` prints the same status data as JSON. `--tui` opens the terminal UI.

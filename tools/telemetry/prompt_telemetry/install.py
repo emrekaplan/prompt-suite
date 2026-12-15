@@ -12,6 +12,14 @@ import tempfile
 import time
 
 from .cli import CLAUDE_HOOKS, COPILOT_HOOKS
+from .launcher import (
+    classify_hook,
+    exec_hook,
+    module_argv,
+    retarget,
+    rewrite_shell,
+    shell_join,
+)
 
 
 class ApplyError(Exception):
@@ -30,56 +38,54 @@ def copilot_hooks_path() -> str:
 
 CURRENT = "prompt-telemetry"
 LEGACY = "prompt_telemetry"  # console script removed after 1.3.0; old hooks may still name it
+MODULE = "prompt_telemetry"
+
+
+def _kind(hook, client: str) -> str | None:
+    return classify_hook(hook, client, CURRENT, MODULE, extra_names=(LEGACY,))
 
 
 def _is_ours(hook, client: str) -> bool:
-    if not isinstance(hook, dict):
-        return False
-    args = hook.get("args")
-    exe = hook.get("command") if client == "claude" else hook.get("exec")
-    if exe in ("prompt-telemetry", "prompt_telemetry") and isinstance(args, list) and args[:2] == ["hook", client]:
-        return True
-    # Shell-form entries written by hand, e.g. "prompt_telemetry hook claude".
-    shell = [hook.get(k) for k in ("command", "bash", "powershell")]
-    return any(isinstance(s, str) and (f"prompt-telemetry hook {client}" in s or f"prompt_telemetry hook {client}" in s)
-               for s in shell)
+    return _kind(hook, client) is not None
 
 
 def _is_legacy(hook, client: str) -> bool:
-    """A hook of ours that still calls the removed `prompt_telemetry` command."""
-    if not _is_ours(hook, client):
-        return False
-    exe = hook.get("command") if client == "claude" else hook.get("exec")
-    if exe == LEGACY:
-        return True
-    return any(isinstance(hook.get(k), str) and f"{LEGACY} hook {client}" in hook[k]
-               for k in ("command", "bash", "powershell"))
+    """A hook of ours that still calls a console-script name (an .exe launcher) instead of python -m."""
+    return _kind(hook, client) == "legacy"
 
 
 def _migrate_hook(hook: dict, client: str) -> bool:
-    """Point a legacy hook at `prompt-telemetry`, keeping every other field. True if changed."""
+    """Point a legacy hook at `python -m prompt_telemetry`, keeping every other field. True if changed."""
     if not _is_legacy(hook, client):
         return False
-    key = "command" if client == "claude" else "exec"
-    if hook.get(key) == LEGACY:
-        hook[key] = CURRENT
+    exe, args = exec_hook(MODULE, client)
+    if isinstance(hook.get("args"), list):
+        # copilot entries carry the event name after `hook copilot`
+        args = args + hook["args"][2:]
+        return retarget(hook, client, exe, args)
     for k in ("command", "bash", "powershell"):
-        if isinstance(hook.get(k), str):
-            hook[k] = hook[k].replace(f"{LEGACY} hook {client}", f"{CURRENT} hook {client}")
+        v = hook.get(k)
+        if isinstance(v, str):
+            hook[k] = rewrite_shell(v, client, (CURRENT, LEGACY), MODULE)
     return True
 
 
 def _statusline_ours(settings: dict) -> bool:
     sl = settings.get("statusLine")
     cmd = sl.get("command") if isinstance(sl, dict) else None
-    return isinstance(cmd, str) and cmd.strip().split(" ", 1)[-1:] == ["statusline"] and \
-        os.path.basename(cmd.strip().split(" ", 1)[0]).removesuffix(".exe") in (CURRENT, LEGACY)
+    if not isinstance(cmd, str):
+        return False
+    c = cmd.strip()
+    if c.endswith(f"-m {MODULE} statusline"):
+        return True
+    return c.split(" ", 1)[-1:] == ["statusline"] and \
+        os.path.basename(c.split(" ", 1)[0]).removesuffix(".exe") in (CURRENT, LEGACY)
 
 
 def _statusline_mentions_us(settings: dict) -> bool:
     sl = settings.get("statusLine")
     cmd = sl.get("command") if isinstance(sl, dict) else None
-    return isinstance(cmd, str) and (CURRENT in cmd or LEGACY in cmd)
+    return isinstance(cmd, str) and (CURRENT in cmd or LEGACY in cmd or MODULE in cmd)
 
 
 def _read_json(path: str) -> dict | None:
@@ -164,8 +170,8 @@ def apply_claude(path: str | None = None) -> tuple[str, list[str], str | None]:
                    for h in g["hooks"]] if isinstance(groups, list) else []
         if sum([_migrate_hook(h, "claude") for h in entries]):
             migrated.append(event)
-    if _statusline_ours(settings) and LEGACY in settings["statusLine"]["command"]:
-        settings["statusLine"]["command"] = settings["statusLine"]["command"].replace(LEGACY, CURRENT, 1)
+    if _statusline_ours(settings) and f"-m {MODULE}" not in settings["statusLine"]["command"]:
+        settings["statusLine"]["command"] = shell_join(module_argv(MODULE, "statusline"))
         migrated.append("statusLine")
     added = claude_missing_events(settings)
     for event in added:

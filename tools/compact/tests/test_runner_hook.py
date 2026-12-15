@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import shlex
 import sys
 import tempfile
 import unittest
@@ -12,6 +13,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 from prompt_compact import clipboard, config, hook, runner, store
+from prompt_compact.launcher import module_argv
+
+W = shlex.join(module_argv("prompt_compact", "run", "--"))  # what the hook writes (no exe)
 
 
 class TestRunnerAndHooks(unittest.TestCase):
@@ -57,7 +61,7 @@ class TestRunnerAndHooks(unittest.TestCase):
                 [sys.executable, "-c", "import sys; [print('err line') for _ in range(6)]; sys.exit(4)"]
             )
         self.assertEqual(rc2, 4)
-        self.assertIn("prompt-compact raw ", out2.getvalue())
+        self.assertIn("prompt_compact raw ", out2.getvalue())
         self.assertEqual(len(store.list_raw_failures()), 1)
 
         # Failing command without trailing newline still formats recovery hint cleanly
@@ -94,7 +98,7 @@ class TestRunnerAndHooks(unittest.TestCase):
 
         resp = hook.handle_claude_payload(payload)
         assert resp is not None
-        self.assertEqual(resp["hookSpecificOutput"]["updatedInput"]["command"], "prompt-compact run -- pytest -q")
+        self.assertEqual(resp["hookSpecificOutput"]["updatedInput"]["command"], W + " pytest -q")
         self.assertNotIn("permissionDecision", resp["hookSpecificOutput"])
 
         # Non-Bash, bad input, unknown command, unknown event all pass through
@@ -115,7 +119,7 @@ class TestRunnerAndHooks(unittest.TestCase):
             event_name="preToolUse",
         )
         assert resp is not None
-        self.assertEqual(resp["modifiedArgs"]["command"], "prompt-compact run -- git status")
+        self.assertEqual(resp["modifiedArgs"]["command"], W + " git status")
 
         # JSON-string toolArgs
         resp_str = hook.handle_copilot_payload(
@@ -123,7 +127,7 @@ class TestRunnerAndHooks(unittest.TestCase):
             event_name="preToolUse",
         )
         assert resp_str is not None
-        self.assertEqual(json.loads(resp_str["modifiedArgs"])["command"], "prompt-compact run -- rg foo src/")
+        self.assertEqual(json.loads(resp_str["modifiedArgs"])["command"], W + " rg foo src/")
 
         # Edge cases
         self.assertIsNone(hook.handle_copilot_payload({"toolName": "read"}, event_name="preToolUse"))
@@ -243,7 +247,7 @@ class TestRunnerAndHooks(unittest.TestCase):
                 ),
             )
         self.assertEqual(rc, 0)
-        self.assertIn("prompt-compact run -- pytest", out.getvalue())
+        self.assertIn(W + " pytest", out.getvalue())
 
         out2 = io.StringIO()
         with redirect_stdout(out2):
@@ -252,7 +256,7 @@ class TestRunnerAndHooks(unittest.TestCase):
                 stdin_text=json.dumps({"toolName": "bash", "toolArgs": {"command": "git status"}}),
             )
         self.assertEqual(rc2, 0)
-        self.assertIn("prompt-compact run -- git status", out2.getvalue())
+        self.assertIn(W + " git status", out2.getvalue())
 
         # Empty, invalid JSON, non-dict JSON, unknown client all fail open (exit 0)
         self.assertEqual(hook.run_hook(["claude"], stdin_text=""), 0)

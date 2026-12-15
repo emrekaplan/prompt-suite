@@ -4,7 +4,7 @@
 
 Prompt Compact rewrites a shell command only when:
 
-1. Compaction is enabled (`prompt-compact on`) and `PROMPT_COMPACT` is not set to `0`/`off`/`false`.
+1. Compaction is enabled (`python -m prompt_compact on`) and `PROMPT_COMPACT` is not set to `0`/`off`/`false`.
 2. The command has no pipes (`|`), redirects (`>`, `<`), heredocs (`<<`), subshells (`$(...)`, `` `...` ``, `(...)`), semicolons (`;`), `||`, backgrounding (`&`), or newlines.
 3. Optional prefixes are limited to one leading `cd <dir> &&` and/or simple `VAR=val` assignments.
 4. The command matches the allowlist and is not listed in `disabled_commands`:
@@ -16,7 +16,7 @@ Prompt Compact rewrites a shell command only when:
 | `search` | `rg`, `grep`, `ls`, `find` | Groups `path:line:match` hits by file (capping noisy files), compacts `ls -l` columns, trims long listings. `find -exec`/`-delete` is never rewritten. |
 | `lint` | `ruff`, `mypy`, `eslint`, `tsc` | Deduplicates repeated diagnostics and strips generic help/URL footers while keeping every `file:line:code:message`. |
 | `build` | `cargo build\|clippy\|check`, `npm\|pnpm\|yarn build` | Collapses `Compiling`/`Downloading`/`Fresh` chatter while preserving warnings, errors, and summaries. |
-| `generic` | Any explicit `prompt-compact run -- <cmd>` | Strips ANSI escapes, collapses `\r` progress lines, folds 3+ identical consecutive lines, collapses blank lines, and applies head+tail truncation at `max_lines`. |
+| `generic` | Any explicit `python -m prompt_compact run -- <cmd>` | Strips ANSI escapes, collapses `\r` progress lines, folds 3+ identical consecutive lines, collapses blank lines, and applies head+tail truncation at `max_lines`. |
 
 ## Prompt & pasted-blob presets
 

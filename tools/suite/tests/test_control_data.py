@@ -12,6 +12,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
+from _helpers import which_patch
+
 from prompt_suite.control import data as dashboard_data
 
 
@@ -143,7 +145,7 @@ class TestDashboardData(unittest.TestCase):
             ])
             with (
                 mock.patch.dict(os.environ, env, clear=False),
-                mock.patch("shutil.which", side_effect=lambda c: "/bin/pl" if c == "prompt-library" else None),
+                which_patch(side_effect=lambda c: "/bin/pl" if c == "prompt-library" else None),
                 mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout=cli_json, stderr="")),
             ):
                 payload = dashboard_data.collect_dashboard_payload(days=7, cwd=proj)
@@ -172,7 +174,7 @@ class TestDashboardData(unittest.TestCase):
             # Fallback markdown parser when prompt-library CLI is absent
             with (
                 mock.patch.dict(os.environ, env, clear=False),
-                mock.patch("shutil.which", return_value=None),
+                which_patch(return_value=None),
             ):
                 payload_md = dashboard_data.collect_dashboard_payload(days=10, cwd=proj)
             self.assertIn("10", payload_md["windows"])
@@ -206,7 +208,7 @@ class TestDashboardData(unittest.TestCase):
             (root / "cmp").mkdir(parents=True)
             (root / "cmp" / "prompt-compact.db").write_text("corrupt", encoding="utf-8")
 
-            with mock.patch.dict(os.environ, env, clear=False), mock.patch("shutil.which", return_value=None):
+            with mock.patch.dict(os.environ, env, clear=False), which_patch(return_value=None):
                 payload = dashboard_data.collect_dashboard_payload(days=7, cwd=root)
             tel = payload["windows"]["7"]["telemetry"]
             self.assertEqual(tel["source"], "jsonl")
@@ -224,7 +226,7 @@ class TestDashboardData(unittest.TestCase):
             (root / "tel" / "prompt-telemetry.db").unlink()
             with (
                 mock.patch.dict(os.environ, env, clear=False),
-                mock.patch("shutil.which", return_value=None),
+                which_patch(return_value=None),
                 mock.patch.object(Path, "read_text", side_effect=OSError("perm")),
             ):
                 empty_win = dashboard_data.collect_window_data(7, cwd=root)
@@ -249,7 +251,7 @@ class TestDashboardData(unittest.TestCase):
             sqlite3.connect(root / "cmp" / "prompt-compact.db").close()
             with (
                 mock.patch.dict(os.environ, env, clear=False),
-                mock.patch("shutil.which", return_value="/bin/pl"),
+                which_patch(return_value="/bin/pl"),
                 mock.patch("subprocess.run", side_effect=OSError("fail")),
             ):
                 payload = dashboard_data.collect_dashboard_payload(days=7, cwd=root)

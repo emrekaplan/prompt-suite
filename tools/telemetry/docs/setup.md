@@ -2,7 +2,7 @@
 
 ## Install
 
-Requirements: Python 3.13 or newer (CI tests on 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `prompt-telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
+Requirements: Python 3.13 or newer (CI tests on 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `python -m prompt_telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
 
 Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 
@@ -10,12 +10,12 @@ Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 |---|---|---|
 | Data folder | `~/.local/share/prompt-telemetry` | `%LOCALAPPDATA%\prompt-telemetry` |
 | Privacy of the files | Owner-only modes (`0600` files, `0700` folders) | Your user profile's ACLs (other users can't read it) |
-| `prompt-telemetry` on `PATH` (uv) | `~/.local/bin` (run `uv tool update-shell` once if the command is not found) | `%USERPROFILE%\.local\bin` (run `uv tool update-shell` once) |
-| Find the full path | `which prompt-telemetry` | `where.exe prompt-telemetry` |
+| Command | `python -m prompt_telemetry` (no launcher on `PATH`, no `.exe`) | `py -3.13 -m prompt_telemetry` or `python -m prompt_telemetry` |
+| Find the interpreter hooks use | `python -c "import sys; print(sys.executable)"` | same |
 
-`PROMPT_TELEMETRY_HOME` overrides the data folder on every platform. The database file is `prompt-telemetry.db` inside it; `prompt-telemetry doctor` prints the folder and `prompt-telemetry --info` shows its location, size and contents.
+`PROMPT_TELEMETRY_HOME` overrides the data folder on every platform. The database file is `prompt-telemetry.db` inside it; `python -m prompt_telemetry doctor` prints the folder and `python -m prompt_telemetry --info` shows its location, size and contents.
 
-SQLite version by Python source (typical versions; `prompt-telemetry doctor` prints yours):
+SQLite version by Python source (typical versions; `python -m prompt_telemetry doctor` prints yours):
 
 | Python 3.13+ from | Python | SQLite linked | Works | Database upgrade |
 |---|---|---|---|---|
@@ -35,23 +35,22 @@ SQLite version by Python source (typical versions; `prompt-telemetry doctor` pri
 2. Install it as a command-line tool, with [uv](https://docs.astral.sh/uv/) (recommended) or pip:
 
    ```sh
-   uv tool install ./prompt_telemetry-<suite-version>-py3-none-any.whl   # release wheel
-   uv tool install ./prompt-suite/tools/telemetry                        # or from source
+   python -m pip install ./prompt_telemetry-<suite-version>-py3-none-any.whl   # release wheel
    pip install ./prompt-suite/tools/telemetry                            # or with pip
    ```
 
-3. Check that it is on your `PATH`: `prompt-telemetry --help`. Hooks and the status line call it by name, so it must resolve in the environment your editor or terminal starts.
+3. Check it runs: `python -m prompt_telemetry --help`. There is no launcher on `PATH`: hooks and the status line call `<absolute python> -m prompt_telemetry`, so they work in sandboxes and on managed clients without further setup.
 
 ## Set up
 
 ### 1. Create the database and hooks
 
 ```sh
-prompt-telemetry init --apply     # creates the DB and writes the Claude Code and Copilot CLI hook config
-prompt-telemetry on               # start recording (off by default)
+python -m prompt_telemetry init --apply     # creates the DB and writes the Claude Code and Copilot CLI hook config
+python -m prompt_telemetry on               # start recording (off by default)
 ```
 
-- **Recording is off by default.** A new install records nothing until `prompt-telemetry on`; anything written before that (for example earlier turns of the current session) is skipped. An existing installation with recorded data keeps recording.
+- **Recording is off by default.** A new install records nothing until `python -m prompt_telemetry on`; anything written before that (for example earlier turns of the current session) is skipped. An existing installation with recorded data keeps recording.
 
 - Use `init --claude --apply` or `init --copilot --apply` to set up one client only.
 - Plain `init` (no `--apply`) changes nothing: it creates the database and prints the snippets to paste yourself.
@@ -98,8 +97,10 @@ On macOS the path starts with `/Users/<you>/`; on Windows use `C:\\Users\\<you>\
 Add to `~/.claude/settings.json`:
 
 ```json
-{ "statusLine": { "type": "command", "command": "prompt-telemetry statusline" } }
+{ "statusLine": { "type": "command", "command": "/abs/path/to/python -m prompt_telemetry statusline" } }
 ```
+
+Use the absolute path of the Python that has the tool (`python -c "import sys; print(sys.executable)"`; quote it if it has spaces). `init --apply` rewrites an older `prompt-telemetry statusline` entry to this form.
 
 It prints, for example, `PT today 4.2M tok + 2.5 AIU · session 1.1M tok · last tier eco`. Extra parts appear when they apply:
 
@@ -109,31 +110,31 @@ It prints, for example, `PT today 4.2M tok + 2.5 AIU · session 1.1M tok · last
 
 - Today's tokens cover every recorded session and client (Copilot also adds its AI units), unlike Claude Code's own per-session readout.
 - Figures update when a turn's `Stop` hook has imported it, so the running turn is not counted yet.
-- It opens the database read-only, takes about 30 ms, and prints an empty line instead of an error. A blank line usually means `prompt-telemetry` is not on the `PATH` Claude Code sees: use the full path from `which prompt-telemetry` (`where.exe prompt-telemetry` on Windows).
+- It opens the database read-only, takes about 30 ms, and prints an empty line instead of an error. A blank line usually means the interpreter in the `statusLine` command no longer exists (for example a deleted venv): run `python -m prompt_telemetry init --apply` again from the Python that has the tool.
 - A settings file holds one `statusLine`. To keep an existing one, call both from a small script and point `command` at it; each command's output becomes its own line:
 
   ```sh
   #!/bin/sh
   input=$(cat)
   printf '%s' "$input" | your-existing-statusline
-  printf '%s' "$input" | prompt-telemetry statusline
+  printf '%s' "$input" | python -m prompt_telemetry statusline
   ```
 
 ### 5. Optional: MCP server
 
-Register `prompt-telemetry mcp` in your MCP client to query the data from a chat (see [MCP server](mcp.md#mcp-server)).
+Register `python -m prompt_telemetry mcp` in your MCP client to query the data from a chat (see [MCP server](mcp.md#mcp-server)).
 
 ### 6. Check the setup
 
 ```sh
-prompt-telemetry doctor     # hooks, OTel files, recent errors, file permissions, budgets
+python -m prompt_telemetry doctor     # hooks, OTel files, recent errors, file permissions, budgets
 ```
 
-Send one prompt in each client, then run `prompt-telemetry tail` to see it recorded.
+Send one prompt in each client, then run `python -m prompt_telemetry tail` to see it recorded.
 
 ## Upgrade and uninstall
 
-- **Upgrade:** `uv tool install --force <new wheel or folder>` (or `pip install --force-reinstall <wheel>`), then `prompt-telemetry init --apply` (safe to repeat; it adds only missing hooks). Use the forced form: the suite numbering restarted, so a plain upgrade can skip the new release. The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`), and token counts are kept.
-- **Uninstall:** `prompt-telemetry uninstall` removes the hooks and status line from Claude Code settings and the Copilot CLI hooks file, for whichever are installed, and leaves your other hooks alone (a backup of each changed file is written). Then run `uv tool uninstall prompt-telemetry` (or `pip uninstall prompt-telemetry`). Also unset `COPILOT_OTEL_FILE_EXPORTER_PATH` and remove any OTel and MCP settings you added; `uninstall` does not edit your shell profile or VS Code. Data is kept unless you add `--purge`.
-- **Removed alias:** the `prompt_telemetry` command no longer exists. Hooks that still call it stop working until you run `prompt-telemetry init --apply`, which rewrites them in place (`uninstall` also removes them under either name).
-- **Delete the data (optional, permanent):** `prompt-telemetry uninstall --purge` (asks you to type `DELETE`; `--yes` skips that) or delete the folder by hand. Details: the data folder (`~/.local/share/prompt-telemetry`, `%LOCALAPPDATA%\prompt-telemetry` on Windows, or `$PROMPT_TELEMETRY_HOME`) holds all prompt records and the evidence of who ran what. Uninstalling leaves it in place; delete it only if you are sure, after `prompt-telemetry export` if you may need the data.
+- **Upgrade:** `python -m pip install --force-reinstall <new wheel or folder>` (or `pip install --force-reinstall <wheel>`), then `python -m prompt_telemetry init --apply` (safe to repeat; it adds only missing hooks). Use the forced form: the suite numbering restarted, so a plain upgrade can skip the new release. The database upgrades itself the next time any command or hook runs: the schema is versioned (`PRAGMA user_version`), and token counts are kept.
+- **Uninstall:** `python -m prompt_telemetry uninstall` removes the hooks and status line from Claude Code settings and the Copilot CLI hooks file, for whichever are installed, and leaves your other hooks alone (a backup of each changed file is written). Then run `python -m pip uninstall prompt-telemetry` (or `pip uninstall prompt-telemetry`). Also unset `COPILOT_OTEL_FILE_EXPORTER_PATH` and remove any OTel and MCP settings you added; `uninstall` does not edit your shell profile or VS Code. Data is kept unless you add `--purge`.
+- **Removed alias:** the `prompt_telemetry` command no longer exists. Hooks that still call it stop working until you run `python -m prompt_telemetry init --apply`, which rewrites them in place (`uninstall` also removes them under either name).
+- **Delete the data (optional, permanent):** `python -m prompt_telemetry uninstall --purge` (asks you to type `DELETE`; `--yes` skips that) or delete the folder by hand. Details: the data folder (`~/.local/share/prompt-telemetry`, `%LOCALAPPDATA%\prompt-telemetry` on Windows, or `$PROMPT_TELEMETRY_HOME`) holds all prompt records and the evidence of who ran what. Uninstalling leaves it in place; delete it only if you are sure, after `python -m prompt_telemetry export` if you may need the data.

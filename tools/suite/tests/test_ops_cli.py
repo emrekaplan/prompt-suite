@@ -13,6 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from _helpers import which_patch
+
 from prompt_suite import __version__, cli, ops
 
 
@@ -98,7 +100,7 @@ class TestOpsAndCLI(unittest.TestCase):
                 self.assertIn("not found", err_s)
 
                 # Dry-run install
-                with mock.patch("shutil.which", return_value="/bin/uv"):
+                with which_patch(return_value="/bin/uv"):
                     rc_dry, out_dry, _ = self._run_cli(["install", "--from", str(bundle), "--dry-run"])
                     self.assertEqual(rc_dry, 0)
                     self.assertIn("[dry-run]", out_dry)
@@ -110,7 +112,7 @@ class TestOpsAndCLI(unittest.TestCase):
                     calls.append(cmd)
                     return mock.Mock(returncode=0, stdout="ok\n", stderr="")
 
-                with mock.patch("shutil.which", return_value="/bin/tool"), mock.patch("subprocess.run", side_effect=fake_run):
+                with which_patch(return_value="/bin/tool"), mock.patch("subprocess.run", side_effect=fake_run):
                     rc_inst, out_inst, _ = self._run_cli(["install", "--from", str(bundle)])
                     self.assertEqual(rc_inst, 0)
                     self.assertIn("staged", out_inst)
@@ -147,7 +149,7 @@ class TestOpsAndCLI(unittest.TestCase):
 
                 # Status and doctor (all versions match)
                 with (
-                    mock.patch("shutil.which", return_value="/bin/tool"),
+                    which_patch(return_value="/bin/tool"),
                     mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout=f"x {__version__}\n", stderr="")),
                 ):
                     rc_st, out_st, _ = self._run_cli(["status"])
@@ -174,7 +176,7 @@ class TestOpsAndCLI(unittest.TestCase):
             with mock.patch.dict(os.environ, env, clear=False):
                 # Missing wheel for compact + subprocess failure for telemetry
                 with (
-                    mock.patch("shutil.which", return_value="/bin/uv"),
+                    which_patch(return_value="/bin/uv"),
                     mock.patch("subprocess.run", side_effect=OSError("no exec")),
                 ):
                     rc, _, err = self._run_cli(["install", "--from", str(partial_bundle), "--only", "telemetry,compact"])
@@ -189,7 +191,7 @@ class TestOpsAndCLI(unittest.TestCase):
 
                 # Upgrade --apply skips failed tool and fails if refresh fails
                 with (
-                    mock.patch("shutil.which", return_value="/bin/tool"),
+                    which_patch(return_value="/bin/tool"),
                     mock.patch("subprocess.run", side_effect=[
                         mock.Mock(returncode=1, stdout="", stderr="inst err"),
                         mock.Mock(returncode=0, stdout="", stderr=""),
@@ -200,7 +202,7 @@ class TestOpsAndCLI(unittest.TestCase):
                     self.assertEqual(rc_uf, 1)
 
                 # Init & toggle when CLIs missing or failing
-                with mock.patch("shutil.which", return_value=None):
+                with which_patch(return_value=None):
                     rc_im, out_im, err_im = self._run_cli(["init", "--only", "telemetry"])
                     self.assertEqual(rc_im, 1)
                     self.assertIn("missing", out_im)
@@ -211,7 +213,7 @@ class TestOpsAndCLI(unittest.TestCase):
                     self.assertIn("not installed", err_tm)
 
                 with (
-                    mock.patch("shutil.which", return_value="/bin/tool"),
+                    which_patch(return_value="/bin/tool"),
                     mock.patch("subprocess.run", return_value=mock.Mock(returncode=1, stdout="", stderr="hook fail")),
                 ):
                     rc_if, _, err_if = self._run_cli(["init", "--apply", "--only", "telemetry"])
@@ -224,20 +226,20 @@ class TestOpsAndCLI(unittest.TestCase):
                 # Doctor strict missing vs non-strict warning vs version mismatch & issues
                 (root / "tel").mkdir(parents=True, exist_ok=True)
                 (root / "tel" / "config.json").write_text("{bad", encoding="utf-8")
-                with mock.patch("shutil.which", return_value=None):
+                with which_patch(return_value=None):
                     rc_ds, out_ds, _ = self._run_cli(["doctor", "--strict"])
                     self.assertEqual(rc_ds, 1)
                     self.assertIn("[FAIL] router", out_ds)
                 (root / "tel" / "config.json").write_text("{}", encoding="utf-8")
                 with (
-                    mock.patch("shutil.which", return_value="/bin/tool"),
+                    which_patch(return_value="/bin/tool"),
                     mock.patch("subprocess.run", return_value=mock.Mock(returncode=1, stdout="9.9.9", stderr="")),
                 ):
                     rc_dm, out_dm, _ = self._run_cli(["doctor", "--only", "telemetry"])
                     self.assertEqual(rc_dm, 1)
                     self.assertIn("warning:", out_dm)
                 with (
-                    mock.patch("shutil.which", return_value=None),
+                    which_patch(return_value=None),
                     mock.patch("prompt_suite.registry.inspect_router", return_value={"installed": True, "version": "9.9.9", "issues": []}),
                 ):
                     rc_dw, d_dw = ops.run_doctor(["router", "telemetry"], strict=False)
@@ -248,7 +250,7 @@ class TestOpsAndCLI(unittest.TestCase):
                 (root / "suite" / "router" / "claude").mkdir(parents=True, exist_ok=True)
                 (root / "suite" / "cache").mkdir(parents=True, exist_ok=True)
 
-                with mock.patch("shutil.which", return_value=None):
+                with which_patch(return_value=None):
                     rc_un_abort, out_abort, _ = self._run_cli(["uninstall", "--purge"])
                     self.assertEqual(rc_un_abort, 0)
                     self.assertIn("Purge not confirmed", out_abort)
@@ -256,7 +258,7 @@ class TestOpsAndCLI(unittest.TestCase):
 
                 # Uninstall via confirm_fn + TTY input + keep_packages + copilot + failures
                 with (
-                    mock.patch("shutil.which", return_value="/bin/tool"),
+                    which_patch(return_value="/bin/tool"),
                     mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout="", stderr="")),
                     mock.patch("prompt_suite.registry.inspect_router", return_value={"hosts": {"copilot_cli": {"detected": True}}}),
                 ):
@@ -280,14 +282,14 @@ class TestOpsAndCLI(unittest.TestCase):
 
                 # Uninstall package failure & missing uv error
                 with (
-                    mock.patch("shutil.which", return_value="/bin/tool"),
+                    which_patch(return_value="/bin/tool"),
                     mock.patch("subprocess.run", return_value=mock.Mock(returncode=1, stdout="", stderr="fail")),
                 ):
                     rc_ufail, _ = ops.run_uninstall(["telemetry"], installer="pip")
                     self.assertEqual(rc_ufail, 1)
 
                 with (
-                    mock.patch("shutil.which", side_effect=lambda c: None if c == "uv" else "/bin/tool"),
+                    which_patch(side_effect=lambda c: None if c == "uv" else "/bin/tool"),
                     mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout="", stderr="")),
                 ):
                     rc_nouv, _ = ops.run_uninstall(["telemetry"], installer="uv")
@@ -304,7 +306,7 @@ class TestOpsAndCLI(unittest.TestCase):
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
             }
-            with mock.patch.dict(os.environ, env, clear=False), mock.patch("shutil.which", return_value=None):
+            with mock.patch.dict(os.environ, env, clear=False), which_patch(return_value=None):
                 rc, out, _ = self._run_cli(["status", "--json"])
                 self.assertEqual(rc, 0)
                 parsed = json.loads(out)

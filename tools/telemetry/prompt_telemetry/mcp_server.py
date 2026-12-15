@@ -158,7 +158,7 @@ def call_tool(conn, name, arguments=None):
     if name == "daily_usage":
         days = _integer_arg(arguments, "days", 30, 1, 200)
         _sync(conn)
-        # Same day boundaries and filters as `prompt-telemetry stats`.
+        # Same day boundaries and filters as `python -m prompt_telemetry stats`.
         return _rows(
             conn,
             """SELECT date(started_at, 'localtime') AS day, COUNT(*) AS prompts,

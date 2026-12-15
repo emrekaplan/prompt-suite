@@ -7,6 +7,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -234,14 +235,21 @@ class InstallCliClipboardTests(unittest.TestCase):
         # on / off / status / doctor
         self.assertEqual(self._run_cli(["on"])[0], 0)
         self.assertEqual(self._run_cli(["status"])[0], 0)
-        with mock.patch("shutil.which", return_value="/usr/local/bin/prompt-shield"):
-            rc, out, _ = self._run_cli(["doctor"])
-            self.assertEqual(rc, 0)
-            self.assertIn("Doctor: OK", out)
-            rc, out, _ = self._run_cli(["doctor", "--json"])
-            self.assertTrue(json.loads(out)["ok"])
-        with mock.patch("shutil.which", return_value=None):
-            self.assertEqual(self._run_cli(["doctor"])[0], 1)
+        rc, out, _ = self._run_cli(["doctor"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Doctor: OK", out)
+        rc, out, _ = self._run_cli(["doctor", "--json"])
+        self.assertTrue(json.loads(out)["ok"])
+        # A hook whose interpreter no longer exists fails at process creation (Windows 0x80070002).
+        path = install.claude_settings_path()
+        with open(path, encoding="utf-8") as fh:
+            body = fh.read()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(body.replace(json.dumps(sys.executable)[1:-1], json.dumps(os.path.join(os.sep, "gone", "python"))[1:-1]))
+        rc, out, _ = self._run_cli(["doctor"])
+        self.assertEqual(rc, 1)
+        self.assertIn("interpreter not found", out)
+        self.assertEqual(self._run_cli(["init", "--apply"])[0], 0)
 
         # scan (stdin, file, --preset, --json, --sarif, --staged) & redact & clip
         rc, out, _ = self._run_cli(["scan", "--preset", "safe"], stdin_text="ssn 123-45-6789")

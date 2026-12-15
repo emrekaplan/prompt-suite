@@ -10,6 +10,23 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 4.0.0 - 2026-12-15
+
+### Added
+
+- **One installer script** (`python scripts/install.py`, also `.sh`, `.ps1`, `.cmd`): asks install or uninstall, then yes/no, and handles every tool one after another. It uses `uv` when present, otherwise plain `pip`, and can verify a download with Python (`--verify`) so Windows needs no `sha256sum`. The release bundle ships it next to the wheels.
+- **`/promptsuite <tool> <command>`** in Claude Code and GitHub Copilot CLI, for example `/promptsuite shield on`, `/promptsuite compact ste on` or `/promptsuite router ste on`. `python -m prompt_suite init --apply` adds it. The same dispatcher works in a terminal: `python -m prompt_suite run <tool> <command>`.
+
+### Fixed
+
+- **Copilot CLI on Windows with the sandbox on:** every hook failed with `CreateProcessSecurityEnvironment failed (HRESULT 0x80070002)`. Hooks started a launcher `.exe` that the sandbox could not find. They now run an absolute Python path, and `doctor` reports a hook whose interpreter is gone. The [Prompt Shield README](https://github.com/lunaai-lab/prompt-suite/blob/main/tools/shield/README.md#copilot-cli-sandbox-hook-failed-0x80070002) lists the sandbox paths to allow if it still fails.
+
+### Changed
+
+- **Breaking:** no tool installs a console-script `.exe` any more, which suits IT-managed Windows clients. Run tools as `python -m prompt_<tool>` (for example `python -m prompt_shield on`); the `prompt-shield`, `prompt-compact`, `prompt-estimate`, `prompt-telemetry`, `prompt-library` and `prompt-suite` commands are gone. Run `python -m prompt_suite init --apply` once: it rewrites old hooks in place.
+- Tools install into one Python (`uv pip install` or `pip install`), not into `uv tool` or `pipx` environments.
+- CI now checks that no executables, `shell=True`, `eval`/`exec`, native-library or registry calls enter the code, and runs the installer on Linux, macOS and Windows.
+
 ## 3.0.0 - 2026-12-14
 
 ### Changed

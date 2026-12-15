@@ -10,6 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from _helpers import which_patch
+
 from prompt_suite.control import data as dashboard_data
 from prompt_suite.control import page as dashboard_html
 
@@ -168,7 +170,7 @@ class TestDashboardHTML(unittest.TestCase):
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
             }
-            with mock.patch.dict(os.environ, env, clear=False), mock.patch("shutil.which", return_value=None):
+            with mock.patch.dict(os.environ, env, clear=False), which_patch(return_value=None):
                 out = dashboard_html.write_snapshot(root / "suite" / "snap.html", days=7, cwd=root)
                 self.assertTrue(out.is_file())
                 txt = out.read_text(encoding="utf-8")

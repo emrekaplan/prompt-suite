@@ -92,7 +92,7 @@ def _handle_prompt(prompt: str, *, client: str, repo: str, cfg: dict[str, Any]) 
     if has_high:
         guidance = (
             "Paste the redacted prompt, allowlist a false positive with "
-            "`prompt-shield allow add --fingerprint <fp>`, or bypass once with PROMPT_SHIELD=0."
+            "`python -m prompt_shield allow add --fingerprint <fp>`, or bypass once with PROMPT_SHIELD=0."
         )
     else:
         win = int(cfg.get("retry_window_sec", config.DEFAULT_RETRY_WINDOW_SEC))
@@ -280,7 +280,7 @@ def _fail_closed_response(client: str, event: str | None) -> dict[str, Any]:
 
 
 def run_hook(argv: list[str], stdin_text: str | None = None) -> int:
-    """Entrypoint for `prompt-shield hook <claude|copilot> [event]`. Always exits 0."""
+    """Entrypoint for `python -m prompt_shield hook <claude|copilot> [event]`. Always exits 0."""
     client = argv[0] if argv else ""
     event_hint = argv[1] if len(argv) > 1 else None
     try:

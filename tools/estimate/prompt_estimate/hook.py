@@ -119,7 +119,7 @@ def handle_copilot_payload(payload: dict[str, Any], event: str | None) -> dict[s
 
 
 def run_hook(argv: list[str], stdin_text: str | None = None) -> int:
-    """Entrypoint for `prompt-estimate hook <claude|copilot> [event]`. Always exits 0."""
+    """Entrypoint for `python -m prompt_estimate hook <claude|copilot> [event]`. Always exits 0."""
     client = argv[0] if argv else ""
     hint = argv[1] if len(argv) > 1 else None
     try:

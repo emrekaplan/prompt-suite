@@ -405,7 +405,7 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             print(f"Removed data folder: {ddir}")
         else:
             print(f"Data folder already absent: {ddir}")
-    print("Next: remove the package with `uv tool uninstall prompt-library` (or `pip uninstall prompt-library`).")
+    print("Next: remove the package with `python -m pip uninstall prompt-library` (or `uv pip uninstall prompt-library`).")
     return 0
 
 
@@ -495,7 +495,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_sync.add_argument("--no-builtins", action="store_true")
     p_sync.add_argument("--force", action="store_true", help="overwrite unmanaged files at target paths")
 
-    p_unsync = sub.add_parser("unsync", help="remove managed files created by prompt-library sync")
+    p_unsync = sub.add_parser("unsync", help="remove managed files created by python -m prompt_library sync")
     p_unsync.add_argument("--claude", action="store_true")
     p_unsync.add_argument("--copilot", action="store_true")
     p_unsync.add_argument("--target", choices=("user", "project"), default=None)

@@ -7,14 +7,14 @@ Unified installer, lifecycle manager, health checker, and Mission Control (web a
 ### Basics
 
 ```sh
-prompt-suite status                      # read-only status across all tools (--json)
-prompt-suite doctor                      # check Python, PATH, versions, and tool health (--strict)
-prompt-suite control                     # Mission Control web UI on 127.0.0.1 (--open, --tui, --read-only, --writable)
-prompt-suite control --tui               # terminal UI (also: --open, --port, --read-only, --writable)
-prompt-suite control --snapshot out.html # static read-only HTML snapshot
-prompt-suite control --json              # status JSON for scripts
+python -m prompt_suite status                      # read-only status across all tools (--json)
+python -m prompt_suite doctor                      # check Python, PATH, versions, and tool health (--strict)
+python -m prompt_suite control                     # Mission Control web UI on 127.0.0.1 (--open, --tui, --read-only, --writable)
+python -m prompt_suite control --tui               # terminal UI (also: --open, --port, --read-only, --writable)
+python -m prompt_suite control --snapshot out.html # static read-only HTML snapshot
+python -m prompt_suite control --json              # status JSON for scripts
 prompt-suite -V                          # print the suite version
-prompt-suite --info                      # show versions, data dir, and detected local source
+python -m prompt_suite --info                      # show versions, data dir, and detected local source
 ```
 
 Mission Control's web UI starts read-only. Enter the one-time 8-digit code printed in the terminal to unlock actions, or pass `--writable` on a trusted machine. Details are in [docs/commands.md](docs/commands.md#control).
@@ -24,9 +24,9 @@ Mission Control's web UI starts read-only. Enter the one-time 8-digit code print
 Hooks and recording remain **off** after `init --apply` until enabled.
 
 ```sh
-prompt-suite on                          # enable telemetry recording, compact PreToolUse, shield, and estimate hooks
-prompt-suite on --guard --max-tokens 2000  # also enable compact oversized-paste guardrail
-prompt-suite off                         # disable recording, compaction, shield, and estimate hooks (--guard for guardrail)
+python -m prompt_suite on                          # enable telemetry recording, compact PreToolUse, shield, and estimate hooks
+python -m prompt_suite on --guard --max-tokens 2000  # also enable compact oversized-paste guardrail
+python -m prompt_suite off                         # disable recording, compaction, shield, and estimate hooks (--guard for guardrail)
 ```
 
 ### Configuration
@@ -40,40 +40,39 @@ All subcommands accept tool filters and output flags:
 
 ## Install, update, and uninstall
 
-### Install
+No tool creates a console-script `.exe`. Every command is `python -m prompt_<tool>`, and hooks store the absolute interpreter path. All tools install into one Python (the one that runs the installer), so hooks keep working inside the Copilot CLI sandbox and on IT-managed Windows clients.
+
+### Install (recommended: the installer script)
 
 ```sh
-uv tool install ./prompt_suite-<version>-py3-none-any.whl   # or: uv tool install ./tools/suite (pip also works)
-prompt-suite install                                        # auto-detect local bundle/repo, or use --from PATH / --github
-prompt-suite init --apply                                   # write hooks (telemetry, compact, shield, estimate) & sync library templates
-prompt-suite on && prompt-suite doctor
+python scripts/install.py            # asks install / uninstall / quit, then yes/no; installs each tool one by one
+python scripts/install.py --yes      # no questions: install all six tools and register hooks
 ```
 
-`install` stages Prompt Router bundles locally, installs Copilot CLI router if `copilot` is on `PATH`, and prints the exact Claude Code `/plugin` or `--plugin-dir` command.
+It uses `uv pip install --python <this python>` when `uv` is on `PATH`, otherwise `python -m pip install`. It never needs `uv`, `pipx` or `sha256sum`. Wrappers: `scripts/install.sh`, `scripts/install.ps1`, `scripts/install.cmd`. A release bundle has `install.py` next to the wheels.
 
-#### Without uv (pip or pipx)
-
-`uv` is optional. Python 3.13+ with `pip` is enough. Unzip the release first (the zip holds the wheels; `pip install <zip>` does not work).
+### Install (by hand)
 
 ```sh
-# Windows (PowerShell)
-py -3.13 -m pip install --user .\prompt-suite-<version>\prompt_suite-<version>-py3-none-any.whl
-prompt-suite install --from .\prompt-suite-<version> --installer pip
-# macOS / Linux
-python3 -m pip install --user ./prompt-suite-<version>/prompt_suite-<version>-py3-none-any.whl
-prompt-suite install --from ./prompt-suite-<version> --installer pip
+python -m pip install ./prompt_suite-<version>-py3-none-any.whl
+python -m prompt_suite install --installer pip                        # auto-detect local bundle/repo, or use --from PATH / --github
+python -m prompt_suite init --apply                                   # write hooks, the /promptsuite skill & sync library templates
+python -m prompt_suite on && python -m prompt_suite doctor
 ```
 
-- `prompt-suite: command not found`: add pip's user Scripts folder to `PATH`, then open a new terminal. Windows: `py -3.13 -c "import site,os;print(os.path.join(os.path.dirname(site.getusersitepackages()),'Scripts'))"` (usually `%APPDATA%\Python\Python313\Scripts`). macOS/Linux: `~/.local/bin`.
-- `pipx install <wheel>` also works; the suite then installs each tool with `pipx` too. Without `pipx`, `--installer pip` needs `pip` in the same Python.
-- macOS/Linux distro Pythons may refuse `pip install --user` ("externally-managed-environment", PEP 668). Use `pipx`, `uv`, or a virtualenv instead.
-- Verify the download first: see [Verify checksums](../../README.md#verify-the-download).
+`install` installs the Python tools into the running interpreter, stages Prompt Router bundles locally, installs the Copilot CLI router if `copilot` is on `PATH`, and prints the exact Claude Code `/plugin` or `--plugin-dir` command. `init --apply` also writes the `/promptsuite` skill for both hosts (see [`/promptsuite`](docs/commands.md#promptsuite-slash-command)).
+
+- Unzip the release first (the zip holds the wheels; `pip install <zip>` does not work). Verify it with `python scripts/install.py --verify prompt-suite-<version>.zip` (hashlib; no `sha256sum`). See [Verify checksums](../../README.md#verify-the-download).
+- Wheels need no build step and no network. Installing from a source folder (`tools/<name>`) makes pip fetch `setuptools` once.
+- Windows: use `py -3.13 -m pip ...` if `python` is not on `PATH`.
+- macOS/Linux distro Pythons may refuse `pip install --user` ("externally-managed-environment", PEP 668). Create a virtualenv (`python -m venv .venv`), activate it, and run the installer again.
+- There are no commands on `PATH` to fix: nothing named `prompt-*` is installed. Use `python -m prompt_suite ...`.
 
 ### Update
 
 ```sh
-uv tool install --force ./prompt_suite-<version>-py3-none-any.whl
-prompt-suite upgrade --github --apply    # or --from ./prompt-suite-<version> --apply
+python -m pip install --force-reinstall ./prompt_suite-<version>-py3-none-any.whl
+python -m prompt_suite upgrade --github --apply    # or --from ./prompt-suite-<version> --apply
 ```
 
 `--apply` refreshes hooks and library sync files after force-reinstalling sibling tools.
@@ -81,9 +80,10 @@ prompt-suite upgrade --github --apply    # or --from ./prompt-suite-<version> --
 ### Uninstall
 
 ```sh
-prompt-suite uninstall                   # removes hooks, synced files, staged router, then sibling packages
-prompt-suite uninstall --purge           # also deletes local data (asks for DELETE; --yes skips)
-uv tool uninstall prompt-suite           # or: pip uninstall prompt-suite
+python scripts/install.py --uninstall              # one by one: each tool's hooks, then its package
+python -m prompt_suite uninstall                   # removes hooks, /promptsuite, synced files, staged router, then sibling packages
+python -m prompt_suite uninstall --purge           # also deletes local data (asks for DELETE; --yes skips)
+python -m pip uninstall prompt-suite
 ```
 
 Pass `--keep-packages` to remove hooks and synced files without uninstalling Python packages.

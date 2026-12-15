@@ -120,7 +120,7 @@ class CopilotHookConfigTests(HomeTestCase):
     def test_each_hook_passes_its_event_name(self):
         for ev, entries in cli.COPILOT_HOOKS["hooks"].items():
             with self.subTest(ev=ev):
-                self.assertEqual(entries[0]["args"], ["hook", "copilot", ev])
+                self.assertEqual(entries[0]["args"], ["-m", "prompt_telemetry", "hook", "copilot", ev])
 
     def test_explicit_event_beats_payload_inference(self):
         # A sessionEnd-looking payload (has `reason`) sent by the agentStop hook must not end the session.

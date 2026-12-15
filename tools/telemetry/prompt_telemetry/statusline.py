@@ -1,4 +1,4 @@
-"""`prompt-telemetry statusline`: one short line for the Claude Code status bar.
+"""`python -m prompt_telemetry statusline`: one short line for the Claude Code status bar.
 
 Claude Code runs it after each assistant message with session JSON on stdin. It must be fast and
 never fail: it opens the database read-only with a short lock wait, imports nothing, and prints

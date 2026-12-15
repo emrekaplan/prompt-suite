@@ -4,6 +4,12 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING:** removed the `prompt-suite` console script (no `.exe` launcher). Use `python -m prompt_suite`.
+- Added `python -m prompt_suite run <tool> <args>` and the `/promptsuite` skill (written by `init --apply`, removed by `uninstall`; a file you wrote yourself is never touched).
+- `install` and `uninstall` use the running interpreter (`uv pip` / `pip`), not `uv tool` or `pipx`. Tools are found by import, not by `PATH`.
+
 - Fixed `--installer pip` when the suite itself was installed with pipx (its venv has no pip, so every tool failed): the sibling tools are now installed and uninstalled with `pipx` in that case.
 - Documented installing without uv (pip/pipx) and verifying checksums on Windows, macOS and Linux.
 

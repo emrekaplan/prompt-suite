@@ -199,7 +199,7 @@ class InstallTests(IsolatedCase):
         changed, added, backup = install.apply_claude(path, statusline=True)
         self.assertIn("statusLine", added)
         self.assertIsNone(backup)
-        self.assertEqual(install.statusline_owner(path), "prompt-estimate statusline")
+        self.assertTrue(install.statusline_owner(path).endswith("-m prompt_estimate statusline"))
         changed, removed, _ = install.uninstall_claude(path)
         self.assertIn("statusLine", removed)
         self.assertFalse(os.path.exists(path) and "hooks" in json.load(open(path)))
@@ -252,7 +252,8 @@ class InstallTests(IsolatedCase):
         }
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f)
-        self.assertEqual(install.claude_missing_events(path), ["Stop"])
+        # Bare console-script entries (legacy) count as missing so `init --apply` rewrites them.
+        self.assertEqual(install.claude_missing_events(path), ["UserPromptSubmit", "Stop", "StopFailure"])
         changed, removed, _ = install.uninstall_claude(path)
         self.assertTrue(changed)
         result = json.load(open(path))["hooks"]
@@ -273,7 +274,8 @@ class InstallTests(IsolatedCase):
         self.assertEqual(install.copilot_missing_events(path), [])
         self.assertEqual(install.apply_copilot(path), (False, [], None))
         data = json.load(open(path))
-        self.assertEqual(data["hooks"]["agentStop"][0]["args"], ["hook", "copilot", "agentStop"])
+        self.assertEqual(data["hooks"]["agentStop"][0]["args"], ["-m", "prompt_estimate", "hook", "copilot", "agentStop"])
+        self.assertTrue(os.path.isabs(data["hooks"]["agentStop"][0]["exec"]))  # no PATH lookup in a sandbox
         data["hooks"]["agentStop"].append({"type": "command", "bash": "echo mine"})
         data["hooks"]["extra"] = "weird"
         with open(path, "w", encoding="utf-8") as f:

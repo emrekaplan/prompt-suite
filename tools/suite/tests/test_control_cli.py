@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _helpers import env_for
+from _helpers import env_for, which_patch
 
 from prompt_suite import cli
 from prompt_suite.control import server
@@ -36,7 +36,7 @@ class TestControlCli(unittest.TestCase):
     def test_json_snapshot_and_days_validation(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            with mock.patch.dict(os.environ, env_for(root), clear=False), mock.patch("shutil.which", return_value=None):
+            with mock.patch.dict(os.environ, env_for(root), clear=False), which_patch(return_value=None):
                 rc, out, _ = run(["control", "--json", "--days", "14"])
                 self.assertEqual(rc, 0)
                 self.assertEqual(json.loads(out)["default_days"], 14)

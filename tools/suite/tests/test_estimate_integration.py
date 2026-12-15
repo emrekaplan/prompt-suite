@@ -11,6 +11,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
+from _helpers import which_patch
+
 from prompt_suite import paths, registry
 from prompt_suite.control import data as dashboard_data
 from prompt_suite.control import page as dashboard_html
@@ -53,7 +55,8 @@ class TestEstimateIntegration(unittest.TestCase):
     def test_registry_metadata_and_paths(self) -> None:
         self.assertIn("estimate", registry.ALL_TOOLS)
         self.assertIn("estimate", registry.PYTHON_TOOLS)
-        self.assertEqual(registry.TOOL_META["estimate"]["cli"], "prompt-estimate")
+        self.assertEqual(registry.TOOL_META["estimate"]["wheel"], "prompt_estimate")
+        self.assertEqual(registry.tool_argv("estimate")[1:], ["-m", "prompt_estimate"])
         self.assertEqual(paths.estimate_home(), self.home)
         bundle = self.root / "bundle"
         bundle.mkdir()
@@ -61,7 +64,7 @@ class TestEstimateIntegration(unittest.TestCase):
         self.assertTrue(paths.is_bundle_dir(bundle))
 
     def test_inspect_estimate_states(self) -> None:
-        with mock.patch("shutil.which", return_value=None):
+        with which_patch(return_value=None):
             empty = registry.inspect_estimate()
         self.assertEqual(
             (empty["installed"], empty["enabled"], empty["preset"], empty["advisory"], empty["estimates_count"]),
@@ -72,12 +75,12 @@ class TestEstimateIntegration(unittest.TestCase):
             json.dumps({"enabled": True, "preset": "strict", "advisory": "always"}), encoding="utf-8"
         )
         self.make_db([(_iso(timedelta(hours=1)), "qa", "done", 100, 5.0, 0)] * 2)
-        with mock.patch("shutil.which", return_value=None):
+        with which_patch(return_value=None):
             info = registry.inspect_estimate()
         self.assertEqual((info["enabled"], info["preset"], info["advisory"]), (True, "strict", "always"))
         self.assertEqual((info["db_exists"], info["estimates_count"]), (True, 2))
         (self.home / "config.json").write_text("{bad", encoding="utf-8")
-        with mock.patch("shutil.which", return_value=None):
+        with which_patch(return_value=None):
             self.assertTrue(registry.inspect_estimate()["issues"])
         self.assertIn("estimate", registry.inspect_all(["estimate"]))
 

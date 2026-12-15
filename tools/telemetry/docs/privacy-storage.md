@@ -2,12 +2,12 @@
 
 ## Turning recording off
 
-Recording is off until you first run `prompt-telemetry on` (see [Set up](setup.md#1-create-the-database-and-hooks)).
+Recording is off until you first run `python -m prompt_telemetry on` (see [Set up](setup.md#1-create-the-database-and-hooks)).
 
 ```sh
-prompt-telemetry off      # pause: hooks do nothing
-prompt-telemetry status   # recording: off · storage: sqlite · summary: off
-prompt-telemetry on       # resume
+python -m prompt_telemetry off      # pause: hooks do nothing
+python -m prompt_telemetry status   # recording: off · storage: sqlite · summary: off
+python -m prompt_telemetry on       # resume
 ```
 
 - The off period is saved in `config.json` in the data directory. Claude transcript entries and Copilot OTel spans timestamped inside it are skipped when those files are read later, so turning back on does not import what happened while off.

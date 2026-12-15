@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -24,31 +26,31 @@ TOOL_META: dict[str, dict[str, str]] = {
     },
     "telemetry": {
         "package": "prompt-telemetry",
-        "cli": "prompt-telemetry",
+        "cli": "python -m prompt_telemetry",
         "wheel": "prompt_telemetry",
         "description": "Local SQLite token, tool, and latency telemetry",
     },
     "compact": {
         "package": "prompt-compact",
-        "cli": "prompt-compact",
+        "cli": "python -m prompt_compact",
         "wheel": "prompt_compact",
         "description": "Deterministic local compaction for tool outputs and pasted prompts",
     },
     "library": {
         "package": "prompt-library",
-        "cli": "prompt-library",
+        "cli": "python -m prompt_library",
         "wheel": "prompt_library",
         "description": "Markdown prompt template library with Claude/Copilot sync",
     },
     "shield": {
         "package": "prompt-shield",
-        "cli": "prompt-shield",
+        "cli": "python -m prompt_shield",
         "wheel": "prompt_shield",
         "description": "Deterministic local secret/PII leak blocker and tool-call guardrail",
     },
     "estimate": {
         "package": "prompt-estimate",
-        "cli": "prompt-estimate",
+        "cli": "python -m prompt_estimate",
         "wheel": "prompt_estimate",
         "description": "Deterministic local pre-flight full-turn token estimator",
     },
@@ -90,15 +92,33 @@ def resolve_tools(only: list[str] | None = None, skip: list[str] | None = None) 
     return [t for t in tools if t not in skip_set]
 
 
-def probe_cli(cmd: str) -> dict[str, Any]:
-    """Check whether `cmd` is on PATH and read its `--version` output."""
-    exe = shutil.which(cmd)
-    if not exe:
+def tool_argv(tool: str) -> list[str]:
+    """Argv prefix that runs a Python tool as a module (no console-script exe)."""
+    return [sys.executable, "-m", TOOL_META[tool]["wheel"]]
+
+
+def tool_installed(tool: str) -> bool:
+    """True if the tool's package is importable by the interpreter running the suite."""
+    try:
+        return importlib.util.find_spec(TOOL_META[tool]["wheel"]) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def probe_cli(tool: str) -> dict[str, Any]:
+    """Check whether the tool's package is installed and read its `--version` output.
+
+    `tool` is the suite tool name (`shield`) or a legacy command name (`prompt-shield`).
+    """
+    tool = tool.removeprefix("prompt-")
+    if tool not in TOOL_META or not tool_installed(tool):
         return {"installed": False, "path": None, "version": None}
+    spec = importlib.util.find_spec(TOOL_META[tool]["wheel"])
+    path = spec.origin if spec is not None else None
     version: str | None = None
     try:
         proc = subprocess.run(
-            [exe, "--version"],
+            [*tool_argv(tool), "--version"],
             capture_output=True,
             text=True,
             timeout=5,
@@ -110,7 +130,7 @@ def probe_cli(cmd: str) -> dict[str, Any]:
             version = match.group(1) if match else first[0].strip()
     except (OSError, subprocess.SubprocessError):
         version = None
-    return {"installed": True, "path": exe, "version": version}
+    return {"installed": True, "path": path, "version": version}
 
 
 def _read_json_obj(path: Path) -> tuple[dict[str, Any] | None, str | None]:

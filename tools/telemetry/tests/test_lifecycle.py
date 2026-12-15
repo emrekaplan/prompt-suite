@@ -121,12 +121,13 @@ class MigrateTests(SandboxCase):
         rc, out, _ = self.run_cli(["init", "--apply"])
         self.assertEqual(rc, 0)
         text = self.settings.read_text()
-        self.assertNotIn("prompt_telemetry", text)
+        self.assertNotIn('"command": "prompt_telemetry"', text)
         data = json.loads(text)
         self.assertEqual(data["hooks"]["Stop"][0]["hooks"][0]["timeout"], 9)  # other fields kept
         self.assertEqual(len(data["hooks"]["Stop"]), 1)  # migrated, not duplicated
-        self.assertEqual(data["hooks"]["SessionEnd"][0]["hooks"][0]["command"], "/x/bin/prompt-telemetry hook claude")
-        self.assertEqual(data["statusLine"]["command"], "prompt-telemetry statusline")
+        self.assertTrue(data["hooks"]["SessionEnd"][0]["hooks"][0]["command"].endswith("-m prompt_telemetry hook claude"))
+        self.assertNotIn("/x/bin", data["hooks"]["SessionEnd"][0]["hooks"][0]["command"])
+        self.assertTrue(data["statusLine"]["command"].endswith("-m prompt_telemetry statusline"))
         self.assertEqual(json.loads(self.copilot.read_text()), cli.COPILOT_HOOKS)
         self.assertEqual(install.claude_missing_events(data), [])
         self.assertEqual(install.apply_claude()[1], [])  # idempotent
@@ -134,7 +135,7 @@ class MigrateTests(SandboxCase):
     def test_doctor_flags_legacy_hooks(self):
         self._write_legacy()
         self.run_cli(["init"])
-        self.assertIn("fix: prompt-telemetry init --apply", self.run_cli(["doctor"])[1])
+        self.assertIn("fix: python -m prompt_telemetry init --apply", self.run_cli(["doctor"])[1])
 
 
 class UninstallTests(SandboxCase):
@@ -155,7 +156,7 @@ class UninstallTests(SandboxCase):
         self.assertFalse(self.copilot.exists())
         self.assertTrue(Path(db.db_path()).exists())
         self.assertIn("Data kept", out)
-        self.assertIn("uv tool uninstall prompt-telemetry", out)
+        self.assertIn("python -m pip uninstall prompt-telemetry", out)
         self.assertEqual(len(list(self.settings.parent.glob("settings.json.bak-*"))), 1)
         # second run: nothing left to remove, nothing rewritten
         rc, out, _ = self.run_cli(["uninstall"])
@@ -253,10 +254,10 @@ class UninstallTests(SandboxCase):
 
 
 class AliasRemovedTests(SandboxCase):
-    def test_only_one_console_script(self):
+    def test_no_console_script(self):
         text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
-        self.assertIn('prompt-telemetry = "prompt_telemetry.cli:main"', text)
-        self.assertNotIn("\nprompt_telemetry =", text)
+        # No console scripts at all: hooks run `python -m prompt_telemetry`, never an .exe launcher.
+        self.assertNotIn("[project.scripts]", text)
 
 
 class EnvBypassTests(SandboxCase):

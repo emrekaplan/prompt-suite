@@ -4,6 +4,11 @@ All notable changes to `modules/library/` are documented here under the unified 
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING:** removed the `prompt-library` console script (no `.exe` launcher). Use `python -m prompt_library`.
+- No console script: run `python -m prompt_library`.
+
 - Added `-V` as a short form of `--version` and `doctor --json` (CLI alignment across tools).
 
 - Added `prompt-library status [--json]` (same data as `--info`) for scripts and the suite.

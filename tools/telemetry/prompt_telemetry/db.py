@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS otel_roots (
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
-# Stable, versioned views for external tools (sqlite3 CLI, notebooks, BI tools) and `prompt-telemetry sql`.
+# Stable, versioned views for external tools (sqlite3 CLI, notebooks, BI tools) and `python -m prompt_telemetry sql`.
 # Contract: within a views_version, columns are only ever added, never renamed or removed. A removal
 # happens only in a major release and bumps VIEWS_VERSION (2.0.0 removed every money column). Prompt previews are left out; `day` is the local calendar date.
 VIEWS_VERSION = 2
@@ -138,7 +138,7 @@ def _default_home(name: str) -> str:
 
 
 def home() -> str:
-    """Data directory: $PROMPT_TELEMETRY_HOME, else %LOCALAPPDATA%\\prompt-telemetry on Windows,
+    """Data directory: $PROMPT_TELEMETRY_HOME, else %LOCALAPPDATA%\\python -m prompt_telemetry on Windows,
     else ~/.local/share/prompt-telemetry (Linux and macOS).
 
     One-time migration: if only the legacy `prompt_telemetry` folder exists it is renamed

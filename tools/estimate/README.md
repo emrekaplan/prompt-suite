@@ -7,12 +7,12 @@ Standalone by design: it does not read or write any other PromptSuite tool. It d
 ## Usage
 
 ```sh
-prompt-estimate calculate "refactor @src/app.py" --effort high      # on-demand forecast (also: -f, --glob, --diff, --staged, stdin with "-")
-prompt-estimate calculate "..." --max-tokens 40000 --max-context-pct 60 --json   # CI gate: exit 1 on breach
-prompt-estimate context --host both --max-tokens 20000              # always-on context (CLAUDE.md, rules, skills, MCP est.)
-prompt-estimate accuracy --days 30 --by task                        # predictions vs actuals (also: repo, host)
-prompt-estimate calibration show|reset                              # learned token factor and output ranges
-prompt-estimate stats [--days N] | tail --limit 10 [--json] | prune --older-than 90 [--dry-run]
+python -m prompt_estimate calculate "refactor @src/app.py" --effort high      # on-demand forecast (also: -f, --glob, --diff, --staged, stdin with "-")
+python -m prompt_estimate calculate "..." --max-tokens 40000 --max-context-pct 60 --json   # CI gate: exit 1 on breach
+python -m prompt_estimate context --host both --max-tokens 20000              # always-on context (CLAUDE.md, rules, skills, MCP est.)
+python -m prompt_estimate accuracy --days 30 --by task                        # predictions vs actuals (also: repo, host)
+python -m prompt_estimate calibration show|reset                              # learned token factor and output ranges
+python -m prompt_estimate stats [--days N] | tail --limit 10 [--json] | prune --older-than 90 [--dry-run]
 ```
 
 A report shows input (cached and fresh), predicted output plus tool loops (low/mid/high), the projected turn total, and the projected % of the context window (default 200K). Anything marked `est.` (MCP server baselines, output ranges) is an estimate, not a measurement.
@@ -22,27 +22,27 @@ A report shows input (cached and fresh), predicted output plus tool loops (low/m
 Hooks are **advisory only**: they never block, never add model context, and always exit 0. They install **off**.
 
 ```sh
-prompt-estimate init --apply [--claude|--copilot] [--statusline]   # write hooks (dry-run without --apply)
-prompt-estimate on && prompt-estimate doctor
-prompt-estimate off                                                # env bypass: PROMPT_ESTIMATE=0
-prompt-estimate status
+python -m prompt_estimate init --apply [--claude|--copilot] [--statusline]   # write hooks (dry-run without --apply)
+python -m prompt_estimate on && python -m prompt_estimate doctor
+python -m prompt_estimate off                                                # env bypass: PROMPT_ESTIMATE=0
+python -m prompt_estimate status
 ```
 
 - **Claude Code:** `UserPromptSubmit` shows a `systemMessage` banner and stores a pending prediction; `Stop` / `StopFailure` read real usage from `transcript_path` and calibrate.
 - **Copilot CLI:** `userPromptSubmitted` stores a prediction; `agentStop` / `sessionEnd` calibrate only when `COPILOT_OTEL_FILE_EXPORTER_PATH` is set (read-only, own offset and inode tracking, never truncated). Otherwise shared multipliers are used.
-- **Status line:** `init --statusline` adds `prompt-estimate statusline` only if you have no `statusLine`; an existing one is never replaced.
+- **Status line:** `init --statusline` adds `python -m prompt_estimate statusline` only if you have no `statusLine`; an existing one is never replaced.
 
 ### Configuration
 
 User-only config lives in `~/.local/share/prompt-estimate/config.json` (`%LOCALAPPDATA%\prompt-estimate` on Windows, or `PROMPT_ESTIMATE_HOME`). Repo dotfiles are never auto-loaded; `--config <file>` is an explicit, user-chosen file for CI.
 
 ```sh
-prompt-estimate config show
-prompt-estimate config preset relaxed|balanced|strict        # default: balanced
-prompt-estimate config advisory warn|always|off              # default: warn
-prompt-estimate config context-window 200000
-prompt-estimate config warn-pct 70 | warn-turn 50000 | warn-input 15000   # or: default
-prompt-estimate config repo my-repo preset strict
+python -m prompt_estimate config show
+python -m prompt_estimate config preset relaxed|balanced|strict        # default: balanced
+python -m prompt_estimate config advisory warn|always|off              # default: warn
+python -m prompt_estimate config context-window 200000
+python -m prompt_estimate config warn-pct 70 | warn-turn 50000 | warn-input 15000   # or: default
+python -m prompt_estimate config repo my-repo preset strict
 ```
 
 | Preset | Window | Context fill | Turn (mid) | Fresh input |
@@ -60,10 +60,10 @@ prompt-estimate config repo my-repo preset strict
 ## Install, update, and uninstall
 
 ```sh
-uv tool install ./prompt_estimate-<version>-py3-none-any.whl   # or: uv tool install ./tools/estimate (pip also works)
-prompt-estimate init --apply && prompt-estimate on && prompt-estimate doctor
-uv tool install --force ./prompt_estimate-<version>-py3-none-any.whl   # update, then re-run init --apply
-prompt-estimate uninstall [--purge --yes]; uv tool uninstall prompt-estimate
+python -m pip install ./prompt_estimate-<version>-py3-none-any.whl
+python -m prompt_estimate init --apply && python -m prompt_estimate on && python -m prompt_estimate doctor
+python -m pip install --force-reinstall ./prompt_estimate-<version>-py3-none-any.whl   # update, then re-run init --apply
+python -m prompt_estimate uninstall [--purge --yes]; python -m pip uninstall prompt-estimate
 ```
 
 ## Docs

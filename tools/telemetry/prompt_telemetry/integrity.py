@@ -66,7 +66,7 @@ def head(conn):
 def seal(conn) -> int:
     """Seal prompts not yet in the log, oldest first. Existing rows are never certified retroactively
     by an upgrade: the first call after upgrading seals only what is in the database at that moment,
-    so run `prompt-telemetry verify` for what is covered. Returns the number sealed."""
+    so run `python -m prompt_telemetry verify` for what is covered. Returns the number sealed."""
     with db.tx(conn):
         rows = conn.execute(
             f"{_SELECT} WHERE {_SEALABLE} AND p.prompt_id NOT IN (SELECT prompt_id FROM integrity_log) "

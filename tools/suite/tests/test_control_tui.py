@@ -6,7 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from _helpers import FakeProc, wait_idle
+from _helpers import FakeProc, wait_idle, which_patch
 
 from prompt_suite.control import jobs, tui
 
@@ -144,7 +144,7 @@ class TestTui(unittest.TestCase):
         started: list[list[str]] = []
         t = make(started)
         t.handle_key("4")
-        with mock.patch("shutil.which", side_effect=lambda n: f"/bin/{n}"):
+        with which_patch(side_effect=lambda n: f"/bin/{n}"):
             t.handle_key("ENTER")  # compact.preset -> first option
             self._wait(t)
             t.handle_key("4")
@@ -165,7 +165,7 @@ class TestTui(unittest.TestCase):
             self._wait(t)
             self.assertEqual(started[-1][-2:], ["sync", "--apply"])
         t.handle_key("4")
-        with mock.patch("shutil.which", return_value=None):
+        with which_patch(return_value=None):
             t.handle_key("ENTER")
         self.assertIn("not installed", t.message)
 

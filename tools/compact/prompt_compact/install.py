@@ -18,8 +18,12 @@ from pathlib import Path
 from typing import Any
 
 from . import config
+from .launcher import classify_hook, exec_hook, migrate_hooks_map
 
-CURRENT = "prompt-compact"
+CURRENT = "prompt-compact"  # legacy console-script name, still recognised so upgrades can rewrite it
+MODULE = "prompt_compact"
+_PY, _CL = exec_hook(MODULE, "claude")
+_, _CP = exec_hook(MODULE, "copilot")
 
 CLAUDE_HOOKS: dict[str, Any] = {
     "hooks": {
@@ -29,8 +33,8 @@ CLAUDE_HOOKS: dict[str, Any] = {
                 "hooks": [
                     {
                         "type": "command",
-                        "command": CURRENT,
-                        "args": ["hook", "claude"],
+                        "command": _PY,
+                        "args": list(_CL),
                         "timeout": 5,
                     }
                 ],
@@ -41,8 +45,8 @@ CLAUDE_HOOKS: dict[str, Any] = {
                 "hooks": [
                     {
                         "type": "command",
-                        "command": CURRENT,
-                        "args": ["hook", "claude"],
+                        "command": _PY,
+                        "args": list(_CL),
                         "timeout": 30,
                     }
                 ],
@@ -57,8 +61,8 @@ COPILOT_HOOKS: dict[str, Any] = {
         ev: [
             {
                 "type": "command",
-                "exec": CURRENT,
-                "args": ["hook", "copilot", ev],
+                "exec": _PY,
+                "args": [*_CP, ev],
                 "timeoutSec": 5,
             }
         ]
@@ -81,15 +85,9 @@ def copilot_hooks_path() -> str:
     return os.path.join(base, "hooks", "prompt_compact.json")
 
 
-def _is_ours(hook: Any, client: str) -> bool:
-    if not isinstance(hook, dict):
-        return False
-    args = hook.get("args")
-    exe = hook.get("command") if client == "claude" else hook.get("exec")
-    if exe == CURRENT and isinstance(args, list) and args[:2] == ["hook", client]:
-        return True
-    shell = [hook.get(k) for k in ("command", "bash", "powershell")]
-    return any(isinstance(s, str) and f"{CURRENT} hook {client}" in s for s in shell)
+def _is_ours(hook: Any, client: str, *, current_only: bool = False) -> bool:
+    kind = classify_hook(hook, client, CURRENT, MODULE)
+    return kind == "current" if current_only else kind is not None
 
 
 def _read_json(path: str) -> dict[str, Any] | None:
@@ -131,7 +129,7 @@ def _claude_has_event(settings: dict[str, Any], event: str) -> bool:
         if not isinstance(group, dict):
             continue
         for h in group.get("hooks", []):
-            if _is_ours(h, "claude"):
+            if _is_ours(h, "claude", current_only=True):
                 return True
     return False
 
@@ -149,7 +147,7 @@ def copilot_missing_events(path: str | None = None) -> list[str]:
     missing = []
     for ev in COPILOT_HOOKS["hooks"]:
         entries = hooks.get(ev, [])
-        if not isinstance(entries, list) or not any(_is_ours(h, "copilot") for h in entries):
+        if not isinstance(entries, list) or not any(_is_ours(h, "copilot", current_only=True) for h in entries):
             missing.append(ev)
     return missing
 
@@ -179,17 +177,18 @@ def apply_claude(path: str | None = None) -> tuple[bool, list[str], str | None]:
     hooks = settings.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         raise ApplyError(f"{target}: 'hooks' is not a JSON object")
-    changed: list[str] = []
+    changed: list[str] = migrate_hooks_map(hooks, "claude", CURRENT, MODULE)
     for ev, desired_groups in CLAUDE_HOOKS["hooks"].items():
         if _claude_has_event(settings, ev):
-            if _upgrade_claude_event(settings, ev, desired_groups):
+            if _upgrade_claude_event(settings, ev, desired_groups) and ev not in changed:
                 changed.append(ev)
             continue
         existing = hooks.setdefault(ev, [])
         if not isinstance(existing, list):
             raise ApplyError(f"{target}: hooks.{ev} is not a list")
         existing.extend(copy.deepcopy(desired_groups))
-        changed.append(ev)
+        if ev not in changed:
+            changed.append(ev)
     if not changed:
         return False, [], None
     backup = _write_json(target, settings)
@@ -205,7 +204,7 @@ def apply_copilot(path: str | None = None) -> tuple[bool, list[str], str | None]
     hooks = doc.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         raise ApplyError(f"{target}: 'hooks' is not a JSON object")
-    added: list[str] = []
+    added: list[str] = migrate_hooks_map(hooks, "copilot", CURRENT, MODULE)
     for ev, desired in COPILOT_HOOKS["hooks"].items():
         existing = hooks.setdefault(ev, [])
         if not isinstance(existing, list):

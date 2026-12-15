@@ -12,7 +12,6 @@ the owning tool's own CLI.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import sys
 import threading
@@ -199,11 +198,9 @@ def build_command(action: str, params: dict[str, Any] | None = None) -> list[str
             tool, tail = CONFIG_FLAGS[key]
         else:
             raise ActionError("unknown config field")
-        cli = registry.TOOL_META[tool]["cli"]
-        exe = shutil.which(cli)
-        if not exe:
-            raise ActionError(f"{cli} is not installed")
-        return [exe, *tail]
+        if not registry.tool_installed(tool):
+            raise ActionError(f"{registry.TOOL_META[tool]['cli']} is not installed")
+        return [*registry.tool_argv(tool), *tail]
     raise ActionError(f"unknown action: {action}")
 
 

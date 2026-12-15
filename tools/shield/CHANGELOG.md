@@ -4,6 +4,11 @@ All notable changes to `modules/shield/` (`prompt-shield`) are recorded here und
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING:** removed the `prompt-shield` console script (no `.exe` launcher). Use `python -m prompt_shield`.
+- `doctor` reports a hook whose interpreter no longer exists. README section for the Copilot CLI sandbox error `0x80070002` and the paths to allow.
+
 - Added `prune --dry-run`: prints how many events would be removed and leaves `events.jsonl` untouched.
 - **BREAKING:** `prune --days N` is now `prune --older-than N`, matching `prompt-telemetry` and `prompt-estimate`. The old `--days` flag on `prune` is removed. Default is still 30 days.
 

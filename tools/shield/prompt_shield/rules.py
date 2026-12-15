@@ -454,7 +454,9 @@ _ENV_SAFE_SUFFIXES = {".env.example", ".env.sample", ".env.template", ".env.dist
 _SSH_KEY_NAMES = {"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"}
 _PRIVATE_KEY_EXTS = {".pem", ".key", ".p12", ".pfx", ".jks"}
 _TOKEN_FILENAMES = {".netrc", ".npmrc", ".pypirc", ".git-credentials"}
-_COMPACT_WRAPPER_RE = re.compile(r"^\s*prompt-compact\s+run\s+(?:--raw\s+)?--\s+")
+_COMPACT_WRAPPER_RE = re.compile(
+    r"^\s*(?:prompt-compact|(?:'[^']*'|\"[^\"]*\"|\S+)\s+-m\s+prompt_compact)\s+run\s+(?:--raw\s+)?--\s+"
+)
 _ENTROPY_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_/\-.])[A-Za-z0-9+/_=\-]{20,128}(?![A-Za-z0-9_/\-.])")
 _HEX_RE = re.compile(r"^[0-9a-fA-F]+$")
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -746,7 +748,7 @@ def redact_text(text: str, cfg: dict[str, Any], *, path: str | None = None) -> R
 
 
 def unwrap_compact_command(cmd: str) -> str:
-    """Strip a leading `prompt-compact run [--raw] -- ` wrapper so command rules still apply."""
+    """Strip a leading `python -m prompt_compact run [--raw] -- ` wrapper so command rules still apply."""
     return _COMPACT_WRAPPER_RE.sub("", cmd, count=1)
 
 

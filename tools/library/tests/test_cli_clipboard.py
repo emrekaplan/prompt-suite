@@ -227,7 +227,7 @@ class TestCli(unittest.TestCase):
         self.assertEqual(rc, 0)
         rc, out, _ = self._run(["uninstall"])
         self.assertEqual(rc, 0)
-        self.assertIn("uv tool uninstall prompt-library", out)
+        self.assertIn("python -m pip uninstall prompt-library", out)
 
         with mock.patch("builtins.input", return_value="no"):
             rc, out, _ = self._run(["uninstall", "--purge"])

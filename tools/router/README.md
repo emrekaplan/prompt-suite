@@ -2,6 +2,10 @@
 
 Markdown-only plugin for **Claude Code** and **GitHub Copilot** (CLI and VS Code) that routes every prompt to an `eco`, `balanced`, or `smart` model tier using a pluggable Markdown strategy, with optional STE-style concise phrasing.
 
+## `/promptsuite router ...`
+
+With the PromptSuite skill installed (`python -m prompt_suite init --apply`), `/promptsuite router ste on`, `/promptsuite router strategy eco` and `/promptsuite router eco|balanced|smart|off` forward to this plugin's skills of the same name, so one command prefix covers every tool. Router has no command line, so nothing is executed outside the chat.
+
 ## Tiers
 
 | Tier | Claude Code | GitHub Copilot | Default effort |

@@ -1947,9 +1947,10 @@
             <li>macOS: <code>shasum -a 256 -c SHA256SUMS --ignore-missing</code></li>
             <li>Windows PowerShell: <code>Get-FileHash .\prompt-suite-{{VERSION}}.zip -Algorithm SHA256</code></li>
             <li>Windows cmd: <code>certutil -hashfile prompt-suite-{{VERSION}}.zip SHA256</code></li>
+            <li>Any OS, only Python: <code>python scripts/install.py --verify prompt-suite-{{VERSION}}.zip</code> (from a checkout) reads <code>SHA256SUMS</code> next to the zip.</li>
           </ul></li>
         <li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code>, <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code>, or on Windows <code>Expand-Archive .\prompt-suite-{{VERSION}}.zip .</code></li>
-        <li>Install the tool you need (or everything at once with <code>prompt-suite</code>) from the unpacked folder:</li>
+        <li>Run the installer from the unpacked folder. It asks install or uninstall, then yes/no, and installs every tool one after another. It uses <code>uv</code> if present, otherwise <code>python -m pip</code>:</li>
       </ol>
 
       <figure class="code-block copyable">
@@ -1965,19 +1966,23 @@
             </button>
             <span class="tip" role="status"></span>
           </span>
-          <pre role="region" aria-labelledby="cap-install-cli" tabindex="0"><code id="code-install-cli">uv tool install ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
-prompt-suite install --from ./prompt-suite-{{VERSION}}
-prompt-suite init --apply &amp;&amp; prompt-suite on &amp;&amp; prompt-suite doctor
-prompt-suite control --open</code></pre>
+          <pre role="region" aria-labelledby="cap-install-cli" tabindex="0"><code id="code-install-cli">cd prompt-suite-{{VERSION}}
+python install.py                       # or install.sh / install.ps1 / install.cmd
+python -m prompt_suite on &amp;&amp; python -m prompt_suite doctor
+python -m prompt_suite control --open</code></pre>
         </div>
       </figure>
 
-      <p class="note"><strong>No uv?</strong> It is optional. Use pip from Python 3.13 or later on the unpacked wheel (the zip holds wheels, so do not pass the zip to pip):
-        Windows <code>py -3.13 -m pip install --user .\prompt-suite-{{VERSION}}\prompt_suite-{{VERSION}}-py3-none-any.whl</code>,
-        macOS/Linux <code>python3 -m pip install --user ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl</code>;
-        then run <code>prompt-suite install --from ./prompt-suite-{{VERSION}} --installer pip</code>. <code>pipx install &lt;wheel&gt;</code> works too.
-        If <code>prompt-suite</code> is not found, add pip's user Scripts folder to <code>PATH</code> (Windows: <code>%APPDATA%\Python\Python313\Scripts</code>; macOS/Linux: <code>~/.local/bin</code>) and open a new terminal.
-        Distro Pythons that refuse <code>--user</code> (PEP 668) need pipx or a virtualenv.</p>
+      <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m prompt_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3.13 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
+
+      <h3 id="promptsuite-command">Run any tool from chat: <code>/promptsuite</code></h3>
+      <p>The installer (or <code>python -m prompt_suite init --apply</code>) adds one slash command to Claude Code and Copilot CLI:</p>
+      <pre tabindex="0"><code>/promptsuite shield on
+/promptsuite compact ste on
+/promptsuite estimate doctor
+/promptsuite router ste on        # router is a chat plugin: also eco, balanced, smart, off, strategy
+/promptsuite                      # lists the tools</code></pre>
+      <p class="note">It runs <code>python -m prompt_suite run &lt;tool&gt; &lt;command&gt;</code>, which works in any terminal too. Install, upgrade, uninstall and Mission Control stay terminal-only.</p>
 
       <div class="accordion" id="install-accordion">
         <div class="accordion-header">
@@ -2049,9 +2054,8 @@ prompt-suite control --open</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-telemetry" tabindex="0"><code id="code-install-telemetry">uv tool install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
-# or: pip install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
-prompt-telemetry --help</code></pre>
+                <pre role="region" aria-labelledby="cap-install-telemetry" tabindex="0"><code id="code-install-telemetry">python -m pip install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
+python -m prompt_telemetry --help</code></pre>
               </div>
             </figure>
           </div>
@@ -2073,9 +2077,8 @@ prompt-telemetry --help</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-compact" tabindex="0"><code id="code-install-compact">uv tool install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
-# or: pip install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
-prompt-compact init --apply &amp;&amp; prompt-compact on</code></pre>
+                <pre role="region" aria-labelledby="cap-install-compact" tabindex="0"><code id="code-install-compact">python -m pip install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
+python -m prompt_compact init --apply &amp;&amp; python -m prompt_compact on</code></pre>
               </div>
             </figure>
           </div>
@@ -2097,9 +2100,8 @@ prompt-compact init --apply &amp;&amp; prompt-compact on</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-library" tabindex="0"><code id="code-install-library">uv tool install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
-# or: pip install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
-prompt-library sync --apply &amp;&amp; prompt-library list</code></pre>
+                <pre role="region" aria-labelledby="cap-install-library" tabindex="0"><code id="code-install-library">python -m pip install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
+python -m prompt_library sync --apply &amp;&amp; python -m prompt_library list</code></pre>
               </div>
             </figure>
           </div>
@@ -2121,9 +2123,8 @@ prompt-library sync --apply &amp;&amp; prompt-library list</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-shield" tabindex="0"><code id="code-install-shield">uv tool install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
-# or: pip install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
-prompt-shield init --apply &amp;&amp; prompt-shield on</code></pre>
+                <pre role="region" aria-labelledby="cap-install-shield" tabindex="0"><code id="code-install-shield">python -m pip install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
+python -m prompt_shield init --apply &amp;&amp; python -m prompt_shield on</code></pre>
               </div>
             </figure>
           </div>
@@ -2145,9 +2146,8 @@ prompt-shield init --apply &amp;&amp; prompt-shield on</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-estimate" tabindex="0"><code id="code-install-estimate">uv tool install ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
-# or: pip install ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
-prompt-estimate init --apply &amp;&amp; prompt-estimate on</code></pre>
+                <pre role="region" aria-labelledby="cap-install-estimate" tabindex="0"><code id="code-install-estimate">python -m pip install ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
+python -m prompt_estimate init --apply &amp;&amp; python -m prompt_estimate on</code></pre>
               </div>
             </figure>
           </div>
@@ -2205,31 +2205,32 @@ prompt-estimate init --apply &amp;&amp; prompt-estimate on</code></pre>
                   <span class="tip" role="status"></span>
                 </span>
                 <pre role="region" aria-labelledby="cap-upgrade-all" tabindex="0"><code id="code-upgrade-all"># Unified Suite CLI (upgrades all tools + refreshes hooks and sync)
-uv tool install --force ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
-prompt-suite upgrade --from ./prompt-suite-{{VERSION}} --apply
+python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
+python -m prompt_suite upgrade --from ./prompt-suite-{{VERSION}} --apply
 # Router (Claude Code and Copilot CLI): extract the new zip, then start with the new folder
 claude  --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-claude-{{VERSION}}
 copilot --plugin-dir ./prompt-suite-{{VERSION}}/prompt-router-copilot-{{VERSION}}
 # Telemetry
-uv tool install --force ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
-prompt-telemetry init --apply
+python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
+python -m prompt_telemetry init --apply
 # Compact
-uv tool install --force ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
-prompt-compact init --apply
+python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
+python -m prompt_compact init --apply
 # Library
-uv tool install --force ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
-prompt-library sync --apply
+python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
+python -m prompt_library sync --apply
 # Shield
-uv tool install --force ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
-prompt-shield init --apply
+python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
+python -m prompt_shield init --apply
 # Estimate
-uv tool install --force ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
-prompt-estimate init --apply</code></pre>
+python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
+python -m prompt_estimate init --apply</code></pre>
               </div>
             </figure>
 
             <ul class="callout-notes">
-              <li>After upgrading from an earlier release, run <code>prompt-telemetry init --apply</code> again: the old <code>prompt_telemetry</code> command no longer exists, so older hooks must be rewritten.</li>
+              <li>After upgrading from an earlier release, run <code>python -m prompt_telemetry init --apply</code> again: the old <code>prompt_telemetry</code> command no longer exists, so older hooks must be rewritten.</li>
+              <li>Upgrading to 4.0 or later: no <code>prompt-*</code> command or <code>.exe</code> exists any more. Run <code>python -m prompt_suite init --apply</code> once; it rewrites old hooks to <code>&lt;python&gt; -m prompt_&lt;tool&gt;</code> and adds <code>/promptsuite</code>. Copilot CLI on Windows with the sandbox on: see the <a href="https://github.com/lunaai-lab/prompt-suite/blob/main/tools/shield/README.md#copilot-cli-sandbox-hook-failed-0x80070002">0x80070002 fix</a>.</li>
               <li>For the router, update any shell alias that holds the old <code>--plugin-dir</code> path, then delete the old folder.</li>
               <li>Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</li>
             </ul>
@@ -2253,8 +2254,8 @@ prompt-estimate init --apply</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-cli" tabindex="0"><code id="code-uninstall-cli">prompt-suite uninstall
-uv tool uninstall prompt-suite</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-cli" tabindex="0"><code id="code-uninstall-cli">python -m prompt_suite uninstall
+python -m pip uninstall prompt-suite</code></pre>
               </div>
             </figure>
           </div>
@@ -2270,7 +2271,7 @@ uv tool uninstall prompt-suite</code></pre>
         <details>
           <summary><span class="summary-title">Uninstall — Prompt Telemetry</span><span class="summary-meta">remove hooks first, then program</span></summary>
           <div class="details-body">
-            <p>Remove the hooks first, then the program. <code>prompt-telemetry uninstall</code> removes the hooks from Claude Code and GitHub Copilot, whichever are installed, and keeps your data.</p>
+            <p>Remove the hooks first, then the program. <code>python -m prompt_telemetry uninstall</code> removes the hooks from Claude Code and GitHub Copilot, whichever are installed, and keeps your data.</p>
             <figure class="code-block copyable">
               <figcaption id="cap-uninstall-telemetry" class="code-head"><span>Prompt Telemetry uninstall</span></figcaption>
               <div class="code-body">
@@ -2281,12 +2282,12 @@ uv tool uninstall prompt-suite</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-telemetry" tabindex="0"><code id="code-uninstall-telemetry">prompt-telemetry uninstall
-uv tool uninstall prompt-telemetry   # or: pip uninstall prompt-telemetry</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-telemetry" tabindex="0"><code id="code-uninstall-telemetry">python -m prompt_telemetry uninstall
+python -m pip uninstall prompt-telemetry</code></pre>
               </div>
             </figure>
             <div class="callout-warn">
-              <p><strong>Optional, permanent:</strong> <code>prompt-telemetry uninstall --purge</code> (it asks you to type DELETE) or deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>prompt-telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
+              <p><strong>Optional, permanent:</strong> <code>python -m prompt_telemetry uninstall --purge</code> (it asks you to type DELETE) or deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>python -m prompt_telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
             </div>
           </div>
         </details>
@@ -2305,8 +2306,8 @@ uv tool uninstall prompt-telemetry   # or: pip uninstall prompt-telemetry</code>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-compact" tabindex="0"><code id="code-uninstall-compact">prompt-compact uninstall
-uv tool uninstall prompt-compact     # or: pip uninstall prompt-compact</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-compact" tabindex="0"><code id="code-uninstall-compact">python -m prompt_compact uninstall
+python -m pip uninstall prompt-compact</code></pre>
               </div>
             </figure>
           </div>
@@ -2326,8 +2327,8 @@ uv tool uninstall prompt-compact     # or: pip uninstall prompt-compact</code></
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-library" tabindex="0"><code id="code-uninstall-library">prompt-library uninstall
-uv tool uninstall prompt-library     # or: pip uninstall prompt-library</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-library" tabindex="0"><code id="code-uninstall-library">python -m prompt_library uninstall
+python -m pip uninstall prompt-library</code></pre>
               </div>
             </figure>
           </div>
@@ -2347,8 +2348,8 @@ uv tool uninstall prompt-library     # or: pip uninstall prompt-library</code></
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-shield" tabindex="0"><code id="code-uninstall-shield">prompt-shield uninstall
-uv tool uninstall prompt-shield      # or: pip uninstall prompt-shield</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-shield" tabindex="0"><code id="code-uninstall-shield">python -m prompt_shield uninstall
+python -m pip uninstall prompt-shield</code></pre>
               </div>
             </figure>
           </div>
@@ -2368,8 +2369,8 @@ uv tool uninstall prompt-shield      # or: pip uninstall prompt-shield</code></p
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-estimate" tabindex="0"><code id="code-uninstall-estimate">prompt-estimate uninstall
-uv tool uninstall prompt-estimate      # or: pip uninstall prompt-estimate</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-estimate" tabindex="0"><code id="code-uninstall-estimate">python -m prompt_estimate uninstall
+python -m pip uninstall prompt-estimate</code></pre>
               </div>
             </figure>
           </div>
@@ -2407,16 +2408,16 @@ uv tool uninstall prompt-estimate      # or: pip uninstall prompt-estimate</code
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-suite" tabindex="0"><code id="code-use-suite">prompt-suite status             # read-only view of every tool
-prompt-suite on                   # enable recording, compaction, shield and estimate hooks
-prompt-suite doctor               # check Python, PATH, versions and tool health
-prompt-suite control --open       # Mission Control in your browser (read-only until unlocked)</code></pre>
+                <pre role="region" aria-labelledby="cap-use-suite" tabindex="0"><code id="code-use-suite">python -m prompt_suite status             # read-only view of every tool
+python -m prompt_suite on                   # enable recording, compaction, shield and estimate hooks
+python -m prompt_suite doctor               # check Python, PATH, versions and tool health
+python -m prompt_suite control --open       # Mission Control in your browser (read-only until unlocked)</code></pre>
               </div>
             </figure>
             <ul>
-              <li><code>prompt-suite control --tui</code>: the same controls in your terminal.</li>
-              <li><code>prompt-suite control --snapshot out.html</code>: a static, read-only HTML page you can archive or share.</li>
-              <li><code>prompt-suite on --guard --max-tokens 2000</code>: also enables Compact's oversized-paste guardrail.</li>
+              <li><code>python -m prompt_suite control --tui</code>: the same controls in your terminal.</li>
+              <li><code>python -m prompt_suite control --snapshot out.html</code>: a static, read-only HTML page you can archive or share.</li>
+              <li><code>python -m prompt_suite on --guard --max-tokens 2000</code>: also enables Compact's oversized-paste guardrail.</li>
             </ul>
           </div>
         </details>
@@ -2449,23 +2450,23 @@ prompt-suite control --open       # Mission Control in your browser (read-only u
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-telemetry" tabindex="0"><code id="code-use-telemetry">prompt-telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
-prompt-telemetry on             # start recording (off by default)
-prompt-telemetry doctor         # check the setup
-prompt-telemetry tail --json    # recent prompts, as JSON</code></pre>
+                <pre role="region" aria-labelledby="cap-use-telemetry" tabindex="0"><code id="code-use-telemetry">python -m prompt_telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
+python -m prompt_telemetry on             # start recording (off by default)
+python -m prompt_telemetry doctor         # check the setup
+python -m prompt_telemetry tail --json    # recent prompts, as JSON</code></pre>
               </div>
             </figure>
             <ul>
-              <li><code>prompt-telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client, tier or session.</li>
-              <li><code>prompt-telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
-              <li><code>prompt-telemetry tools</code>: tool-call outcomes.</li>
-              <li><code>prompt-telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
-              <li><code>prompt-telemetry routing</code>: real tokens per router tier.</li>
-              <li><code>prompt-telemetry budget set --daily 2M --monthly 40M</code>: configure local usage budgets and anomaly alerts.</li>
-              <li><code>prompt-telemetry dashboard -o report.html</code>: a local HTML report.</li>
-              <li><code>prompt-telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>
-              <li><code>prompt-telemetry --version</code> shows the program and database versions; <code>prompt-telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
-              <li><code>prompt-telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data. <code>prune</code> is a dry run unless you pass <code>--yes</code>.</li>
+              <li><code>python -m prompt_telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client, tier or session.</li>
+              <li><code>python -m prompt_telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
+              <li><code>python -m prompt_telemetry tools</code>: tool-call outcomes.</li>
+              <li><code>python -m prompt_telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
+              <li><code>python -m prompt_telemetry routing</code>: real tokens per router tier.</li>
+              <li><code>python -m prompt_telemetry budget set --daily 2M --monthly 40M</code>: configure local usage budgets and anomaly alerts.</li>
+              <li><code>python -m prompt_telemetry dashboard -o report.html</code>: a local HTML report.</li>
+              <li><code>python -m prompt_telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>
+              <li><code>python -m prompt_telemetry --version</code> shows the program and database versions; <code>python -m prompt_telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
+              <li><code>python -m prompt_telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data. <code>prune</code> is a dry run unless you pass <code>--yes</code>.</li>
             </ul>
 
             <h3>What is recorded (and what is not)</h3>
@@ -2474,7 +2475,7 @@ prompt-telemetry tail --json    # recent prompts, as JSON</code></pre>
               <li><strong>Recorded:</strong> Claude Code (terminal, IDE extensions and the desktop app's Claude Code all use the hooks in <code>~/.claude/settings.json</code>) and GitHub Copilot CLI.</li>
               <li><strong>Not recorded:</strong> claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions, Copilot in the browser or IDE chat without the CLI hooks, and anything on another machine.</li>
               <li><strong>Copilot tokens</strong> need <code>COPILOT_OTEL_FILE_EXPORTER_PATH</code>. Without it, prompts still appear after about 10 minutes, without token data.</li>
-              <li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>prompt-telemetry tail</code>; if it is empty, run <code>prompt-telemetry doctor</code>.</li>
+              <li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>python -m prompt_telemetry tail</code>; if it is empty, run <code>python -m prompt_telemetry doctor</code>.</li>
             </ul>
             <p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
           </div>
@@ -2493,18 +2494,18 @@ prompt-telemetry tail --json    # recent prompts, as JSON</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-compact" tabindex="0"><code id="code-use-compact">prompt-compact init --apply     # add PreToolUse and opt-in guardrail hooks
-prompt-compact on               # enable PreToolUse command compaction (off by default)
-prompt-compact doctor           # verify hooks and database
-prompt-compact stats --by command</code></pre>
+                <pre role="region" aria-labelledby="cap-use-compact" tabindex="0"><code id="code-use-compact">python -m prompt_compact init --apply     # add PreToolUse and opt-in guardrail hooks
+python -m prompt_compact on               # enable PreToolUse command compaction (off by default)
+python -m prompt_compact doctor           # verify hooks and database
+python -m prompt_compact stats --by command</code></pre>
               </div>
             </figure>
             <ul>
-              <li><code>prompt-compact run -- pytest -q</code>: compact noisy command output deterministically while preserving exact exit codes.</li>
-              <li><code>prompt-compact raw</code> / <code>raw --list</code>: inspect full raw output saved from the last 20 failed commands (<code>0600</code> permissions; passing commands write nothing to disk).</li>
-              <li><code>prompt-compact text</code> and <code>prompt-compact clip</code>: compact prompts, stack traces, logs, diffs, and JSON with <code>safe</code>, <code>balanced</code>, or <code>aggressive</code> presets while keeping code blocks, paths, flags, and quotes untouched.</li>
-              <li><code>prompt-compact guard on --max-tokens 2000</code>: opt-in oversized-paste guardrail that blocks once with a compacted version ready to paste (submitting unchanged again auto-allows).</li>
-              <li><code>prompt-compact ste on</code>: optional rewrite of your prompt in Simplified Technical English. It calls a small model through your own <code>claude</code> CLI, so it needs network access and uses a little quota. Off by default.</li>
+              <li><code>python -m prompt_compact run -- pytest -q</code>: compact noisy command output deterministically while preserving exact exit codes.</li>
+              <li><code>python -m prompt_compact raw</code> / <code>raw --list</code>: inspect full raw output saved from the last 20 failed commands (<code>0600</code> permissions; passing commands write nothing to disk).</li>
+              <li><code>python -m prompt_compact text</code> and <code>python -m prompt_compact clip</code>: compact prompts, stack traces, logs, diffs, and JSON with <code>safe</code>, <code>balanced</code>, or <code>aggressive</code> presets while keeping code blocks, paths, flags, and quotes untouched.</li>
+              <li><code>python -m prompt_compact guard on --max-tokens 2000</code>: opt-in oversized-paste guardrail that blocks once with a compacted version ready to paste (submitting unchanged again auto-allows).</li>
+              <li><code>python -m prompt_compact ste on</code>: optional rewrite of your prompt in Simplified Technical English. It calls a small model through your own <code>claude</code> CLI, so it needs network access and uses a little quota. Off by default.</li>
             </ul>
           </div>
         </details>
@@ -2522,10 +2523,10 @@ prompt-compact stats --by command</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-library" tabindex="0"><code id="code-use-library">prompt-library list                       # inspect resolved templates (project &gt; user &gt; built-ins)
-git diff | prompt-library render code-review
-prompt-library sync --apply               # write pl-&lt;id&gt; skills (Claude) and prompts (Copilot)
-prompt-library lint --strict              # validate frontmatter, conditionals, vars and token budgets</code></pre>
+                <pre role="region" aria-labelledby="cap-use-library" tabindex="0"><code id="code-use-library">python -m prompt_library list                       # inspect resolved templates (project &gt; user &gt; built-ins)
+git diff | python -m prompt_library render code-review
+python -m prompt_library sync --apply               # write pl-&lt;id&gt; skills (Claude) and prompts (Copilot)
+python -m prompt_library lint --strict              # validate frontmatter, conditionals, vars and token budgets</code></pre>
               </div>
             </figure>
             <ul>
@@ -2549,11 +2550,11 @@ prompt-library lint --strict              # validate frontmatter, conditionals, 
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-shield" tabindex="0"><code id="code-use-shield">prompt-shield init --apply                # install prompt and tool-call guardrail hooks
-prompt-shield on                          # enable prompt + tool-call shielding (off by default)
-prompt-shield scan --staged --sarif       # scan git staged diff with SARIF 2.1.0 output
-prompt-shield redact leak.log -o clean.log
-prompt-shield prune --older-than 30 --dry-run   # preview old events before deleting</code></pre>
+                <pre role="region" aria-labelledby="cap-use-shield" tabindex="0"><code id="code-use-shield">python -m prompt_shield init --apply                # install prompt and tool-call guardrail hooks
+python -m prompt_shield on                          # enable prompt + tool-call shielding (off by default)
+python -m prompt_shield scan --staged --sarif       # scan git staged diff with SARIF 2.1.0 output
+python -m prompt_shield redact leak.log -o clean.log
+python -m prompt_shield prune --older-than 30 --dry-run   # preview old events before deleting</code></pre>
               </div>
             </figure>
             <ul>
@@ -2577,11 +2578,11 @@ prompt-shield prune --older-than 30 --dry-run   # preview old events before dele
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-estimate" tabindex="0"><code id="code-use-estimate">prompt-estimate calculate "refactor @src/app.py" --effort high   # on-demand forecast
-prompt-estimate calculate "..." --max-tokens 40000 --json         # CI gate: exit 1 on breach
-prompt-estimate init --apply &amp;&amp; prompt-estimate on               # advisory hooks (installed off)
-prompt-estimate accuracy --days 30 --by task                      # predictions vs actuals
-prompt-estimate stats --days 7                                     # token totals for the last 7 days</code></pre>
+                <pre role="region" aria-labelledby="cap-use-estimate" tabindex="0"><code id="code-use-estimate">python -m prompt_estimate calculate "refactor @src/app.py" --effort high   # on-demand forecast
+python -m prompt_estimate calculate "..." --max-tokens 40000 --json         # CI gate: exit 1 on breach
+python -m prompt_estimate init --apply &amp;&amp; python -m prompt_estimate on               # advisory hooks (installed off)
+python -m prompt_estimate accuracy --days 30 --by task                      # predictions vs actuals
+python -m prompt_estimate stats --days 7                                     # token totals for the last 7 days</code></pre>
               </div>
             </figure>
             <ul>

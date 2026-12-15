@@ -1,4 +1,4 @@
-"""Terminal UI for Mission Control (`prompt-suite control --tui`).
+"""Terminal UI for Mission Control (`python -m prompt_suite control --tui`).
 
 Stdlib only. Uses `curses` when it is importable and stdout is a TTY (Linux, macOS); otherwise it
 falls back to a line-based screen that works anywhere (for example Windows without

@@ -3,7 +3,7 @@
 The rewrite is done by a cheap, low-effort model through the user's own
 `claude` CLI (default: haiku, effort low). This is the only part of
 prompt-compact that can call a model, so it is off by default, fails open and
-never runs unless `prompt-compact ste on` was set.
+never runs unless `python -m prompt_compact ste on` was set.
 """
 
 from __future__ import annotations

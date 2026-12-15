@@ -13,7 +13,7 @@ on:
         description: Display name for the end-to-end smoke step
         type: string
         required: false
-        default: End-to-end smoke (uv tool install, Claude Code and Copilot hooks)
+        default: End-to-end smoke (pip install into a venv, Claude Code and Copilot hooks)
   workflow_dispatch:
     inputs:
       tool:
@@ -50,7 +50,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run tests and enforce coverage threshold
         run: python ../../.github/scripts/check_coverage.py
-      - name: ${{ inputs.e2e-name || 'End-to-end smoke (uv tool install, Claude Code and Copilot hooks)' }}
+      - name: ${{ inputs.e2e-name || 'End-to-end smoke (pip install into a venv, Claude Code and Copilot hooks)' }}
         if: runner.os != 'Windows'
         run: |
           python -m pip install uv

@@ -10,9 +10,6 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = []
 
-[project.scripts]
-prompt-estimate = "prompt_estimate.cli:main"
-
 [tool.setuptools]
 packages = ["prompt_estimate"]
 

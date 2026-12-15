@@ -2,37 +2,41 @@
 
 from __future__ import annotations
 
+import shlex
 import unittest
 
 from prompt_compact import rewrite
+from prompt_compact.launcher import module_argv
+
+W = shlex.join(module_argv("prompt_compact", "run", "--"))  # what the hook writes (no exe)
 
 
 class TestRewrite(unittest.TestCase):
     def test_allowlisted_commands(self) -> None:
         cases = [
-            ("git status", "git status", "git", "prompt-compact run -- git status"),
-            ("git -C repo diff --stat", "git diff", "git", "prompt-compact run -- git -C repo diff --stat"),
-            ("git --no-pager log -n 10", "git log", "git", "prompt-compact run -- git --no-pager log -n 10"),
-            ("pytest -q tests/", "pytest", "tests", "prompt-compact run -- pytest -q tests/"),
-            ("python3 -m pytest", "pytest", "tests", "prompt-compact run -- python3 -m pytest"),
-            ("python -m unittest discover", "unittest", "tests", "prompt-compact run -- python -m unittest discover"),
-            ("npm test", "npm test", "tests", "prompt-compact run -- npm test"),
-            ("pnpm run test", "pnpm test", "tests", "prompt-compact run -- pnpm run test"),
-            ("yarn build", "yarn build", "build", "prompt-compact run -- yarn build"),
-            ("npm run build", "npm build", "build", "prompt-compact run -- npm run build"),
-            ("npx vitest run", "vitest", "tests", "prompt-compact run -- npx vitest run"),
-            ("jest", "jest", "tests", "prompt-compact run -- jest"),
-            ("npx eslint src/", "eslint", "lint", "prompt-compact run -- npx eslint src/"),
-            ("npx tsc --noEmit", "tsc", "lint", "prompt-compact run -- npx tsc --noEmit"),
-            ("go test ./...", "go test", "tests", "prompt-compact run -- go test ./..."),
-            ("cargo test", "cargo test", "tests", "prompt-compact run -- cargo test"),
-            ("cargo clippy", "cargo clippy", "build", "prompt-compact run -- cargo clippy"),
-            ("rg foo src/", "rg", "search", "prompt-compact run -- rg foo src/"),
-            ("grep -rn foo src/", "grep", "search", "prompt-compact run -- grep -rn foo src/"),
-            ("ls -la", "ls", "search", "prompt-compact run -- ls -la"),
-            ("find src -name '*.py'", "find", "search", "prompt-compact run -- find src -name '*.py'"),
-            ("ruff check .", "ruff", "lint", "prompt-compact run -- ruff check ."),
-            ("mypy prompt_compact", "mypy", "lint", "prompt-compact run -- mypy prompt_compact"),
+            ("git status", "git status", "git", W + " git status"),
+            ("git -C repo diff --stat", "git diff", "git", W + " git -C repo diff --stat"),
+            ("git --no-pager log -n 10", "git log", "git", W + " git --no-pager log -n 10"),
+            ("pytest -q tests/", "pytest", "tests", W + " pytest -q tests/"),
+            ("python3 -m pytest", "pytest", "tests", W + " python3 -m pytest"),
+            ("python -m unittest discover", "unittest", "tests", W + " python -m unittest discover"),
+            ("npm test", "npm test", "tests", W + " npm test"),
+            ("pnpm run test", "pnpm test", "tests", W + " pnpm run test"),
+            ("yarn build", "yarn build", "build", W + " yarn build"),
+            ("npm run build", "npm build", "build", W + " npm run build"),
+            ("npx vitest run", "vitest", "tests", W + " npx vitest run"),
+            ("jest", "jest", "tests", W + " jest"),
+            ("npx eslint src/", "eslint", "lint", W + " npx eslint src/"),
+            ("npx tsc --noEmit", "tsc", "lint", W + " npx tsc --noEmit"),
+            ("go test ./...", "go test", "tests", W + " go test ./..."),
+            ("cargo test", "cargo test", "tests", W + " cargo test"),
+            ("cargo clippy", "cargo clippy", "build", W + " cargo clippy"),
+            ("rg foo src/", "rg", "search", W + " rg foo src/"),
+            ("grep -rn foo src/", "grep", "search", W + " grep -rn foo src/"),
+            ("ls -la", "ls", "search", W + " ls -la"),
+            ("find src -name '*.py'", "find", "search", W + " find src -name '*.py'"),
+            ("ruff check .", "ruff", "lint", W + " ruff check ."),
+            ("mypy prompt_compact", "mypy", "lint", W + " mypy prompt_compact"),
         ]
         for cmd, key, fam, expected in cases:
             with self.subTest(cmd=cmd):
@@ -47,17 +51,17 @@ class TestRewrite(unittest.TestCase):
         plan = rewrite.plan_rewrite("cd tools/compact && CI=1 FORCE_COLOR=0 pytest -q")
         assert plan is not None
         self.assertEqual(plan.command_key, "pytest")
-        self.assertEqual(plan.rewritten, "cd tools/compact && CI=1 FORCE_COLOR=0 prompt-compact run -- pytest -q")
+        self.assertEqual(plan.rewritten, "cd tools/compact && CI=1 FORCE_COLOR=0 " + W + " pytest -q")
 
         plan2 = rewrite.plan_rewrite("CI=1 go test ./...")
         assert plan2 is not None
-        self.assertEqual(plan2.rewritten, "CI=1 prompt-compact run -- go test ./...")
+        self.assertEqual(plan2.rewritten, "CI=1 " + W + " go test ./...")
 
     def test_unsafe_or_disallowed_commands_not_rewritten(self) -> None:
         blocked = [
             "",
             "   ",
-            "prompt-compact run -- pytest",
+            W + " pytest",
             "git commit -m 'hi'",
             "git diff -p",
             "git",

@@ -5,6 +5,11 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING:** removed the `prompt-telemetry` console script (no `.exe` launcher). Use `python -m prompt_telemetry`.
+- Hooks, `statusLine` and MCP examples use `<python> -m prompt_telemetry`; old entries (bare names, `.exe`, shell strings) are rewritten by `init --apply`.
+
 - `tail --limit N` is accepted as a long form of `-n N`, and running `prompt-telemetry` with no subcommand now prints help and exits 0 (it used to exit 2), like the other tools.
 
 - Added `tail --json` (list of records with the same keys on SQLite and JSONL storage) and `prune --dry-run` (explicit form of the default; cannot be combined with `--yes`).

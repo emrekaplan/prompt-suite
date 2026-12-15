@@ -14,6 +14,21 @@ validation is released automatically.
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/install.py` (+ `install.sh`, `install.ps1`, `install.cmd`): asks install or uninstall, then yes/no, and installs or removes every Python tool one by one. Uses `uv pip` when `uv` is on `PATH`, else `python -m pip`; `--verify` checks a download with `hashlib` (no `sha256sum`). Shipped inside the release bundle next to the wheels.
+- `/promptsuite <tool> <command>` skill for Claude Code and Copilot CLI (written by `prompt_suite init --apply`), backed by `python -m prompt_suite run`.
+- CI job `installer` (Linux, macOS, Windows): installer unit tests, managed-client guardrails (no exe, no `shell=True`/`eval`/`exec`/`ctypes`/`winreg`) and an install, run-hooks-with-empty-env, uninstall end-to-end.
+
+### Changed
+
+- **BREAKING:** no package defines console scripts, so no `.exe` launcher is installed. Run `python -m prompt_<tool>`. Hooks, statusLine and `compact` rewrites use `<absolute python> -m prompt_<tool>`; `init --apply` rewrites old entries in place.
+- **BREAKING:** the suite installs tools into the running interpreter (`uv pip install --python` or `pip install`), no longer with `uv tool` or `pipx`.
+
+### Fixed
+
+- Copilot CLI sandbox on Windows: hooks failed with `CreateProcessSecurityEnvironment failed (HRESULT 0x80070002)` because they started a launcher by bare name. See `tools/shield/README.md`.
+
 ### Changed
 
 - Docs now match the shipped behaviour: the `PROMPT_TELEMETRY=0` bypass values (Telemetry), the secret/PII skip and isolated run of Compact STE, and the router's Claude Code and Copilot instructions checked for parity.

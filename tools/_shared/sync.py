@@ -26,6 +26,12 @@ MANIFEST: dict[str, tuple[str, ...]] = {
         "estimate/prompt_estimate",
     ),
     "filelock.py": ("shield/prompt_shield",),
+    "launcher.py": (
+        "telemetry/prompt_telemetry",
+        "shield/prompt_shield",
+        "compact/prompt_compact",
+        "estimate/prompt_estimate",
+    ),
     "secrets.py": ("telemetry/prompt_telemetry", "shield/prompt_shield", "compact/prompt_compact"),
 }
 
