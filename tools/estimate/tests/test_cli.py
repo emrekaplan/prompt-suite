@@ -256,7 +256,7 @@ class SetupCommandTests(CliCase):
         rc, out, _ = self.run_cli("uninstall", "--claude")
         self.assertIn("Claude Code: removed", out)
         self.assertNotIn("Copilot CLI", out)
-        self.assertIn("python -m pip uninstall prompt-estimate", out)
+        self.assertIn("-m pip uninstall prompt-estimate", out)
         rc, out, _ = self.run_cli("uninstall", "--copilot")
         self.assertIn("Copilot CLI: removed", out)
         rc, out, _ = self.run_cli("uninstall")

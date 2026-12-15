@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import unittest
 from unittest import mock
@@ -18,7 +19,8 @@ class LocalizeTests(unittest.TestCase):
 
     def test_path_with_spaces_is_quoted(self) -> None:
         with mock.patch.object(sys, "executable", "/opt/my python/bin/python3"), mock.patch("os.name", "posix"):
-            self.assertEqual(launcher.py_cmd("prompt_suite", "on"), "'/opt/my python/bin/python3' -m prompt_suite on")
+            exe = os.path.abspath("/opt/my python/bin/python3")
+            self.assertEqual(launcher.py_cmd("prompt_suite", "on"), f"'{exe}' -m prompt_suite on")
 
 
 if __name__ == "__main__":

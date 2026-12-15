@@ -406,7 +406,9 @@ class MainTests(unittest.TestCase):
     def test_hints_use_the_running_interpreter(self) -> None:
         self.assertTrue(inst.py_cmd("prompt_suite", "on").endswith("-m prompt_suite on"))
         with mock.patch.object(sys, "executable", "/opt/my python/bin/python3"), mock.patch.object(os, "name", "posix"):
-            self.assertEqual(inst.py_cmd("prompt_suite", "on"), "'/opt/my python/bin/python3' -m prompt_suite on")
+            self.assertEqual(
+                inst.py_cmd("prompt_suite", "on"), f"'{os.path.abspath('/opt/my python/bin/python3')}' -m prompt_suite on"
+            )
 
     def test_upgrade_defaults_to_the_previous_choice(self) -> None:
         self.detected = ["copilot"]
