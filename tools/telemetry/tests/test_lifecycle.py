@@ -135,7 +135,7 @@ class MigrateTests(SandboxCase):
     def test_doctor_flags_legacy_hooks(self):
         self._write_legacy()
         self.run_cli(["init"])
-        self.assertIn("fix: python -m prompt_telemetry init --apply", self.run_cli(["doctor"])[1])
+        self.assertIn("-m prompt_telemetry init --apply", self.run_cli(["doctor"])[1])
 
 
 class UninstallTests(SandboxCase):
@@ -156,7 +156,7 @@ class UninstallTests(SandboxCase):
         self.assertFalse(self.copilot.exists())
         self.assertTrue(Path(db.db_path()).exists())
         self.assertIn("Data kept", out)
-        self.assertIn("python -m pip uninstall prompt-telemetry", out)
+        self.assertIn("-m pip uninstall prompt-telemetry", out)
         self.assertEqual(len(list(self.settings.parent.glob("settings.json.bak-*"))), 1)
         # second run: nothing left to remove, nothing rewritten
         rc, out, _ = self.run_cli(["uninstall"])

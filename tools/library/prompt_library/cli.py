@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, clipboard, config, engine, store, sync
+from .launcher import localize
 from .model import serialize_template
 
 
@@ -405,7 +406,7 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             print(f"Removed data folder: {ddir}")
         else:
             print(f"Data folder already absent: {ddir}")
-    print("Next: remove the package with `python -m pip uninstall prompt-library` (or `uv pip uninstall prompt-library`).")
+    print(localize("Next: remove the package with `python -m pip uninstall prompt-library` (or `uv pip uninstall prompt-library`)."))
     return 0
 
 

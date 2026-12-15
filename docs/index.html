@@ -1993,6 +1993,14 @@ python3 install.py --yes --hosts copilot             # Copilot CLI hooks only
 python3 install.py --yes --hosts none                # packages only
 python3 install.py --uninstall --yes --hosts copilot   # remove Copilot hooks, keep Claude's and the packages
 python3 install.py --uninstall --yes --keep-packages   # remove hooks only</code></pre>
+      <h3 id="installer-repair">Repair, upgrade and complete uninstall</h3>
+      <p><code>--repair</code> (or <code>r</code> in the menu) compares every installed tool with the release, reinstalls anything missing or modified, deletes stray files inside the packages, and rewrites the hooks and <code>/promptsuite</code> skills for the hosts you choose. <code>--upgrade</code> reinstalls everything and rewrites old-style hooks. <code>--uninstall --yes --purge</code> removes packages, hooks, skills, data and <code>.bak</code> backups, then lists anything left; without <code>--purge</code> your data stays.</p>
+      <pre tabindex="0"><code>python3 install.py --repair --yes
+python3 install.py --uninstall --yes --purge</code></pre>
+      <h3 id="installer-enable">Turn everything on or off</h3>
+      <p>Tools install switched off. Add <code>--enable-all</code> or <code>--disable-all</code> (install and upgrade only) to switch every installed tool in one step, or answer the "Turn all tools on now?" question (default no, because telemetry then records prompts). It runs <code>prompt_suite on</code> or <code>off</code>, which applies per tool, not per host. Hints printed by the installer and the tools show the exact Python that was used, so they work even if another <code>python</code> comes first on PATH.</p>
+      <pre tabindex="0"><code>python3 install.py --yes --enable-all     # install, then turn all tools on
+python3 install.py --upgrade --yes --disable-all</code></pre>
 
       <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m prompt_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3.13 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
 

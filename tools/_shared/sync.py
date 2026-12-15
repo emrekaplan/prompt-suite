@@ -27,6 +27,8 @@ MANIFEST: dict[str, tuple[str, ...]] = {
     ),
     "filelock.py": ("shield/prompt_shield",),
     "launcher.py": (
+        "suite/prompt_suite",
+        "library/prompt_library",
         "telemetry/prompt_telemetry",
         "shield/prompt_shield",
         "compact/prompt_compact",

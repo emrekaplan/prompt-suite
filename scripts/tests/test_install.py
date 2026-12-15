@@ -5,10 +5,12 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import io
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -262,7 +264,7 @@ class MainTests(unittest.TestCase):
     def test_interactive_install_asks_yes_no_then_hooks(self) -> None:
         rec = Recorder()
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
-            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "y", "y"])
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "y", "y", "n"])
         self.assertEqual(rc, 0, out)
         self.assertEqual(len(rec.calls), 7)  # six tools, then prompt_suite init --apply
         self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply"])
@@ -294,7 +296,7 @@ class MainTests(unittest.TestCase):
     def test_upgrade_from_menu_and_no_hooks_flag(self) -> None:
         rec = Recorder()
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
-            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip", "--no-hooks"], ["g", "y"])
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip", "--no-hooks"], ["g", "y", "n"])
         self.assertEqual(rc, 0, out)
         self.assertEqual(len(rec.calls), 6)
         rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["g", "n"])
@@ -362,9 +364,52 @@ class MainTests(unittest.TestCase):
     def test_interactive_install_asks_per_host(self) -> None:
         rec = Recorder()
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
-            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "n", "y"])
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "n", "y", "n"])
         self.assertEqual(rc, 0, out)
         self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply", "--copilot"])  # Claude declined
+
+    def test_enable_all_and_disable_all_flags(self) -> None:
+        for flag, verb in (("--enable-all", "on"), ("--disable-all", "off")):
+            rec = Recorder()
+            with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
+                rc, out, _ = self.run_main(["--yes", flag, "--source", str(self.make_source()), "--installer", "pip"])
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(
+                rec.calls[-1][1:], ["-m", "prompt_suite", verb, "--only", "telemetry,compact,shield,estimate"]
+            )
+
+    def test_enable_all_respects_only_and_dry_run(self) -> None:
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec):
+            rc, out, _ = self.run_main(
+                ["--yes", "--enable-all", "--dry-run", "--only", "shield,library", "--source", str(self.make_source()), "--installer", "pip"]
+            )
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(rec.calls, [])
+        self.assertIn("-m prompt_suite on --only shield", out)
+
+    def test_enable_and_disable_conflict_and_uninstall_rejected(self) -> None:
+        with self.assertRaises(SystemExit):
+            self.run_main(["--enable-all", "--disable-all"])
+        rc, _, err = self.run_main(["--uninstall", "--yes", "--enable-all"])
+        self.assertEqual(rc, 2)
+        self.assertIn("not uninstall", err)
+
+    def test_interactive_prompt_turns_tools_on(self) -> None:
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "n", "n", "y"])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(rec.calls[-1][1:3], ["-m", "prompt_suite"])
+        self.assertEqual(rec.calls[-1][3], "on")
+        self.assertIn("Turn all tools on now?", " ".join(self._prompts))
+
+    def test_hints_use_the_running_interpreter(self) -> None:
+        self.assertTrue(inst.py_cmd("prompt_suite", "on").endswith("-m prompt_suite on"))
+        with mock.patch.object(sys, "executable", "/opt/my python/bin/python3"), mock.patch.object(os, "name", "posix"):
+            self.assertEqual(
+                inst.py_cmd("prompt_suite", "on"), f"'{os.path.abspath('/opt/my python/bin/python3')}' -m prompt_suite on"
+            )
 
     def test_upgrade_defaults_to_the_previous_choice(self) -> None:
         self.detected = ["copilot"]
@@ -375,7 +420,7 @@ class MainTests(unittest.TestCase):
             self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply", "--copilot"])
             rec.calls.clear()
             # interactive: empty answers accept the defaults (Claude no, Copilot yes)
-            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["g", "y", "", ""])
+            rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["g", "y", "", "", "n"])
             self.assertEqual(rec.calls[-1][1:], ["-m", "prompt_suite", "init", "--apply", "--copilot"])
             self.assertIn("Register hooks and /promptsuite for Claude Code? [y/N]", " ".join(self._prompts))
 
@@ -407,10 +452,59 @@ class MainTests(unittest.TestCase):
         self.addCleanup(setattr, self, "detected", [])
         rec = Recorder()
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
-            rc, out, _ = self.run_main(["--installer", "pip", "--only", "shield"], ["u", "y", "y"])
+            rc, out, _ = self.run_main(["--installer", "pip", "--only", "shield"], ["u", "y", "y", "n"])
         self.assertEqual(rc, 0, out)
         self.assertEqual(rec.calls[0][1:], ["-m", "prompt_shield", "uninstall", "--claude"])
         self.assertEqual(len(rec.calls), 2)
+
+    def test_purge_passes_flags_and_removes_backups(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            (home / "hooks").mkdir()
+            keep = home / "settings.json"
+            keep.write_text("{}")
+            bak = [home / "settings.json.bak-20260101-000000", home / "hooks" / "prompt_shield.json.bak-20260101-000000"]
+            for b in bak:
+                b.write_text("old")
+            env = {"CLAUDE_CONFIG_DIR": str(home), "COPILOT_HOME": str(home)}
+            self.assertEqual(inst.remove_backups(env, dry_run=True, out=lambda *_: None), 2)
+            self.assertTrue(all(b.exists() for b in bak))
+            self.assertEqual(inst.remove_backups(env, out=lambda *_: None), 2)
+            self.assertFalse(any(b.exists() for b in bak))
+            self.assertTrue(keep.exists())
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True), \
+                mock.patch.object(inst, "remove_backups") as rb, mock.patch.object(inst, "leftovers", return_value=[]):
+            rc, out, _ = self.run_main(["--uninstall", "--yes", "--purge", "--installer", "pip", "--only", "shield"])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(rec.calls[0][1:], ["-m", "prompt_shield", "uninstall", "--purge", "--yes"])
+        rb.assert_called_once()
+
+    def test_uninstall_without_purge_keeps_data_and_reports_leftovers(self) -> None:
+        rec = Recorder()
+        with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True), \
+                mock.patch.object(inst, "leftovers", return_value=["/x/hooks/prompt_a.json"]):
+            rc, out, _ = self.run_main(["--uninstall", "--yes", "--installer", "pip", "--only", "shield"])
+        self.assertEqual(rc, 1)
+        self.assertNotIn("--purge", rec.calls[0])
+        self.assertIn("Still present", out)
+        self.assertIn("Your data was kept", out)
+        rc, _, _err = self.run_main(["--yes", "--purge"])
+        self.assertEqual(rc, 2)
+
+    def test_leftovers_finds_hooks_and_skills(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            (home / "hooks").mkdir()
+            (home / "skills" / "promptsuite").mkdir(parents=True)
+            (home / "settings.json").write_text('{"x": "python -m prompt_shield hook"}')
+            (home / "hooks" / "prompt_estimate.json").write_text("{}")
+            env = {"CLAUDE_CONFIG_DIR": str(home), "COPILOT_HOME": str(home)}
+            self.assertEqual(len(inst.leftovers(env)), 4)  # settings, hook file, two identical skill paths
+            for p in (home / "settings.json", home / "hooks" / "prompt_estimate.json"):
+                p.unlink()
+            (home / "skills" / "promptsuite").rmdir()
+            self.assertEqual(inst.leftovers(env), [])
 
     def test_hooks_flags_still_work(self) -> None:
         rec = Recorder()
@@ -436,3 +530,71 @@ class MainTests(unittest.TestCase):
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
+
+
+class RepairTests(unittest.TestCase):
+    def make_pkg(self, root: Path, name: str, body: str = "X = 1\n") -> Path:
+        pkg = root / "src" / "shield" / "prompt_shield"
+        pkg.mkdir(parents=True, exist_ok=True)
+        (pkg / "__init__.py").write_text(body)
+        (root / "src" / "shield" / "pyproject.toml").write_text("[project]\n")
+        return root / "src" / "shield"
+
+    def test_check_package_states(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            src = self.make_pkg(root, "shield")
+            inst_dir = root / "site" / "prompt_shield"
+            inst_dir.mkdir(parents=True)
+            (inst_dir / "__init__.py").write_text("X = 1\n")
+            with mock.patch.object(inst, "installed_dir", return_value=inst_dir):
+                self.assertEqual(inst.check_package("shield", src)[0], "ok")
+                (inst_dir / "__init__.py").write_text("X = 2  # tampered\n")
+                state, changed, _ = inst.check_package("shield", src)
+                self.assertEqual((state, changed), ("modified", ["__init__.py"]))
+                (inst_dir / "__init__.py").write_text("X = 1\n")
+                (inst_dir / "planted.py").write_text("evil")
+                self.assertEqual(inst.check_package("shield", src)[2], ["planted.py"])
+            with mock.patch.object(inst, "installed_dir", return_value=None):
+                self.assertEqual(inst.check_package("shield", src)[0], "missing")
+
+    def test_wheel_source_is_compared_too(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            whl = Path(td) / "prompt_shield-1.0-py3-none-any.whl"
+            with zipfile.ZipFile(whl, "w") as z:
+                z.writestr("prompt_shield/__init__.py", "X = 1\n")
+                z.writestr("prompt_shield-1.0.dist-info/METADATA", "m")
+            self.assertEqual(list(inst.expected_files(whl, "shield")), ["__init__.py"])
+
+    def test_repair_reinstalls_only_broken_then_rewrites_hooks(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            src = self.make_pkg(root, "shield")
+            site = root / "site" / "prompt_shield"
+            site.mkdir(parents=True)
+            (site / "__init__.py").write_text("tampered")
+            (site / "planted.py").write_text("evil")
+            rec = Recorder()
+            with mock.patch.object(inst, "installed_dir", return_value=site), \
+                    mock.patch.object(inst, "is_installed", return_value=True):
+                rc = inst.do_repair(["shield"], src.parent, "pip", ["claude"], dry_run=False, runner=rec, out=lambda *_: None)
+            self.assertEqual(rc, 0)
+            self.assertFalse((site / "planted.py").exists())
+            cmds = [" ".join(c[1:]) for c in rec.calls]
+            self.assertTrue(any("pip install" in c and "--force-reinstall" in c for c in cmds), cmds)
+            self.assertIn("-m prompt_shield uninstall --claude", cmds)
+            self.assertEqual(cmds[-1], "-m prompt_suite init --apply --claude")
+
+    def test_repair_clean_install_only_rewrites_hooks(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            src = self.make_pkg(root, "shield")
+            site = root / "site" / "prompt_shield"
+            site.mkdir(parents=True)
+            (site / "__init__.py").write_text("X = 1\n")
+            rec = Recorder()
+            with mock.patch.object(inst, "installed_dir", return_value=site), \
+                    mock.patch.object(inst, "is_installed", return_value=True):
+                inst.do_repair(["shield"], src.parent, "pip", ["claude", "copilot"], dry_run=False, runner=rec, out=lambda *_: None)
+            self.assertFalse(any("pip" in c and "install" in c for c in (" ".join(x) for x in rec.calls)))
+            self.assertIn(["-m", "prompt_suite", "init", "--apply"], [c[1:] for c in rec.calls])

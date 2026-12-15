@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, paths, registry, sandbox, slash, sources
+from .launcher import localize
 
 _LOCK_STALE_SECONDS = 3600
 _lock_state = threading.local()
@@ -327,7 +328,7 @@ def run_init(
             rc = 1
             results[mod] = {
                 "status": "missing",
-                "error": f"{cli} not installed; run `python -m prompt_suite install --only {mod}`",
+                "error": localize(f"{cli} not installed; run `python -m prompt_suite install --only {mod}`"),
             }
             continue
 
@@ -355,9 +356,9 @@ def run_init(
         }
 
     next_steps = (
-        ["python -m prompt_suite on", "python -m prompt_suite doctor"]
+        [localize("python -m prompt_suite on"), localize("python -m prompt_suite doctor")]
         if apply
-        else ["python -m prompt_suite init --apply"]
+        else [localize("python -m prompt_suite init --apply")]
     )
     slash_paths: dict[str, str] | None = None
     if apply and any(m != "router" for m in tools):
@@ -395,7 +396,7 @@ def run_toggle(
         if mod == "library":
             results["library"] = {
                 "status": "manual",
-                "note": "Manage host files with `python -m prompt_library sync --apply` or `python -m prompt_library unsync`.",
+                "note": localize("Manage host files with `python -m prompt_library sync --apply` or `python -m prompt_library unsync`."),
             }
             continue
 
@@ -405,7 +406,7 @@ def run_toggle(
             rc = 1
             results[mod] = {
                 "status": "missing",
-                "error": f"{cli} not installed; run `python -m prompt_suite install --only {mod}`",
+                "error": localize(f"{cli} not installed; run `python -m prompt_suite install --only {mod}`"),
             }
             continue
 
@@ -667,6 +668,6 @@ def run_uninstall(
             "suite_purged": suite_purged,
             "tools": results,
             "slash_command_removed": slash_removed,
-            "final_step": "python -m pip uninstall prompt-suite  # or: uv pip uninstall prompt-suite",
+            "final_step": localize("python -m pip uninstall prompt-suite  # or: uv pip uninstall prompt-suite"),
         },
     )

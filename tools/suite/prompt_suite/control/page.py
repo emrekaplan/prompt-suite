@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import paths
+from ..launcher import localize
 from . import data as dashboard_data
 
 
@@ -160,7 +161,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only telemetry && python -m prompt_suite init --apply --only telemetry"
+            setup_cmd = localize("prompt-suite install --only telemetry && python -m prompt_suite init --apply --only telemetry")
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-telemetry on"
@@ -171,7 +172,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only compact && python -m prompt_suite init --apply --only compact"
+            setup_cmd = localize("prompt-suite install --only compact && python -m prompt_suite init --apply --only compact")
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-compact on"
@@ -182,7 +183,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only shield && python -m prompt_suite init --apply --only shield"
+            setup_cmd = localize("prompt-suite install --only shield && python -m prompt_suite init --apply --only shield")
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-shield on"
@@ -193,7 +194,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only estimate && python -m prompt_suite init --apply --only estimate"
+            setup_cmd = localize("prompt-suite install --only estimate && python -m prompt_suite init --apply --only estimate")
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = "prompt-estimate on"
@@ -202,7 +203,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         detail = f"Custom: {total_tpl} · Synced: {info['synced_total']} (missing: {info['missing_synced']})"
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = "prompt-suite install --only library && python -m prompt_library sync --apply"
+            setup_cmd = localize("prompt-suite install --only library && python -m prompt_library sync --apply")
         elif info["missing_synced"] > 0 or info["synced_total"] == 0:
             badge_cls, badge_text = "warn", "Needs Sync"
             setup_cmd = "prompt-library sync --apply"
@@ -888,7 +889,7 @@ document.querySelectorAll("[data-w]").forEach(function(e){e.style.width=e.getAtt
 
 def _render_budgets(budgets: list[dict[str, Any]]) -> str:
     if not budgets:
-        return '<p class="detail">No token budgets set (configure with <code>python -m prompt_telemetry budget set</code>).</p>'
+        return localize('<p class="detail">No token budgets set (configure with <code>python -m prompt_telemetry budget set</code>).</p>')
     items = []
     for b in budgets[:4]:
         w = min(100.0, float(b["pct"]))

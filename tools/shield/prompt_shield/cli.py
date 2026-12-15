@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, clipboard, config, hook, install, rules, scan, store
-from .launcher import dead_interpreters
+from .launcher import dead_interpreters, localize
 
 
 def _bool_arg(val: str) -> bool:
@@ -112,7 +112,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
             print(f"Copilot CLI: added {', '.join(added)}" + (f" (backup: {backup})" if backup else ""))
         else:
             print("Copilot CLI: already set up")
-    print("Prompt Shield is installed (off by default). Run `python -m prompt_shield on` to enable.")
+    print(localize("Prompt Shield is installed (off by default). Run `python -m prompt_shield on` to enable."))
     return 0
 
 
@@ -138,7 +138,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         issues.append(f"Copilot hooks missing: {', '.join(info['copilot']['missing'])}")
     dead = dead_interpreters(install.claude_settings_path(), install.copilot_hooks_path())
     if dead:
-        issues.append(f"hook interpreter not found: {', '.join(dead)}; run `python -m prompt_shield init --apply`")
+        issues.append(localize(f"hook interpreter not found: {', '.join(dead)}; run `python -m prompt_shield init --apply`"))
     if info["recent_errors"]:
         issues.append(f"{len(info['recent_errors'])} recent hook error(s) in {config.errors_log_path()}")
 
@@ -471,7 +471,7 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             print(f"Deleted {config.data_dir()}")
         else:
             print("Data directory not present.")
-    print("Next step: python -m pip uninstall prompt-shield  (or: uv pip uninstall prompt-shield)")
+    print(localize("Next step: python -m pip uninstall prompt-shield  (or: uv pip uninstall prompt-shield)"))
     return 0
 
 

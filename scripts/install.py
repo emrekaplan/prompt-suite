@@ -5,7 +5,10 @@
     python scripts/install.py --yes           install everything without asking
     python scripts/install.py --upgrade --yes      reinstall every tool from the new release and refresh hooks
     python scripts/install.py --uninstall --yes    remove every tool, its hooks, the /promptsuite skill and settings entries
+    python scripts/install.py --repair --yes      reinstall missing or modified tool code, then rewrite hooks and /promptsuite
+    python scripts/install.py --uninstall --yes --purge   also delete the tools' data and the .bak backups (prompts, audit evidence)
     python scripts/install.py --yes --hosts claude   hooks for Claude Code only (copilot, both, none)
+    python scripts/install.py --yes --enable-all     install, then turn every tool on (--disable-all: leave them off)
     python scripts/install.py --only shield,compact --dry-run
 
 Why this exists: no console-script `.exe` launchers, no uv requirement, no `sha256sum`.
@@ -23,6 +26,7 @@ Verify a downloaded archive without sha256sum:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import importlib.util
 import os
@@ -30,6 +34,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -42,6 +47,20 @@ ROUTER_NOTE = (
     "Prompt Router is a plugin, not a Python package. Claude Code: /plugin marketplace add lunaai-lab/prompt-suite, "
     "then /plugin install prompt-router@prompt-suite. Copilot CLI: copilot plugin install lunaai-lab/prompt-suite:tools/router"
 )
+
+
+TOGGLE_TOOLS = ("telemetry", "compact", "shield", "estimate")  # tools `prompt_suite on/off` switches (router, library are manual)
+
+
+def py_cmd(*args: str) -> str:
+    """`<abs python> -m <args>` for hints, quoted when the path has spaces (PowerShell `&` form on Windows)."""
+    exe = os.path.abspath(sys.executable) if sys.executable else "python"
+    if os.name == "nt":
+        head = "& '" + exe.replace("'", "''") + "'" if re.search(r"[\s'&()]", exe) else exe
+        return " ".join([head, "-m", *args])
+    import shlex
+
+    return shlex.join([exe, "-m", *args])
 
 
 class InstallError(Exception):
@@ -162,6 +181,102 @@ def is_installed(tool: str) -> bool:
         return False
 
 
+# ---- repair: compare installed code with the source, rewrite what differs ----------------------
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def expected_files(target: Path, tool: str) -> dict[str, str]:
+    """{relative path: sha256} of the package files a source folder or wheel should install."""
+    module = MODULE.format(tool)
+    out: dict[str, str] = {}
+    if target.is_dir():
+        base = target / module
+        for p in base.rglob("*") if base.is_dir() else []:
+            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc":
+                out[p.relative_to(base).as_posix()] = _sha(p.read_bytes())
+    elif zipfile.is_zipfile(target):
+        with zipfile.ZipFile(target) as z:
+            for name in z.namelist():
+                if name.startswith(module + "/") and not name.endswith("/") and "__pycache__" not in name:
+                    out[name[len(module) + 1:]] = _sha(z.read(name))
+    return out
+
+
+def installed_dir(tool: str) -> Path | None:
+    try:
+        spec = importlib.util.find_spec(MODULE.format(tool))
+    except (ImportError, ValueError):
+        return None
+    locs = list(spec.submodule_search_locations or []) if spec else []
+    return Path(locs[0]) if locs else None
+
+
+def check_package(tool: str, target: Path) -> tuple[str, list[str], list[str]]:
+    """('ok'|'missing'|'modified', changed files, extra files) for one installed package."""
+    root = installed_dir(tool)
+    if root is None:
+        return "missing", [], []
+    want = expected_files(target, tool)
+    have = {
+        p.relative_to(root).as_posix(): _sha(p.read_bytes())
+        for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
+    }
+    changed = sorted(n for n, h in want.items() if have.get(n) != h)
+    extra = sorted(n for n in have if n not in want)
+    return ("modified" if changed or extra else "ok"), changed, extra
+
+
+def do_repair(
+    tools: list[str], source: Path, installer: str, hosts: list[str], *, dry_run: bool, runner: Runner | None = None,
+    no_build_isolation: bool = False, out=print,
+) -> int:
+    """Reinstall missing or modified packages, delete stray files in them, then rewrite hooks and /promptsuite.
+
+    Hooks and skills are removed and registered again, so edited or deleted entries return to the released form.
+    Your settings, data and other hooks are not touched. A skill file you edited that lost its
+    "managed by prompt-suite" marker is left alone by design."""
+    runner = runner or run
+    broken: list[str] = []
+    for tool in tools:
+        target = target_for(source, tool)
+        if target is None:
+            out(f"{PACKAGE.format(tool)}: not found in {source}")
+            continue
+        state, changed, extra = check_package(tool, target)
+        detail = f" ({len(changed)} changed, {len(extra)} unexpected file(s))" if state == "modified" else ""
+        out(f"{PACKAGE.format(tool)}: {state}{detail}")
+        for name in changed[:5]:
+            out(f"    differs: {name}")
+        if state != "ok":
+            broken.append(tool)
+            root = installed_dir(tool)
+            if root and not dry_run:
+                for name in extra:
+                    with contextlib.suppress(OSError):
+                        (root / name).unlink()
+    rc = 0
+    if broken:
+        res = do_install(broken, source, installer, force=True, dry_run=dry_run, runner=runner, out=out, no_build_isolation=no_build_isolation)
+        rc = 1 if any(r in ("failed", "missing") for r in res.values()) else 0
+    else:
+        out("Code matches the release; nothing to reinstall.")
+    if hosts and (dry_run or is_installed("suite")):
+        for tool in reversed(tools):
+            if is_installed(tool):
+                cmd = [sys.executable, "-m", MODULE.format(tool), "uninstall", *host_flags(hosts)]
+                if tool == "suite":
+                    cmd.append("--keep-packages")
+                if dry_run:
+                    out(f"would run {' '.join(cmd)}")
+                else:
+                    runner(cmd)
+        rc = register_hooks(dry_run=dry_run, hosts=hosts, runner=runner, out=out) or rc
+    return rc
+
+
 Runner = Callable[[list[str]], "subprocess.CompletedProcess[str]"]
 
 
@@ -223,7 +338,7 @@ def do_install(
 
 def do_uninstall(
     tools: list[str], installer: str, *, dry_run: bool, hosts: list[str] | None = None, remove_packages: bool = True,
-    runner: Runner | None = None, installed: Callable[[str], bool] | None = None, out=print,
+    purge: bool = False, runner: Runner | None = None, installed: Callable[[str], bool] | None = None, out=print,
 ) -> dict[str, str]:
     """Remove hooks for the chosen hosts (`python -m prompt_<tool> uninstall [--host]`), then the package. Reverse order."""
     runner = runner or run
@@ -239,7 +354,7 @@ def do_uninstall(
             continue
         steps: list[list[str]] = []
         if hosts:
-            base = [sys.executable, "-m", MODULE.format(tool), "uninstall", *host_flags(hosts)]
+            base = [sys.executable, "-m", MODULE.format(tool), "uninstall", *host_flags(hosts), *(["--purge", "--yes"] if purge else [])]
             steps.append(base + (["--keep-packages"] if tool == "suite" else []))
         if remove_packages:
             steps.append(uninstall_cmd(installer, PACKAGE.format(tool)))
@@ -262,6 +377,42 @@ def do_uninstall(
         out(f"{label}: {done if ok else 'NOT removed'}")
         results[tool] = ("removed" if remove_packages else "hooks-removed") if ok else "failed"
     return results
+
+
+def _config_dirs(environ: Mapping[str, str] | None = None) -> tuple[Path, Path]:
+    env = os.environ if environ is None else environ
+    return (
+        Path(env.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"),
+        Path(env.get("COPILOT_HOME") or Path.home() / ".copilot"),
+    )
+
+
+def remove_backups(environ: Mapping[str, str] | None = None, *, dry_run: bool = False, out=print) -> int:
+    """Delete the timestamped `.bak-*` copies our tools made of settings.json and prompt_*.json. Returns the count."""
+    claude, copilot = _config_dirs(environ)
+    found = [*claude.glob("settings.json.bak-*"), *(copilot / "hooks").glob("prompt_*.json.bak-*")]
+    for path in found:
+        out(f"{'would remove' if dry_run else 'removing'} backup {path}")
+        if not dry_run:
+            try:
+                path.unlink()
+            except OSError as exc:
+                out(f"  could not remove {path}: {exc}")
+    return len(found)
+
+
+def leftovers(environ: Mapping[str, str] | None = None) -> list[str]:
+    """Files an uninstall should have removed (hooks, /promptsuite skills) but that are still there."""
+    claude, copilot = _config_dirs(environ)
+    left: list[str] = []
+    try:
+        if _OURS_RE.search((claude / "settings.json").read_text(encoding="utf-8")):
+            left.append(str(claude / "settings.json") + " (still lists PromptSuite hooks)")
+    except OSError:
+        pass
+    left += [str(p) for p in (copilot / "hooks").glob("prompt_*.json")]
+    left += [str(p) for p in (claude / "skills" / "promptsuite", copilot / "skills" / "promptsuite") if p.exists()]
+    return left
 
 
 HOSTS = ("claude", "copilot")
@@ -325,6 +476,29 @@ def register_hooks(
     return proc.returncode
 
 
+def toggle_all(
+    enable: bool, tools: list[str], *, dry_run: bool, runner: Runner | None = None, out=print
+) -> int:
+    """Turn every installed tool on or off with `<python> -m prompt_suite on|off --only ...`.
+
+    On/off is a per-tool switch, not per host: it applies to whichever hosts have hooks registered."""
+    verb = "on" if enable else "off"
+    names = [t for t in tools if t in TOGGLE_TOOLS]
+    if not names:
+        return 0
+    cmd = [sys.executable, "-m", "prompt_suite", verb, "--only", ",".join(names)]
+    if dry_run:
+        out(f"would run {' '.join(cmd)}")
+        return 0
+    out(f"Turning {', '.join(names)} {verb} ...")
+    proc = (runner or run)(cmd)
+    for line in (proc.stdout or "").strip().splitlines():
+        out(f"  {line}")
+    if proc.returncode != 0:
+        out(f"turning tools {verb} FAILED (exit {proc.returncode}): {(proc.stderr or '').strip()[-300:]}")
+    return proc.returncode
+
+
 def choose_hosts(
     mode: str,
     args_hosts: list[str] | None,
@@ -373,16 +547,16 @@ def ask_yes_no(question: str, *, default: bool = False, input_fn: Callable[[str]
 
 
 def ask_mode(input_fn: Callable[[str], str] = input) -> str:
-    """'install', 'upgrade', 'uninstall' or 'quit'."""
+    """'install', 'upgrade', 'repair', 'uninstall' or 'quit'."""
     while True:
         try:
-            reply = input_fn("Install (i), upgrade all (g), uninstall all (u), or quit (q)? ").strip().lower()
+            reply = input_fn("Install (i), upgrade all (g), repair (r), uninstall all (u), or quit (q)? ").strip().lower()
         except EOFError:
             return "quit"
-        for word, mode in (("i", "install"), ("g", "upgrade"), ("u", "uninstall"), ("q", "quit")):
+        for word, mode in (("i", "install"), ("g", "upgrade"), ("r", "repair"), ("u", "uninstall"), ("q", "quit")):
             if reply in (word, mode):
                 return mode
-        print("Please answer i, g, u or q.")
+        print("Please answer i, g, r, u or q.")
 
 
 # ---- main ---------------------------------------------------------------------------------------
@@ -403,6 +577,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--install", action="store_true", help="install without choosing from the menu")
     mode.add_argument("--upgrade", action="store_true", help="upgrade every tool (reinstall from --source) and refresh hooks")
+    mode.add_argument("--repair", action="store_true", help="reinstall missing or modified tool code and rewrite hooks and /promptsuite")
     mode.add_argument("--uninstall", action="store_true", help="uninstall without choosing from the menu")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation (default mode: install)")
     p.add_argument("--only", help="comma-separated tools (telemetry,compact,library,shield,estimate,suite)")
@@ -414,6 +589,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="source installs: build with the setuptools already installed instead of downloading it from PyPI",
     )
     p.add_argument("--hosts", metavar="LIST", help="hosts to act on: claude, copilot, both or none (comma separated); skips the questions")
+    toggle = p.add_mutually_exclusive_group()
+    toggle.add_argument("--enable-all", action="store_true", help="after install or upgrade, turn every installed tool on (telemetry, compact, shield, estimate)")
+    toggle.add_argument("--disable-all", action="store_true", help="after install or upgrade, turn every installed tool off")
+    p.add_argument("--purge", action="store_true", help="uninstall: also delete the tools' data (prompts, hash chain, config) and the .bak backups; only when no host keeps hooks")
     p.add_argument("--keep-packages", action="store_true", help="uninstall: remove hooks but keep the Python packages")
     p.add_argument("--hooks", dest="hooks", action="store_true", default=None, help="same as --hosts both")
     p.add_argument("--no-hooks", dest="hooks", action="store_false", help="same as --hosts none")
@@ -433,7 +612,7 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
         tools = parse_tools(args.only)
         installer = choose_installer(args.installer)
         mode = (
-            "uninstall" if args.uninstall else "upgrade" if args.upgrade
+            "uninstall" if args.uninstall else "upgrade" if args.upgrade else "repair" if args.repair
             else "install" if (args.install or args.yes) else ask_mode(input_fn)
         )
         if mode == "quit":
@@ -446,6 +625,13 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
 
         hosts_arg = parse_hosts(args.hosts)
         detected = detect_hosts()
+
+        if mode == "uninstall" and (args.enable_all or args.disable_all):
+            raise InstallError("--enable-all and --disable-all apply to install or upgrade, not uninstall")
+        if mode == "repair" and (args.enable_all or args.disable_all):
+            raise InstallError("--enable-all and --disable-all apply to install or upgrade, not repair")
+        if mode not in ("uninstall",) and args.purge:
+            raise InstallError("--purge applies to uninstall only")
 
         if mode == "uninstall":
             hosts = choose_hosts(
@@ -465,16 +651,42 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
             ):
                 print("Nothing changed.")
                 return 0
+            purge = args.purge
+            if not purge and not args.yes and remove_packages:
+                purge = ask_yes_no(
+                    "Also delete your data (recorded prompts, audit hash chain, configs, .bak backups)? This cannot be undone.",
+                    input_fn=input_fn,
+                )
+            if purge and not remove_packages:
+                print("Data and backups are kept: some hooks or packages remain.")
+                purge = False
             results = do_uninstall(
-                tools, installer, dry_run=args.dry_run, hosts=hosts, remove_packages=remove_packages
+                tools, installer, dry_run=args.dry_run, hosts=hosts, remove_packages=remove_packages, purge=purge
             )
             bad = [t for t, r in results.items() if r == "failed"]
+            if purge:
+                remove_backups(dry_run=args.dry_run)
+            if remove_packages and not args.dry_run:
+                left = leftovers()
+                if left:
+                    print("Still present (remove by hand):\n  " + "\n  ".join(left))
+                    bad = bad or ["leftovers"]
+                if not purge:
+                    print("Your data was kept (recorded prompts, configs). Run the uninstall with --purge to delete it too.")
             print("Done." if not bad else f"Some tools could not be removed: {', '.join(bad)}")
             return 1 if bad else 0
 
         upgrade = mode == "upgrade"
         source = find_source(args.source)
         print(f"Source:    {source}")
+        if mode == "repair":
+            if not (args.yes or ask_yes_no("Check every tool against this source and fix what is missing or changed?", default=True, input_fn=input_fn)):
+                print("Nothing changed.")
+                return 0
+            hosts = choose_hosts("upgrade", hosts_arg, args.hooks, assume_yes=args.yes, input_fn=input_fn, detected=detected)
+            return do_repair(
+                tools, source, installer, hosts, dry_run=args.dry_run, no_build_isolation=args.no_build_isolation
+            )
         question = "Upgrade these tools now (hooks are refreshed, your data stays)?" if upgrade else "Install these tools now?"
         if not (args.yes or ask_yes_no(question, default=True, input_fn=input_fn)):
             print("Nothing changed.")
@@ -493,11 +705,24 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
                 rc = register_hooks(dry_run=args.dry_run, hosts=hosts) or rc
             elif hosts:
                 print("prompt-suite is not installed, so hooks were not registered. Install it, then run: "
-                      f"{sys.executable} -m prompt_suite init --apply {' '.join(host_flags(hosts))}".strip())
+                      f"{py_cmd('prompt_suite', 'init', '--apply', *host_flags(hosts))}")
             else:
-                print("Hooks were not registered. Later: " f"{sys.executable} -m prompt_suite init --apply [--claude|--copilot]")
+                print("Hooks were not registered. Later: " f"{py_cmd('prompt_suite', 'init', '--apply')} [--claude|--copilot]")
+        toggled = None
+        if args.enable_all or args.disable_all:
+            toggled = args.enable_all
+        elif not args.yes and not args.dry_run and any(r == "installed" for r in results.values()):
+            toggled = True if ask_yes_no(
+                "Turn all tools on now? (telemetry then records prompts; you can turn them off any time)",
+                default=False, input_fn=input_fn,
+            ) else None
+        if toggled is not None and (args.dry_run or is_installed("suite")):
+            installed_tools = [t for t in tools if results.get(t) in ("installed", "planned") or is_installed(t)]
+            rc = toggle_all(toggled, installed_tools, dry_run=args.dry_run) or rc
+        elif toggled is not None:
+            print(f"prompt-suite is not installed, so tools were not turned {'on' if toggled else 'off'}.")
         print(ROUTER_NOTE)
-        print("Next: " + f"{sys.executable} -m prompt_suite on   (turns tools on)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
+        print(f"Next: {py_cmd('prompt_suite', 'on')}   (turns tools on; `off` turns them off)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
         if failed:
             print(f"Failed or missing: {', '.join(failed)}")
         return rc

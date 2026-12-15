@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import json
 import re
@@ -124,12 +125,16 @@ def probe_cli(tool: str) -> dict[str, Any]:
             timeout=5,
             check=False,
         )
-        first = (proc.stdout or proc.stderr or "").strip().splitlines()
-        if first:
-            match = _VERSION_RE.search(first[0])
-            version = match.group(1) if match else first[0].strip()
+        first = (proc.stdout or "").strip().splitlines()
+        match = _VERSION_RE.search(first[0]) if first else None
+        version = match.group(1) if match else None
     except (OSError, subprocess.SubprocessError):
         version = None
+    if version is None:  # the probe failed: never show its stderr (a traceback) as the version
+        try:
+            version = importlib.metadata.version(TOOL_META[tool]["package"])
+        except importlib.metadata.PackageNotFoundError:
+            version = None
     return {"installed": True, "path": path, "version": version}
 
 
@@ -157,12 +162,17 @@ def _entry_matches(entry: Any, client: str, names: tuple[str, ...]) -> bool:
     exe_key = "command" if client == "claude" else "exec"
     exe = entry.get(exe_key)
     args = entry.get("args")
+    modules = tuple(n.replace("-", "_") for n in names)
     if exe in names and isinstance(args, list) and args[:2] == ["hook", client]:
-        return True
+        return True  # legacy console-script form
+    if isinstance(args, list) and any(args[:4] == ["-m", m, "hook", client] for m in modules):
+        return True  # exec form: <python> -m prompt_x hook <client>
     for k in ("command", "bash", "powershell"):
         val = entry.get(k)
-        if isinstance(val, str) and any(f"{n} hook {client}" in val for n in names):
-            return True
+        if isinstance(val, str) and (
+            any(f"{n} hook {client}" in val for n in names) or any(f"-m {m} hook {client}" in val for m in modules)
+        ):
+            return True  # shell form, including `<abs python> -m prompt_x hook <client>`
     return False
 
 
