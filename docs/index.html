@@ -859,7 +859,7 @@
 
   .map {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
     list-style: none;
     margin: 0;
@@ -876,21 +876,20 @@
     grid-column: 1 / -1;
   }
 
-  @container blueprint (inline-size < 40rem) {
-    .map {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .map li:last-child:not(.cli) {
-      grid-column: 1 / -1;
-    }
+  .map li.soon {
+    align-items: center;
+    justify-content: center;
+    min-block-size: 4.5rem;
+    padding: 0.9rem 0.85rem;
+    border: 1px dashed var(--border-ui);
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: center;
   }
 
   @container blueprint (inline-size < 28rem) {
     .map {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .map li:last-child:not(.cli) {
-      grid-column: auto;
     }
   }
 
@@ -1850,7 +1849,7 @@
           <li><a href="#install">Install</a></li>
           <li><a href="#upgrade">Upgrade</a></li>
           <li><a href="#whats-new">What's new</a></li>
-          <li><a href="#how-to-use">How to use</a></li>
+          <li><a href="#how-to-use">Tool guides</a></li>
           <li class="menu-repo-item"><a href="https://github.com/lunaai-lab/prompt-suite">View on GitHub <span aria-hidden="true">↗</span></a></li>
         </ul>
       </nav>
@@ -1940,6 +1939,7 @@
             <small>Forecast turns</small>
           </a>
         </li>
+        <li class="soon">New tools on the horizon.</li>
       </ul>
       <div class="blueprint-foot">
         <span>Made for your workflow</span>
@@ -2451,7 +2451,7 @@ python -m pip uninstall promptsuite-estimate</code></pre>
     <section id="how-to-use" tabindex="-1" class="doc-section deferred-section">
       <div class="accordion" id="how-to-use-accordion">
         <div class="accordion-header">
-          <h2>How to use</h2>
+          <h2>Tool guides</h2>
           <button type="button" class="toggle-all" commandfor="how-to-use-accordion" command="--toggle-all" aria-expanded="false">
             <span class="expand">Expand all</span>
             <span class="collapse">Collapse all</span>
