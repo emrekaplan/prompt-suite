@@ -5,6 +5,10 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- Hints ("Next: ...", "Enable with: ...") print the absolute interpreter that is running instead of a bare `python`, which can be a different install.
+
 ### Changed
 
 - Copilot CLI hooks on Windows use the documented `powershell` field instead of `exec`/`args`; `init --apply` rewrites the file.

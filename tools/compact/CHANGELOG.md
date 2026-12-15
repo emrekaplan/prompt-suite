@@ -4,6 +4,11 @@ All notable changes to `tools/compact/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+### Fixed
+
+- `--version` no longer crashes when the database cannot be read (locked, corrupt, not a database); the schema shows as not initialized.
+- Hints ("Next: ...", "Enable with: ...") print the absolute interpreter that is running instead of a bare `python`, which can be a different install.
+
 ### Changed
 
 - Copilot CLI hooks on Windows use the documented `powershell` field instead of `exec`/`args`; `init --apply` converts existing entries.

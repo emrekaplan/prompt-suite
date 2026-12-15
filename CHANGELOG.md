@@ -18,7 +18,16 @@ validation is released automatically.
 
 - `/promptsuite` runs read-only commands only; settings changes (`on`, `off`, `config ...`, `prune`, ...) print the command for you to run with `!` or in a terminal (see the suite changelog).
 
+### Fixed
+
+- `prompt_suite status` now detects hooks written as `<python> -m prompt_<tool> hook ...` and no longer prints a probe traceback as a tool version (compact `--version` also no longer crashes on an unreadable database).
+
 ### Added
+
+- `scripts/install.py --repair` (menu `r`): compares installed code with the release, reinstalls missing or modified tools, removes stray files in the packages, and rewrites hooks and `/promptsuite` for the chosen hosts.
+- `scripts/install.py --uninstall --purge` also deletes tool data and the `.bak-*` backups, and uninstall reports any hook or skill it could not remove; interactive uninstall asks about the data.
+
+- `scripts/install.py --enable-all` / `--disable-all` turn every installed tool on or off after install or upgrade, and the interactive installer asks "Turn all tools on now?" (default no).
 
 - `scripts/install.py` asks separately for Claude Code and Copilot CLI hooks on install, upgrade and uninstall. New `--hosts claude|copilot|both|none` and `--keep-packages`; `--hooks`/`--no-hooks` stay as aliases for `both`/`none`. Upgrade defaults to the hosts that already have hooks; uninstall keeps the packages while the other host still has hooks.
 

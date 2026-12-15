@@ -32,9 +32,16 @@ python scripts/install.py --yes --hosts copilot         # Copilot CLI hooks only
 python scripts/install.py --yes --hosts both            # default with --yes on install (also --hooks)
 python scripts/install.py --yes --hosts none            # packages only (also --no-hooks)
 python scripts/install.py --upgrade --yes               # keeps the hosts that already have hooks
+python scripts/install.py --repair --yes                # reinstall missing or modified code, rewrite hooks and /promptsuite
+python scripts/install.py --uninstall --yes --purge       # remove code, hooks, skills, data and .bak backups
+python scripts/install.py --yes --enable-all             # install, then turn every tool on (--disable-all: leave them off)
 python scripts/install.py --uninstall --yes --hosts copilot   # remove Copilot hooks, keep Claude hooks and the packages
 python scripts/install.py --uninstall --yes --keep-packages   # remove hooks only
 ```
+
+**Repair** (`--repair`, or `r` in the menu) compares every installed tool with the release you run it from, reinstalls what is missing or differs, deletes stray files inside the packages, and removes and rewrites the hooks and `/promptsuite` skills for the chosen hosts, so edited or deleted entries return to the released form. Your settings, data and other hooks stay. **Uninstall** removes the packages, hooks and skills; your data (prompts, audit hash chain, configs) stays unless you add `--purge`, which also deletes the `.bak-*` backups; it then lists anything it could not remove. **Upgrade** reinstalls every tool and rewrites old-style hooks and the skills.
+
+Tools install switched off. `--enable-all` / `--disable-all` (mutually exclusive, install and upgrade only) run `prompt_suite on|off` for the installed tools; interactively the installer asks "Turn all tools on now?" (default no, because telemetry then records prompts). On/off is per tool, not per host. Hints printed by the installer and the tools name the exact interpreter in use, so they work even when a different `python` is first on `PATH`.
 
 On upgrade, the questions default to the hosts that already have hooks. On uninstall, only hosts with hooks are asked; packages are removed only when no host keeps hooks.
 

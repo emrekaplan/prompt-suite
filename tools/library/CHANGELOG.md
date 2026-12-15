@@ -4,6 +4,10 @@ All notable changes to `modules/library/` are documented here under the unified 
 
 ## [Unreleased]
 
+### Fixed
+
+- Hints ("Next: ...", "Enable with: ...") print the absolute interpreter that is running instead of a bare `python`, which can be a different install.
+
 ### Changed
 
 - Windows clipboard no longer calls PowerShell: writes use `%SystemRoot%\System32\clip.exe` by absolute path. macOS and Linux are unchanged.

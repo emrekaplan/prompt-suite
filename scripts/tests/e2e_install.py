@@ -5,8 +5,8 @@ Runs on Linux, macOS and Windows (CI). No uv, no sha256sum. Checks that
   1. the venv has no console-script launchers (prompt-*.exe on Windows),
   2. every hook in the Claude and Copilot configs is `<absolute python> -m prompt_<tool> ...`,
   3. each hook runs with an almost empty environment (what a sandbox gives it) and exits 0,
-  4. `/promptsuite` skill files exist and `run` runs read-only commands and prints toggles,
-  5. uninstall removes the hooks, the skills and the packages.
+  4. `/promptsuite` skill files exist, `run` runs read-only commands and prints toggles,
+  5. repair restores tampered code and hooks; uninstall (--purge) removes hooks, skills, packages, data and backups.
 """
 
 from __future__ import annotations
@@ -116,9 +116,29 @@ def main() -> int:
         check(res.returncode == 0, "upgrade keeps the previous choice (Claude only)")
         check(not any(f.exists() for f in copilot_files), "upgrade did not re-register Copilot hooks")
 
-        res = run([py, str(ROOT / "scripts" / "install.py"), "--uninstall", "--yes", "--installer", "pip"], env)
+        # repair: tamper with code, an extra file and a hook, then let --repair put everything back
+        pkg_dir = Path(run([py, "-c", "import prompt_shield, os; print(os.path.dirname(prompt_shield.__file__))"], env).stdout.strip())
+        src_init = (ROOT / "tools" / "shield" / "prompt_shield" / "__init__.py").read_bytes()
+        (pkg_dir / "__init__.py").write_bytes(src_init + b"\n# tampered\n")
+        (pkg_dir / "planted.py").write_text("print('x')\n", encoding="utf-8")
+        text = claude.read_text(encoding="utf-8")
+        claude.write_text(text.replace("-m prompt_shield hook claude", "-m prompt_shield hook claude --evil"), encoding="utf-8")
+        res = run([py, str(ROOT / "scripts" / "install.py"), "--repair", "--yes", "--installer", "pip", "--source", str(ROOT / "tools")], env)
+        print(res.stdout[-1200:], res.stderr[-800:])
+        check(res.returncode == 0, "install.py --repair --yes succeeds")
+        check((pkg_dir / "__init__.py").read_bytes() == src_init, "repair restored the modified package file")
+        check(not (pkg_dir / "planted.py").exists(), "repair removed the planted file")
+        check("--evil" not in claude.read_text(encoding="utf-8") and "prompt_shield" in claude.read_text(encoding="utf-8"), "repair rewrote the tampered hook")
+        check(not any(f.exists() for f in copilot_files), "repair kept the Claude-only choice")
+
+        res = run([py, str(ROOT / "scripts" / "install.py"), "--uninstall", "--yes", "--purge", "--installer", "pip"], env)
         print(res.stdout[-800:], res.stderr[-800:])
-        check(res.returncode == 0, "install.py --uninstall --yes removes everything")
+        check(res.returncode == 0, "install.py --uninstall --yes --purge removes everything")
+        stray = [
+            str(p.relative_to(home)) for p in home.rglob("*")
+            if p.is_file() and "pip" not in {x.lower() for x in p.parts} and ("prompt" in p.name.lower() or ".bak-" in p.name)
+        ]
+        check(stray == [], f"no PromptSuite files or backups left under the home folder ({stray})")
         check(not any(f.exists() for f in copilot_files), "Copilot hook files removed")
         claude_text = claude.read_text(encoding="utf-8") if claude.exists() else ""
         check("prompt_" not in claude_text and "prompt-" not in claude_text, "Claude hooks and status line removed from settings.json")

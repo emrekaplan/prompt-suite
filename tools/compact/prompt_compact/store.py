@@ -74,11 +74,14 @@ def schema_version() -> int | None:
     path = config.db_path()
     if not path.exists():
         return None
-    conn = sqlite3.connect(str(path), timeout=5.0)
     try:
-        return int(conn.execute("PRAGMA user_version").fetchone()[0])
-    finally:
-        conn.close()
+        conn = sqlite3.connect(str(path), timeout=5.0)
+        try:
+            return int(conn.execute("PRAGMA user_version").fetchone()[0])
+        finally:
+            conn.close()
+    except sqlite3.Error:  # locked, unreadable or not a database: report "unknown", never crash `--version`
+        return None
 
 
 def record_event(
