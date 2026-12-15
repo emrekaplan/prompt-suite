@@ -1986,6 +1986,14 @@ python3 install.py --uninstall --yes       # or: sh install.sh --uninstall --yes
 # Only some tools, or preview first
 python3 install.py --upgrade --only shield,compact --dry-run</code></pre>
 
+      <h3 id="installer-hosts">Only Claude Code or only Copilot CLI</h3>
+      <p>The installer asks about each host separately on install, upgrade and uninstall. Use <code>--hosts</code> to skip the questions. Upgrade defaults to the hosts that already have hooks.</p>
+      <pre tabindex="0"><code>python3 install.py --yes --hosts claude              # Claude Code hooks only
+python3 install.py --yes --hosts copilot             # Copilot CLI hooks only
+python3 install.py --yes --hosts none                # packages only
+python3 install.py --uninstall --yes --hosts copilot   # remove Copilot hooks, keep Claude's and the packages
+python3 install.py --uninstall --yes --keep-packages   # remove hooks only</code></pre>
+
       <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m prompt_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3.13 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
 
       <h3 id="promptsuite-command">Run any tool from chat: <code>/promptsuite</code></h3>

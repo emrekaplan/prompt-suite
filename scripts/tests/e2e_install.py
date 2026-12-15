@@ -103,6 +103,17 @@ def main() -> int:
         check(res.returncode == 0, "install.py --upgrade --yes reinstalls every tool and refreshes hooks")
         check(all(f.exists() for f in copilot_files) and "prompt_" in claude.read_text(encoding="utf-8"), "hooks still registered after upgrade")
 
+        res = run([py, str(ROOT / "scripts" / "install.py"), "--uninstall", "--yes", "--hosts", "copilot", "--installer", "pip"], env)
+        print(res.stdout[-800:], res.stderr[-800:])
+        check(res.returncode == 0, "install.py --uninstall --hosts copilot succeeds")
+        check(not any(f.exists() for f in copilot_files), "Copilot hook files removed, Claude not asked")
+        check("prompt_" in claude.read_text(encoding="utf-8"), "Claude hooks untouched by a Copilot-only uninstall")
+        still = run([py, "-c", "import importlib.util as u; print(bool(u.find_spec('prompt_shield')))"], env)
+        check(still.stdout.strip() == "True", "packages kept while Claude hooks remain")
+        res = run([py, str(ROOT / "scripts" / "install.py"), "--upgrade", "--yes", "--installer", "pip", "--source", str(ROOT / "tools")], env)
+        check(res.returncode == 0, "upgrade keeps the previous choice (Claude only)")
+        check(not any(f.exists() for f in copilot_files), "upgrade did not re-register Copilot hooks")
+
         res = run([py, str(ROOT / "scripts" / "install.py"), "--uninstall", "--yes", "--installer", "pip"], env)
         print(res.stdout[-800:], res.stderr[-800:])
         check(res.returncode == 0, "install.py --uninstall --yes removes everything")
