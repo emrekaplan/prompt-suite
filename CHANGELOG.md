@@ -14,6 +14,10 @@ validation is released automatically.
 
 ## [Unreleased]
 
+### Changed
+
+- `/promptsuite` runs read-only commands only; settings changes (`on`, `off`, `config ...`, `prune`, ...) print the command for you to run with `!` or in a terminal (see the suite changelog).
+
 ### Fixed
 
 - `prompt_suite status` now detects hooks written as `<python> -m prompt_<tool> hook ...` and no longer prints a probe traceback as a tool version (compact `--version` also no longer crashes on an unreadable database).

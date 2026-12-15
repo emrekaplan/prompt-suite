@@ -63,7 +63,7 @@ python -m prompt_suite init --apply                                   # write ho
 python -m prompt_suite on && python -m prompt_suite doctor
 ```
 
-`install` installs the Python tools into the running interpreter, stages Prompt Router bundles locally, installs the Copilot CLI router if `copilot` is on `PATH`, and prints the exact Claude Code `/plugin` or `--plugin-dir` command. `init --apply` also writes the `/promptsuite` skill for both hosts (see [`/promptsuite`](docs/commands.md#promptsuite-slash-command)).
+`install` installs the Python tools into the running interpreter, stages Prompt Router bundles locally, installs the Copilot CLI router if `copilot` is on `PATH`, and prints the exact Claude Code `/plugin` or `--plugin-dir` command. `init --apply` also writes the `/promptsuite` skill for both hosts (see [`/promptsuite`](docs/commands.md#promptsuite-slash-command); it runs read-only commands and prints settings-changing ones for you to run with `!`).
 
 - Unzip the release first (the zip holds the wheels; `pip install <zip>` does not work). Verify it with `python scripts/install.py --verify prompt-suite-<version>.zip` (hashlib; no `sha256sum`). See [Verify checksums](../../README.md#verify-the-download).
 - Wheels need no build step and no network. Installing from a source folder (`tools/<name>`) makes pip fetch `setuptools` once.

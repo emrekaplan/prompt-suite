@@ -57,6 +57,7 @@ In Claude Code and Copilot CLI chat:
 
 - Not available through `/promptsuite`: `suite install`, `upgrade`, `uninstall`, `control` (run them in a terminal). Arguments with shell characters are refused by the skill.
 - The skill is user-level and `disable-model-invocation`: only you can start it. Claude Code gets an `allowed-tools` rule for exactly `<python> -m prompt_suite run`, so it runs without a prompt (not written when the Python path contains spaces).
+- **Toggles run in your terminal.** `run` executes read-only commands (`status`, `doctor`, `stats`, `tail`, `config show`, `list`, ...). Anything that changes settings (`on`, `off`, `config ...`, `prune`, `ste on`, ...) is not run: it prints the exact command and exits with code 3. In Claude Code type `!` and paste it (it runs as you, outside the sandbox); in Copilot CLI use a terminal. Reason: Claude Code's sandbox blocks writes to `~/.local/share/prompt-*` (`Operation not permitted`), and auto mode refuses an agent switching guardrail tools on or off. Unknown commands count as changes.
 - Router has no command line; STE on router is a per-session chat setting, so the skill forwards to the router skill.
 
 ## `on` & `off`
