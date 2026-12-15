@@ -1982,7 +1982,7 @@
       <details class="install-details">
       <summary><span class="summary-title">Install from the release</span><span class="summary-meta">4 steps · click to expand</span></summary>
       <div class="install-body">
-      <div class="accordion" id="requirements-accordion">
+      <div class="accordion" id="install-steps-accordion">
         <details>
           <summary><span class="summary-title">Requirements</span><span class="summary-meta">Python 3.13+, pip, uv optional</span></summary>
           <div class="details-body">
@@ -1994,20 +1994,38 @@
             <p>Not sure what is installed? Run <code>python scripts/install.py --check</code> (or <code>py -3 install.py --check</code> on Windows). It prints a pass or fail table and changes nothing.</p>
           </div>
         </details>
+        <details>
+          <summary><span class="summary-title">Download</span><span class="summary-meta">the release files</span></summary>
+          <div class="details-body">
+            <p>Download <code>promptsuite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</p>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Verify the download</span><span class="summary-meta">hash check</span></summary>
+          <div class="details-body">
+            <p>Compare the hash with the matching line in <code>SHA256SUMS</code>; case does not matter.</p>
+            <ul>
+              <li>Linux: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
+              <li>macOS: <code>shasum -a 256 -c SHA256SUMS --ignore-missing</code></li>
+              <li>Windows PowerShell: <code>Get-FileHash .\promptsuite-{{VERSION}}.zip -Algorithm SHA256</code></li>
+              <li>Windows cmd: <code>certutil -hashfile promptsuite-{{VERSION}}.zip SHA256</code></li>
+              <li>Any OS, only Python: <code>python scripts/install.py --verify promptsuite-{{VERSION}}.zip</code> (from a checkout) reads <code>SHA256SUMS</code> next to the zip.</li>
+            </ul>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Unpack it</span><span class="summary-meta">zip, tar or Expand-Archive</span></summary>
+          <div class="details-body">
+            <p>Unpack it: <code>unzip promptsuite-{{VERSION}}.zip</code>, <code>tar -xzf promptsuite-{{VERSION}}.tar.gz</code>, or on Windows <code>Expand-Archive .\promptsuite-{{VERSION}}.zip .</code></p>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Run the installer</span><span class="summary-meta">from the unpacked folder</span></summary>
+          <div class="details-body">
+            <p>Run the installer from the unpacked folder. It asks install or uninstall, then yes/no, and installs every tool one after another. It uses <code>uv</code> if present, otherwise <code>python -m pip</code>.</p>
+          </div>
+        </details>
       </div>
-      <ol class="steps">
-        <li>Download <code>promptsuite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
-        <li>Verify the download (compare the hash with the matching line in <code>SHA256SUMS</code>; case does not matter):
-          <ul>
-            <li>Linux: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
-            <li>macOS: <code>shasum -a 256 -c SHA256SUMS --ignore-missing</code></li>
-            <li>Windows PowerShell: <code>Get-FileHash .\promptsuite-{{VERSION}}.zip -Algorithm SHA256</code></li>
-            <li>Windows cmd: <code>certutil -hashfile promptsuite-{{VERSION}}.zip SHA256</code></li>
-            <li>Any OS, only Python: <code>python scripts/install.py --verify promptsuite-{{VERSION}}.zip</code> (from a checkout) reads <code>SHA256SUMS</code> next to the zip.</li>
-          </ul></li>
-        <li>Unpack it: <code>unzip promptsuite-{{VERSION}}.zip</code>, <code>tar -xzf promptsuite-{{VERSION}}.tar.gz</code>, or on Windows <code>Expand-Archive .\promptsuite-{{VERSION}}.zip .</code></li>
-        <li>Run the installer from the unpacked folder. It asks install or uninstall, then yes/no, and installs every tool one after another. It uses <code>uv</code> if present, otherwise <code>python -m pip</code>:</li>
-      </ol>
 
       <figure class="code-block copyable">
         <figcaption id="cap-install-cli" class="code-head">
