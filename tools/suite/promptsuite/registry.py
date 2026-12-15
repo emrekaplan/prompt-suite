@@ -159,8 +159,6 @@ def _read_json_obj(path: Path) -> tuple[dict[str, Any] | None, str | None]:
 def _entry_matches(entry: Any, client: str, names: tuple[str, ...]) -> bool:
     if not isinstance(entry, dict):
         return False
-    exe_key = "command" if client == "claude" else "exec"
-    exe = entry.get(exe_key)
     args = entry.get("args")
     modules = tuple(n.replace("-", "_") for n in names)
     if isinstance(args, list) and any(args[:4] == ["-m", m, "hook", client] for m in modules):
@@ -168,7 +166,7 @@ def _entry_matches(entry: Any, client: str, names: tuple[str, ...]) -> bool:
     for k in ("command", "bash", "powershell"):
         val = entry.get(k)
         if isinstance(val, str) and any(f"-m {m} hook {client}" in val for m in modules):
-            return True  # shell form, including `<abs python> -m prompt_x hook <client>`
+            return True  # shell form, including `<abs python> -m promptsuite_x hook <client>`
     return False
 
 
