@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from prompt_shield import config, filelock, store
+from promptsuite_shield import config, filelock, store
 
 
 def _event(fp: str, ts: str | None = None) -> None:
@@ -25,7 +25,7 @@ class StoreConcurrencyTests(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        env = mock.patch.dict(os.environ, {"PROMPT_SHIELD_HOME": str(Path(tmp.name) / "home")}, clear=False)
+        env = mock.patch.dict(os.environ, {"PROMPTSUITE_SHIELD_HOME": str(Path(tmp.name) / "home")}, clear=False)
         env.start()
         self.addCleanup(env.stop)
 

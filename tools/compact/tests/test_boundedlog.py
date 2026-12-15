@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_compact import boundedlog
+from promptsuite_compact import boundedlog
 
 
 class BoundedLogTests(unittest.TestCase):

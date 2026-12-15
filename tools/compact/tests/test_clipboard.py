@@ -8,7 +8,7 @@ import sys
 import unittest
 from unittest import mock
 
-from prompt_compact import clipboard
+from promptsuite_compact import clipboard
 
 
 class TestClipboard(unittest.TestCase):

@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import ops, sandbox
+from promptsuite import ops, sandbox
 
 
 class TestSandboxReport(unittest.TestCase):

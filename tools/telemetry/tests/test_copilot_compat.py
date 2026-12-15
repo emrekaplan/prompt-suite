@@ -7,7 +7,7 @@ from unittest import mock
 
 import recording_on  # noqa: F401
 
-from prompt_telemetry import copilot, db, report
+from promptsuite_telemetry import copilot, db, report
 
 FIXTURES = Path(__file__).parent / "fixtures" / "copilot_otel"
 
@@ -17,7 +17,7 @@ class CopilotCompatibilityTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mp = mock.patch.dict(os.environ, {
-            "PROMPT_TELEMETRY_HOME": str(Path(self.tmp.name) / "home"),
+            "PROMPTSUITE_TELEMETRY_HOME": str(Path(self.tmp.name) / "home"),
             "COPILOT_OTEL_FILE_EXPORTER_PATH": "",
         })
         self.mp.start()
@@ -230,8 +230,8 @@ class CopilotCompatibilityTests(unittest.TestCase):
         from contextlib import redirect_stdout
 
         output = io.StringIO()
-        with mock.patch("prompt_telemetry.settings.store", return_value="jsonl"), \
-                mock.patch("prompt_telemetry.settings.sqlite_available", return_value=False), \
+        with mock.patch("promptsuite_telemetry.settings.store", return_value="jsonl"), \
+                mock.patch("promptsuite_telemetry.settings.sqlite_available", return_value=False), \
                 redirect_stdout(output):
             report.doctor(db.connect)
         self.assertIn("WARN storage: JSONL fallback", output.getvalue())

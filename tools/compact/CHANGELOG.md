@@ -1,8 +1,12 @@
-# Changelog — Prompt Compact
+# Changelog — PromptSuite Compact
 
 All notable changes to `tools/compact/` are documented here under the unified PromptSuite version.
 
 ## [Unreleased]
+
+### Changed
+
+- **BREAKING:** renamed `prompt-compact` to `promptsuite-compact`: import package `prompt_compact` is now `promptsuite_compact` (`python -m promptsuite_compact`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite-compact`, and the Copilot hook file is `promptsuite_compact.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten.
 
 ### Fixed
 
@@ -40,7 +44,7 @@ All notable changes to `tools/compact/` are documented here under the unified Pr
 
 ## [1.6.0] - 2026-12-09
 
-- Initial release of **Prompt Compact** (`modules/compact/`, CLI `prompt-compact`).
+- Initial release of **Prompt Compact** (`tools/compact/`, CLI `prompt-compact`).
 - Deterministic, stdlib-only local compaction engine (Python 3.13+, zero external dependencies).
 - Tool & command output compaction via conservative `PreToolUse` hooks (Claude Code & Copilot CLI) and `prompt-compact run -- <cmd>` with core coding filters: Git (`status`, `diff`, `log`), Tests (`pytest`, `unittest`, `jest`/`vitest`/`npm`/`pnpm`/`yarn test`, `go test`, `cargo test`), Search/Listing (`rg`, `grep`, `ls`, `find`), Linters/Builds (`ruff`, `mypy`, `eslint`, `tsc`, `cargo`/`npm`/`pnpm`/`yarn build`), plus generic fallback.
 - Failure-only raw-output ring buffer (`0600`, last 20 failures) via `prompt-compact raw`.

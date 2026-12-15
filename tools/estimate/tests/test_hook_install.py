@@ -11,7 +11,7 @@ from unittest import mock
 
 from helpers import IsolatedCase
 
-from prompt_estimate import config, hook, install, store
+from promptsuite_estimate import config, hook, install, store
 
 
 def enable(**over: object) -> None:
@@ -51,7 +51,7 @@ class HookTests(IsolatedCase):
         self.assertEqual(rc, 0)
         resp = json.loads(out)
         self.assertEqual(set(resp), {"systemMessage"})
-        self.assertIn("prompt-estimate: turn", resp["systemMessage"])
+        self.assertIn("promptsuite-estimate: turn", resp["systemMessage"])
         self.assertIn("fresh input", resp["systemMessage"])
         raw = config.db_path().read_bytes()
         self.assertNotIn(secret.encode(), raw)
@@ -82,7 +82,7 @@ class HookTests(IsolatedCase):
         self.assertEqual(self.run_hook("claude", self.payload(cwd=5, session_id=5))[0], 0)
         with mock.patch("sys.stdin", io.StringIO(json.dumps(self.payload()))), mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(hook.run_hook(["claude"]), 0)
-        with mock.patch.dict(os.environ, {"PROMPT_ESTIMATE": "0"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_ESTIMATE": "0"}):
             self.assertEqual(self.run_hook("claude", self.payload()), (0, ""))
 
     def test_internal_error_is_logged_not_raised(self) -> None:
@@ -199,7 +199,7 @@ class InstallTests(IsolatedCase):
         changed, added, backup = install.apply_claude(path, statusline=True)
         self.assertIn("statusLine", added)
         self.assertIsNone(backup)
-        self.assertTrue(install.statusline_owner(path).endswith("-m prompt_estimate statusline"))
+        self.assertTrue(install.statusline_owner(path).endswith("-m promptsuite_estimate statusline"))
         changed, removed, _ = install.uninstall_claude(path)
         self.assertIn("statusLine", removed)
         self.assertFalse(os.path.exists(path) and "hooks" in json.load(open(path)))
@@ -240,20 +240,19 @@ class InstallTests(IsolatedCase):
     def test_claude_uninstall_tolerates_odd_shapes(self) -> None:
         path = self.settings()
         os.makedirs(os.path.dirname(path))
-        ours = {"type": "command", "command": "prompt-estimate", "args": ["hook", "claude"]}
-        legacy = {"type": "command", "command": "prompt-estimate hook claude"}
+        ours = {"type": "command", "command": "python3", "args": ["-m", "promptsuite_estimate", "hook", "claude"]}
+        shell = {"type": "command", "command": "python3 -m promptsuite_estimate hook claude"}
         data = {
             "hooks": {
                 "Stop": "weird",
                 "StopFailure": [{"hooks": [ours, {"type": "command", "command": "keep"}]}, "str-group", {"matcher": "x"}],
-                "UserPromptSubmit": [{"hooks": [legacy]}],
+                "UserPromptSubmit": [{"hooks": [shell]}],
                 "Other": [{"hooks": [{"command": "keep2"}]}],
             }
         }
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f)
-        # Bare console-script entries (legacy) count as missing so `init --apply` rewrites them.
-        self.assertEqual(install.claude_missing_events(path), ["UserPromptSubmit", "Stop", "StopFailure"])
+        self.assertEqual(install.claude_missing_events(path), ["Stop"])  # malformed "Stop" is not ours
         changed, removed, _ = install.uninstall_claude(path)
         self.assertTrue(changed)
         result = json.load(open(path))["hooks"]
@@ -277,9 +276,9 @@ class InstallTests(IsolatedCase):
         stop = data["hooks"]["agentStop"][0]
         if "powershell" in stop:  # Windows: documented `powershell` field, absolute quoted interpreter
             self.assertTrue(stop["powershell"].startswith("& '"))
-            self.assertTrue(stop["powershell"].endswith("-m prompt_estimate hook copilot agentStop"))
+            self.assertTrue(stop["powershell"].endswith("-m promptsuite_estimate hook copilot agentStop"))
         else:
-            self.assertEqual(stop["args"], ["-m", "prompt_estimate", "hook", "copilot", "agentStop"])
+            self.assertEqual(stop["args"], ["-m", "promptsuite_estimate", "hook", "copilot", "agentStop"])
             self.assertTrue(os.path.isabs(stop["exec"]))  # no PATH lookup in a sandbox
         data["hooks"]["agentStop"].append({"type": "command", "bash": "echo mine"})
         data["hooks"]["extra"] = "weird"

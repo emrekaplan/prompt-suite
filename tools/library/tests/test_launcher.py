@@ -1,4 +1,4 @@
-"""The hook launcher: `<absolute python> -m MODULE`, legacy console-script rewrite, dead interpreters."""
+"""The hook launcher: `<absolute python> -m MODULE` and dead interpreters."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from prompt_library import launcher
+from promptsuite_library import launcher
 
-NAME = "prompt-library"
-MODULE = "prompt_library"
+NAME = "promptsuite-library"
+MODULE = "promptsuite_library"
 
 
 class LauncherTests(unittest.TestCase):
@@ -26,38 +26,13 @@ class LauncherTests(unittest.TestCase):
     def test_classify(self) -> None:
         exe, args = launcher.exec_hook(MODULE, "claude")
         cur = {"command": exe, "args": args}
-        old = {"command": NAME, "args": ["hook", "claude"]}
-        shell_old = {"command": f"/x/bin/{NAME} hook claude"}
         shell_new = {"command": f"{exe} -m {MODULE} hook claude"}
-        c = lambda h, client="claude": launcher.classify_hook(h, client, NAME, MODULE)  # noqa: E731
-        self.assertEqual((c(cur), c(old), c(shell_old), c(shell_new)), ("current", "legacy", "legacy", "current"))
+        c = lambda h, client="claude": launcher.classify_hook(h, client, MODULE)  # noqa: E731
+        self.assertEqual((c(cur), c(shell_new)), ("current", "current"))
         self.assertIsNone(c({"command": "other", "args": ["hook", "claude"]}))
+        self.assertIsNone(c({"command": f"/x/bin/{NAME} hook claude"}))  # a console-script name is not ours
         self.assertIsNone(c("nope"))
         self.assertIsNone(c({"exec": exe, "args": args}, "copilot"))
-
-    def test_migrate_rewrites_legacy_and_keeps_other_fields(self) -> None:
-        hooks = {
-            "A": [{"hooks": [{"type": "command", "command": NAME, "args": ["hook", "claude"], "timeout": 9}]}],
-            "B": [{"hooks": [{"command": f"/x/bin/{NAME}.exe hook claude"}]}],
-            "C": [{"hooks": [{"command": "keep", "args": []}]}],
-            "D": "weird",
-        }
-        changed = launcher.migrate_hooks_map(hooks, "claude", NAME, MODULE)
-        self.assertEqual(sorted(changed), ["A", "B"])
-        a = hooks["A"][0]["hooks"][0]
-        self.assertEqual((a["args"], a["timeout"]), (["-m", MODULE, "hook", "claude"], 9))
-        self.assertTrue(os.path.isabs(a["command"]))
-        b = hooks["B"][0]["hooks"][0]["command"]
-        self.assertIn(f"-m {MODULE} hook claude", b)
-        self.assertNotIn("/x/bin", b)
-        self.assertEqual(launcher.migrate_hooks_map(hooks, "claude", NAME, MODULE), [])  # idempotent
-        self.assertEqual(launcher.migrate_hooks_map("x", "claude", NAME, MODULE), [])
-
-    def test_migrate_copilot_keeps_event_name(self) -> None:
-        hooks = {"preToolUse": [{"type": "command", "exec": NAME, "args": ["hook", "copilot", "preToolUse"]}]}
-        self.assertEqual(launcher.migrate_hooks_map(hooks, "copilot", NAME, MODULE), ["preToolUse"])
-        entry = hooks["preToolUse"][0]  # exec/args, or `powershell` on Windows
-        self.assertTrue((entry.get("powershell") or " ".join(entry["args"])).endswith(f"-m {MODULE} hook copilot preToolUse"))
 
     def test_dead_interpreters(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -106,7 +81,7 @@ class WindowsCopilotHookTests(unittest.TestCase):
     def test_powershell_entry_is_ours_and_current(self) -> None:
         with self._win(True):
             e = launcher.copilot_hook_entry(MODULE, "preToolUse")
-        self.assertEqual(launcher.classify_hook(e, "copilot", NAME, MODULE), "current")
+        self.assertEqual(launcher.classify_hook(e, "copilot", MODULE), "current")
 
     def test_modernize_converts_exec_form_only_on_windows(self) -> None:
         exe, args = launcher.exec_hook(MODULE, "copilot", "preToolUse")
@@ -122,20 +97,21 @@ class WindowsCopilotHookTests(unittest.TestCase):
             self.assertEqual(h["timeoutSec"], 7)
             self.assertFalse(launcher.modernize_copilot_entry(h, MODULE))
 
-    def test_migrate_converts_exec_and_legacy_to_powershell(self) -> None:
+    def test_modernize_hooks_map_converts_exec_entries_on_windows(self) -> None:
         exe, args = launcher.exec_hook(MODULE, "copilot", "preToolUse")
         hooks = {
             "preToolUse": [{"type": "command", "exec": exe, "args": args}],
-            "userPromptSubmitted": [{"type": "command", "exec": NAME, "args": ["hook", "copilot", "userPromptSubmitted"]}],
-            "sessionStart": [{"type": "command", "powershell": f"{NAME}.exe hook copilot sessionStart"}],
+            "sessionStart": [{"type": "command", "powershell": "Write-Host hi"}],
+            "bad": "weird",
         }
         with self._win(True):
-            changed = launcher.migrate_hooks_map(hooks, "copilot", NAME, MODULE)
-        self.assertEqual(sorted(changed), ["preToolUse", "sessionStart", "userPromptSubmitted"])
-        for ev, items in hooks.items():
-            self.assertNotIn("exec", items[0], ev)
-            self.assertIn(f"-m {MODULE} hook copilot", items[0]["powershell"], ev)
-            self.assertTrue(items[0]["powershell"].startswith("& '"), ev)
+            changed = launcher.modernize_hooks_map(hooks, "copilot", MODULE)
+            self.assertEqual(launcher.modernize_hooks_map(hooks, "copilot", MODULE), [])  # idempotent
+            self.assertEqual(launcher.modernize_hooks_map("x", "copilot", MODULE), [])
+            self.assertEqual(launcher.modernize_hooks_map(hooks, "claude", MODULE), [])
+        self.assertEqual(changed, ["preToolUse"])
+        self.assertNotIn("exec", hooks["preToolUse"][0])
+        self.assertTrue(hooks["preToolUse"][0]["powershell"].endswith(f"-m {MODULE} hook copilot preToolUse"))
 
     def test_dead_interpreter_in_powershell_string(self) -> None:
         gone = os.path.join(tempfile.gettempdir(), "gone dir", "python.exe")

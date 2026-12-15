@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "prompt-library"
+name = "promptsuite-library"
 dynamic = ["version"]
 description = "Plain-file Markdown prompt template library with variable rendering and Claude Code / GitHub Copilot sync"
 readme = "README.md"
@@ -11,13 +11,13 @@ requires-python = ">=3.13"
 dependencies = []
 
 [tool.setuptools]
-packages = ["prompt_library"]
+packages = ["promptsuite_library"]
 
 [tool.setuptools.package-data]
-prompt_library = ["builtins/*.md"]
+promptsuite_library = ["builtins/*.md"]
 
 [tool.setuptools.dynamic]
-version = { attr = "prompt_library.__version__" }
+version = { attr = "promptsuite_library.__version__" }
 
 [project.optional-dependencies]
 dev = ["ruff>=0.6", "mypy>=1.10"]
@@ -31,4 +31,4 @@ select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.mypy]
 python_version = "3.13"
-files = ["prompt_library"]
+files = ["promptsuite_library"]

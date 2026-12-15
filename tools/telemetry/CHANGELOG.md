@@ -1,9 +1,13 @@
 # Changelog
 
-All notable changes to Prompt Telemetry are listed here. Versions follow
+All notable changes to PromptSuite Telemetry (`promptsuite-telemetry`) are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Releases ship in the PromptSuite release (tag `v<suite-version>`); before the suite they were tagged `telemetry-v<version>`.
 
 ## [Unreleased]
+
+### Changed
+
+- **BREAKING:** renamed `prompt-telemetry` to `promptsuite-telemetry`: import package `prompt_telemetry` is now `promptsuite_telemetry` (`python -m promptsuite_telemetry`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite-telemetry`, and the Copilot hook file is `promptsuite_telemetry.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten. The data folder is `promptsuite-telemetry` and the database `promptsuite-telemetry.db`; the in-tool rename of the older `prompt_telemetry` folder is removed (the installer moves old data once).
 
 ### Fixed
 

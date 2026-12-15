@@ -7,26 +7,26 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_telemetry import cli, copilot, db, report
+from promptsuite_telemetry import cli, copilot, db, report
 
 
 class DataFolderTests(unittest.TestCase):
     def test_env_wins_everywhere(self):
-        with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": "/x/y"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": "/x/y"}):
             self.assertEqual(db.home(), "/x/y")
 
     def test_windows_uses_local_app_data(self):
-        env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_HOME"}
+        env = {k: v for k, v in os.environ.items() if k != "PROMPTSUITE_TELEMETRY_HOME"}
         env["LOCALAPPDATA"] = os.path.join("C:", "Users", "me", "AppData", "Local")
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", True):
-            self.assertEqual(db.home(), os.path.join(env["LOCALAPPDATA"], "prompt-telemetry"))
+            self.assertEqual(db.home(), os.path.join(env["LOCALAPPDATA"], "promptsuite-telemetry"))
             del os.environ["LOCALAPPDATA"]  # falls back to the profile's AppData\Local
-            self.assertTrue(db.home().endswith("prompt-telemetry"))
+            self.assertTrue(db.home().endswith("promptsuite-telemetry"))
 
     def test_posix_uses_xdg_style_folder(self):
-        env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_HOME"}
+        env = {k: v for k, v in os.environ.items() if k != "PROMPTSUITE_TELEMETRY_HOME"}
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", False):
-            self.assertEqual(db.home(), os.path.expanduser("~/.local/share/prompt-telemetry"))
+            self.assertEqual(db.home(), os.path.expanduser("~/.local/share/promptsuite-telemetry"))
 
 
 class SqliteUriTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class SqliteUriTests(unittest.TestCase):
 
 class OtelFilesTests(unittest.TestCase):
     def test_same_file_spelled_two_ways_is_listed_once(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": d}):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": d}):
             db.ensure_dirs()
             f = os.path.join(db.otel_dir(), "copilot-cli.jsonl")
             Path(f).write_text("{}\n")
@@ -76,7 +76,7 @@ class StdioTests(unittest.TestCase):
 class DoctorWindowsTests(unittest.TestCase):
     def test_doctor_reports_acls_instead_of_modes(self):
         with tempfile.TemporaryDirectory() as d, \
-                mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": d}), \
+                mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": d}), \
                 mock.patch.object(db, "WINDOWS", True):
             db.connect().close()
             out = io.StringIO()
@@ -90,36 +90,16 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class MigrationTests(unittest.TestCase):
-    def _run(self, make_old, make_new=False, fail_rename=False):
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            env = {k: v for k, v in os.environ.items() if k != "PROMPT_TELEMETRY_HOME"}
-            env["HOME"] = env["USERPROFILE"] = d
-            old = os.path.join(d, ".local", "share", "prompt_telemetry")
-            new = os.path.join(d, ".local", "share", "prompt-telemetry")
-            norm = os.path.normpath
-            expand = lambda p: norm(p.replace("~", d, 1))  # noqa: E731 - same on every OS
-            if make_old:
-                os.makedirs(old)
-                open(os.path.join(old, "prompt_telemetry.db"), "w").write("x")
-            if make_new:
-                os.makedirs(new)
-            with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", False), \
-                    mock.patch("os.path.expanduser", side_effect=expand):
-                if fail_rename:
-                    with mock.patch("os.rename", side_effect=PermissionError):
-                        return norm(db.home()) == old, db.db_path().endswith("prompt_telemetry.db"), os.path.isdir(old)
-                return norm(db.home()) == new, db.db_path().endswith("prompt_telemetry.db"), os.path.isdir(old)
+class DataHomeTests(unittest.TestCase):
+    def test_default_home_and_db_names(self):
+        env = {k: v for k, v in os.environ.items() if k != "PROMPTSUITE_TELEMETRY_HOME"}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", False), \
+                mock.patch("os.path.expanduser", side_effect=lambda p: p.replace("~", "/h", 1)):
+            self.assertEqual(db.home(), "/h/.local/share/promptsuite-telemetry")
+            self.assertEqual(db.db_path(), "/h/.local/share/promptsuite-telemetry/promptsuite-telemetry.db")
 
-    def test_legacy_folder_is_renamed_once_and_db_kept(self):
-        self.assertEqual(self._run(True), (True, True, False))
+    def test_env_override_wins(self):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": "/x"}):
+            self.assertEqual(db.home(), "/x")
 
-    def test_rename_failure_keeps_using_legacy_folder(self):
-        self.assertEqual(self._run(True, fail_rename=True), (True, True, True))
 
-    def test_new_folder_wins_and_legacy_is_left_alone(self):
-        self.assertEqual(self._run(True, make_new=True), (True, False, True))
-
-    def test_fresh_install_uses_new_names(self):
-        self.assertEqual(self._run(False), (True, False, False))

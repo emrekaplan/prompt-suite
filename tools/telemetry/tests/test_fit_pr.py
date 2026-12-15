@@ -6,7 +6,7 @@ from unittest import mock
 import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase, ago
 
-from prompt_telemetry import budget, db, insights, mcp_server
+from promptsuite_telemetry import budget, db, insights, mcp_server
 
 
 class PrSummaryTests(DataCase):

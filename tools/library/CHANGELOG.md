@@ -1,8 +1,12 @@
-# Changelog — Prompt Library
+# Changelog — PromptSuite Library
 
-All notable changes to `modules/library/` are documented here under the unified PromptSuite version.
+All notable changes to `tools/library/` are documented here under the unified PromptSuite version.
 
 ## [Unreleased]
+
+### Changed
+
+- **BREAKING:** renamed `prompt-library` to `promptsuite-library`: import package `prompt_library` is now `promptsuite_library` (`python -m promptsuite_library`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite-library`, and the Copilot hook file is `promptsuite_library.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten.
 
 ### Fixed
 
@@ -20,7 +24,7 @@ All notable changes to `modules/library/` are documented here under the unified 
 
 ## [1.7.0] - 2026-12-09
 
-- Initial release of **Prompt Library** (`modules/library/`, CLI `prompt-library`).
+- Initial release of **Prompt Library** (`tools/library/`, CLI `prompt-library`).
 - Plain-file Markdown template library (Python 3.13+, stdlib-only, no SQLite DB) with layered precedence: project (`.prompt-library/`) > user (`~/.local/share/prompt-library/templates/`) > built-in pack.
 - Ships 8 curated starter templates (`code-review`, `bug-triage`, `test-writer`, `refactor-plan`, `pr-summary`, `explain-code`, `security-audit`, `commit-msg`).
 - Declarative renderer supporting `{{var}}`, `{{var|default}}`, `{{#if var}}...{{/if}}`, CLI `--var`, `--var-file`, piped stdin binding, and `--clip` clipboard copy.

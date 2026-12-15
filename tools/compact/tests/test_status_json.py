@@ -1,4 +1,4 @@
-"""`prompt-compact status --json` mirrors `--info --json`."""
+"""`promptsuite-compact status --json` mirrors `--info --json`."""
 
 from __future__ import annotations
 
@@ -10,15 +10,15 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from prompt_compact import cli
+from promptsuite_compact import cli
 
 
 class TestStatusJson(unittest.TestCase):
     def test_status_json(self) -> None:
         with tempfile.TemporaryDirectory() as td, mock.patch.dict(
             os.environ,
-            {"PROMPT_COMPACT_HOME": os.path.join(td, "d"), "CLAUDE_CONFIG_DIR": os.path.join(td, "c"),
-             "COPILOT_HOME": os.path.join(td, "p"), "PROMPT_COMPACT": ""},
+            {"PROMPTSUITE_COMPACT_HOME": os.path.join(td, "d"), "CLAUDE_CONFIG_DIR": os.path.join(td, "c"),
+             "COPILOT_HOME": os.path.join(td, "p"), "PROMPTSUITE_COMPACT": ""},
         ):
             out = io.StringIO()
             with redirect_stdout(out):
@@ -29,7 +29,7 @@ class TestStatusJson(unittest.TestCase):
             plain = io.StringIO()
             with redirect_stdout(plain):
                 self.assertEqual(cli.main(["status"]), 0)
-            self.assertIn("prompt-compact", plain.getvalue())
+            self.assertIn("promptsuite-compact", plain.getvalue())
 
 
 if __name__ == "__main__":
@@ -38,8 +38,8 @@ if __name__ == "__main__":
     def _run(self, argv):
         with tempfile.TemporaryDirectory() as td, mock.patch.dict(
             os.environ,
-            {"PROMPT_COMPACT_HOME": os.path.join(td, "d"), "CLAUDE_CONFIG_DIR": os.path.join(td, "c"),
-             "COPILOT_HOME": os.path.join(td, "p"), "PROMPT_COMPACT": ""},
+            {"PROMPTSUITE_COMPACT_HOME": os.path.join(td, "d"), "CLAUDE_CONFIG_DIR": os.path.join(td, "c"),
+             "COPILOT_HOME": os.path.join(td, "p"), "PROMPTSUITE_COMPACT": ""},
         ):
             out = io.StringIO()
             with redirect_stdout(out):
@@ -49,7 +49,7 @@ if __name__ == "__main__":
     def test_short_version_flag(self) -> None:
         rc, out = self._run(["-V"])
         self.assertEqual(rc, 0)
-        self.assertIn("prompt-compact", out)
+        self.assertIn("promptsuite-compact", out)
 
     def test_doctor_json(self) -> None:
         rc, out = self._run(["doctor", "--json"])

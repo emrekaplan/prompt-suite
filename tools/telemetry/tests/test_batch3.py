@@ -11,7 +11,7 @@ from unittest import mock
 import recording_on  # noqa: F401  (recording on for hook tests)
 from support import HomeCase
 
-from prompt_telemetry import cli, db, redact
+from promptsuite_telemetry import cli, db, redact
 
 POSIX = os.name != "nt"
 
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class HomeTestCase(HomeCase):
-    DROP_ENV = ("PROMPT_TELEMETRY_CAPTURE",)
+    DROP_ENV = ("PROMPTSUITE_TELEMETRY_CAPTURE",)
 
 
 class RedactionTests(unittest.TestCase):
@@ -51,7 +51,7 @@ class HashTests(HomeTestCase):
         self.assertNotEqual(h, redact.sha256("hello!"))
         import hashlib
         self.assertNotEqual(h, hashlib.sha256(b"hello").hexdigest())
-        os.environ["PROMPT_TELEMETRY_HOME"] = str(self.tmp / "other")
+        os.environ["PROMPTSUITE_TELEMETRY_HOME"] = str(self.tmp / "other")
         self.assertNotEqual(h, redact.sha256("hello"))
         self.assertIsNone(redact.sha256(None))
 
@@ -64,7 +64,7 @@ class HashTests(HomeTestCase):
 class PermissionTests(HomeTestCase):
     def test_import_does_not_change_process_umask(self):
         code = (f"import os, sys; sys.path.insert(0, {str(ROOT)!r}); "
-                "before = os.umask(0o022); os.umask(before); import prompt_telemetry.db; "
+                "before = os.umask(0o022); os.umask(before); import promptsuite_telemetry.db; "
                 "after = os.umask(0o022); os.umask(after); print(before, after)")
         out = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True).stdout.split()
         self.assertEqual(out[0], out[1])
@@ -82,7 +82,7 @@ class PermissionTests(HomeTestCase):
             os.umask(old)
         home = Path(db.home())
         found = [p for p in home.iterdir() if p.is_file()]
-        self.assertTrue({"errors.log", "hash_salt", "prompt-telemetry.db"} <= {p.name for p in found})
+        self.assertTrue({"errors.log", "hash_salt", "promptsuite-telemetry.db"} <= {p.name for p in found})
         for p in found:
             if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
                 self.assertEqual(p.stat().st_mode & 0o077, 0, p.name)
@@ -90,7 +90,7 @@ class PermissionTests(HomeTestCase):
 
 class SessionEndTests(HomeTestCase):
     def run_hook(self, payload):
-        from prompt_telemetry import hook
+        from promptsuite_telemetry import hook
         with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))):
             hook.run(["claude"])
 
@@ -149,7 +149,7 @@ class Batch1RedactionAndFeedbackTests(HomeTestCase):
     def test_secrets_has_secret_or_pii_branches_and_latency(self):
         import time
 
-        from prompt_telemetry import secrets
+        from promptsuite_telemetry import secrets
 
         self.assertFalse(secrets.has_secret_or_pii("hello world"))
         self.assertFalse(secrets.has_secret_or_pii("token=[REDACTED:secret]"))
@@ -163,7 +163,7 @@ class Batch1RedactionAndFeedbackTests(HomeTestCase):
         self.assertLess(time.monotonic() - t0, 2.0)
 
     def test_feedback_note_redacted_in_manage_and_mcp(self):
-        from prompt_telemetry import manage, mcp_server
+        from promptsuite_telemetry import manage, mcp_server
 
         conn = db.connect()
         try:

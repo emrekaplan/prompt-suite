@@ -8,8 +8,8 @@ from unittest import mock
 import recording_on  # noqa: F401  (recording on for hook tests)
 from support import HomeCase
 
-from prompt_telemetry import cli, db, insights
-from prompt_telemetry.mcp_server import call_tool
+from promptsuite_telemetry import cli, db, insights
+from promptsuite_telemetry.mcp_server import call_tool
 
 
 def iso_ago(seconds):
@@ -210,7 +210,7 @@ class SurfaceTests(HomeCase):
         conn = sqlite3.connect(":memory:", isolation_level=None)
         db.init_db(conn)
         try:
-            with mock.patch("prompt_telemetry.mcp_server._sync"):
+            with mock.patch("promptsuite_telemetry.mcp_server._sync"):
                 self.assertEqual(call_tool(conn, "waste_report", {"days": 3})["window_days"], 3)
                 self.assertEqual(call_tool(conn, "anomaly_alerts", {"factor": 4})["factor"], 4.0)
                 with self.assertRaises(ValueError):

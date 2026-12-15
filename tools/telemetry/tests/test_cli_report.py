@@ -10,9 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
-from test_prompt_telemetry import Patcher, claude_entry, run_hook, wjsonl
+from test_promptsuite_telemetry import Patcher, claude_entry, run_hook, wjsonl
 
-from prompt_telemetry import claude, cli, db, report
+from promptsuite_telemetry import claude, cli, db, report
 
 POSIX = os.name != "nt"
 
@@ -31,7 +31,7 @@ class CliReportTests(unittest.TestCase):
         self.tmp_path = Path(self.tmp.name)
         self.mp = Patcher()
         self.addCleanup(self.mp.stop)
-        self.mp.setenv("PROMPT_TELEMETRY_HOME", str(self.tmp_path / "home"))
+        self.mp.setenv("PROMPTSUITE_TELEMETRY_HOME", str(self.tmp_path / "home"))
         self.mp.setenv("HOME", str(self.tmp_path / "userhome"))
         self.mp.setenv("USERPROFILE", str(self.tmp_path / "userhome"))  # what expanduser reads on Windows
         os.environ.pop("COPILOT_OTEL_FILE_EXPORTER_PATH", None)
@@ -52,7 +52,7 @@ class CliReportTests(unittest.TestCase):
         if POSIX:  # Windows has no POSIX modes; ACLs on the profile folder keep files private
             self.assertEqual(os.stat(db.db_path()).st_mode & 0o077, 0)
         for text in ("UserPromptSubmit", "COPILOT_OTEL_FILE_EXPORTER_PATH", "github.copilot.chat.otel.enabled",
-                     "userPromptSubmitted", "prompt_telemetry"):
+                     "userPromptSubmitted", "promptsuite_telemetry"):
             self.assertIn(text, out)
 
     def test_init_flags_select_snippets(self):
@@ -199,7 +199,7 @@ class CliReportTests(unittest.TestCase):
             self.assertEqual(output.stat().st_mode & 0o077, 0)
         html = output.read_text()
         self.assertNotIn("$", html.split("</style>")[1])
-        for text in ("Prompt Telemetry Dashboard", "Tokens by day", "Tokens by repo",
+        for text in ("PromptSuite Telemetry Dashboard", "Tokens by day", "Tokens by repo",
                      "Tokens by model", "Latency p95", "Tool failure rate", "100.0%",
                      "claude-code"):
             self.assertIn(text, html)
@@ -335,9 +335,9 @@ class CliReportTests(unittest.TestCase):
         self.assertEqual(report._table(["a"], [[None], ["xyz"]]).splitlines()[1].strip(), "")
 
     def test_module_entrypoint_runs_main(self):
-        with mock.patch.object(sys, "argv", ["prompt_telemetry", "init", "--claude"]), \
+        with mock.patch.object(sys, "argv", ["promptsuite_telemetry", "init", "--claude"]), \
                 contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm:
-            runpy.run_module("prompt_telemetry", run_name="__main__")
+            runpy.run_module("promptsuite_telemetry", run_name="__main__")
         self.assertEqual(cm.exception.code, 0)
 
     def test_git_info_without_directory(self):
@@ -352,7 +352,7 @@ class HookOnlyCopilotVisibleTests(unittest.TestCase):
     """Copilot prompts known only from the hook (OTel exporter off) must show up once they time out."""
 
     def test_aborted_hook_prompt_in_tail_but_open_one_hidden(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": tmp}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": tmp}):
             conn = db.connect()
             conn.execute("INSERT INTO sessions(session_id, client, started_at) VALUES ('s','copilot-cli',?)",
                          (db.now_iso(),))

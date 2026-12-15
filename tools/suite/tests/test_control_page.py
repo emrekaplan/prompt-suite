@@ -1,4 +1,4 @@
-"""Tests for prompt_suite.control.page."""
+"""Tests for promptsuite.control.page."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ from unittest import mock
 
 from _helpers import which_patch
 
-from prompt_suite.control import data as dashboard_data
-from prompt_suite.control import page as dashboard_html
+from promptsuite.control import data as dashboard_data
+from promptsuite.control import page as dashboard_html
 
 
 class TestDashboardHTML(unittest.TestCase):
@@ -148,10 +148,10 @@ class TestDashboardHTML(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             env = {
-                "PROMPT_SUITE_HOME": str(root / "suite"),
-                "PROMPT_TELEMETRY_HOME": str(root / "tel"),
-                "PROMPT_COMPACT_HOME": str(root / "cmp"),
-                "PROMPT_LIBRARY_HOME": str(root / "lib"),
+                "PROMPTSUITE_HOME": str(root / "suite"),
+                "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
+                "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
+                "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
             }
@@ -214,7 +214,7 @@ class TestDashboardHTML(unittest.TestCase):
                 {"top_rules": [{"rule_id": "aws_access_key", "category": "secret", "count": 4}]}
             )
             self.assertIn("aws_access_key", sh_bars)
-            self.assertIn("No Prompt Shield events", dashboard_html._render_shield_rules({"top_rules": []}))
+            self.assertIn("No PromptSuite Shield events", dashboard_html._render_shield_rules({"top_rules": []}))
             sparse_svg = dashboard_html._initial_chart_svg([
                 {"day": "2026-12-09", "tokens_used": 100, "tokens_saved": 0},
                 {"day": "2026-12-10", "tokens_used": 0, "tokens_saved": 50},

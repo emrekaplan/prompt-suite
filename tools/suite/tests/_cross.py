@@ -31,16 +31,16 @@ def make_env(root: Path) -> dict[str, str]:
         XDG_DATA_HOME=str(root / "xdg"),
         CLAUDE_CONFIG_DIR=str(root / "claude"),
         COPILOT_HOME=str(root / "copilot"),
-        PROMPT_SUITE_HOME=str(root / "suite"),
-        PROMPT_TELEMETRY_HOME=str(root / "tel"),
-        PROMPT_COMPACT_HOME=str(root / "cmp"),
-        PROMPT_LIBRARY_HOME=str(root / "lib"),
-        PROMPT_SHIELD_HOME=str(root / "shield"),
-        PROMPT_ESTIMATE_HOME=str(root / "est"),
+        PROMPTSUITE_HOME=str(root / "suite"),
+        PROMPTSUITE_TELEMETRY_HOME=str(root / "tel"),
+        PROMPTSUITE_COMPACT_HOME=str(root / "cmp"),
+        PROMPTSUITE_LIBRARY_HOME=str(root / "lib"),
+        PROMPTSUITE_SHIELD_HOME=str(root / "shield"),
+        PROMPTSUITE_ESTIMATE_HOME=str(root / "est"),
         PYTHONPATH=os.pathsep.join(str(TOOLS_DIR / p) for p in PACKAGES),
         PYTHONIOENCODING="utf-8",
     )
-    env.pop("PROMPT_TELEMETRY_USER", None)
+    env.pop("PROMPTSUITE_TELEMETRY_USER", None)
     return env
 
 
@@ -60,7 +60,8 @@ class CrossToolCase(unittest.TestCase):
     def cli(
         self, tool: str, *args: str, stdin: str | None = None, env: dict[str, str] | None = None
     ) -> subprocess.CompletedProcess[str]:
-        code = f"from prompt_{tool}.cli import main; raise SystemExit(main())"
+        mod = "promptsuite" if tool == "suite" else f"promptsuite_{tool}"
+        code = f"from {mod}.cli import main; raise SystemExit(main())"
         return subprocess.run(
             [sys.executable, "-c", code, *args],
             env=env or self.env,
@@ -95,9 +96,9 @@ class CrossToolCase(unittest.TestCase):
 
     @staticmethod
     def label(hook: dict[str, Any]) -> str:
-        """`prompt-<tool>` for a `<python> -m prompt_<tool> ...` hook, else its command."""
+        """`promptsuite-<tool>` for a `<python> -m promptsuite_<tool> ...` hook, else its command."""
         args = hook.get("args") or []
-        if args[:1] == ["-m"] and len(args) > 1 and args[1].startswith("prompt_"):
+        if args[:1] == ["-m"] and len(args) > 1 and args[1].startswith("promptsuite_"):
             return args[1].replace("_", "-", 1)
         return str(hook["command"])
 
@@ -107,7 +108,7 @@ class CrossToolCase(unittest.TestCase):
         body = raw if raw is not None else json.dumps(payload)
         for group in self.load_settings()["hooks"][event]:
             for hook in group["hooks"]:
-                tool = self.label(hook).removeprefix("prompt-")
+                tool = self.label(hook).removeprefix("promptsuite-")
                 # Exactly what the host runs: the absolute interpreter from the config, `-m <module>`.
                 results[tool] = subprocess.run(
                     [hook["command"], *hook["args"]],

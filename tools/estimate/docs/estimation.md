@@ -1,6 +1,6 @@
 # How estimates work
 
-`prompt-estimate` is a forecast, not a meter. Everything it shows is deterministic for the same inputs and calibration.
+`promptsuite-estimate` is a forecast, not a meter. Everything it shows is deterministic for the same inputs and calibration.
 
 ## Input
 

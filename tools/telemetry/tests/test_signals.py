@@ -9,7 +9,7 @@ import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase, ago
 from test_storage import JsonlCase, assistant, write_lines
 
-from prompt_telemetry import (
+from promptsuite_telemetry import (
     claude,
     dashboard,
     db,
@@ -59,7 +59,7 @@ class StopFailureTests(DataCase):
                 self.assertEqual(claude.error_type(value), value if value in claude.ERROR_TYPES else "unknown")
 
     def test_hook_config_lists_stop_failure(self):
-        from prompt_telemetry import cli
+        from promptsuite_telemetry import cli
         self.assertTrue(cli.CLAUDE_HOOKS["hooks"]["StopFailure"][0]["hooks"][0]["async"])
 
     def test_export_and_schema_upgrade(self):
@@ -88,7 +88,7 @@ class JsonlStopFailureTests(JsonlCase):
         statusline.run(io.StringIO(json.dumps({"session_id": "s1"})), out)
         self.assertIn("last turn failed: billing_error", out.getvalue())
         self.assertEqual(summary.build(1)["totals"]["failed_prompts"], 1)
-        os.environ.pop("PROMPT_TELEMETRY_STORE")
+        os.environ.pop("PROMPTSUITE_TELEMETRY_STORE")
         self.cli(["import", "jsonl"])
         self.assertEqual(self.conn.execute("SELECT status, error_type FROM prompts").fetchone(),
                          ("error", "billing_error"))

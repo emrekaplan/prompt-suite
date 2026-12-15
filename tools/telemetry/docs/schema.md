@@ -2,7 +2,7 @@
 
 ## SQL views
 
-The database has stable views for your own queries, in the `sqlite3` CLI, a notebook or a BI tool, or with `python -m prompt_telemetry sql`:
+The database has stable views for your own queries, in the `sqlite3` CLI, a notebook or a BI tool, or with `python -m promptsuite_telemetry sql`:
 
 | View | One row per |
 |---|---|
@@ -12,8 +12,8 @@ The database has stable views for your own queries, in the `sqlite3` CLI, a note
 | `v_daily` | local day and client: prompts, input, output, cache and total tokens, AI units, average latency, failed prompts |
 
 ```sh
-python -m prompt_telemetry sql "SELECT repo, SUM(total_tokens) AS tokens FROM v_prompts WHERE day >= date('now', '-30 days') GROUP BY repo ORDER BY tokens DESC"
-python -m prompt_telemetry sql "SELECT * FROM v_daily ORDER BY day DESC LIMIT 14" --format md
+python -m promptsuite_telemetry sql "SELECT repo, SUM(total_tokens) AS tokens FROM v_prompts WHERE day >= date('now', '-30 days') GROUP BY repo ORDER BY tokens DESC"
+python -m promptsuite_telemetry sql "SELECT * FROM v_daily ORDER BY day DESC LIMIT 14" --format md
 ```
 
 - Views version 2 omits the legacy money columns. Within a major release, columns are only ever added, never renamed or removed; removals happen only in a major release. Query the views, not the tables, whose layout can change between releases.

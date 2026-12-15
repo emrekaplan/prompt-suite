@@ -11,7 +11,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from prompt_compact import cli, config, hook, ste
+from promptsuite_compact import cli, config, hook, ste
 
 LONG = "Please could you kindly look at `src/app.py` and then fix the bug that crashes when the list is empty."
 STE_TEXT = "Look at `src/app.py`. Fix the crash on an empty list."
@@ -28,9 +28,9 @@ class TestSte(unittest.TestCase):
         env = mock.patch.dict(
             os.environ,
             {
-                "PROMPT_COMPACT_HOME": os.path.join(self.tmp.name, "data"),
-                "PROMPT_COMPACT": "",
-                "PROMPT_COMPACT_STE": "",
+                "PROMPTSUITE_COMPACT_HOME": os.path.join(self.tmp.name, "data"),
+                "PROMPTSUITE_COMPACT": "",
+                "PROMPTSUITE_COMPACT_STE": "",
                 ste.CHILD_ENV: "",
             },
             clear=False,
@@ -84,9 +84,9 @@ class TestSte(unittest.TestCase):
             ctx = out["hookSpecificOutput"]["additionalContext"]
             self.assertIn(STE_TEXT, ctx)
             self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
-            with mock.patch.dict(os.environ, {"PROMPT_COMPACT_STE": "0"}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_COMPACT_STE": "0"}):
                 self.assertIsNone(hook.handle_claude_payload(payload))
-            with mock.patch.dict(os.environ, {"PROMPT_COMPACT": "0"}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_COMPACT": "0"}):
                 self.assertIsNone(hook.handle_claude_payload(payload))
         # Prompts with secrets or strict PII never invoke claude -p
         for sensitive in (
@@ -136,7 +136,7 @@ class TestSte(unittest.TestCase):
         self.assertFalse(config.load_config()["ste"]["enabled"])
 
     def test_secrets_has_secret_or_pii_branches(self) -> None:
-        from prompt_compact import secrets
+        from promptsuite_compact import secrets
 
         self.assertFalse(secrets.has_secret_or_pii("plain benign prompt"))
         self.assertFalse(secrets.has_secret_or_pii("api_key=[REDACTED:secret]"))

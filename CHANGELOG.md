@@ -13,6 +13,10 @@ validation is released automatically.
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING: everything is renamed to `promptsuite`.** The suite is `promptsuite` (package, `python -m promptsuite`, data folder `promptsuite`, env vars `PROMPTSUITE_*`); each tool is `promptsuite-<tool>` (`promptsuite-telemetry`, `-compact`, `-library`, `-shield`, `-estimate`), imported and run as `python -m promptsuite_<tool>`, with data in `promptsuite-<tool>`, env vars `PROMPTSUITE_<TOOL>_*` (for example `PROMPTSUITE_TELEMETRY_USER`), Copilot hook files `promptsuite_<tool>.json` and release files `promptsuite-<version>.zip`. The GitHub repository name and the `tools/<name>/` folders do not change. There is no compatibility layer: the old module names, env vars and console-script names are gone, and the code that rewrote console-script (`.exe`) hooks is removed. `scripts/install.py` (install, upgrade, repair) finds an earlier `prompt-*` install, removes its hooks, Copilot hook files and pip packages, and moves its data folders to the new names (files inside are renamed too; it asks first).
+
 ### Removed
 
 - **BREAKING:** the Prompt Router tool (`tools/router/`, the `prompt-router@prompt-suite` Claude Code plugin and the Copilot CLI plugin) is gone: current Claude Code and Copilot CLI have model routing built in. The release bundle no longer contains `prompt-router-*` folders, the root `.claude-plugin/marketplace.json` and the `router-validate` CI workflow are removed, and `install`, `status`, `doctor`, `init`, `on`/`off`, `upgrade`, Mission Control and `/promptsuite` no longer know a `router` tool. Migration: run `/plugin uninstall prompt-router@prompt-suite` (Claude Code) and `copilot plugin uninstall prompt-router` (Copilot CLI). `prompt_suite uninstall` removes the old `router/` stage directory and `doctor` warns about leftovers. Telemetry loses `routing`, `stats --by tier`, MCP `routing_savings` and the `route_*` columns (database schema 14 drops them on first use).

@@ -1,8 +1,12 @@
 # Changelog — PromptSuite CLI
 
-All notable changes to `modules/suite/` are documented here under the unified PromptSuite version.
+All notable changes to `tools/suite/` are documented here under the unified PromptSuite version.
 
 ## [Unreleased]
+
+### Changed
+
+- **BREAKING:** renamed `prompt-suite` to `promptsuite`: import package `prompt_suite` is now `promptsuite` (`python -m promptsuite`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite`, and the Copilot hook file is `promptsuite.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten.
 
 ### Removed
 

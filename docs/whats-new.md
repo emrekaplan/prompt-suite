@@ -10,6 +10,13 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 6.0.0 - 2026-12-15
+
+### Changed
+
+- **Everything is now called `promptsuite`.** The suite is `promptsuite` and each tool is `promptsuite-<tool>`: `promptsuite-telemetry`, `promptsuite-compact`, `promptsuite-library`, `promptsuite-shield` and `promptsuite-estimate`. Commands become `python -m promptsuite ...` and `python -m promptsuite_shield ...`, settings use `PROMPTSUITE_*` environment variables, and your data lives in `promptsuite-<tool>` folders. The GitHub repository name is unchanged and `/promptsuite` works as before.
+- **Upgrading:** run the installer from the new release (`python scripts/install.py --upgrade`). It finds the old `prompt-*` install, removes its hooks and packages, and moves your data folders to the new names (it asks first). There is no compatibility layer, so old commands, environment variables and hook entries no longer work.
+
 ## 5.0.0 - 2026-12-15
 
 ### Changed

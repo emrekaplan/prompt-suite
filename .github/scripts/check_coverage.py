@@ -128,7 +128,7 @@ def main():
     )
     parser.add_argument(
         "--package",
-        help="Python package directory name (default: prompt_<tool_dir_name>)",
+        help="Python package directory name (default: promptsuite_<tool_dir_name>)",
     )
     parser.add_argument(
         "--report-only",
@@ -142,7 +142,7 @@ def main():
     )
     args = parser.parse_args()
     project_root = Path(args.project_dir).resolve()
-    package = args.package or f"prompt_{project_root.name}"
+    package = args.package or ("promptsuite" if project_root.name == "suite" else f"promptsuite_{project_root.name}")
     package_root = project_root / package
     if not package_root.is_dir():
         print(f"Package directory not found: {package_root}")

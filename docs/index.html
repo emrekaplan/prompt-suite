@@ -1882,31 +1882,31 @@
     <ul class="tools-list" role="list">
       <li class="tool-row">
         <h3>PromptSuite CLI</h3>
-        <p>Unified stdlib-only CLI (<code>prompt-suite</code>) to install, upgrade, initialize, toggle and inspect every tool. Mission Control (web or terminal UI) runs the same jobs from one screen.</p>
+        <p>Unified stdlib-only CLI (<code>promptsuite</code>) to install, upgrade, initialize, toggle and inspect every tool. Mission Control (web or terminal UI) runs the same jobs from one screen.</p>
         <a class="tool-row-link" href="#install">Install CLI <span aria-hidden="true">→</span></a>
       </li>
       <li class="tool-row">
-        <h3>Prompt Telemetry</h3>
+        <h3>PromptSuite Telemetry</h3>
         <p>Local per-prompt token, latency, and tool-call tracking in SQLite, with budgets, anomaly alerts, PR summaries, MCP and an HTML dashboard.</p>
         <a class="tool-row-link" href="#use-telemetry">Telemetry guide <span aria-hidden="true">→</span></a>
       </li>
       <li class="tool-row">
-        <h3>Prompt Compact</h3>
+        <h3>PromptSuite Compact</h3>
         <p>Deterministic local compaction for shell tool outputs, pasted logs and prompts. Zero LLM calls, exact exit codes preserved, and a <code>0600</code> raw cache for failed runs.</p>
         <a class="tool-row-link" href="#use-compact">Compact guide <span aria-hidden="true">→</span></a>
       </li>
       <li class="tool-row">
-        <h3>Prompt Library</h3>
+        <h3>PromptSuite Library</h3>
         <p>Plain-file Markdown prompt templates with declarative variables, CI linting, offline <code>.tar.gz</code> sharing, and safe native sync to Claude Code skills and Copilot prompts.</p>
         <a class="tool-row-link" href="#use-library">Library guide <span aria-hidden="true">→</span></a>
       </li>
       <li class="tool-row">
-        <h3>Prompt Shield</h3>
+        <h3>PromptSuite Shield</h3>
         <p>Deterministic local secret/PII leak blocker and tool-call guardrail. Stores zero raw secrets and supports offline/CI SARIF scanning.</p>
         <a class="tool-row-link" href="#use-shield">Shield guide <span aria-hidden="true">→</span></a>
       </li>
       <li class="tool-row">
-        <h3>Prompt Estimate</h3>
+        <h3>PromptSuite Estimate</h3>
         <p>Pre-flight full-turn token estimator. Forecasts cached vs fresh input, output and tool-loop range, and context-window fill; advisory hooks learn from your actuals, and CI gates exit 1 on breach.</p>
         <a class="tool-row-link" href="#use-estimate">Estimate guide <span aria-hidden="true">→</span></a>
       </li>
@@ -1919,8 +1919,8 @@
       <h2>Download the latest release</h2>
       <p>One archive contains all tools: the suite, telemetry, compact, library, shield, and estimate wheels and sdists.</p>
       <ul class="dl">
-        <li><a class="dl-link" href="downloads/prompt-suite-{{VERSION}}.zip">prompt-suite-{{VERSION}}.zip</a></li>
-        <li><a class="dl-link" href="downloads/prompt-suite-{{VERSION}}.tar.gz">prompt-suite-{{VERSION}}.tar.gz</a></li>
+        <li><a class="dl-link" href="downloads/promptsuite-{{VERSION}}.zip">promptsuite-{{VERSION}}.zip</a></li>
+        <li><a class="dl-link" href="downloads/promptsuite-{{VERSION}}.tar.gz">promptsuite-{{VERSION}}.tar.gz</a></li>
         <li><a class="dl-link" href="downloads/SHA256SUMS">SHA256SUMS</a></li>
       </ul>
       <p class="note">Current version: {{VERSION}} · Released {{RELEASE_DATE}}. These files are always the latest release.</p>
@@ -1929,16 +1929,16 @@
     <section id="install" tabindex="-1" class="doc-section deferred-section">
       <h2>Install from the release</h2>
       <ol>
-        <li>Download <code>prompt-suite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
+        <li>Download <code>promptsuite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
         <li>Verify the download (compare the hash with the matching line in <code>SHA256SUMS</code>; case does not matter):
           <ul>
             <li>Linux: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
             <li>macOS: <code>shasum -a 256 -c SHA256SUMS --ignore-missing</code></li>
-            <li>Windows PowerShell: <code>Get-FileHash .\prompt-suite-{{VERSION}}.zip -Algorithm SHA256</code></li>
-            <li>Windows cmd: <code>certutil -hashfile prompt-suite-{{VERSION}}.zip SHA256</code></li>
-            <li>Any OS, only Python: <code>python scripts/install.py --verify prompt-suite-{{VERSION}}.zip</code> (from a checkout) reads <code>SHA256SUMS</code> next to the zip.</li>
+            <li>Windows PowerShell: <code>Get-FileHash .\promptsuite-{{VERSION}}.zip -Algorithm SHA256</code></li>
+            <li>Windows cmd: <code>certutil -hashfile promptsuite-{{VERSION}}.zip SHA256</code></li>
+            <li>Any OS, only Python: <code>python scripts/install.py --verify promptsuite-{{VERSION}}.zip</code> (from a checkout) reads <code>SHA256SUMS</code> next to the zip.</li>
           </ul></li>
-        <li>Unpack it: <code>unzip prompt-suite-{{VERSION}}.zip</code>, <code>tar -xzf prompt-suite-{{VERSION}}.tar.gz</code>, or on Windows <code>Expand-Archive .\prompt-suite-{{VERSION}}.zip .</code></li>
+        <li>Unpack it: <code>unzip promptsuite-{{VERSION}}.zip</code>, <code>tar -xzf promptsuite-{{VERSION}}.tar.gz</code>, or on Windows <code>Expand-Archive .\promptsuite-{{VERSION}}.zip .</code></li>
         <li>Run the installer from the unpacked folder. It asks install or uninstall, then yes/no, and installs every tool one after another. It uses <code>uv</code> if present, otherwise <code>python -m pip</code>:</li>
       </ol>
 
@@ -1955,10 +1955,10 @@
             </button>
             <span class="tip" role="status"></span>
           </span>
-          <pre role="region" aria-labelledby="cap-install-cli" tabindex="0"><code id="code-install-cli">cd prompt-suite-{{VERSION}}
+          <pre role="region" aria-labelledby="cap-install-cli" tabindex="0"><code id="code-install-cli">cd promptsuite-{{VERSION}}
 python install.py                       # or install.sh / install.ps1 / install.cmd
-python -m prompt_suite on &amp;&amp; python -m prompt_suite doctor
-python -m prompt_suite control --open</code></pre>
+python -m promptsuite on &amp;&amp; python -m promptsuite doctor
+python -m promptsuite control --open</code></pre>
         </div>
       </figure>
 
@@ -1987,19 +1987,19 @@ python3 install.py --uninstall --yes --keep-packages   # remove hooks only</code
       <pre tabindex="0"><code>python3 install.py --repair --yes
 python3 install.py --uninstall --yes --purge</code></pre>
       <h3 id="installer-enable">Turn everything on or off</h3>
-      <p>Tools install switched off. Add <code>--enable-all</code> or <code>--disable-all</code> (install and upgrade only) to switch every installed tool in one step, or answer the "Turn all tools on now?" question (default no, because telemetry then records prompts). It runs <code>prompt_suite on</code> or <code>off</code>, which applies per tool, not per host. Hints printed by the installer and the tools show the exact Python that was used, so they work even if another <code>python</code> comes first on PATH.</p>
+      <p>Tools install switched off. Add <code>--enable-all</code> or <code>--disable-all</code> (install and upgrade only) to switch every installed tool in one step, or answer the "Turn all tools on now?" question (default no, because telemetry then records prompts). It runs <code>promptsuite on</code> or <code>off</code>, which applies per tool, not per host. Hints printed by the installer and the tools show the exact Python that was used, so they work even if another <code>python</code> comes first on PATH.</p>
       <pre tabindex="0"><code>python3 install.py --yes --enable-all     # install, then turn all tools on
 python3 install.py --upgrade --yes --disable-all</code></pre>
 
-      <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m prompt_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3.13 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
+      <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m promptsuite_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3.13 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
 
       <h3 id="promptsuite-command">Run any tool from chat: <code>/promptsuite</code></h3>
-      <p>The installer (or <code>python -m prompt_suite init --apply</code>) adds one slash command to Claude Code and Copilot CLI:</p>
+      <p>The installer (or <code>python -m promptsuite init --apply</code>) adds one slash command to Claude Code and Copilot CLI:</p>
       <pre tabindex="0"><code>/promptsuite shield on
 /promptsuite compact ste on
 /promptsuite estimate doctor
 /promptsuite                      # lists the tools</code></pre>
-      <p class="note">It runs <code>python -m prompt_suite run &lt;tool&gt; &lt;command&gt;</code>, which works in any terminal too. Install, upgrade, uninstall and Mission Control stay terminal-only. Read-only commands run in chat; commands that change settings (<code>on</code>, <code>off</code>, <code>config</code>, <code>prune</code>) print the exact command for you to run with <code>!</code> in Claude Code or in a terminal, because the agent sandbox blocks those writes.</p>
+      <p class="note">It runs <code>python -m promptsuite run &lt;tool&gt; &lt;command&gt;</code>, which works in any terminal too. Install, upgrade, uninstall and Mission Control stay terminal-only. Read-only commands run in chat; commands that change settings (<code>on</code>, <code>off</code>, <code>config</code>, <code>prune</code>) print the exact command for you to run with <code>!</code> in Claude Code or in a terminal, because the agent sandbox blocks those writes.</p>
 
       <div class="accordion" id="install-accordion">
         <div class="accordion-header">
@@ -2011,136 +2011,136 @@ python3 install.py --upgrade --yes --disable-all</code></pre>
         </div>
 
         <details>
-          <summary><span class="summary-title">Prompt Telemetry</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <summary><span class="summary-title">PromptSuite Telemetry</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-install-telemetry" class="code-head">
-                <span>Prompt Telemetry</span>
+                <span>PromptSuite Telemetry</span>
                 <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
               </figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-telemetry" aria-label="Copy Prompt Telemetry install commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-telemetry" aria-label="Copy PromptSuite Telemetry install commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-telemetry" tabindex="0"><code id="code-install-telemetry">python -m pip install ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
-python -m prompt_telemetry --help</code></pre>
+                <pre role="region" aria-labelledby="cap-install-telemetry" tabindex="0"><code id="code-install-telemetry">python -m pip install ./promptsuite-{{VERSION}}/promptsuite_telemetry-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_telemetry --help</code></pre>
               </div>
             </figure>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Prompt Compact</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <summary><span class="summary-title">PromptSuite Compact</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-install-compact" class="code-head">
-                <span>Prompt Compact</span>
+                <span>PromptSuite Compact</span>
                 <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
               </figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-compact" aria-label="Copy Prompt Compact install commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-compact" aria-label="Copy PromptSuite Compact install commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-compact" tabindex="0"><code id="code-install-compact">python -m pip install ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
-python -m prompt_compact init --apply &amp;&amp; python -m prompt_compact on</code></pre>
+                <pre role="region" aria-labelledby="cap-install-compact" tabindex="0"><code id="code-install-compact">python -m pip install ./promptsuite-{{VERSION}}/promptsuite_compact-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_compact init --apply &amp;&amp; python -m promptsuite_compact on</code></pre>
               </div>
             </figure>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Prompt Library</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <summary><span class="summary-title">PromptSuite Library</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-install-library" class="code-head">
-                <span>Prompt Library</span>
+                <span>PromptSuite Library</span>
                 <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
               </figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-library" aria-label="Copy Prompt Library install commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-library" aria-label="Copy PromptSuite Library install commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-library" tabindex="0"><code id="code-install-library">python -m pip install ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
-python -m prompt_library sync --apply &amp;&amp; python -m prompt_library list</code></pre>
+                <pre role="region" aria-labelledby="cap-install-library" tabindex="0"><code id="code-install-library">python -m pip install ./promptsuite-{{VERSION}}/promptsuite_library-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_library sync --apply &amp;&amp; python -m promptsuite_library list</code></pre>
               </div>
             </figure>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Prompt Shield</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <summary><span class="summary-title">PromptSuite Shield</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-install-shield" class="code-head">
-                <span>Prompt Shield</span>
+                <span>PromptSuite Shield</span>
                 <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
               </figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-shield" aria-label="Copy Prompt Shield install commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-shield" aria-label="Copy PromptSuite Shield install commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-shield" tabindex="0"><code id="code-install-shield">python -m pip install ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
-python -m prompt_shield init --apply &amp;&amp; python -m prompt_shield on</code></pre>
+                <pre role="region" aria-labelledby="cap-install-shield" tabindex="0"><code id="code-install-shield">python -m pip install ./promptsuite-{{VERSION}}/promptsuite_shield-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_shield init --apply &amp;&amp; python -m promptsuite_shield on</code></pre>
               </div>
             </figure>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Prompt Estimate</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <summary><span class="summary-title">PromptSuite Estimate</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-install-estimate" class="code-head">
-                <span>Prompt Estimate</span>
+                <span>PromptSuite Estimate</span>
                 <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
               </figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-estimate" aria-label="Copy Prompt Estimate install commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-estimate" aria-label="Copy PromptSuite Estimate install commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-install-estimate" tabindex="0"><code id="code-install-estimate">python -m pip install ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
-python -m prompt_estimate init --apply &amp;&amp; python -m prompt_estimate on</code></pre>
+                <pre role="region" aria-labelledby="cap-install-estimate" tabindex="0"><code id="code-install-estimate">python -m pip install ./promptsuite-{{VERSION}}/promptsuite_estimate-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_estimate init --apply &amp;&amp; python -m promptsuite_estimate on</code></pre>
               </div>
             </figure>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Inside <code>prompt-suite-{{VERSION}}/</code></span><span class="summary-meta">12 release files</span></summary>
+          <summary><span class="summary-title">Inside <code>promptsuite-{{VERSION}}/</code></span><span class="summary-meta">12 release files</span></summary>
           <div class="details-body">
             <ul>
-              <li><code>prompt_suite-{{VERSION}}-py3-none-any.whl</code>: unified suite CLI (install this)</li>
-              <li><code>prompt_suite-{{VERSION}}.tar.gz</code>: unified suite CLI source</li>
-              <li><code>prompt_telemetry-{{VERSION}}-py3-none-any.whl</code>: telemetry program (install this)</li>
-              <li><code>prompt_telemetry-{{VERSION}}.tar.gz</code>: telemetry source</li>
-              <li><code>prompt_compact-{{VERSION}}-py3-none-any.whl</code>: compact program (install this)</li>
-              <li><code>prompt_compact-{{VERSION}}.tar.gz</code>: compact source</li>
-              <li><code>prompt_library-{{VERSION}}-py3-none-any.whl</code>: library program (install this)</li>
-              <li><code>prompt_library-{{VERSION}}.tar.gz</code>: library source</li>
-              <li><code>prompt_shield-{{VERSION}}-py3-none-any.whl</code>: shield program (install this)</li>
-              <li><code>prompt_shield-{{VERSION}}.tar.gz</code>: shield source</li>
-              <li><code>prompt_estimate-{{VERSION}}-py3-none-any.whl</code>: estimate program (install this)</li>
-              <li><code>prompt_estimate-{{VERSION}}.tar.gz</code>: estimate source</li>
+              <li><code>promptsuite-{{VERSION}}-py3-none-any.whl</code>: unified suite CLI (install this)</li>
+              <li><code>promptsuite-{{VERSION}}.tar.gz</code>: unified suite CLI source</li>
+              <li><code>promptsuite_telemetry-{{VERSION}}-py3-none-any.whl</code>: telemetry program (install this)</li>
+              <li><code>promptsuite_telemetry-{{VERSION}}.tar.gz</code>: telemetry source</li>
+              <li><code>promptsuite_compact-{{VERSION}}-py3-none-any.whl</code>: compact program (install this)</li>
+              <li><code>promptsuite_compact-{{VERSION}}.tar.gz</code>: compact source</li>
+              <li><code>promptsuite_library-{{VERSION}}-py3-none-any.whl</code>: library program (install this)</li>
+              <li><code>promptsuite_library-{{VERSION}}.tar.gz</code>: library source</li>
+              <li><code>promptsuite_shield-{{VERSION}}-py3-none-any.whl</code>: shield program (install this)</li>
+              <li><code>promptsuite_shield-{{VERSION}}.tar.gz</code>: shield source</li>
+              <li><code>promptsuite_estimate-{{VERSION}}-py3-none-any.whl</code>: estimate program (install this)</li>
+              <li><code>promptsuite_estimate-{{VERSION}}.tar.gz</code>: estimate source</li>
             </ul>
           </div>
         </details>
@@ -2175,29 +2175,28 @@ python -m prompt_estimate init --apply &amp;&amp; python -m prompt_estimate on</
                   <span class="tip" role="status"></span>
                 </span>
                 <pre role="region" aria-labelledby="cap-upgrade-all" tabindex="0"><code id="code-upgrade-all"># Unified Suite CLI (upgrades all tools + refreshes hooks and sync)
-python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_suite-{{VERSION}}-py3-none-any.whl
-python -m prompt_suite upgrade --from ./prompt-suite-{{VERSION}} --apply
+python -m pip install --force-reinstall ./promptsuite-{{VERSION}}/promptsuite-{{VERSION}}-py3-none-any.whl
+python -m promptsuite upgrade --from ./promptsuite-{{VERSION}} --apply
 # Telemetry
-python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_telemetry-{{VERSION}}-py3-none-any.whl
-python -m prompt_telemetry init --apply
+python -m pip install --force-reinstall ./promptsuite-{{VERSION}}/promptsuite_telemetry-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_telemetry init --apply
 # Compact
-python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_compact-{{VERSION}}-py3-none-any.whl
-python -m prompt_compact init --apply
+python -m pip install --force-reinstall ./promptsuite-{{VERSION}}/promptsuite_compact-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_compact init --apply
 # Library
-python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_library-{{VERSION}}-py3-none-any.whl
-python -m prompt_library sync --apply
+python -m pip install --force-reinstall ./promptsuite-{{VERSION}}/promptsuite_library-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_library sync --apply
 # Shield
-python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_shield-{{VERSION}}-py3-none-any.whl
-python -m prompt_shield init --apply
+python -m pip install --force-reinstall ./promptsuite-{{VERSION}}/promptsuite_shield-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_shield init --apply
 # Estimate
-python -m pip install --force-reinstall ./prompt-suite-{{VERSION}}/prompt_estimate-{{VERSION}}-py3-none-any.whl
-python -m prompt_estimate init --apply</code></pre>
+python -m pip install --force-reinstall ./promptsuite-{{VERSION}}/promptsuite_estimate-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_estimate init --apply</code></pre>
               </div>
             </figure>
 
             <ul class="callout-notes">
-              <li>After upgrading from an earlier release, run <code>python -m prompt_telemetry init --apply</code> again: the old <code>prompt_telemetry</code> command no longer exists, so older hooks must be rewritten.</li>
-              <li>Upgrading to 4.0 or later: no <code>prompt-*</code> command or <code>.exe</code> exists any more. Run <code>python -m prompt_suite init --apply</code> once; it rewrites old hooks to <code>&lt;python&gt; -m prompt_&lt;tool&gt;</code> and adds <code>/promptsuite</code>. Copilot CLI on Windows with the sandbox on: see the <a href="https://github.com/lunaai-lab/prompt-suite/blob/main/tools/shield/README.md#copilot-cli-sandbox-hook-failed-0x80070002">0x80070002 fix</a>.</li>
+              <li>Upgrading from a release before the <strong>promptsuite</strong> rename: run <code>python scripts/install.py --upgrade</code> from the new release. It finds the old <code>prompt-*</code> install, removes its hooks, Copilot hook files and packages, and moves your <code>prompt-*</code> data folders to <code>promptsuite-*</code> (it asks first). There is no compatibility layer: old commands, <code>PROMPT_*</code> environment variables and hook entries stop working.</li>
               <li>Prompt Router was removed. If you installed it, run <code>/plugin uninstall prompt-router@prompt-suite</code> in Claude Code or <code>copilot plugin uninstall prompt-router</code> in Copilot CLI (see <a href="#removed-router">Prompt Router was removed</a>).</li>
               <li>Use <code>--force</code>: the suite numbering restarted at 1.0.0, so a plain upgrade can skip the new release. The telemetry database upgrades itself on first use; your data is kept.</li>
             </ul>
@@ -2221,8 +2220,8 @@ python -m prompt_estimate init --apply</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-cli" tabindex="0"><code id="code-uninstall-cli">python -m prompt_suite uninstall
-python -m pip uninstall prompt-suite</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-cli" tabindex="0"><code id="code-uninstall-cli">python -m promptsuite uninstall
+python -m pip uninstall promptsuite</code></pre>
               </div>
             </figure>
           </div>
@@ -2236,114 +2235,114 @@ python -m pip uninstall prompt-suite</code></pre>
               <li>Claude Code: <code>/plugin uninstall prompt-router@prompt-suite</code></li>
               <li>Copilot CLI: <code>copilot plugin uninstall prompt-router</code></li>
               <li>Started it with <code>--plugin-dir</code>? Stop passing that flag (also in shell aliases) and delete the extracted router folder.</li>
-              <li><code>python -m prompt_suite uninstall</code> and <code>python -m prompt_suite doctor</code> detect and clean up what they can: they remove the old <code>router/</code> stage directory and print the two commands above if plugin leftovers are found.</li>
+              <li><code>python -m promptsuite uninstall</code> and <code>python -m promptsuite doctor</code> detect and clean up what they can: they remove the old <code>router/</code> stage directory and print the two commands above if plugin leftovers are found.</li>
             </ul>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Uninstall — Prompt Telemetry</span><span class="summary-meta">remove hooks first, then program</span></summary>
+          <summary><span class="summary-title">Uninstall — PromptSuite Telemetry</span><span class="summary-meta">remove hooks first, then program</span></summary>
           <div class="details-body">
-            <p>Remove the hooks first, then the program. <code>python -m prompt_telemetry uninstall</code> removes the hooks from Claude Code and GitHub Copilot, whichever are installed, and keeps your data.</p>
+            <p>Remove the hooks first, then the program. <code>python -m promptsuite_telemetry uninstall</code> removes the hooks from Claude Code and GitHub Copilot, whichever are installed, and keeps your data.</p>
             <figure class="code-block copyable">
-              <figcaption id="cap-uninstall-telemetry" class="code-head"><span>Prompt Telemetry uninstall</span></figcaption>
+              <figcaption id="cap-uninstall-telemetry" class="code-head"><span>PromptSuite Telemetry uninstall</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-telemetry" aria-label="Copy Prompt Telemetry uninstall commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-telemetry" aria-label="Copy PromptSuite Telemetry uninstall commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-telemetry" tabindex="0"><code id="code-uninstall-telemetry">python -m prompt_telemetry uninstall
-python -m pip uninstall prompt-telemetry</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-telemetry" tabindex="0"><code id="code-uninstall-telemetry">python -m promptsuite_telemetry uninstall
+python -m pip uninstall promptsuite-telemetry</code></pre>
               </div>
             </figure>
             <div class="callout-warn">
-              <p><strong>Optional, permanent:</strong> <code>python -m prompt_telemetry uninstall --purge</code> (it asks you to type DELETE) or deleting the data folder (<code>~/.local/share/prompt-telemetry</code>, <code>%LOCALAPPDATA%\prompt-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>python -m prompt_telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
+              <p><strong>Optional, permanent:</strong> <code>python -m promptsuite_telemetry uninstall --purge</code> (it asks you to type DELETE) or deleting the data folder (<code>~/.local/share/promptsuite-telemetry</code>, <code>%LOCALAPPDATA%\promptsuite-telemetry</code> on Windows) destroys every recorded prompt and the evidence of who ran what. Run <code>python -m promptsuite_telemetry export</code> first if you may need it. Leaving the folder is harmless.</p>
             </div>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Uninstall — Prompt Compact</span><span class="summary-meta">remove hooks first, then package</span></summary>
+          <summary><span class="summary-title">Uninstall — PromptSuite Compact</span><span class="summary-meta">remove hooks first, then package</span></summary>
           <div class="details-body">
             <p>Remove the hooks first, then uninstall the package.</p>
             <figure class="code-block copyable">
-              <figcaption id="cap-uninstall-compact" class="code-head"><span>Prompt Compact uninstall</span></figcaption>
+              <figcaption id="cap-uninstall-compact" class="code-head"><span>PromptSuite Compact uninstall</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-compact" aria-label="Copy Prompt Compact uninstall commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-compact" aria-label="Copy PromptSuite Compact uninstall commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-compact" tabindex="0"><code id="code-uninstall-compact">python -m prompt_compact uninstall
-python -m pip uninstall prompt-compact</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-compact" tabindex="0"><code id="code-uninstall-compact">python -m promptsuite_compact uninstall
+python -m pip uninstall promptsuite-compact</code></pre>
               </div>
             </figure>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Uninstall — Prompt Library</span><span class="summary-meta">keeps user templates unless --purge</span></summary>
+          <summary><span class="summary-title">Uninstall — PromptSuite Library</span><span class="summary-meta">keeps user templates unless --purge</span></summary>
           <div class="details-body">
             <p>Remove managed synced files first, then uninstall the package (keeps your user templates unless <code>--purge</code> is passed).</p>
             <figure class="code-block copyable">
-              <figcaption id="cap-uninstall-library" class="code-head"><span>Prompt Library uninstall</span></figcaption>
+              <figcaption id="cap-uninstall-library" class="code-head"><span>PromptSuite Library uninstall</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-library" aria-label="Copy Prompt Library uninstall commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-library" aria-label="Copy PromptSuite Library uninstall commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-library" tabindex="0"><code id="code-uninstall-library">python -m prompt_library uninstall
-python -m pip uninstall prompt-library</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-library" tabindex="0"><code id="code-uninstall-library">python -m promptsuite_library uninstall
+python -m pip uninstall promptsuite-library</code></pre>
               </div>
             </figure>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Uninstall — Prompt Shield</span><span class="summary-meta">keeps config and events.jsonl unless --purge</span></summary>
+          <summary><span class="summary-title">Uninstall — PromptSuite Shield</span><span class="summary-meta">keeps config and events.jsonl unless --purge</span></summary>
           <div class="details-body">
             <p>Remove hooks first, then uninstall the package (keeps config and <code>events.jsonl</code> unless <code>--purge</code> is passed).</p>
             <figure class="code-block copyable">
-              <figcaption id="cap-uninstall-shield" class="code-head"><span>Prompt Shield uninstall</span></figcaption>
+              <figcaption id="cap-uninstall-shield" class="code-head"><span>PromptSuite Shield uninstall</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-shield" aria-label="Copy Prompt Shield uninstall commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-shield" aria-label="Copy PromptSuite Shield uninstall commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-shield" tabindex="0"><code id="code-uninstall-shield">python -m prompt_shield uninstall
-python -m pip uninstall prompt-shield</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-shield" tabindex="0"><code id="code-uninstall-shield">python -m promptsuite_shield uninstall
+python -m pip uninstall promptsuite-shield</code></pre>
               </div>
             </figure>
           </div>
         </details>
 
         <details>
-          <summary><span class="summary-title">Uninstall — Prompt Estimate</span><span class="summary-meta">keeps config and calibration data unless --purge</span></summary>
+          <summary><span class="summary-title">Uninstall — PromptSuite Estimate</span><span class="summary-meta">keeps config and calibration data unless --purge</span></summary>
           <div class="details-body">
             <p>Remove hooks first, then uninstall the package (keeps config and calibration data unless <code>--purge</code> is passed).</p>
             <figure class="code-block copyable">
-              <figcaption id="cap-uninstall-estimate" class="code-head"><span>Prompt Estimate uninstall</span></figcaption>
+              <figcaption id="cap-uninstall-estimate" class="code-head"><span>PromptSuite Estimate uninstall</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-estimate" aria-label="Copy Prompt Estimate uninstall commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-estimate" aria-label="Copy PromptSuite Estimate uninstall commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-uninstall-estimate" tabindex="0"><code id="code-uninstall-estimate">python -m prompt_estimate uninstall
-python -m pip uninstall prompt-estimate</code></pre>
+                <pre role="region" aria-labelledby="cap-uninstall-estimate" tabindex="0"><code id="code-uninstall-estimate">python -m promptsuite_estimate uninstall
+python -m pip uninstall promptsuite-estimate</code></pre>
               </div>
             </figure>
           </div>
@@ -2381,49 +2380,49 @@ python -m pip uninstall prompt-estimate</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-suite" tabindex="0"><code id="code-use-suite">python -m prompt_suite status             # read-only view of every tool
-python -m prompt_suite on                   # enable recording, compaction, shield and estimate hooks
-python -m prompt_suite doctor               # check Python, PATH, versions and tool health
-python -m prompt_suite control --open       # Mission Control in your browser (read-only until unlocked)</code></pre>
+                <pre role="region" aria-labelledby="cap-use-suite" tabindex="0"><code id="code-use-suite">python -m promptsuite status             # read-only view of every tool
+python -m promptsuite on                   # enable recording, compaction, shield and estimate hooks
+python -m promptsuite doctor               # check Python, PATH, versions and tool health
+python -m promptsuite control --open       # Mission Control in your browser (read-only until unlocked)</code></pre>
               </div>
             </figure>
             <ul>
-              <li><code>python -m prompt_suite control --tui</code>: the same controls in your terminal.</li>
-              <li><code>python -m prompt_suite control --snapshot out.html</code>: a static, read-only HTML page you can archive or share.</li>
-              <li><code>python -m prompt_suite on --guard --max-tokens 2000</code>: also enables Compact's oversized-paste guardrail.</li>
+              <li><code>python -m promptsuite control --tui</code>: the same controls in your terminal.</li>
+              <li><code>python -m promptsuite control --snapshot out.html</code>: a static, read-only HTML page you can archive or share.</li>
+              <li><code>python -m promptsuite on --guard --max-tokens 2000</code>: also enables Compact's oversized-paste guardrail.</li>
             </ul>
           </div>
         </details>
 
         <details id="use-telemetry">
-          <summary><span class="summary-title">Prompt Telemetry</span><span class="summary-meta">local SQLite tracking, budgets, dashboards</span></summary>
+          <summary><span class="summary-title">PromptSuite Telemetry</span><span class="summary-meta">local SQLite tracking, budgets, dashboards</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-use-telemetry" class="code-head"><span>Quick start commands</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-telemetry" aria-label="Copy Prompt Telemetry usage commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-telemetry" aria-label="Copy PromptSuite Telemetry usage commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-telemetry" tabindex="0"><code id="code-use-telemetry">python -m prompt_telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
-python -m prompt_telemetry on             # start recording (off by default)
-python -m prompt_telemetry doctor         # check the setup
-python -m prompt_telemetry tail --json    # recent prompts, as JSON</code></pre>
+                <pre role="region" aria-labelledby="cap-use-telemetry" tabindex="0"><code id="code-use-telemetry">python -m promptsuite_telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
+python -m promptsuite_telemetry on             # start recording (off by default)
+python -m promptsuite_telemetry doctor         # check the setup
+python -m promptsuite_telemetry tail --json    # recent prompts, as JSON</code></pre>
               </div>
             </figure>
             <ul>
-              <li><code>python -m prompt_telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client or session.</li>
-              <li><code>python -m prompt_telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
-              <li><code>python -m prompt_telemetry tools</code>: tool-call outcomes.</li>
-              <li><code>python -m prompt_telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPT_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
-              <li><code>python -m prompt_telemetry budget set --daily 2M --monthly 40M</code>: configure local usage budgets and anomaly alerts.</li>
-              <li><code>python -m prompt_telemetry dashboard -o report.html</code>: a local HTML report.</li>
-              <li><code>python -m prompt_telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>
-              <li><code>python -m prompt_telemetry --version</code> shows the program and database versions; <code>python -m prompt_telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
-              <li><code>python -m prompt_telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data. <code>prune</code> is a dry run unless you pass <code>--yes</code>.</li>
+              <li><code>python -m promptsuite_telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client or session.</li>
+              <li><code>python -m promptsuite_telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
+              <li><code>python -m promptsuite_telemetry tools</code>: tool-call outcomes.</li>
+              <li><code>python -m promptsuite_telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPTSUITE_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
+              <li><code>python -m promptsuite_telemetry budget set --daily 2M --monthly 40M</code>: configure local usage budgets and anomaly alerts.</li>
+              <li><code>python -m promptsuite_telemetry dashboard -o report.html</code>: a local HTML report.</li>
+              <li><code>python -m promptsuite_telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>
+              <li><code>python -m promptsuite_telemetry --version</code> shows the program and database versions; <code>python -m promptsuite_telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
+              <li><code>python -m promptsuite_telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data. <code>prune</code> is a dry run unless you pass <code>--yes</code>.</li>
             </ul>
 
             <h3>What is recorded (and what is not)</h3>
@@ -2432,62 +2431,62 @@ python -m prompt_telemetry tail --json    # recent prompts, as JSON</code></pre>
               <li><strong>Recorded:</strong> Claude Code (terminal, IDE extensions and the desktop app's Claude Code all use the hooks in <code>~/.claude/settings.json</code>) and GitHub Copilot CLI.</li>
               <li><strong>Not recorded:</strong> claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions, Copilot in the browser or IDE chat without the CLI hooks, and anything on another machine.</li>
               <li><strong>Copilot tokens</strong> need <code>COPILOT_OTEL_FILE_EXPORTER_PATH</code>. Without it, prompts still appear after about 10 minutes, without token data.</li>
-              <li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>python -m prompt_telemetry tail</code>; if it is empty, run <code>python -m prompt_telemetry doctor</code>.</li>
+              <li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>python -m promptsuite_telemetry tail</code>; if it is empty, run <code>python -m promptsuite_telemetry doctor</code>.</li>
             </ul>
             <p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
           </div>
         </details>
 
         <details id="use-compact">
-          <summary><span class="summary-title">Prompt Compact</span><span class="summary-meta">deterministic command, log, and prompt compaction</span></summary>
+          <summary><span class="summary-title">PromptSuite Compact</span><span class="summary-meta">deterministic command, log, and prompt compaction</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-use-compact" class="code-head"><span>Quick start commands</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-compact" aria-label="Copy Prompt Compact usage commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-compact" aria-label="Copy PromptSuite Compact usage commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-compact" tabindex="0"><code id="code-use-compact">python -m prompt_compact init --apply     # add PreToolUse and opt-in guardrail hooks
-python -m prompt_compact on               # enable PreToolUse command compaction (off by default)
-python -m prompt_compact doctor           # verify hooks and database
-python -m prompt_compact stats --by command</code></pre>
+                <pre role="region" aria-labelledby="cap-use-compact" tabindex="0"><code id="code-use-compact">python -m promptsuite_compact init --apply     # add PreToolUse and opt-in guardrail hooks
+python -m promptsuite_compact on               # enable PreToolUse command compaction (off by default)
+python -m promptsuite_compact doctor           # verify hooks and database
+python -m promptsuite_compact stats --by command</code></pre>
               </div>
             </figure>
             <ul>
-              <li><code>python -m prompt_compact run -- pytest -q</code>: compact noisy command output deterministically while preserving exact exit codes.</li>
-              <li><code>python -m prompt_compact raw</code> / <code>raw --list</code>: inspect full raw output saved from the last 20 failed commands (<code>0600</code> permissions; passing commands write nothing to disk).</li>
-              <li><code>python -m prompt_compact text</code> and <code>python -m prompt_compact clip</code>: compact prompts, stack traces, logs, diffs, and JSON with <code>safe</code>, <code>balanced</code>, or <code>aggressive</code> presets while keeping code blocks, paths, flags, and quotes untouched.</li>
-              <li><code>python -m prompt_compact guard on --max-tokens 2000</code>: opt-in oversized-paste guardrail that blocks once with a compacted version ready to paste (submitting unchanged again auto-allows).</li>
-              <li><code>python -m prompt_compact ste on</code>: optional rewrite of your prompt in Simplified Technical English. It calls a small model through your own <code>claude</code> CLI, so it needs network access and uses a little quota. Off by default.</li>
+              <li><code>python -m promptsuite_compact run -- pytest -q</code>: compact noisy command output deterministically while preserving exact exit codes.</li>
+              <li><code>python -m promptsuite_compact raw</code> / <code>raw --list</code>: inspect full raw output saved from the last 20 failed commands (<code>0600</code> permissions; passing commands write nothing to disk).</li>
+              <li><code>python -m promptsuite_compact text</code> and <code>python -m promptsuite_compact clip</code>: compact prompts, stack traces, logs, diffs, and JSON with <code>safe</code>, <code>balanced</code>, or <code>aggressive</code> presets while keeping code blocks, paths, flags, and quotes untouched.</li>
+              <li><code>python -m promptsuite_compact guard on --max-tokens 2000</code>: opt-in oversized-paste guardrail that blocks once with a compacted version ready to paste (submitting unchanged again auto-allows).</li>
+              <li><code>python -m promptsuite_compact ste on</code>: optional rewrite of your prompt in Simplified Technical English. It calls a small model through your own <code>claude</code> CLI, so it needs network access and uses a little quota. Off by default.</li>
             </ul>
           </div>
         </details>
 
         <details id="use-library">
-          <summary><span class="summary-title">Prompt Library</span><span class="summary-meta">layered Markdown templates, lint, sync, sharing</span></summary>
+          <summary><span class="summary-title">PromptSuite Library</span><span class="summary-meta">layered Markdown templates, lint, sync, sharing</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-use-library" class="code-head"><span>Quick start commands</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-library" aria-label="Copy Prompt Library usage commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-library" aria-label="Copy PromptSuite Library usage commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-library" tabindex="0"><code id="code-use-library">python -m prompt_library list                       # inspect resolved templates (project &gt; user &gt; built-ins)
-git diff | python -m prompt_library render code-review
-python -m prompt_library sync --apply               # write pl-&lt;id&gt; skills (Claude) and prompts (Copilot)
-python -m prompt_library lint --strict              # validate frontmatter, conditionals, vars and token budgets</code></pre>
+                <pre role="region" aria-labelledby="cap-use-library" tabindex="0"><code id="code-use-library">python -m promptsuite_library list                       # inspect resolved templates (project &gt; user &gt; built-ins)
+git diff | python -m promptsuite_library render code-review
+python -m promptsuite_library sync --apply               # write pl-&lt;id&gt; skills (Claude) and prompts (Copilot)
+python -m promptsuite_library lint --strict              # validate frontmatter, conditionals, vars and token budgets</code></pre>
               </div>
             </figure>
             <ul>
-              <li><strong>Layered plain files:</strong> project (<code>.prompt-library/</code>) overrides user (<code>~/.local/share/prompt-library/templates/</code>) overrides the 8 built-in starter templates.</li>
+              <li><strong>Layered plain files:</strong> project (<code>.prompt-library/</code>) overrides user (<code>~/.local/share/promptsuite-library/templates/</code>) overrides the 8 built-in starter templates.</li>
               <li><strong>Declarative rendering:</strong> supports <code>{{var}}</code>, <code>{{var|default}}</code>, <code>{{#if var}}...{{/if}}</code>, <code>--var</code>, <code>--var-file</code>, stdin binding, and <code>--clip</code>.</li>
               <li><strong>Safe sync &amp; offline sharing:</strong> managed markers ensure hand-authored skills/prompts are never overwritten; share packs offline via <code>export</code> / <code>import</code> (<code>.tar.gz</code> or folder).</li>
             </ul>
@@ -2495,23 +2494,23 @@ python -m prompt_library lint --strict              # validate frontmatter, cond
         </details>
 
         <details id="use-shield">
-          <summary><span class="summary-title">Prompt Shield</span><span class="summary-meta">secret/PII blocking, tool guardrails, SARIF scan</span></summary>
+          <summary><span class="summary-title">PromptSuite Shield</span><span class="summary-meta">secret/PII blocking, tool guardrails, SARIF scan</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-use-shield" class="code-head"><span>Quick start commands</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-shield" aria-label="Copy Prompt Shield usage commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-shield" aria-label="Copy PromptSuite Shield usage commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-shield" tabindex="0"><code id="code-use-shield">python -m prompt_shield init --apply                # install prompt and tool-call guardrail hooks
-python -m prompt_shield on                          # enable prompt + tool-call shielding (off by default)
-python -m prompt_shield scan --staged --sarif       # scan git staged diff with SARIF 2.1.0 output
-python -m prompt_shield redact leak.log -o clean.log
-python -m prompt_shield prune --older-than 30 --dry-run   # preview old events before deleting</code></pre>
+                <pre role="region" aria-labelledby="cap-use-shield" tabindex="0"><code id="code-use-shield">python -m promptsuite_shield init --apply                # install prompt and tool-call guardrail hooks
+python -m promptsuite_shield on                          # enable prompt + tool-call shielding (off by default)
+python -m promptsuite_shield scan --staged --sarif       # scan git staged diff with SARIF 2.1.0 output
+python -m promptsuite_shield redact leak.log -o clean.log
+python -m promptsuite_shield prune --older-than 30 --dry-run   # preview old events before deleting</code></pre>
               </div>
             </figure>
             <ul>
@@ -2523,28 +2522,28 @@ python -m prompt_shield prune --older-than 30 --dry-run   # preview old events b
         </details>
 
         <details id="use-estimate">
-          <summary><span class="summary-title">Prompt Estimate</span><span class="summary-meta">pre-flight token forecast, advisory hooks, CI gates</span></summary>
+          <summary><span class="summary-title">PromptSuite Estimate</span><span class="summary-meta">pre-flight token forecast, advisory hooks, CI gates</span></summary>
           <div class="details-body">
             <figure class="code-block copyable">
               <figcaption id="cap-use-estimate" class="code-head"><span>Quick start commands</span></figcaption>
               <div class="code-body">
                 <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-estimate" aria-label="Copy Prompt Estimate usage commands">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-estimate" aria-label="Copy PromptSuite Estimate usage commands">
                     <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
                     <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-estimate" tabindex="0"><code id="code-use-estimate">python -m prompt_estimate calculate "refactor @src/app.py" --effort high   # on-demand forecast
-python -m prompt_estimate calculate "..." --max-tokens 40000 --json         # CI gate: exit 1 on breach
-python -m prompt_estimate init --apply &amp;&amp; python -m prompt_estimate on               # advisory hooks (installed off)
-python -m prompt_estimate accuracy --days 30 --by task                      # predictions vs actuals
-python -m prompt_estimate stats --days 7                                     # token totals for the last 7 days</code></pre>
+                <pre role="region" aria-labelledby="cap-use-estimate" tabindex="0"><code id="code-use-estimate">python -m promptsuite_estimate calculate "refactor @src/app.py" --effort high   # on-demand forecast
+python -m promptsuite_estimate calculate "..." --max-tokens 40000 --json         # CI gate: exit 1 on breach
+python -m promptsuite_estimate init --apply &amp;&amp; python -m promptsuite_estimate on               # advisory hooks (installed off)
+python -m promptsuite_estimate accuracy --days 30 --by task                      # predictions vs actuals
+python -m promptsuite_estimate stats --days 7                                     # token totals for the last 7 days</code></pre>
               </div>
             </figure>
             <ul>
               <li><strong>Full-turn forecast:</strong> cached vs fresh input, a low/mid/high output and tool-loop range, and projected context-window fill. Tokens and percentages only, no prices.</li>
-              <li><strong>Advisory hooks:</strong> a banner warns before an expensive turn and never blocks. <code>PROMPT_ESTIMATE=0</code> bypasses them.</li>
+              <li><strong>Advisory hooks:</strong> a banner warns before an expensive turn and never blocks. <code>PROMPTSUITE_ESTIMATE=0</code> bypasses them.</li>
               <li><strong>Self-calibrating, private:</strong> learns from your own actuals; stores no raw prompt text in a <code>0600</code> local SQLite database.</li>
             </ul>
           </div>

@@ -11,24 +11,24 @@ from unittest import mock
 
 from helpers import IsolatedCase
 
-from prompt_estimate import config, discover, forecast, tokens
+from promptsuite_estimate import config, discover, forecast, tokens
 
 
 class ConfigTests(IsolatedCase):
     def test_paths_and_overrides(self) -> None:
         self.assertEqual(config.data_dir(), self.data)
-        with mock.patch.dict(os.environ, {"PROMPT_ESTIMATE_HOME": ""}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_ESTIMATE_HOME": ""}):
             with mock.patch.object(sys, "platform", "linux"):
                 with mock.patch.dict(os.environ, {"XDG_DATA_HOME": str(self.root / "xdg")}):
-                    self.assertEqual(config.data_dir(), self.root / "xdg" / "prompt-estimate")
+                    self.assertEqual(config.data_dir(), self.root / "xdg" / "promptsuite-estimate")
                 os.environ.pop("XDG_DATA_HOME", None)
-                self.assertEqual(config.data_dir(), Path.home() / ".local" / "share" / "prompt-estimate")
+                self.assertEqual(config.data_dir(), Path.home() / ".local" / "share" / "promptsuite-estimate")
             with mock.patch.object(sys, "platform", "win32"):
                 with mock.patch.dict(os.environ, {"LOCALAPPDATA": str(self.root / "lad")}):
-                    self.assertEqual(config.data_dir(), self.root / "lad" / "prompt-estimate")
+                    self.assertEqual(config.data_dir(), self.root / "lad" / "promptsuite-estimate")
                 os.environ.pop("LOCALAPPDATA", None)
                 self.assertEqual(
-                    config.data_dir(), Path.home() / "AppData" / "Local" / "prompt-estimate"
+                    config.data_dir(), Path.home() / "AppData" / "Local" / "promptsuite-estimate"
                 )
 
     def test_normalize_and_save_load(self) -> None:
@@ -68,7 +68,7 @@ class ConfigTests(IsolatedCase):
         with mock.patch("os.replace", side_effect=OSError("boom")):
             with self.assertRaises(OSError):
                 config.atomic_write_text(target, "hi")
-        self.assertEqual(list(self.data.glob(".prompt_estimate-*")), [])
+        self.assertEqual(list(self.data.glob(".promptsuite_estimate-*")), [])
         with mock.patch("os.replace", side_effect=OSError("boom")), mock.patch(
             "os.unlink", side_effect=OSError("again")
         ):
@@ -81,11 +81,11 @@ class ConfigTests(IsolatedCase):
         loose = self.root / "loose"
         loose.mkdir()
         self.assertEqual(config.detect_repo(str(loose)), "loose")
-        with mock.patch.dict(os.environ, {"PROMPT_ESTIMATE": "0"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_ESTIMATE": "0"}):
             self.assertIs(config.env_flag(), False)
-        with mock.patch.dict(os.environ, {"PROMPT_ESTIMATE": "on"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_ESTIMATE": "on"}):
             self.assertIs(config.env_flag(), True)
-        with mock.patch.dict(os.environ, {"PROMPT_ESTIMATE": "maybe"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_ESTIMATE": "maybe"}):
             self.assertIsNone(config.env_flag())
 
     def test_effective_config_presets_and_env(self) -> None:
@@ -96,7 +96,7 @@ class ConfigTests(IsolatedCase):
         eff = config.effective_config(cfg, repo="r")
         self.assertEqual(eff["thresholds"], {"fill": 55, "turn": 123, "fresh": 8_000})
         self.assertEqual(eff["advisory"], "always")
-        with mock.patch.dict(os.environ, {"PROMPT_ESTIMATE": "1"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_ESTIMATE": "1"}):
             self.assertTrue(config.effective_config(cfg)["enabled"])
 
 
@@ -297,7 +297,7 @@ class ForecastTests(IsolatedCase):
         self.assertEqual(forecast.fmt(12), "12")
         self.assertEqual(forecast.fmt(1500), "1.5K")
         self.assertEqual(forecast.fmt(2_500_000), "2.5M")
-        self.assertIn("prompt-estimate: turn", forecast.summary(rep))
+        self.assertIn("promptsuite-estimate: turn", forecast.summary(rep))
 
     def test_long_mention_and_oserror_do_not_crash_forecast(self) -> None:
         import tempfile

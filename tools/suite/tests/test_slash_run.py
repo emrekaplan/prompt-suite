@@ -1,4 +1,4 @@
-"""`/promptsuite` skill files and `prompt-suite run <tool>` dispatch (no console scripts)."""
+"""`/promptsuite` skill files and `promptsuite run <tool>` dispatch (no console scripts)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import cli, ops, registry, runner, slash
+from promptsuite import cli, ops, registry, runner, slash
 
 
 class SlashTests(unittest.TestCase):
@@ -24,7 +24,7 @@ class SlashTests(unittest.TestCase):
             {
                 "CLAUDE_CONFIG_DIR": str(self.root / "claude"),
                 "COPILOT_HOME": str(self.root / "copilot"),
-                "PROMPT_SUITE_HOME": str(self.root / "suite"),
+                "PROMPTSUITE_HOME": str(self.root / "suite"),
             },
         )
         patcher.start()
@@ -33,12 +33,12 @@ class SlashTests(unittest.TestCase):
     def test_render_uses_absolute_python_module_and_no_exe(self) -> None:
         text = slash.render("/opt/py/bin/python")
         self.assertIn("name: promptsuite", text)
-        self.assertIn("/opt/py/bin/python -m prompt_suite run <tool> <args>", text)
-        self.assertIn("allowed-tools: Bash(/opt/py/bin/python -m prompt_suite run:*)", text)
+        self.assertIn("/opt/py/bin/python -m promptsuite run <tool> <args>", text)
+        self.assertIn("allowed-tools: Bash(/opt/py/bin/python -m promptsuite run:*)", text)
         self.assertNotIn("router", text.lower())
         self.assertNotIn(".exe", text)
         spaced = slash.render("C:/Program Files/Python/python.exe")
-        self.assertIn('"C:/Program Files/Python/python.exe" -m prompt_suite run', spaced)
+        self.assertIn('"C:/Program Files/Python/python.exe" -m promptsuite run', spaced)
         self.assertNotIn("allowed-tools", spaced)  # a path with spaces cannot be a safe allow rule
 
     def test_install_dry_run_and_apply_and_remove(self) -> None:
@@ -88,7 +88,7 @@ class RunTests(unittest.TestCase):
     def test_list_and_unknown(self) -> None:
         rc, out, _ = self.run_cli()
         self.assertEqual(rc, 0)
-        for word in ("shield", "compact", "python -m prompt_shield"):
+        for word in ("shield", "compact", "python -m promptsuite_shield"):
             self.assertIn(word, out)
         self.assertEqual(self.run_cli("list")[0], 0)
         rc, _, err = self.run_cli("nope")
@@ -105,19 +105,19 @@ class RunTests(unittest.TestCase):
         with mock.patch.object(registry, "tool_installed", return_value=True), \
                 mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)) as run:
             self.assertEqual(self.run_cli("shield", "status")[0], 0)
-            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_shield", "status"])
+            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "promptsuite_shield", "status"])
             self.assertEqual(run_rc := runner.run_tool("compact", ["--", "config", "show"]), 0)
-            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_compact", "config", "show"])
+            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "promptsuite_compact", "config", "show"])
             self.assertEqual(run_rc, 0)
             self.assertEqual(runner.run_tool("suite", ["status"]), 0)
-            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_suite", "status"])
+            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "promptsuite", "status"])
 
     def test_mutating_commands_print_the_terminal_command_and_do_not_run(self) -> None:
         with mock.patch.object(registry, "tool_installed", return_value=True), \
                 mock.patch("subprocess.run") as run:
             rc, _, err = self.run_cli("compact", "on")
             self.assertEqual(rc, 3)
-            self.assertIn(f"{sys.executable} -m prompt_compact on", err)
+            self.assertIn(f"{sys.executable} -m promptsuite_compact on", err)
             self.assertIn("`!`", err)
             for argv in (("shield", "off"), ("compact", "ste", "on"), ("estimate", "prune", "--older-than", "9"),
                          ("shield", "config", "set"), ("suite", "init")):
@@ -127,7 +127,7 @@ class RunTests(unittest.TestCase):
     def test_printed_command_quotes_arguments(self) -> None:
         if os.name == "nt":
             self.skipTest("posix quoting")
-        cmd = runner.terminal_command("prompt_compact", ["on", "x; rm -rf ~"])
+        cmd = runner.terminal_command("promptsuite_compact", ["on", "x; rm -rf ~"])
         self.assertIn("'x; rm -rf ~'", cmd)
 
     def test_is_read_only(self) -> None:
@@ -152,7 +152,7 @@ class RunTests(unittest.TestCase):
         self.assertIn("boom", err)
 
     def test_real_dispatch_runs_a_tool_module(self) -> None:
-        # No mocks: the same interpreter runs `-m prompt_library --version` (PYTHONPATH covers the tool).
+        # No mocks: the same interpreter runs `-m promptsuite_library --version` (PYTHONPATH covers the tool).
         lib = Path(__file__).resolve().parents[2] / "library"
         env = {"PYTHONPATH": str(lib)}
         with mock.patch.dict(os.environ, env), mock.patch.object(registry, "tool_installed", return_value=True):

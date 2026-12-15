@@ -13,7 +13,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from prompt_library import cli, clipboard, config, store
+from promptsuite_library import cli, clipboard, config, store
 
 
 class TestClipboard(unittest.TestCase):
@@ -57,7 +57,7 @@ class TestCli(unittest.TestCase):
         self.env = mock.patch.dict(
             os.environ,
             {
-                "PROMPT_LIBRARY_HOME": os.path.join(self.tmp.name, "data"),
+                "PROMPTSUITE_LIBRARY_HOME": os.path.join(self.tmp.name, "data"),
                 "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
                 "COPILOT_HOME": os.path.join(self.tmp.name, "copilot"),
             },
@@ -80,7 +80,7 @@ class TestCli(unittest.TestCase):
     def test_list_search_show_version_info_help(self) -> None:
         rc, out, _ = self._run(["--version"])
         self.assertEqual(rc, 0)
-        self.assertIn("prompt-library", out)
+        self.assertIn("promptsuite-library", out)
         rc, out, _ = self._run(["--info"])
         self.assertIn("built-in pack:", out)
         rc, out, _ = self._run(["--info", "--json"])
@@ -229,7 +229,7 @@ class TestCli(unittest.TestCase):
         self.assertEqual(rc, 0)
         rc, out, _ = self._run(["uninstall"])
         self.assertEqual(rc, 0)
-        self.assertIn("-m pip uninstall prompt-library", out)
+        self.assertIn("-m pip uninstall promptsuite-library", out)
 
         with mock.patch("builtins.input", return_value="no"):
             rc, out, _ = self._run(["uninstall", "--purge"])

@@ -7,7 +7,7 @@ from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
 
-from prompt_telemetry import claude, copilot, db
+from promptsuite_telemetry import claude, copilot, db
 
 
 class EdgeCaseTests(unittest.TestCase):
@@ -38,13 +38,13 @@ class EdgeCaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             home = Path(temp_dir)
             (home / "config.json").write_text('{"capture":"off"}')
-            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(home)}, clear=True):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": str(home)}, clear=True):
                 self.assertEqual(db.capture_mode(), "off")
                 (home / "config.json").write_text("invalid")
                 self.assertEqual(db.capture_mode(), "preview")
-                os.environ["PROMPT_TELEMETRY_CAPTURE"] = "invalid"
+                os.environ["PROMPTSUITE_TELEMETRY_CAPTURE"] = "invalid"
                 self.assertEqual(db.capture_mode(), "preview")
-                os.environ["PROMPT_TELEMETRY_CAPTURE"] = "off"
+                os.environ["PROMPTSUITE_TELEMETRY_CAPTURE"] = "off"
                 self.assertEqual(db.capture_mode(), "off")
 
         with self.assertRaisesRegex(RuntimeError, "rollback"):
@@ -114,9 +114,9 @@ class EdgeCaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             missing = str(Path(temp_dir) / "late.jsonl")
             with mock.patch(
-                "prompt_telemetry.claude.time.monotonic",
+                "promptsuite_telemetry.claude.time.monotonic",
                 side_effect=lambda: next(clock),
-            ), mock.patch("prompt_telemetry.claude.time.sleep") as sleep:
+            ), mock.patch("promptsuite_telemetry.claude.time.sleep") as sleep:
                 self.assertEqual(
                     claude.ingest_transcript(self.conn, missing, retry_s=0.25),
                     set(),

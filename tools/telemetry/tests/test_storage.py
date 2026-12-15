@@ -9,7 +9,7 @@ from unittest import mock
 import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase, ago
 
-from prompt_telemetry import (
+from promptsuite_telemetry import (
     claude,
     copilot,
     db,
@@ -84,7 +84,7 @@ class SettingsTests(DataCase):
 
     def test_store_selection(self):
         self.assertEqual(settings.store(), "sqlite")
-        with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_STORE": " JSONL "}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_STORE": " JSONL "}):
             self.assertEqual(settings.store(), "jsonl")
         with mock.patch.object(db, "sqlite3", None):
             self.assertFalse(settings.sqlite_available())
@@ -142,7 +142,7 @@ class OffTests(DataCase):
 class JsonlCase(DataCase):
     def setUp(self):
         super().setUp()
-        patcher = mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_STORE": "jsonl"})
+        patcher = mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_STORE": "jsonl"})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.tp = self.tmp / "transcript.jsonl"
@@ -339,7 +339,7 @@ class JsonlCliTests(JsonlCase):
     def test_import_into_sqlite(self):
         self.turn(calls=2, text=ROUTE)
         rec = jsonl_store.read_records()[0]
-        os.environ.pop("PROMPT_TELEMETRY_STORE")
+        os.environ.pop("PROMPTSUITE_TELEMETRY_STORE")
         rc, out, _ = self.cli(["import", "jsonl"])
         self.assertEqual(rc, 0)
         self.assertIn("imported 1 prompts", out)
@@ -357,10 +357,10 @@ class JsonlCliTests(JsonlCase):
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0], 2)
         self.assertTrue(os.path.exists(src))
         # a second import keeps the first archive, and open prompts are reported, not lost
-        os.environ["PROMPT_TELEMETRY_STORE"] = "jsonl"  # hooks still on JSONL, the CLI shell is not
+        os.environ["PROMPTSUITE_TELEMETRY_STORE"] = "jsonl"  # hooks still on JSONL, the CLI shell is not
         self.turn()
         self.fire("UserPromptSubmit", prompt="still running")
-        os.environ.pop("PROMPT_TELEMETRY_STORE")
+        os.environ.pop("PROMPTSUITE_TELEMETRY_STORE")
         out = self.cli(["import", "jsonl"])[1]
         self.assertIn("imported 1 prompts", out)
         self.assertIn("moved it to " + src + ".1", out)
@@ -369,7 +369,7 @@ class JsonlCliTests(JsonlCase):
 
     def test_doctor_hints_import_when_records_exist(self):
         self.turn()
-        os.environ.pop("PROMPT_TELEMETRY_STORE")
+        os.environ.pop("PROMPTSUITE_TELEMETRY_STORE")
         self.assertIn("import jsonl", self.cli(["doctor"])[1])
 
 
@@ -391,7 +391,7 @@ class SummaryTests(DataCase):
         self.assertEqual({r["client"] for r in s["by_client"]}, {"claude-code", "copilot-cli"})
         self.assertEqual(s["top_prompts"][0]["prompt_id"], "p1")
         md = summary.render(s, "md")
-        self.assertIn("# Prompt Telemetry summary", md)
+        self.assertIn("# PromptSuite Telemetry summary", md)
         self.assertIn("## By model", md)
         self.assertNotIn("$", md)
         self.assertNotIn("secret text", md + summary.render(s, "json"))
@@ -442,7 +442,7 @@ class SummaryTests(DataCase):
     def test_summary_from_jsonl_store(self):
         write_lines(jsonl_store.records_path(), [{"prompt_id": "j1", "started_at": db.now_iso(), "client": "claude-code",
                                                   "session_id": "s", "input_tokens": 500}])
-        with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_STORE": "jsonl"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_STORE": "jsonl"}):
             s = summary.build(1)
         self.assertEqual((s["store"], s["totals"]["prompts"]), ("jsonl", 1))
 
@@ -495,7 +495,7 @@ class WindowsLockTests(DataCase):
 
 
 class DefaultOffTests(DataCase):
-    """1.8.0: a new install records nothing until `prompt_telemetry on`; an older install keeps recording."""
+    """1.8.0: a new install records nothing until `promptsuite_telemetry on`; an older install keeps recording."""
 
     def setUp(self):
         super().setUp()

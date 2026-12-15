@@ -8,7 +8,7 @@ from unittest import mock
 import recording_on  # noqa: F401
 from test_manage import DataCase
 
-from prompt_telemetry import cli, db, integrity, manage
+from promptsuite_telemetry import cli, db, integrity, manage
 
 
 class IntegrityTests(DataCase):
@@ -138,7 +138,7 @@ class IntegrityTests(DataCase):
         self.assertEqual(self.cli(["anchor", "clear"])[0], 0)
 
     def test_hook_seals_and_anchors_at_session_end(self):
-        from prompt_telemetry import hook
+        from promptsuite_telemetry import hook
         anchor = str(self.tmp / "a.jsonl")
         integrity.set_anchor(file=anchor)
         base = {"session_id": "s9", "transcript_path": str(self.tmp / "t.jsonl"), "cwd": str(self.tmp)}
@@ -164,7 +164,7 @@ class IntegrityTests(DataCase):
         cmd = popen.call_args[0][0]
         self.assertIsInstance(cmd, list)
         self.assertFalse(popen.call_args[1].get("shell", False))
-        self.assertEqual(cmd[1:3], ["-m", "prompt_telemetry.anchor_push"])
+        self.assertEqual(cmd[1:3], ["-m", "promptsuite_telemetry.anchor_push"])
         self.assertTrue(manage and entry)
 
     def test_git_publish_handles_shell_metachar_repo_and_logs_error(self):
@@ -183,7 +183,7 @@ class IntegrityTests(DataCase):
             sp.run(["git", "-C", str(repo), "config", "user.email", "t@example.com"], check=True)
             sp.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
             (repo / integrity.ANCHOR_NAME).write_text('{"seq":1,"head":"abc"}\n', encoding="utf-8")
-            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(home), "TEST_PWN": str(pwn)}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": str(home), "TEST_PWN": str(pwn)}):
                 integrity._git_publish(str(repo), {"seq": 1, "head": "abc"})
                 deadline = time.monotonic() + 5.0
                 log = Path(db.error_log_path())
@@ -204,7 +204,7 @@ class IntegrityTests(DataCase):
         with tempfile.TemporaryDirectory() as td:
             home = Path(td) / "home"
             home.mkdir()
-            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(home)}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": str(home)}):
                 db.ensure_dirs()
                 conn = db.connect()
                 conn.execute(
@@ -243,13 +243,13 @@ class IntegrityTests(DataCase):
         import tempfile
         from pathlib import Path
 
-        from prompt_telemetry import cli, settings
+        from promptsuite_telemetry import cli, settings
 
         with tempfile.TemporaryDirectory() as td:
             home = Path(td) / "home"
             home.mkdir()
             anchor = Path(td) / "anchors.jsonl"
-            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_HOME": str(home)}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": str(home)}):
                 conn = db.connect()
                 cfg = settings.load()
                 cfg["anchor"] = {"file": str(anchor)}
