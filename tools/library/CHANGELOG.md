@@ -6,7 +6,7 @@ All notable changes to `modules/library/` are documented here under the unified 
 
 ### Changed
 
-- Windows clipboard access (`powershell Get-Clipboard`, `clip`) is now off by default for managed clients; set `PROMPT_CLIPBOARD_WINDOWS=1` to enable it. macOS and Linux are unchanged.
+- Windows clipboard no longer calls PowerShell: writes use `%SystemRoot%\System32\clip.exe` by absolute path. macOS and Linux are unchanged.
 - **BREAKING:** removed the `prompt-library` console script (no `.exe` launcher). Use `python -m prompt_library`.
 - No console script: run `python -m prompt_library`.
 

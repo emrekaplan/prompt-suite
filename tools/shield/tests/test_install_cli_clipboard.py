@@ -7,6 +7,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -155,12 +156,8 @@ class InstallCliClipboardTests(unittest.TestCase):
         with mock.patch.object(clipboard.sys, "platform", "darwin"), mock.patch("shutil.which", return_value="/usr/bin/pb"):
             self.assertEqual(clipboard._read_cmd(), ["pbpaste"])
             self.assertEqual(clipboard._write_cmd(), ["pbcopy"])
-        with mock.patch.object(clipboard.sys, "platform", "win32"), mock.patch.dict(os.environ, {"PROMPT_CLIPBOARD_WINDOWS": ""}):
-            self.assertIsNone(clipboard._read_cmd())
-            self.assertIsNone(clipboard._write_cmd())
-        with mock.patch.object(clipboard.sys, "platform", "win32"), mock.patch.dict(os.environ, {"PROMPT_CLIPBOARD_WINDOWS": "1"}):
-            self.assertEqual(clipboard._read_cmd()[0], "powershell")  # type: ignore[index]
-            self.assertEqual(clipboard._write_cmd(), ["clip"])
+        with mock.patch.object(clipboard.sys, "platform", "win32"), mock.patch.dict(os.environ, {"SystemRoot": "C:\\Win"}):
+            self.assertEqual(clipboard._write_cmd(), [os.path.join("C:\\Win", "System32", "clip.exe")])
         with mock.patch.object(clipboard.sys, "platform", "linux"), mock.patch(
             "shutil.which", side_effect=lambda name: "/usr/bin/xclip" if name == "xclip" else None
         ):
@@ -390,6 +387,36 @@ class InstallCliClipboardTests(unittest.TestCase):
         self.assertFalse(config.data_dir().exists())
         # Second purge when data dir already gone
         self.assertEqual(self._run_cli(["uninstall", "--purge", "--yes"])[0], 0)
+
+
+class TestWindowsClipboardShield(unittest.TestCase):
+    def test_clip_exe_fallbacks(self) -> None:
+        with mock.patch.dict("os.environ", {"SystemRoot": "", "WINDIR": ""}):
+            self.assertTrue(clipboard._clip_exe().endswith("clip.exe"))
+        with mock.patch.dict("os.environ", {"SystemRoot": "", "WINDIR": "D:\\W"}):
+            self.assertIn("D:", clipboard._clip_exe())
+
+    def test_read_uses_tkinter_not_subprocess(self) -> None:
+        fake_root = mock.Mock()
+        fake_root.clipboard_get.return_value = "hello"
+        fake_tk = mock.Mock(Tk=mock.Mock(return_value=fake_root), TclError=RuntimeError)
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"tkinter": fake_tk}), mock.patch(
+            "subprocess.run"
+        ) as run:
+            self.assertEqual(clipboard.read_clipboard(), "hello")
+            run.assert_not_called()
+        fake_root.destroy.assert_called_once()
+
+    def test_read_errors(self) -> None:
+        fake_root = mock.Mock()
+        fake_root.clipboard_get.side_effect = RuntimeError("empty")
+        fake_tk = mock.Mock(Tk=mock.Mock(return_value=fake_root), TclError=RuntimeError)
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"tkinter": fake_tk}):
+            with self.assertRaises(clipboard.ClipboardError):
+                clipboard.read_clipboard()
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"tkinter": None}):
+            with self.assertRaises(clipboard.ClipboardError):
+                clipboard.read_clipboard()
 
 
 if __name__ == "__main__":

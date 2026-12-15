@@ -20,10 +20,10 @@ class TestClipboard(unittest.TestCase):
     def test_platform_commands_and_errors(self) -> None:
         with mock.patch.object(sys, "platform", "darwin"), mock.patch("shutil.which", return_value="/usr/bin/pbcopy"):
             self.assertEqual(clipboard._write_cmd(), ["pbcopy"])
-        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict("os.environ", {"PROMPT_CLIPBOARD_WINDOWS": ""}):
-            self.assertIsNone(clipboard._write_cmd())
-        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict("os.environ", {"PROMPT_CLIPBOARD_WINDOWS": "1"}):
-            self.assertEqual(clipboard._write_cmd(), ["clip"])
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict("os.environ", {"SystemRoot": "C:\\Win"}):
+            self.assertEqual(clipboard._write_cmd(), [os.path.join("C:\\Win", "System32", "clip.exe")])
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict("os.environ", {"SystemRoot": "", "WINDIR": ""}):
+            self.assertTrue(clipboard._clip_exe().endswith("clip.exe"))
         with mock.patch.object(sys, "platform", "linux"), mock.patch(
             "shutil.which", side_effect=lambda name: "/usr/bin/xclip" if name == "xclip" else None
         ):

@@ -6,7 +6,7 @@ All notable changes to `tools/compact/` are documented here under the unified Pr
 
 ### Changed
 
-- Windows clipboard access (`powershell Get-Clipboard`, `clip`) is now off by default for managed clients; set `PROMPT_CLIPBOARD_WINDOWS=1` to enable it. macOS and Linux are unchanged.
+- Windows clipboard no longer calls PowerShell. Reads use stdlib tkinter (no subprocess); writes use `%SystemRoot%\System32\clip.exe` by absolute path. macOS and Linux are unchanged.
 - **BREAKING:** removed the `prompt-compact` console script (no `.exe` launcher). Use `python -m prompt_compact`.
 - `PreToolUse` rewrites now wrap commands as `<absolute python> -m prompt_compact run -- ...`; shield still unwraps them. `doctor` reports a dead hook interpreter.
 
