@@ -113,8 +113,8 @@ class TestDashboardData(unittest.TestCase):
             (root / "lib" / "templates" / "broken.md").write_text("no frontmatter", encoding="utf-8")
             (root / "lib" / "templates" / "unclosed.md").write_text("---\nid: x\n", encoding="utf-8")
             proj = root / "proj"
-            (proj / ".prompt-library").mkdir(parents=True)
-            (proj / ".prompt-library" / "proj.md").write_text(
+            (proj / ".promptsuite-library").mkdir(parents=True)
+            (proj / ".promptsuite-library" / "proj.md").write_text(
                 "---\nid: proj-tpl\ntitle: Project Tpl\ntags: [ci]\n---\n\nRun ci\n",
                 encoding="utf-8",
             )

@@ -24,7 +24,7 @@ FAKE_SECRET = "AKIA" + "IOSFODNN7EXAMPLE"
 
 
 def make_env(root: Path) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PROMPT_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PROMPTSUITE_")}
     env.update(
         HOME=str(root / "home"),
         USERPROFILE=str(root / "home"),

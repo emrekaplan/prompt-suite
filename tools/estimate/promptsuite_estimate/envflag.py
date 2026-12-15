@@ -1,5 +1,5 @@
 # Vendored from tools/_shared/envflag.py. Edit that file, then run `python tools/_shared/sync.py`.
-"""Shared parsing for the PROMPT_* on/off environment variables."""
+"""Shared parsing for the PROMPTSUITE_* on/off environment variables."""
 
 from __future__ import annotations
 

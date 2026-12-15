@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_PREFIX = "pl-"
-PROJECT_DIR_NAME = ".prompt-library"
+PROJECT_DIR_NAME = ".promptsuite-library"
 PREFIX_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,15}$")
 
 
@@ -48,7 +48,7 @@ def manifest_path() -> Path:
 
 
 def find_project_dir(cwd: str | None = None) -> Path | None:
-    """Find the nearest `.prompt-library/` directory walking up from cwd (stopping at git root)."""
+    """Find the nearest `.promptsuite-library/` directory walking up from cwd (stopping at git root)."""
     start = Path(cwd or os.getcwd()).resolve()
     for candidate in (start, *start.parents):
         probe = candidate / PROJECT_DIR_NAME

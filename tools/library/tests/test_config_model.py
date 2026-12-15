@@ -42,8 +42,8 @@ class TestConfigAndModel(unittest.TestCase):
         (repo / ".git").mkdir()
         self.assertIsNone(config.find_project_dir(str(sub)))
         self.assertEqual(config.project_root(str(sub)), repo.resolve())
-        (repo / ".prompt-library").mkdir()
-        self.assertEqual(config.find_project_dir(str(sub)), (repo / ".prompt-library").resolve())
+        (repo / ".promptsuite-library").mkdir()
+        self.assertEqual(config.find_project_dir(str(sub)), (repo / ".promptsuite-library").resolve())
 
         no_git = Path(self.tmp.name) / "plain"
         no_git.mkdir()

@@ -12,7 +12,7 @@ uv build --wheel --out-dir "$tmp/dist" "$here" >/dev/null
 python3 -m venv "$tmp/venv"
 PY="$tmp/venv/bin/python"
 "$PY" -m pip install -q "$tmp"/dist/*.whl
-if ls "$tmp/venv/bin" | grep -q '^prompt-'; then echo "console scripts were installed" >&2; exit 1; fi
+if ls "$tmp/venv/bin" | grep -q '^promptsuite'; then echo "console scripts were installed" >&2; exit 1; fi
 python() { "$PY" "$@"; }
 python3() { "$PY" "$@"; }
 if command -v promptsuite_telemetry; then echo "removed alias is still installed"; exit 1; fi

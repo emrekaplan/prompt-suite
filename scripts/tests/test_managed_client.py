@@ -72,7 +72,7 @@ class ManagedClientTests(unittest.TestCase):
         for tool in ("shield", "compact", "estimate", "telemetry"):
             text = (TOOLS / tool / _pkg(tool) / ("cli.py" if tool == "telemetry" else "install.py")).read_text(encoding="utf-8")
             self.assertIn("exec_hook", text, tool)
-            self.assertNotRegex(text, r'"(?:exec|command)":\s*"prompt-', tool)
+            self.assertNotRegex(text, r'"(?:exec|command)":\s*"promptsuite-', tool)
 
 
 if __name__ == "__main__":  # pragma: no cover

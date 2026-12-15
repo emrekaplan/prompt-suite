@@ -10,7 +10,7 @@ Plain-file Markdown prompt template library (`project` > `user` > `builtin`) wit
 python -m promptsuite_library list [--tag review]                            # list templates (includes 8 built-ins)
 python -m promptsuite_library search "root cause" && python -m promptsuite_library show code-review
 git diff | python -m promptsuite_library render code-review --var focus="races" --clip
-python -m promptsuite_library new my-check --scope project --tags review     # scaffold .prompt-library/my-check.md (also: fork, delete)
+python -m promptsuite_library new my-check --scope project --tags review     # scaffold .promptsuite-library/my-check.md (also: fork, delete)
 python -m promptsuite_library lint --strict --max-tokens 400                 # validate frontmatter, vars, and token budget
 python -m promptsuite_library export team.tar.gz && python -m promptsuite_library import team.tar.gz --scope project
 python -m promptsuite_library status [--json]                                # locations, counts, sync info
@@ -30,7 +30,7 @@ python -m promptsuite_library unsync                           # remove all mana
 
 ### Configuration
 
-Templates resolve from `.prompt-library/*.md` (project), `~/.local/share/promptsuite-library/templates/*.md` (user; `%LOCALAPPDATA%\promptsuite-library\templates` on Windows), then built-ins.
+Templates resolve from `.promptsuite-library/*.md` (project), `~/.local/share/promptsuite-library/templates/*.md` (user; `%LOCALAPPDATA%\promptsuite-library\templates` on Windows), then built-ins.
 
 ```sh
 python -m promptsuite_library config show

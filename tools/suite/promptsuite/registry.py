@@ -300,7 +300,7 @@ def inspect_compact() -> dict[str, Any]:
 def _find_project_library_dir(cwd: str | Path | None = None) -> Path | None:
     start = Path(cwd or ".").resolve()
     for candidate in (start, *start.parents):
-        probe = candidate / ".prompt-library"
+        probe = candidate / ".promptsuite-library"
         if probe.is_dir():
             return probe
         if (candidate / ".git").exists():

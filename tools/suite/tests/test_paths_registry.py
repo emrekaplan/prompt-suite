@@ -205,8 +205,8 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
                 encoding="utf-8",
             )
             proj = root / "work" / "repo"
-            (proj / ".prompt-library").mkdir(parents=True)
-            (proj / ".prompt-library" / "p.md").write_text("# proj", encoding="utf-8")
+            (proj / ".promptsuite-library").mkdir(parents=True)
+            (proj / ".promptsuite-library" / "p.md").write_text("# proj", encoding="utf-8")
 
             # Claude & Copilot hooks + leftovers of the removed router plugin
             (root / "claude" / "plugins" / "prompt-router" / ".claude-plugin").mkdir(parents=True)

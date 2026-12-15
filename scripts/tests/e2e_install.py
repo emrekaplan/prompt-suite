@@ -48,7 +48,7 @@ def main() -> int:
         tmp = Path(td).resolve()
         home = tmp / "home"
         home.mkdir()
-        env = {k: v for k, v in os.environ.items() if not k.startswith("PROMPT_")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PROMPTSUITE_")}
         env.update(
             HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"),
             LOCALAPPDATA=str(home / "AppData" / "Local"), XDG_DATA_HOME=str(home / ".local" / "share"),
@@ -78,7 +78,7 @@ def main() -> int:
         minimal.update({k: env[k] for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME",
                                              "CLAUDE_CONFIG_DIR", "COPILOT_HOME")})
         for client, e in entries:
-            if "powershell" in e:  # Windows Copilot form: & 'C:\\python.exe' -m prompt_x hook copilot ev
+            if "powershell" in e:  # Windows Copilot form: & 'C:\\python.exe' -m promptsuite_x hook copilot ev
                 m = re.fullmatch(r"& '((?:[^']|'')+)' (.*)", e["powershell"])
                 check(m is not None, f"powershell hook is `& '<python>' -m ...`: {e['powershell']}")
                 assert m is not None

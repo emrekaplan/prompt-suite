@@ -34,7 +34,7 @@ info_out="$(python -m promptsuite --info --json)"
 grep -q '"suite_home"' <<<"$info_out"
 
 python -m promptsuite install --from "$bundle" --installer pip >/dev/null
-if ls "$tmp/venv/bin" | grep -q '^prompt-'; then echo "console scripts were installed" >&2; exit 1; fi
+if ls "$tmp/venv/bin" | grep -q '^promptsuite'; then echo "console scripts were installed" >&2; exit 1; fi
 python -c "import promptsuite_telemetry"
 python -c "import promptsuite_compact"
 python -c "import promptsuite_library"
