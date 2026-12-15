@@ -33,9 +33,13 @@ ALLOWED_FILES = {"rules.py", "test_managed_client.py"}
 def shipped_files() -> list[Path]:
     files: list[Path] = []
     for tool in PY_TOOLS:
-        files += [p for p in (TOOLS / tool / f"prompt_{tool}").rglob("*.py") if "build" not in p.parts]
+        files += [p for p in (TOOLS / tool / _pkg(tool)).rglob("*.py") if "build" not in p.parts]
     files += [ROOT / "scripts" / "install.py"]
     return files
+
+
+def _pkg(tool: str) -> str:
+    return "promptsuite" if tool == "suite" else f"promptsuite_{tool}"
 
 
 class ManagedClientTests(unittest.TestCase):
@@ -45,7 +49,7 @@ class ManagedClientTests(unittest.TestCase):
             self.assertNotIn("[project.scripts]", text, f"{tool}: console scripts create .exe launchers")
             self.assertNotIn("gui-scripts", text, tool)
             self.assertTrue(
-                (TOOLS / tool / f"prompt_{tool}" / "__main__.py").is_file(), f"{tool}: needs `python -m prompt_{tool}`"
+                (TOOLS / tool / _pkg(tool) / "__main__.py").is_file(), f"{tool}: needs `python -m {_pkg(tool)}`"
             )
 
     def test_no_risky_constructs_in_shipped_code(self) -> None:
@@ -66,9 +70,9 @@ class ManagedClientTests(unittest.TestCase):
 
     def test_hook_templates_call_python_module(self) -> None:
         for tool in ("shield", "compact", "estimate", "telemetry"):
-            text = (TOOLS / tool / f"prompt_{tool}" / ("cli.py" if tool == "telemetry" else "install.py")).read_text(encoding="utf-8")
+            text = (TOOLS / tool / _pkg(tool) / ("cli.py" if tool == "telemetry" else "install.py")).read_text(encoding="utf-8")
             self.assertIn("exec_hook", text, tool)
-            self.assertNotRegex(text, r'"(?:exec|command)":\s*"prompt-', tool)
+            self.assertNotRegex(text, r'"(?:exec|command)":\s*"promptsuite-', tool)
 
 
 if __name__ == "__main__":  # pragma: no cover

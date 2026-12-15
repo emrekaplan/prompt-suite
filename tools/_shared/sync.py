@@ -17,24 +17,24 @@ TOOLS = Path(__file__).resolve().parent.parent
 
 # canonical file -> package directories (relative to tools/) that vendor it unchanged
 MANIFEST: dict[str, tuple[str, ...]] = {
-    "boundedlog.py": ("shield/prompt_shield", "compact/prompt_compact", "estimate/prompt_estimate"),
-    "clipboard.py": ("shield/prompt_shield", "compact/prompt_compact"),
+    "boundedlog.py": ("shield/promptsuite_shield", "compact/promptsuite_compact", "estimate/promptsuite_estimate"),
+    "clipboard.py": ("shield/promptsuite_shield", "compact/promptsuite_compact"),
     "envflag.py": (
-        "telemetry/prompt_telemetry",
-        "shield/prompt_shield",
-        "compact/prompt_compact",
-        "estimate/prompt_estimate",
+        "telemetry/promptsuite_telemetry",
+        "shield/promptsuite_shield",
+        "compact/promptsuite_compact",
+        "estimate/promptsuite_estimate",
     ),
-    "filelock.py": ("shield/prompt_shield",),
+    "filelock.py": ("shield/promptsuite_shield",),
     "launcher.py": (
-        "suite/prompt_suite",
-        "library/prompt_library",
-        "telemetry/prompt_telemetry",
-        "shield/prompt_shield",
-        "compact/prompt_compact",
-        "estimate/prompt_estimate",
+        "suite/promptsuite",
+        "library/promptsuite_library",
+        "telemetry/promptsuite_telemetry",
+        "shield/promptsuite_shield",
+        "compact/promptsuite_compact",
+        "estimate/promptsuite_estimate",
     ),
-    "secrets.py": ("telemetry/prompt_telemetry", "shield/prompt_shield", "compact/prompt_compact"),
+    "secrets.py": ("telemetry/promptsuite_telemetry", "shield/promptsuite_shield", "compact/promptsuite_compact"),
 }
 
 HEADER = "# Vendored from tools/_shared/{name}. Edit that file, then run `python tools/_shared/sync.py`.\n"

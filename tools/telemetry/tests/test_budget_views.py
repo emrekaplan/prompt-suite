@@ -9,7 +9,7 @@ import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase
 from test_storage import JsonlCase, write_lines
 
-from prompt_telemetry import (
+from promptsuite_telemetry import (
     budget,
     db,
     jsonl_store,
@@ -73,7 +73,7 @@ class ViewTests(DataCase):
             with self.subTest(q=q):
                 rc, _, err = self.cli(["sql", q])
                 self.assertEqual(rc, 2)
-                self.assertIn("prompt-telemetry sql:", err)
+                self.assertIn("promptsuite-telemetry sql:", err)
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM prompts").fetchone()[0], 3)
         self.assertFalse((self.tmp / "x.db").exists())
 
@@ -123,7 +123,7 @@ class BudgetLimitTests(DataCase):
                           ("[budget]\ndaily_tokens = inf\n", "at least 1"),
                           ("[budget]\ndaily_tokens = nan\n", "at least 1"),
                           ("budget = 3\n", "must be a table"),
-                          ("[budget\n", "prompt_telemetry.toml")):
+                          ("[budget\n", "promptsuite_telemetry.toml")):
             with self.subTest(text=text):
                 (root / budget.REPO_FILE).write_text(text)
                 lim, problems = budget.limits(str(root))
@@ -153,7 +153,7 @@ class BudgetStatusTests(DataCase):
         self.assertEqual((self.spent, self.spent_a), (1_100_200, 1_000_100))
 
     def test_token_count_argument(self):
-        from prompt_telemetry import cli
+        from promptsuite_telemetry import cli
         for text, n in (("2000000", 2_000_000), ("2_000_000", 2_000_000), ("2M", 2_000_000), ("500k", 500_000),
                         ("1.5B", 1_500_000_000), (" 0 ", 0)):
             self.assertEqual(cli._token_count(text), n)

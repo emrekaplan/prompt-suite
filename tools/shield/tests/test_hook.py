@@ -1,4 +1,4 @@
-"""Tests for prompt_shield.hook (Claude Code & Copilot CLI, fail-open/closed)."""
+"""Tests for promptsuite_shield.hook (Claude Code & Copilot CLI, fail-open/closed)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_shield import clipboard, config, hook, store
+from promptsuite_shield import clipboard, config, hook, store
 
 
 class HookTests(unittest.TestCase):
@@ -18,10 +18,10 @@ class HookTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name) / "shield-home"
-        self.env_patch = mock.patch.dict(os.environ, {"PROMPT_SHIELD_HOME": str(self.home)}, clear=False)
+        self.env_patch = mock.patch.dict(os.environ, {"PROMPTSUITE_SHIELD_HOME": str(self.home)}, clear=False)
         self.env_patch.start()
         self.addCleanup(self.env_patch.stop)
-        os.environ.pop("PROMPT_SHIELD", None)
+        os.environ.pop("PROMPTSUITE_SHIELD", None)
         cfg = config.default_config()
         cfg["enabled"] = True
         config.save_config(cfg)
@@ -41,7 +41,7 @@ class HookTests(unittest.TestCase):
         assert r1 is not None
         self.assertEqual(r1["decision"], "block")
         self.assertNotIn(secret, r1["reason"])
-        self.assertIn("PROMPT_SHIELD=0", r1["reason"])
+        self.assertIn("PROMPTSUITE_SHIELD=0", r1["reason"])
         r2 = hook.handle_claude_payload(payload)
         assert r2 is not None
         self.assertEqual(r2["decision"], "block")

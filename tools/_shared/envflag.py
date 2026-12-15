@@ -1,4 +1,4 @@
-"""Shared parsing for the PROMPT_* on/off environment variables."""
+"""Shared parsing for the PROMPTSUITE_* on/off environment variables."""
 
 from __future__ import annotations
 

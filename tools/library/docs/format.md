@@ -41,12 +41,12 @@ Context:
 ## Host sync formats
 
 - **Claude Code (`~/.claude/skills/<prefix><id>/SKILL.md` or `.claude/skills/...`):**
-  Generates YAML frontmatter (`name`, `description`), a `<!-- managed-by: prompt-library ... -->` marker, an input list tied to `$ARGUMENTS`, and the template body.
+  Generates YAML frontmatter (`name`, `description`), a `<!-- managed-by: promptsuite-library ... -->` marker, an input list tied to `$ARGUMENTS`, and the template body.
 - **GitHub Copilot (`~/.copilot/prompts/<prefix><id>.prompt.md` or `.github/prompts/...`):**
   Generates YAML frontmatter (`description`), the managed marker, and translates `{{var}}` placeholders into native `${input:var:description}` prompts.
-- **Collision safety:** any existing file without `<!-- managed-by: prompt-library ... -->` is skipped with a warning unless `--force` is passed. `sync --prune` and `unsync` remove only managed files.
+- **Collision safety:** any existing file without `<!-- managed-by: promptsuite-library ... -->` is skipped with a warning unless `--force` is passed. `sync --prune` and `unsync` remove only managed files.
 
-## Lint checks (`python -m prompt_library lint`)
+## Lint checks (`python -m promptsuite_library lint`)
 
 | Code | Severity | Meaning |
 |---|---|---|

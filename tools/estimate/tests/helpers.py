@@ -22,14 +22,14 @@ class IsolatedCase(unittest.TestCase):
         env = {
             "HOME": str(self.home),
             "USERPROFILE": str(self.home),
-            "PROMPT_ESTIMATE_HOME": str(self.data),
+            "PROMPTSUITE_ESTIMATE_HOME": str(self.data),
             "CLAUDE_CONFIG_DIR": str(self.home / ".claude"),
             "COPILOT_HOME": str(self.home / ".copilot"),
         }
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)
-        for key in ("PROMPT_ESTIMATE", "COPILOT_OTEL_FILE_EXPORTER_PATH"):
+        for key in ("PROMPTSUITE_ESTIMATE", "COPILOT_OTEL_FILE_EXPORTER_PATH"):
             os.environ.pop(key, None)
 
     def write(self, rel: str, text: str, base: Path | None = None) -> Path:

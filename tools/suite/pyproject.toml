@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "prompt-suite"
+name = "promptsuite"
 dynamic = ["version"]
 description = "Unified CLI and local manager for PromptSuite tools (Telemetry, Compact, Library, Shield, Estimate)"
 readme = "README.md"
@@ -11,10 +11,10 @@ requires-python = ">=3.13"
 dependencies = []
 
 [tool.setuptools]
-packages = ["prompt_suite", "prompt_suite.control"]
+packages = ["promptsuite", "promptsuite.control"]
 
 [tool.setuptools.dynamic]
-version = { attr = "prompt_suite.__version__" }
+version = { attr = "promptsuite.__version__" }
 
 [project.optional-dependencies]
 dev = ["ruff>=0.6", "mypy>=1.10"]
@@ -28,4 +28,4 @@ select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.mypy]
 python_version = "3.13"
-files = ["prompt_suite"]
+files = ["promptsuite"]

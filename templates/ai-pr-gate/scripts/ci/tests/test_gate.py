@@ -126,7 +126,7 @@ class Secrets(TempRepo):
         self.assertNotIn("AKIAIOSFODNN7EXAMPLE", r.stdout)
 
     def script_in_repo(self) -> subprocess.CompletedProcess[str]:
-        # prompt_shield is resolved via PYTHONPATH=tools/shield relative to cwd: symlink it in
+        # promptsuite_shield is resolved via PYTHONPATH=tools/shield relative to cwd: symlink it in
         (self.root / "tools" / "shield").symlink_to(self.shield, target_is_directory=True)
         return self.script("secrets_scan.py", "--base", self.base)
 

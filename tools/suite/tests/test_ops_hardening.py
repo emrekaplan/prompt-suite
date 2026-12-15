@@ -8,12 +8,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import ops, paths
+from promptsuite import ops, paths
 
 
 class TestOpsLock(unittest.TestCase):
     def _env(self, root: Path) -> mock._patch_dict:  # type: ignore[type-arg]
-        return mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(root / "suite")})
+        return mock.patch.dict(os.environ, {"PROMPTSUITE_HOME": str(root / "suite")})
 
     def test_busy_when_lock_held_by_live_process(self) -> None:
         with tempfile.TemporaryDirectory() as td, self._env(Path(td)):
@@ -22,7 +22,7 @@ class TestOpsLock(unittest.TestCase):
             lock.write_text(str(os.getpid()), encoding="utf-8")
             rc, data = ops.run_toggle([], enable=True)
             self.assertEqual(rc, 1)
-            self.assertIn("another prompt-suite operation", data["error"])
+            self.assertIn("another promptsuite operation", data["error"])
             self.assertTrue(lock.exists())
 
     def test_stale_lock_is_reclaimed_and_released(self) -> None:
@@ -67,7 +67,7 @@ class TestLockEdges(unittest.TestCase):
             self.assertTrue(ops._lock_is_stale(Path(td) / "missing.lock"))
 
     def test_windows_never_signals_pid(self) -> None:
-        with mock.patch("prompt_suite.ops.sys.platform", "win32"), mock.patch("os.kill") as kill:
+        with mock.patch("promptsuite.ops.sys.platform", "win32"), mock.patch("os.kill") as kill:
             self.assertTrue(ops._pid_alive(123))
             kill.assert_not_called()
 
@@ -77,10 +77,10 @@ class TestLockEdges(unittest.TestCase):
 
     def test_lost_reclaim_race_reports_busy(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": td}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_HOME": td}):
                 with (
-                    mock.patch("prompt_suite.ops.os.open", side_effect=FileExistsError),
-                    mock.patch("prompt_suite.ops._lock_is_stale", return_value=True),
+                    mock.patch("promptsuite.ops.os.open", side_effect=FileExistsError),
+                    mock.patch("promptsuite.ops._lock_is_stale", return_value=True),
                 ):
                     with self.assertRaises(ops.OpsBusyError):
                         with ops.ops_lock():
@@ -97,7 +97,7 @@ class TestContainment(unittest.TestCase):
             home = root / "suite"
             home.mkdir()
             (home / "router").symlink_to(victim, target_is_directory=True)
-            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(home)}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_HOME": str(home)}):
                 with mock.patch.object(ops.registry, "tool_installed", return_value=False):
                     rc, data = ops.run_uninstall(["shield"], keep_packages=True)
             self.assertTrue((victim / "keep.txt").exists())
@@ -108,7 +108,7 @@ class TestContainment(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             home = Path(td) / "suite"
             (home / "router" / "claude").mkdir(parents=True)
-            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(home)}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_HOME": str(home)}):
                 with mock.patch.object(ops.registry, "tool_installed", return_value=False):
                     rc, data = ops.run_uninstall(["shield"], keep_packages=True)
             self.assertEqual(rc, 0)
@@ -122,8 +122,8 @@ class TestContainment(unittest.TestCase):
             home.mkdir()
             (home / "cache").mkdir()
             with (
-                mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(home)}),
-                mock.patch("prompt_suite.ops.Path.home", return_value=home),
+                mock.patch.dict(os.environ, {"PROMPTSUITE_HOME": str(home)}),
+                mock.patch("promptsuite.ops.Path.home", return_value=home),
             ):
                 rc, data = ops.run_uninstall([], purge=True, yes=True)
             self.assertEqual(rc, 1)

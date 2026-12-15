@@ -8,7 +8,7 @@ from unittest import mock
 import recording_on  # noqa: F401  (recording on for hook tests)
 from support import HomeCase
 
-from prompt_telemetry import (
+from promptsuite_telemetry import (
     __version__,
     budget,
     claude,
@@ -121,11 +121,11 @@ class CopilotHookConfigTests(HomeTestCase):
         for ev, entries in cli.COPILOT_HOOKS["hooks"].items():
             with self.subTest(ev=ev):
                 e = entries[0]  # exec/args, or `powershell` on Windows
-                self.assertTrue((e.get("powershell") or " ".join(e["args"])).endswith(f"-m prompt_telemetry hook copilot {ev}"))
+                self.assertTrue((e.get("powershell") or " ".join(e["args"])).endswith(f"-m promptsuite_telemetry hook copilot {ev}"))
 
     def test_explicit_event_beats_payload_inference(self):
         # A sessionEnd-looking payload (has `reason`) sent by the agentStop hook must not end the session.
-        hook_run = __import__("prompt_telemetry.hook", fromlist=["run"]).run
+        hook_run = __import__("promptsuite_telemetry.hook", fromlist=["run"]).run
         with mock.patch("sys.stdin", io.StringIO(json.dumps({"sessionId": "cs", "reason": "x"}))):
             hook_run(["copilot", "agentStop"])
         self.assertIsNone(self.conn.execute("SELECT ended_at FROM sessions WHERE session_id='cs'").fetchone())

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from prompt_compact import filters
+from promptsuite_compact import filters
 
 
 class TestFilters(unittest.TestCase):

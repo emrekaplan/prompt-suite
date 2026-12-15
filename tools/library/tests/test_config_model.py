@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_library import config, model
+from promptsuite_library import config, model
 
 
 class TestConfigAndModel(unittest.TestCase):
@@ -18,22 +18,22 @@ class TestConfigAndModel(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.env = mock.patch.dict(
             os.environ,
-            {"PROMPT_LIBRARY_HOME": os.path.join(self.tmp.name, "data")},
+            {"PROMPTSUITE_LIBRARY_HOME": os.path.join(self.tmp.name, "data")},
             clear=False,
         )
         self.env.start()
         self.addCleanup(self.env.stop)
 
     def test_paths_and_config_roundtrip(self) -> None:
-        with mock.patch.dict(os.environ, {"PROMPT_LIBRARY_HOME": ""}, clear=False):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_LIBRARY_HOME": ""}, clear=False):
             with mock.patch.object(sys, "platform", "linux"), mock.patch.dict(
                 os.environ, {"XDG_DATA_HOME": self.tmp.name}, clear=False
             ):
-                self.assertEqual(config.data_dir(), Path(self.tmp.name) / "prompt-library")
+                self.assertEqual(config.data_dir(), Path(self.tmp.name) / "promptsuite-library")
             with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(
                 os.environ, {"LOCALAPPDATA": self.tmp.name}, clear=False
             ):
-                self.assertEqual(config.data_dir(), Path(self.tmp.name) / "prompt-library")
+                self.assertEqual(config.data_dir(), Path(self.tmp.name) / "promptsuite-library")
 
         # Project discovery stops at git root
         repo = Path(self.tmp.name) / "repo"
@@ -42,8 +42,8 @@ class TestConfigAndModel(unittest.TestCase):
         (repo / ".git").mkdir()
         self.assertIsNone(config.find_project_dir(str(sub)))
         self.assertEqual(config.project_root(str(sub)), repo.resolve())
-        (repo / ".prompt-library").mkdir()
-        self.assertEqual(config.find_project_dir(str(sub)), (repo / ".prompt-library").resolve())
+        (repo / ".promptsuite-library").mkdir()
+        self.assertEqual(config.find_project_dir(str(sub)), (repo / ".promptsuite-library").resolve())
 
         no_git = Path(self.tmp.name) / "plain"
         no_git.mkdir()
@@ -145,7 +145,7 @@ class TestConfigAndModel(unittest.TestCase):
                     model.parse_template(bad, scope="user", source="bad.md")
 
     def test_prefix_validation_and_normalization(self) -> None:
-        from prompt_library import config
+        from promptsuite_library import config
 
         self.assertEqual(config.validate_prefix(" pl- "), "pl-")
         self.assertEqual(config.validate_prefix("a"), "a")

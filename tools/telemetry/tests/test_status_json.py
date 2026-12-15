@@ -1,4 +1,4 @@
-"""`prompt-telemetry status --json` and `doctor --json`."""
+"""`promptsuite-telemetry status --json` and `doctor --json`."""
 
 import io
 import json
@@ -7,7 +7,7 @@ from unittest import mock
 
 from support import HomeCase
 
-from prompt_telemetry import cli
+from promptsuite_telemetry import cli
 
 
 class TestStatusJson(HomeCase):
@@ -36,9 +36,9 @@ class TestStatusJson(HomeCase):
 
     def test_doctor_json_info_lines(self):
         def fake(_factory):
-            print("prompt-telemetry home: /x")
+            print("promptsuite-telemetry home: /x")
             print("ok   fine")
-        with mock.patch("prompt_telemetry.report.doctor", fake):
+        with mock.patch("promptsuite_telemetry.report.doctor", fake):
             rc, out = self._run(["doctor", "--json"])
         data = json.loads(out)
         self.assertTrue(data["ok"])

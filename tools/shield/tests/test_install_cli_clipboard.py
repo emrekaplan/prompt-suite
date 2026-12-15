@@ -1,4 +1,4 @@
-"""Tests for prompt_shield.install, prompt_shield.clipboard, and prompt_shield.cli."""
+"""Tests for promptsuite_shield.install, promptsuite_shield.clipboard, and promptsuite_shield.cli."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_shield import cli, clipboard, config, install
+from promptsuite_shield import cli, clipboard, config, install
 
 
 class InstallCliClipboardTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class InstallCliClipboardTests(unittest.TestCase):
         self.env_patch = mock.patch.dict(
             os.environ,
             {
-                "PROMPT_SHIELD_HOME": str(self.home),
+                "PROMPTSUITE_SHIELD_HOME": str(self.home),
                 "CLAUDE_CONFIG_DIR": str(self.claude_dir),
                 "COPILOT_HOME": str(self.copilot_dir),
             },
@@ -34,7 +34,7 @@ class InstallCliClipboardTests(unittest.TestCase):
         )
         self.env_patch.start()
         self.addCleanup(self.env_patch.stop)
-        os.environ.pop("PROMPT_SHIELD", None)
+        os.environ.pop("PROMPTSUITE_SHIELD", None)
 
     def _run_cli(self, argv: list[str], stdin_text: str = "") -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
@@ -195,11 +195,11 @@ class InstallCliClipboardTests(unittest.TestCase):
         # Help, version, info, empty stats/tail, doctor with missing/corrupt hooks & errors
         rc, out, _ = self._run_cli([])
         self.assertEqual(rc, 0)
-        self.assertIn("prompt-shield", out)
+        self.assertIn("promptsuite-shield", out)
         for flag in ("--version", "-V"):
             rc, out, _ = self._run_cli([flag])
             self.assertEqual(rc, 0)
-            self.assertIn("prompt-shield ", out)
+            self.assertIn("promptsuite-shield ", out)
         rc, out, _ = self._run_cli(["--info", "--json"])
         self.assertEqual(rc, 0)
         self.assertIn("data_dir", json.loads(out))
@@ -258,7 +258,7 @@ class InstallCliClipboardTests(unittest.TestCase):
         # scan (stdin, file, --preset, --json, --sarif, --staged) & redact & clip
         rc, out, _ = self._run_cli(["scan", "--preset", "safe"], stdin_text="ssn 123-45-6789")
         self.assertEqual(rc, 0)
-        with mock.patch("prompt_shield.scan.scan_staged", return_value=([], 0)):
+        with mock.patch("promptsuite_shield.scan.scan_staged", return_value=([], 0)):
             self.assertEqual(self._run_cli(["scan", "--staged"])[0], 0)
         rc, out, _ = self._run_cli(["scan", "--json"], stdin_text="key AKIAIOSFODNN7EXAMPLE")
         self.assertEqual(rc, 1)

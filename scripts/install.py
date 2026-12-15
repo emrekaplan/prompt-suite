@@ -14,13 +14,13 @@
 Why this exists: no console-script `.exe` launchers, no uv requirement, no `sha256sum`.
 Tools install into the interpreter that runs this script (`uv pip install --python <it>` when
 uv is on PATH, else `<it> -m pip install`). Hooks and `/promptsuite` then call
-`<that python> -m prompt_<tool>`, which managed Windows clients and the Copilot CLI sandbox accept.
+`<that python> -m promptsuite_<tool>`, which managed Windows clients and the Copilot CLI sandbox accept.
 
 Stdlib only; Python 3.13+. Sources, first match wins:
-  --source DIR   a directory of tools/<name> folders (a checkout) or of prompt_*.whl files (a release bundle)
+  --source DIR   a directory of tools/<name> folders (a checkout) or of promptsuite_*.whl files (a release bundle)
   next to this script: ../tools (a checkout) or the bundle folder this script ships in
 Verify a downloaded archive without sha256sum:
-    python scripts/install.py --verify prompt-suite-X.Y.Z.zip [--checksums SHA256SUMS]
+    python scripts/install.py --verify promptsuite-X.Y.Z.zip [--checksums SHA256SUMS]
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ import argparse
 import contextlib
 import hashlib
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -41,15 +42,27 @@ from pathlib import Path
 MIN_PYTHON = (3, 13)
 # Install order: tools first, the suite CLI last (it registers hooks for the others).
 TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "suite")
-PACKAGE = "prompt-{}"
-MODULE = "prompt_{}"
+
+
+class _Naming:
+    """`PACKAGE.format("shield")` is the dist name and `MODULE.format("shield")` the import name; the suite CLI is just `promptsuite`."""
+
+    def __init__(self, sep: str) -> None:
+        self.sep = sep
+
+    def format(self, tool: str) -> str:
+        return "promptsuite" if tool == "suite" else f"promptsuite{self.sep}{tool}"
+
+
+PACKAGE = _Naming("-")
+MODULE = _Naming("_")
 ROUTER_REMOVED_NOTE = (
     "Prompt Router was removed (current Claude Code and Copilot CLI cover it natively). If you installed the plugin, "
     "remove it: /plugin uninstall prompt-router@prompt-suite (Claude Code) or copilot plugin uninstall prompt-router (Copilot CLI)."
 )
 
 
-TOGGLE_TOOLS = ("telemetry", "compact", "shield", "estimate")  # tools `prompt_suite on/off` switches (router, library are manual)
+TOGGLE_TOOLS = ("telemetry", "compact", "shield", "estimate")  # tools `promptsuite on/off` switches (router, library are manual)
 
 
 def py_cmd(*args: str) -> str:
@@ -71,11 +84,11 @@ class InstallError(Exception):
 
 
 def find_source(explicit: str | None, here: Path | None = None) -> Path:
-    """The directory holding tools/<name> folders or prompt_*.whl files."""
+    """The directory holding tools/<name> folders or promptsuite_*.whl files."""
     here = here or Path(__file__).resolve().parent
     candidates = [Path(explicit)] if explicit else [here.parent / "tools", here, here.parent]
     for cand in candidates:
-        if cand.is_dir() and (_has_tool_dirs(cand) or any(cand.glob("prompt_*.whl"))):
+        if cand.is_dir() and (_has_tool_dirs(cand) or any(cand.glob("promptsuite_*.whl"))):
             return cand
     where = explicit or f"{here.parent / 'tools'} or {here}"
     raise InstallError(f"no PromptSuite tools found in {where}; pass --source DIR (a checkout or an unzipped release bundle)")
@@ -237,7 +250,7 @@ def do_repair(
 
     Hooks and skills are removed and registered again, so edited or deleted entries return to the released form.
     Your settings, data and other hooks are not touched. A skill file you edited that lost its
-    "managed by prompt-suite" marker is left alone by design."""
+    "managed by promptsuite" marker is left alone by design."""
     runner = runner or run
     broken: list[str] = []
     for tool in tools:
@@ -340,7 +353,7 @@ def do_uninstall(
     tools: list[str], installer: str, *, dry_run: bool, hosts: list[str] | None = None, remove_packages: bool = True,
     purge: bool = False, runner: Runner | None = None, installed: Callable[[str], bool] | None = None, out=print,
 ) -> dict[str, str]:
-    """Remove hooks for the chosen hosts (`python -m prompt_<tool> uninstall [--host]`), then the package. Reverse order."""
+    """Remove hooks for the chosen hosts (`python -m promptsuite_<tool> uninstall [--host]`), then the package. Reverse order."""
     runner = runner or run
     installed = installed or is_installed
     hosts = list(HOSTS) if hosts is None else hosts
@@ -388,9 +401,9 @@ def _config_dirs(environ: Mapping[str, str] | None = None) -> tuple[Path, Path]:
 
 
 def remove_backups(environ: Mapping[str, str] | None = None, *, dry_run: bool = False, out=print) -> int:
-    """Delete the timestamped `.bak-*` copies our tools made of settings.json and prompt_*.json. Returns the count."""
+    """Delete the timestamped `.bak-*` copies our tools made of settings.json and promptsuite_*.json. Returns the count."""
     claude, copilot = _config_dirs(environ)
-    found = [*claude.glob("settings.json.bak-*"), *(copilot / "hooks").glob("prompt_*.json.bak-*")]
+    found = [*claude.glob("settings.json.bak-*"), *(copilot / "hooks").glob("promptsuite_*.json.bak-*")]
     for path in found:
         out(f"{'would remove' if dry_run else 'removing'} backup {path}")
         if not dry_run:
@@ -410,14 +423,149 @@ def leftovers(environ: Mapping[str, str] | None = None) -> list[str]:
             left.append(str(claude / "settings.json") + " (still lists PromptSuite hooks)")
     except OSError:
         pass
-    left += [str(p) for p in (copilot / "hooks").glob("prompt_*.json")]
+    left += [str(p) for p in (copilot / "hooks").glob("promptsuite_*.json")]
     left += [str(p) for p in (claude / "skills" / "promptsuite", copilot / "skills" / "promptsuite") if p.exists()]
     return left
 
 
+# ---- old names (before the promptsuite rename) ----------------------------------------------------
+# No compatibility layer: the tools only know the new names. This one-off step, run by install, upgrade
+# and repair, moves what the old `prompt-*` release left behind so nothing fails or is lost silently.
+
+OLD_TOOLS = ("telemetry", "compact", "library", "shield", "estimate")
+_OLD_HOOK_RE = re.compile(r"prompt[-_](?:suite|telemetry|compact|library|shield|estimate)(?![a-z])")
+
+
+def _data_bases(environ: Mapping[str, str] | None = None) -> list[Path]:
+    env = os.environ if environ is None else environ
+    if os.name == "nt":
+        return [Path(env.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")]
+    return [Path(env.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")]
+
+
+def old_installation(environ: Mapping[str, str] | None = None) -> dict[str, list[str]]:
+    """What an earlier `prompt-*` release left: pip packages, Copilot hook files, Claude hook entries, data folders."""
+    import importlib.metadata as md
+
+    claude, copilot = _config_dirs(environ)
+    found: dict[str, list[str]] = {"packages": [], "copilot_hooks": [], "claude_settings": [], "data": []}
+    for name in ("prompt-suite", *(f"prompt-{t}" for t in OLD_TOOLS)):
+        try:
+            md.version(name)
+            found["packages"].append(name)
+        except md.PackageNotFoundError:
+            pass
+    found["copilot_hooks"] = [str(p) for p in sorted((copilot / "hooks").glob("prompt_*.json"))]
+    if _strip_old_claude_hooks(claude / "settings.json", write=False):
+        found["claude_settings"].append(str(claude / "settings.json"))
+    for base in _data_bases(environ):
+        for old in ("prompt-suite", *(f"prompt-{t}" for t in OLD_TOOLS)):
+            if (base / old).is_dir():
+                found["data"].append(str(base / old))
+    return found
+
+
+def _strip_old_claude_hooks(path: Path, *, write: bool = True) -> int:
+    """Remove hook entries and the status line that still run an old `prompt_*` module. Returns how many."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    if not isinstance(data, dict):
+        return 0
+    removed = 0
+    hooks = data.get("hooks")
+    if isinstance(hooks, dict):
+        for event in list(hooks):
+            groups = hooks[event]
+            if not isinstance(groups, list):
+                continue
+            kept_groups = []
+            for group in groups:
+                inner = group.get("hooks") if isinstance(group, dict) else None
+                if isinstance(inner, list):
+                    keep = [h for h in inner if not _OLD_HOOK_RE.search(json.dumps(h))]
+                    removed += len(inner) - len(keep)
+                    if not keep:
+                        continue
+                    group = {**group, "hooks": keep}
+                kept_groups.append(group)
+            if kept_groups:
+                hooks[event] = kept_groups
+            else:
+                del hooks[event]
+        if not hooks:
+            del data["hooks"]
+    status = data.get("statusLine")
+    if isinstance(status, dict) and _OLD_HOOK_RE.search(json.dumps(status)):
+        del data["statusLine"]
+        removed += 1
+    if removed and write:
+        backup = path.with_name(path.name + ".bak-promptsuite-rename")
+        if not backup.exists():
+            backup.write_bytes(path.read_bytes())
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return removed
+
+
+def _move_old_data(old: Path) -> str:
+    """`prompt-x` -> `promptsuite-x` (`prompt-suite` -> `promptsuite`), files inside renamed the same way."""
+    new_name = "promptsuite" if old.name == "prompt-suite" else old.name.replace("prompt-", "promptsuite-", 1)
+    new = old.with_name(new_name)
+    if new.exists():
+        return f"kept {old} (the new folder {new} already exists; merge by hand)"
+    os.rename(old, new)
+    for child in sorted(new.iterdir()):
+        for prefix in (old.name, old.name.replace("-", "_")):
+            if child.name.startswith(prefix):
+                child.rename(child.with_name(new_name + child.name[len(prefix):]))
+                break
+    return f"moved {old} -> {new}"
+
+
+def migrate_old_names(
+    installer: str, *, dry_run: bool, runner: Runner | None = None,
+    environ: Mapping[str, str] | None = None, out=print,
+) -> bool:
+    """Clean up an earlier `prompt-*` install. True if the new tools can continue (nothing blocking failed)."""
+    runner = runner or run
+    found = old_installation(environ)
+    ok = True
+    for path in found["claude_settings"]:
+        out(f"{'would remove' if dry_run else 'removing'} old prompt_* hooks from {path}")
+        if not dry_run:
+            _strip_old_claude_hooks(Path(path))
+    for path in found["copilot_hooks"]:
+        out(f"{'would delete' if dry_run else 'deleting'} old Copilot hook file {path}")
+        if not dry_run:
+            try:
+                Path(path).unlink()
+            except OSError as exc:
+                out(f"  could not delete {path}: {exc}")
+                ok = False
+    for name in found["packages"]:
+        cmd = uninstall_cmd(installer, name)
+        if dry_run:
+            out(f"would run {' '.join(cmd)}")
+        elif runner(cmd).returncode != 0:
+            out(f"could not uninstall the old package {name}; run: {' '.join(cmd)}")
+            ok = False
+    for folder in found["data"]:
+        if dry_run:
+            out(f"would move the old data folder {folder}")
+        else:
+            try:
+                out(_move_old_data(Path(folder)))
+            except OSError as exc:
+                out(f"could not move {folder}: {exc}")
+                ok = False
+    return ok
+
+
+
 HOSTS = ("claude", "copilot")
 HOST_NAMES = {"claude": "Claude Code", "copilot": "Copilot CLI"}
-_OURS_RE = re.compile(r"prompt[-_](?:shield|compact|estimate|telemetry)")
+_OURS_RE = re.compile(r"promptsuite[-_](?:shield|compact|estimate|telemetry)")
 
 
 def parse_hosts(value: str | None) -> list[str] | None:
@@ -446,7 +594,7 @@ def detect_hosts(environ: Mapping[str, str] | None = None) -> list[str]:
     except OSError:
         pass
     copilot_dir = Path(env.get("COPILOT_HOME") or Path.home() / ".copilot") / "hooks"
-    if copilot_dir.is_dir() and any(copilot_dir.glob("prompt_*.json")):
+    if copilot_dir.is_dir() and any(copilot_dir.glob("promptsuite_*.json")):
         found.append("copilot")
     return found
 
@@ -461,7 +609,7 @@ def register_hooks(
 ) -> int:
     runner = runner or run
     hosts = list(HOSTS) if hosts is None else hosts
-    cmd = [sys.executable, "-m", "prompt_suite", "init", "--apply"]
+    cmd = [sys.executable, "-m", "promptsuite", "init", "--apply"]
     cmd += host_flags(hosts)  # one host only: the other is left untouched
     names = " and ".join(HOST_NAMES[h] for h in hosts)
     if dry_run:
@@ -479,14 +627,14 @@ def register_hooks(
 def toggle_all(
     enable: bool, tools: list[str], *, dry_run: bool, runner: Runner | None = None, out=print
 ) -> int:
-    """Turn every installed tool on or off with `<python> -m prompt_suite on|off --only ...`.
+    """Turn every installed tool on or off with `<python> -m promptsuite on|off --only ...`.
 
     On/off is a per-tool switch, not per host: it applies to whichever hosts have hooks registered."""
     verb = "on" if enable else "off"
     names = [t for t in tools if t in TOGGLE_TOOLS]
     if not names:
         return 0
-    cmd = [sys.executable, "-m", "prompt_suite", verb, "--only", ",".join(names)]
+    cmd = [sys.executable, "-m", "promptsuite", verb, "--only", ",".join(names)]
     if dry_run:
         out(f"would run {' '.join(cmd)}")
         return 0
@@ -565,7 +713,7 @@ def ask_mode(input_fn: Callable[[str], str] = input) -> str:
 def parse_tools(only: str | None) -> list[str]:
     if not only:
         return list(TOOLS)
-    wanted = [t.strip().removeprefix("prompt-") for t in only.split(",") if t.strip()]
+    wanted = [t.strip().removeprefix("promptsuite-") for t in only.split(",") if t.strip()]
     bad = [t for t in wanted if t not in TOOLS]
     if bad:
         raise InstallError(f"unknown tool(s): {', '.join(bad)}; choose from {', '.join(TOOLS)}")
@@ -581,7 +729,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--uninstall", action="store_true", help="uninstall without choosing from the menu")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation (default mode: install)")
     p.add_argument("--only", help="comma-separated tools (telemetry,compact,library,shield,estimate,suite)")
-    p.add_argument("--source", help="folder with tools/<name> directories or prompt_*.whl files")
+    p.add_argument("--source", help="folder with tools/<name> directories or promptsuite_*.whl files")
     p.add_argument("--installer", choices=("auto", "uv", "pip"), default="auto")
     p.add_argument("--force", action="store_true", help="reinstall even if already installed")
     p.add_argument(
@@ -680,6 +828,18 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
         upgrade = mode == "upgrade"
         source = find_source(args.source)
         print(f"Source:    {source}")
+        old = old_installation()
+        if any(old.values()):
+            print("An installation from before the promptsuite rename was found:")
+            for kind, items in old.items():
+                for item in items:
+                    print(f"  {kind}: {item}")
+            if args.yes or ask_yes_no(
+                "Remove the old hooks and packages and move the old data to the new names?", default=True, input_fn=input_fn
+            ):
+                migrate_old_names(installer, dry_run=args.dry_run)
+            else:
+                print("Left as is. Old hooks fail until they are removed (this installer can do it on the next run).")
         if mode == "repair":
             if not (args.yes or ask_yes_no("Check every tool against this source and fix what is missing or changed?", default=True, input_fn=input_fn)):
                 print("Nothing changed.")
@@ -705,10 +865,10 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
             if hosts and (args.dry_run or is_installed("suite")):
                 rc = register_hooks(dry_run=args.dry_run, hosts=hosts) or rc
             elif hosts:
-                print("prompt-suite is not installed, so hooks were not registered. Install it, then run: "
-                      f"{py_cmd('prompt_suite', 'init', '--apply', *host_flags(hosts))}")
+                print("promptsuite is not installed, so hooks were not registered. Install it, then run: "
+                      f"{py_cmd('promptsuite', 'init', '--apply', *host_flags(hosts))}")
             else:
-                print("Hooks were not registered. Later: " f"{py_cmd('prompt_suite', 'init', '--apply')} [--claude|--copilot]")
+                print("Hooks were not registered. Later: " f"{py_cmd('promptsuite', 'init', '--apply')} [--claude|--copilot]")
         toggled = None
         if args.enable_all or args.disable_all:
             toggled = args.enable_all
@@ -721,9 +881,9 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
             installed_tools = [t for t in tools if results.get(t) in ("installed", "planned") or is_installed(t)]
             rc = toggle_all(toggled, installed_tools, dry_run=args.dry_run) or rc
         elif toggled is not None:
-            print(f"prompt-suite is not installed, so tools were not turned {'on' if toggled else 'off'}.")
+            print(f"promptsuite is not installed, so tools were not turned {'on' if toggled else 'off'}.")
         print(ROUTER_REMOVED_NOTE)
-        print(f"Next: {py_cmd('prompt_suite', 'on')}   (turns tools on; `off` turns them off)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
+        print(f"Next: {py_cmd('promptsuite', 'on')}   (turns tools on; `off` turns them off)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
         if failed:
             print(f"Failed or missing: {', '.join(failed)}")
         return rc

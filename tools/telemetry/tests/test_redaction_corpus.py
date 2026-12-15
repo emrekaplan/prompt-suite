@@ -15,7 +15,7 @@ from test_manage import DataCase
 from test_signals import fire
 from test_storage import JsonlCase
 
-from prompt_telemetry import jsonl_store, redact
+from promptsuite_telemetry import jsonl_store, redact
 
 CORPUS = json.loads((Path(__file__).parent / "redaction" / "corpus.json").read_text(encoding="utf-8"))
 SEED = int(os.environ.get("REDACTION_FUZZ_SEED", "20261204"))

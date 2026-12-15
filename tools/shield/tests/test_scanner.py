@@ -1,4 +1,4 @@
-"""Tests for prompt_shield.scan (files, dirs, git --staged, text/JSON/SARIF)."""
+"""Tests for promptsuite_shield.scan (files, dirs, git --staged, text/JSON/SARIF)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_shield import config, scan
+from promptsuite_shield import config, scan
 
 
 class ScannerTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class ScannerTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name) / "shield-home"
-        self.env_patch = mock.patch.dict(os.environ, {"PROMPT_SHIELD_HOME": str(self.home)}, clear=False)
+        self.env_patch = mock.patch.dict(os.environ, {"PROMPTSUITE_SHIELD_HOME": str(self.home)}, clear=False)
         self.env_patch.start()
         self.addCleanup(self.env_patch.stop)
         self.cfg = config.default_config()

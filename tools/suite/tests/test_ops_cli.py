@@ -1,4 +1,4 @@
-"""Tests for prompt_suite.ops, prompt_suite.cli, and module entrypoint."""
+"""Tests for promptsuite.ops, promptsuite.cli, and module entrypoint."""
 
 from __future__ import annotations
 
@@ -15,12 +15,12 @@ from unittest import mock
 
 from _helpers import which_patch
 
-from prompt_suite import __version__, cli, ops
+from promptsuite import __version__, cli, ops
 
 
 def _make_bundle(bundle: Path, version: str = __version__) -> None:
     bundle.mkdir(parents=True, exist_ok=True)
-    for stem in ("prompt_telemetry", "prompt_compact", "prompt_library", "prompt_shield", "prompt_estimate"):
+    for stem in ("promptsuite_telemetry", "promptsuite_compact", "promptsuite_library", "promptsuite_shield", "promptsuite_estimate"):
         (bundle / f"{stem}-{version}-py3-none-any.whl").write_bytes(b"whl")
 
 
@@ -46,14 +46,14 @@ class TestOpsAndCLI(unittest.TestCase):
 
         rc, out, _ = self._run_cli([])
         self.assertEqual(rc, 0)
-        self.assertIn("prompt-suite", out)
+        self.assertIn("promptsuite", out)
 
         with (
-            mock.patch.object(sys, "argv", ["prompt-suite", "--version"]),
+            mock.patch.object(sys, "argv", ["promptsuite", "--version"]),
             contextlib.redirect_stdout(io.StringIO()) as buf,
             self.assertRaises(SystemExit) as cm,
         ):
-            runpy.run_module("prompt_suite", run_name="__main__")
+            runpy.run_module("promptsuite", run_name="__main__")
         self.assertEqual(cm.exception.code, 0)
         self.assertIn(__version__, buf.getvalue())
 
@@ -62,8 +62,8 @@ class TestOpsAndCLI(unittest.TestCase):
             bundle = root / "bundle"
             _make_bundle(bundle)
             with (
-                mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(root / "suite")}, clear=False),
-                mock.patch("prompt_suite.paths.detect_local_source", return_value=("bundle", bundle)),
+                mock.patch.dict(os.environ, {"PROMPTSUITE_HOME": str(root / "suite")}, clear=False),
+                mock.patch("promptsuite.paths.detect_local_source", return_value=("bundle", bundle)),
             ):
                 rc_info, out_info, _ = self._run_cli(["--info"])
                 self.assertEqual(rc_info, 0)
@@ -82,10 +82,10 @@ class TestOpsAndCLI(unittest.TestCase):
             bundle = root / "bundle"
             _make_bundle(bundle)
             env = {
-                "PROMPT_SUITE_HOME": str(root / "suite"),
-                "PROMPT_TELEMETRY_HOME": str(root / "tel"),
-                "PROMPT_COMPACT_HOME": str(root / "cmp"),
-                "PROMPT_LIBRARY_HOME": str(root / "lib"),
+                "PROMPTSUITE_HOME": str(root / "suite"),
+                "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
+                "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
+                "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
             }
@@ -128,7 +128,7 @@ class TestOpsAndCLI(unittest.TestCase):
                     # Upgrade without --apply
                     rc_upg2, out_upg2, _ = self._run_cli(["upgrade", "--from", str(bundle)])
                     self.assertEqual(rc_upg2, 0)
-                    self.assertIn("Next: prompt-suite init --apply", out_upg2)
+                    self.assertIn("Next: promptsuite init --apply", out_upg2)
 
                     # Init dry-run & --apply
                     rc_i1, out_i1, _ = self._run_cli(["init", "--claude"])
@@ -144,7 +144,7 @@ class TestOpsAndCLI(unittest.TestCase):
                     self.assertIn("guard: on", out_on)
                     rc_off, out_off, _ = self._run_cli(["off", "--guard"])
                     self.assertEqual(rc_off, 0)
-                    self.assertIn("prompt-suite off", out_off)
+                    self.assertIn("promptsuite off", out_off)
                     rc_bad_mt, _, _ = self._run_cli(["on", "--max-tokens", "0"])
                     self.assertEqual(rc_bad_mt, 2)
 
@@ -166,12 +166,12 @@ class TestOpsAndCLI(unittest.TestCase):
             root = Path(td)
             partial_bundle = root / "partial"
             partial_bundle.mkdir()
-            (partial_bundle / "prompt_telemetry-1.8.0-py3-none-any.whl").write_bytes(b"w")
+            (partial_bundle / "promptsuite_telemetry-1.8.0-py3-none-any.whl").write_bytes(b"w")
             env = {
-                "PROMPT_SUITE_HOME": str(root / "suite"),
-                "PROMPT_TELEMETRY_HOME": str(root / "tel"),
-                "PROMPT_COMPACT_HOME": str(root / "cmp"),
-                "PROMPT_LIBRARY_HOME": str(root / "lib"),
+                "PROMPTSUITE_HOME": str(root / "suite"),
+                "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
+                "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
+                "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
             }
@@ -300,10 +300,10 @@ class TestOpsAndCLI(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             env = {
-                "PROMPT_SUITE_HOME": str(root / "suite"),
-                "PROMPT_TELEMETRY_HOME": str(root / "tel"),
-                "PROMPT_COMPACT_HOME": str(root / "cmp"),
-                "PROMPT_LIBRARY_HOME": str(root / "lib"),
+                "PROMPTSUITE_HOME": str(root / "suite"),
+                "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
+                "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
+                "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
             }

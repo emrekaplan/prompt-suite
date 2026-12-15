@@ -11,7 +11,7 @@ from unittest import mock
 
 from helpers import IsolatedCase
 
-from prompt_estimate import actuals, config, store
+from promptsuite_estimate import actuals, config, store
 
 
 def pending(conn: sqlite3.Connection, session: str = "s1", **over: object) -> sqlite3.Row:

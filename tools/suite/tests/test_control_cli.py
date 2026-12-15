@@ -1,4 +1,4 @@
-"""Tests for the `prompt-suite control` subcommand and the removed `dashboard` command."""
+"""Tests for the `promptsuite control` subcommand and the removed `dashboard` command."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from unittest import mock
 
 from _helpers import env_for, which_patch
 
-from prompt_suite import cli
-from prompt_suite.control import server
+from promptsuite import cli
+from promptsuite.control import server
 
 
 def run(argv: list[str]) -> tuple[int, str, str]:
@@ -70,7 +70,7 @@ class TestControlCli(unittest.TestCase):
         self.assertEqual(rc, 2)
 
     def test_tui_flag_and_serve_errors(self) -> None:
-        with mock.patch("prompt_suite.control.tui.run_tui", return_value=0) as tui_run:
+        with mock.patch("promptsuite.control.tui.run_tui", return_value=0) as tui_run:
             self.assertEqual(run(["control", "--tui", "--days", "3"])[0], 0)
             tui_run.assert_called_once_with(days=3)
         with mock.patch.object(server, "serve_control", side_effect=OSError("port in use")):

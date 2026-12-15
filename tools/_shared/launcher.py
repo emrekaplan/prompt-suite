@@ -41,7 +41,7 @@ def py_cmd(module: str, *rest: str) -> str:
     return shlex.join([exe, "-m", module, *rest])
 
 
-_HINT_RE = re.compile(r"\bpython -m (prompt_\w+|pip)\b")
+_HINT_RE = re.compile(r"\bpython -m (promptsuite(?:_\w+)?|pip)\b")
 
 
 def localize(text: str) -> str:
@@ -104,92 +104,34 @@ def _is_python(exe: Any) -> bool:
     return base.startswith("python") or base in ("py", "py.exe", "pythonw.exe")
 
 
-def classify_hook(hook: Any, client: str, name: str, module: str, extra_names: tuple[str, ...] = ()) -> str | None:
-    """Return 'current' (python -m form), 'legacy' (console script name) or None (not ours).
+def classify_hook(hook: Any, client: str, module: str) -> str | None:
+    """Return 'current' if `hook` runs `<python> -m <module> hook <client>`, else None (not ours).
 
-    Shell-form strings are classified too (`prompt-x hook claude` is legacy).
+    Shell-form strings (`command`, `bash`, `powershell`) are recognised too.
     """
     if not isinstance(hook, dict):
         return None
     args = hook.get("args")
     exe = hook.get("command") if client == "claude" else hook.get("exec")
-    if isinstance(args, list):
-        if exe in (name, *extra_names) and args[:2] == ["hook", client]:
-            return "legacy"
-        if _is_python(exe) and args[:4] == ["-m", module, "hook", client]:
-            return "current"
+    if isinstance(args, list) and _is_python(exe) and args[:4] == ["-m", module, "hook", client]:
+        return "current"
     for key in ("command", "bash", "powershell"):
         val = hook.get(key)
-        if isinstance(val, str):
-            if f"-m {module} hook {client}" in val:
-                return "current"
-            if _legacy_shell_re((name, *extra_names), client).search(val):
-                return "legacy"
+        if isinstance(val, str) and f"-m {module} hook {client}" in val:
+            return "current"
     return None
 
 
-def retarget(hook: dict[str, Any], client: str, desired_exe: str, desired_args: list[str]) -> bool:
-    """Point an exec-form hook at the desired interpreter and args, keeping other fields."""
-    key = "command" if client == "claude" else "exec"
-    if hook.get(key) == desired_exe and hook.get("args") == desired_args:
-        return False
-    hook[key] = desired_exe
-    hook["args"] = list(desired_args)
-    return True
-
-
-def _legacy_shell_re(names: tuple[str, ...], client: str) -> re.Pattern[str]:
-    alt = "|".join(re.escape(n) for n in names)
-    return re.compile(rf"(?:\S*[\\/])?(?:{alt})(?:\.exe)?(?=\s+hook\s+{client}\b)")
-
-
-def rewrite_shell(val: str, client: str, names: tuple[str, ...], module: str, ps: bool = False) -> str:
-    """Replace `[path/]prompt-x[.exe] hook <client>` in a shell string with `python -m module hook <client>`.
-
-    ps=True writes the PowerShell call-operator form (a quoted path alone is only a string there).
-    """
-
-    def repl(_m: re.Match[str]) -> str:
-        return ps_command(python_exe(), ["-m", module]) if ps else shell_join(module_argv(module))
-
-    return _legacy_shell_re(names, client).sub(repl, val)
-
-
-def migrate_hooks_map(hooks: Any, client: str, name: str, module: str, extra_names: tuple[str, ...] = ()) -> list[str]:
-    """Rewrite console-script hook entries in `hooks` (event -> groups/entries) to `python -m`.
+def modernize_hooks_map(hooks: Any, client: str, module: str) -> list[str]:
+    """On Windows, rewrite our Copilot exec/args entries in `hooks` (event -> entries) to `powershell`.
 
     Returns the events changed. Other entries and fields are left alone.
     """
     changed: list[str] = []
-    if not isinstance(hooks, dict):
+    if client != "copilot" or not isinstance(hooks, dict):
         return changed
-    exe, base = exec_hook(module, client)
     for event, items in hooks.items():
-        if not isinstance(items, list):
-            continue
-        flat: list[Any] = []
-        for item in items:
-            if client == "claude" and isinstance(item, dict) and isinstance(item.get("hooks"), list):
-                flat.extend(item["hooks"])
-            else:
-                flat.append(item)
-        hit = False
-        for h in flat:
-            if classify_hook(h, client, name, module, extra_names) != "legacy":
-                continue
-            if isinstance(h.get("args"), list):
-                hit |= retarget(h, client, exe, base + h["args"][2:])
-                continue
-            for key in ("command", "bash", "powershell"):
-                val = h.get(key)
-                if isinstance(val, str):
-                    val = rewrite_shell(val, client, (name, *extra_names), module, ps=key == "powershell")
-                    hit |= val != h[key]
-                    h[key] = val
-        if client == "copilot":
-            for h in flat:
-                hit |= modernize_copilot_entry(h, module)
-        if hit:
+        if isinstance(items, list) and any(modernize_copilot_entry(h, module) for h in items):
             changed.append(event)
     return changed
 

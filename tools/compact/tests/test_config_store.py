@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_compact import config, store, tokens
+from promptsuite_compact import config, store, tokens
 
 
 class TestTokens(unittest.TestCase):
@@ -41,9 +41,9 @@ class TestConfigAndStore(unittest.TestCase):
         self.env = mock.patch.dict(
             os.environ,
             {
-                "PROMPT_COMPACT_HOME": os.path.join(self.tmp.name, "data"),
-                "PROMPT_COMPACT": "",
-                "PROMPT_COMPACT_GUARD": "",
+                "PROMPTSUITE_COMPACT_HOME": os.path.join(self.tmp.name, "data"),
+                "PROMPTSUITE_COMPACT": "",
+                "PROMPTSUITE_COMPACT_GUARD": "",
             },
             clear=False,
         )
@@ -51,13 +51,13 @@ class TestConfigAndStore(unittest.TestCase):
         self.addCleanup(self.env.stop)
 
     def test_data_dir_variants(self) -> None:
-        with mock.patch.dict(os.environ, {"PROMPT_COMPACT_HOME": ""}, clear=False):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_COMPACT_HOME": ""}, clear=False):
             with mock.patch.object(sys, "platform", "linux"):
                 with mock.patch.dict(os.environ, {"XDG_DATA_HOME": self.tmp.name}, clear=False):
-                    self.assertEqual(config.data_dir(), Path(self.tmp.name) / "prompt-compact")
+                    self.assertEqual(config.data_dir(), Path(self.tmp.name) / "promptsuite-compact")
             with mock.patch.object(sys, "platform", "win32"):
                 with mock.patch.dict(os.environ, {"LOCALAPPDATA": self.tmp.name}, clear=False):
-                    self.assertEqual(config.data_dir(), Path(self.tmp.name) / "prompt-compact")
+                    self.assertEqual(config.data_dir(), Path(self.tmp.name) / "promptsuite-compact")
 
     def test_config_roundtrip_and_invalid_values(self) -> None:
         self.assertFalse(config.load_config()["enabled"])
@@ -93,13 +93,13 @@ class TestConfigAndStore(unittest.TestCase):
         self.assertEqual(eff["max_lines"], 50)
         self.assertEqual(eff["disabled_commands"], ["git diff", "pytest"])
 
-        with mock.patch.dict(os.environ, {"PROMPT_COMPACT": "1"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_COMPACT": "1"}):
             self.assertTrue(config.effective_config(loaded, repo="my-repo")["enabled"])
-        with mock.patch.dict(os.environ, {"PROMPT_COMPACT": "0"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_COMPACT": "0"}):
             self.assertFalse(config.effective_config(loaded)["enabled"])
             self.assertTrue(config.env_bypass())
             self.assertTrue(config.env_guard_bypass())
-        with mock.patch.dict(os.environ, {"PROMPT_COMPACT": "", "PROMPT_COMPACT_GUARD": "off"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_COMPACT": "", "PROMPTSUITE_COMPACT_GUARD": "off"}):
             self.assertTrue(config.env_guard_bypass())
 
         # Corrupted or non-dict JSON falls back safely
@@ -222,7 +222,7 @@ if __name__ == "__main__":
 class TestSchemaVersionRobust(unittest.TestCase):
     def test_unreadable_database_reports_unknown_not_a_crash(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            bad = Path(td) / "prompt-compact.db"
+            bad = Path(td) / "promptsuite-compact.db"
             bad.write_bytes(b"this is not a sqlite database" * 50)
             with mock.patch.object(config, "db_path", return_value=bad):
                 self.assertIsNone(store.schema_version())

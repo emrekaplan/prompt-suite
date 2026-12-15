@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest import mock
 
-from prompt_telemetry import settings
+from promptsuite_telemetry import settings
 
 
 class EnvBypassParityTests(unittest.TestCase):
@@ -10,12 +10,12 @@ class EnvBypassParityTests(unittest.TestCase):
 
     def test_falsy_spellings_disable(self) -> None:
         for raw in ("0", "false", "OFF", " No "):
-            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY": raw}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY": raw}):
                 self.assertTrue(settings.env_bypass(), raw)
 
     def test_other_values_do_not_disable(self) -> None:
         for raw in ("", "1", "true", "maybe"):
-            with mock.patch.dict(os.environ, {"PROMPT_TELEMETRY": raw}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY": raw}):
                 self.assertFalse(settings.env_bypass(), raw)
 
 

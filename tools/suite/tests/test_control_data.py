@@ -1,4 +1,4 @@
-"""Tests for prompt_suite.control.data read-only cross-tool collector."""
+"""Tests for promptsuite.control.data read-only cross-tool collector."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from unittest import mock
 
 from _helpers import which_patch
 
-from prompt_suite.control import data as dashboard_data
+from promptsuite.control import data as dashboard_data
 
 
 class TestDashboardData(unittest.TestCase):
@@ -22,12 +22,12 @@ class TestDashboardData(unittest.TestCase):
         return {
             "HOME": str(root / "home"),
             "XDG_DATA_HOME": str(root / "xdg"),
-            "PROMPT_SUITE_HOME": str(root / "suite"),
-            "PROMPT_TELEMETRY_HOME": str(root / "tel"),
-            "PROMPT_COMPACT_HOME": str(root / "cmp"),
-            "PROMPT_LIBRARY_HOME": str(root / "lib"),
-            "PROMPT_SHIELD_HOME": str(root / "shd"),
-            "PROMPT_ESTIMATE_HOME": str(root / "est"),
+            "PROMPTSUITE_HOME": str(root / "suite"),
+            "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
+            "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
+            "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
+            "PROMPTSUITE_SHIELD_HOME": str(root / "shd"),
+            "PROMPTSUITE_ESTIMATE_HOME": str(root / "est"),
             "CLAUDE_CONFIG_DIR": str(root / "claude"),
             "COPILOT_HOME": str(root / "copilot"),
         }
@@ -50,7 +50,7 @@ class TestDashboardData(unittest.TestCase):
                 }),
                 encoding="utf-8",
             )
-            tdb = root / "tel" / "prompt-telemetry.db"
+            tdb = root / "tel" / "promptsuite-telemetry.db"
             conn = sqlite3.connect(tdb)
             conn.executescript(
                 """
@@ -88,7 +88,7 @@ class TestDashboardData(unittest.TestCase):
                 json.dumps({"enabled": True, "preset": "balanced", "guard": {"enabled": True, "max_tokens": 2000}}),
                 encoding="utf-8",
             )
-            cdb = root / "cmp" / "prompt-compact.db"
+            cdb = root / "cmp" / "promptsuite-compact.db"
             cconn = sqlite3.connect(cdb)
             cconn.execute(
                 "CREATE TABLE events (id INTEGER PRIMARY KEY, ts REAL, surface TEXT, command TEXT, preset TEXT, tokens_in INTEGER, tokens_out INTEGER, repo TEXT)"
@@ -113,8 +113,8 @@ class TestDashboardData(unittest.TestCase):
             (root / "lib" / "templates" / "broken.md").write_text("no frontmatter", encoding="utf-8")
             (root / "lib" / "templates" / "unclosed.md").write_text("---\nid: x\n", encoding="utf-8")
             proj = root / "proj"
-            (proj / ".prompt-library").mkdir(parents=True)
-            (proj / ".prompt-library" / "proj.md").write_text(
+            (proj / ".promptsuite-library").mkdir(parents=True)
+            (proj / ".promptsuite-library" / "proj.md").write_text(
                 "---\nid: proj-tpl\ntitle: Project Tpl\ntags: [ci]\n---\n\nRun ci\n",
                 encoding="utf-8",
             )
@@ -145,7 +145,7 @@ class TestDashboardData(unittest.TestCase):
             ])
             with (
                 mock.patch.dict(os.environ, env, clear=False),
-                which_patch(side_effect=lambda c: "/bin/pl" if c == "prompt-library" else None),
+                which_patch(side_effect=lambda c: "/bin/pl" if c == "promptsuite-library" else None),
                 mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout=cli_json, stderr="")),
             ):
                 payload = dashboard_data.collect_dashboard_payload(days=7, cwd=proj)
@@ -170,7 +170,7 @@ class TestDashboardData(unittest.TestCase):
             self.assertEqual(len(win7["repos"]), 2)
             self.assertEqual(win7["repos"][0]["repo"], "alpha")
 
-            # Fallback markdown parser when prompt-library CLI is absent
+            # Fallback markdown parser when promptsuite-library CLI is absent
             with (
                 mock.patch.dict(os.environ, env, clear=False),
                 which_patch(return_value=None),
@@ -186,7 +186,7 @@ class TestDashboardData(unittest.TestCase):
             env = self._env(root)
             now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             (root / "tel").mkdir(parents=True)
-            (root / "tel" / "prompt-telemetry.db").write_text("not a sqlite file", encoding="utf-8")
+            (root / "tel" / "promptsuite-telemetry.db").write_text("not a sqlite file", encoding="utf-8")
             (root / "tel" / "prompts.jsonl").write_text(
                 "\n"
                 + "{bad json\n"
@@ -205,7 +205,7 @@ class TestDashboardData(unittest.TestCase):
                 encoding="utf-8",
             )
             (root / "cmp").mkdir(parents=True)
-            (root / "cmp" / "prompt-compact.db").write_text("corrupt", encoding="utf-8")
+            (root / "cmp" / "promptsuite-compact.db").write_text("corrupt", encoding="utf-8")
 
             with mock.patch.dict(os.environ, env, clear=False), which_patch(return_value=None):
                 payload = dashboard_data.collect_dashboard_payload(days=7, cwd=root)
@@ -222,7 +222,7 @@ class TestDashboardData(unittest.TestCase):
                 dashboard_data.collect_dashboard_payload(366)
 
             # Missing DBs + OSError on jsonl / markdown
-            (root / "tel" / "prompt-telemetry.db").unlink()
+            (root / "tel" / "promptsuite-telemetry.db").unlink()
             with (
                 mock.patch.dict(os.environ, env, clear=False),
                 which_patch(return_value=None),
@@ -245,9 +245,9 @@ class TestDashboardData(unittest.TestCase):
             env = self._env(root)
             (root / "tel").mkdir(parents=True)
             # Valid sqlite DB missing tables -> triggers sqlite3.Error fallback
-            sqlite3.connect(root / "tel" / "prompt-telemetry.db").close()
+            sqlite3.connect(root / "tel" / "promptsuite-telemetry.db").close()
             (root / "cmp").mkdir(parents=True)
-            sqlite3.connect(root / "cmp" / "prompt-compact.db").close()
+            sqlite3.connect(root / "cmp" / "promptsuite-compact.db").close()
             with (
                 mock.patch.dict(os.environ, env, clear=False),
                 which_patch(return_value="/bin/pl"),
@@ -259,7 +259,7 @@ class TestDashboardData(unittest.TestCase):
             self.assertEqual(payload["library"]["total_templates"], 0)
             # _ro_connect error path
             with mock.patch("sqlite3.connect", side_effect=sqlite3.Error("cant open")):
-                self.assertIsNone(dashboard_data._ro_connect(root / "tel" / "prompt-telemetry.db"))
+                self.assertIsNone(dashboard_data._ro_connect(root / "tel" / "promptsuite-telemetry.db"))
 
 
 def date_today() -> str:

@@ -6,8 +6,8 @@ from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
 
-from prompt_telemetry import db, mcp_server
-from prompt_telemetry.mcp_server import call_tool, serve
+from promptsuite_telemetry import db, mcp_server
+from promptsuite_telemetry.mcp_server import call_tool, serve
 
 
 class McpServerTests(unittest.TestCase):
@@ -51,7 +51,7 @@ class McpServerTests(unittest.TestCase):
     def test_sync_passes_read_limits(self):
         with mock.patch.object(mcp_server, "_last_sync", 0), \
                 mock.patch.object(mcp_server.time, "monotonic", return_value=10), \
-                mock.patch("prompt_telemetry.copilot.import_all") as import_all:
+                mock.patch("promptsuite_telemetry.copilot.import_all") as import_all:
             mcp_server._sync(self.conn)
         import_all.assert_called_once_with(
             self.conn,
@@ -73,7 +73,7 @@ class McpServerTests(unittest.TestCase):
         finally:
             db.connect = old_connect
         messages = [json.loads(line) for line in output.getvalue().splitlines()]
-        self.assertEqual(messages[0]["result"]["serverInfo"]["name"], "prompt-telemetry")
+        self.assertEqual(messages[0]["result"]["serverInfo"]["name"], "promptsuite-telemetry")
         self.assertTrue(any(t["name"] == "record_feedback" for t in messages[1]["result"]["tools"]))
 
     def _run(self, *messages):
@@ -149,7 +149,7 @@ class TransactionRobustnessTests(unittest.TestCase):
     def test_mcp_import_recovers_after_an_open_transaction(self):
         self.conn.execute("BEGIN IMMEDIATE")  # stale state left by an earlier failure
         with mock.patch.object(mcp_server, "_last_sync", 0), \
-                mock.patch("prompt_telemetry.copilot.default_files", return_value=[]), \
+                mock.patch("promptsuite_telemetry.copilot.default_files", return_value=[]), \
                 mock.patch.object(db, "log_error") as log_error:
             mcp_server._sync(self.conn)
         log_error.assert_not_called()

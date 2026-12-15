@@ -10,13 +10,13 @@ from unittest import mock
 
 from _helpers import FakeProc, wait_idle, which_patch
 
-from prompt_suite import registry
-from prompt_suite.control import jobs
+from promptsuite import registry
+from promptsuite.control import jobs
 
 
 class TestBuildCommand(unittest.TestCase):
     def test_suite_actions(self) -> None:
-        base = [sys.executable, "-m", "prompt_suite"]
+        base = [sys.executable, "-m", "promptsuite"]
         self.assertEqual(
             jobs.build_command("install", {"dry_run": True, "force": True, "tools": ["telemetry", "shield"]}),
             [*base, "install", "--installer", "auto", "--dry-run", "--force", "--only", "telemetry,shield"],

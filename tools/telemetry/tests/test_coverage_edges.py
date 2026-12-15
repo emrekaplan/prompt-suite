@@ -11,7 +11,7 @@ from unittest import mock
 
 import recording_on  # noqa: F401
 
-from prompt_telemetry import (
+from promptsuite_telemetry import (
     claude,
     copilot,
     dashboard,
@@ -31,7 +31,7 @@ class CoverageEdgeTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name) / "home"
         env = mock.patch.dict(os.environ, {
-            "PROMPT_TELEMETRY_HOME": str(self.home),
+            "PROMPTSUITE_TELEMETRY_HOME": str(self.home),
             "COPILOT_OTEL_FILE_EXPORTER_PATH": "",
         })
         env.start()
@@ -188,7 +188,7 @@ class CoverageEdgeTests(unittest.TestCase):
                 "attributes": {"gen_ai.operation.name": "invoke_agent"},
             },
         ]
-        with mock.patch("prompt_telemetry.settings.recording_at", return_value=False):
+        with mock.patch("promptsuite_telemetry.settings.recording_at", return_value=False):
             copilot._handle_batch(self.conn, [json.dumps(s) for s in spans], copilot.CLI, counters)
         self.assertEqual(counters, {"bad": 0, "unknown": 0})
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM prompts").fetchone()[0], 0)
@@ -262,11 +262,11 @@ class CoverageEdgeTests(unittest.TestCase):
                 install._read_json(str(path))
 
         self.assertFalse(install._is_ours(None, "claude"))
-        self.assertTrue(install._is_ours({"bash": "prompt_telemetry hook claude"}, "claude"))
+        self.assertTrue(install._is_ours({"bash": "python3 -m promptsuite_telemetry hook claude"}, "claude"))
         with mock.patch.object(install.os, "replace", side_effect=OSError("replace failed")):
             with self.assertRaisesRegex(OSError, "replace failed"):
                 install._write_json(str(path), {})
-        self.assertFalse(any(p.name.startswith(".prompt_telemetry-") for p in self.home.iterdir()))
+        self.assertFalse(any(p.name.startswith(".promptsuite_telemetry-") for p in self.home.iterdir()))
 
     def test_mcp_tools_and_protocol_error_branches(self):
         self.prompt(client="claude-code")
@@ -315,7 +315,7 @@ class CoverageEdgeTests(unittest.TestCase):
         self.assertIn("prompt_id", columns)
         self.assertEqual(len(rows), 1)
 
-        with mock.patch("prompt_telemetry.settings.store", return_value="sqlite"), \
+        with mock.patch("promptsuite_telemetry.settings.store", return_value="sqlite"), \
                 mock.patch.object(db, "connect", return_value=self.conn):
             self.assertEqual(len(summary.load_prompts(None, None)), 1)
 
@@ -390,28 +390,28 @@ class CoverageEdgeTests(unittest.TestCase):
         self.assertEqual([len(line) for line in lines], [20, 20])
 
     def test_hook_keeps_failure_from_escaping(self):
-        with mock.patch("prompt_telemetry.claude.handle_hook", side_effect=RuntimeError("bad hook")), \
-                mock.patch("prompt_telemetry.db.log_error") as logged, \
+        with mock.patch("promptsuite_telemetry.claude.handle_hook", side_effect=RuntimeError("bad hook")), \
+                mock.patch("promptsuite_telemetry.db.log_error") as logged, \
                 mock.patch("sys.stdin", io.StringIO('{"session_id":"s"}')):
             self.assertEqual(hook.run(["claude"]), 0)
         logged.assert_called_once()
         self.assertIn("bad hook", logged.call_args.args[0])
 
     def test_hook_jsonl_and_summary_branches(self):
-        from prompt_telemetry import settings
+        from promptsuite_telemetry import settings
 
         with mock.patch.object(settings, "enabled", return_value=False):
             self.assertEqual(hook.run(["claude"]), 0)
 
         with mock.patch.object(settings, "store", return_value="jsonl"), \
-                mock.patch("prompt_telemetry.jsonl_store.handle_claude_hook") as handle, \
+                mock.patch("promptsuite_telemetry.jsonl_store.handle_claude_hook") as handle, \
                 mock.patch("sys.stdin", io.StringIO("{}")):
             self.assertEqual(hook.run(["claude"]), 0)
         handle.assert_called_once_with({})
 
         with mock.patch.object(settings, "store", return_value="jsonl"), \
                 mock.patch.object(settings, "summary_formats", return_value=["md"]), \
-                mock.patch("prompt_telemetry.summary.refresh_auto") as refresh, \
+                mock.patch("promptsuite_telemetry.summary.refresh_auto") as refresh, \
                 mock.patch("sys.stdin", io.StringIO(
                     '{"hook_event_name":"Stop"}',
                 )):

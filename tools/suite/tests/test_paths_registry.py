@@ -1,4 +1,4 @@
-"""Tests for prompt_suite.paths and prompt_suite.registry."""
+"""Tests for promptsuite.paths and promptsuite.registry."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import paths, registry
+from promptsuite import paths, registry
 
 
 class EnvSandboxMixin:
@@ -21,12 +21,12 @@ class EnvSandboxMixin:
             "XDG_DATA_HOME": str(root / "xdg"),
             "CLAUDE_CONFIG_DIR": str(root / "claude"),
             "COPILOT_HOME": str(root / "copilot"),
-            "PROMPT_SUITE_HOME": "",
-            "PROMPT_TELEMETRY_HOME": "",
-            "PROMPT_COMPACT_HOME": "",
-            "PROMPT_LIBRARY_HOME": "",
-            "PROMPT_SHIELD_HOME": "",
-            "PROMPT_ESTIMATE_HOME": "",
+            "PROMPTSUITE_HOME": "",
+            "PROMPTSUITE_TELEMETRY_HOME": "",
+            "PROMPTSUITE_COMPACT_HOME": "",
+            "PROMPTSUITE_LIBRARY_HOME": "",
+            "PROMPTSUITE_SHIELD_HOME": "",
+            "PROMPTSUITE_ESTIMATE_HOME": "",
         }
 
 
@@ -39,26 +39,26 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
                 mock.patch.dict(os.environ, env, clear=False),
                 mock.patch.object(sys, "platform", "linux"),
             ):
-                self.assertEqual(paths.suite_home(), root / "xdg" / "prompt-suite")
-                self.assertEqual(paths.legacy_router_stage_dir(), root / "xdg" / "prompt-suite" / "router")
-                self.assertEqual(paths.cache_dir(), root / "xdg" / "prompt-suite" / "cache")
-                self.assertEqual(paths.telemetry_home(), root / "xdg" / "prompt-telemetry")
-                self.assertEqual(paths.compact_home(), root / "xdg" / "prompt-compact")
-                self.assertEqual(paths.library_home(), root / "xdg" / "prompt-library")
-                self.assertEqual(paths.shield_home(), root / "xdg" / "prompt-shield")
-                self.assertEqual(paths.estimate_home(), root / "xdg" / "prompt-estimate")
+                self.assertEqual(paths.suite_home(), root / "xdg" / "promptsuite")
+                self.assertEqual(paths.legacy_router_stage_dir(), root / "xdg" / "promptsuite" / "router")
+                self.assertEqual(paths.cache_dir(), root / "xdg" / "promptsuite" / "cache")
+                self.assertEqual(paths.telemetry_home(), root / "xdg" / "promptsuite-telemetry")
+                self.assertEqual(paths.compact_home(), root / "xdg" / "promptsuite-compact")
+                self.assertEqual(paths.library_home(), root / "xdg" / "promptsuite-library")
+                self.assertEqual(paths.shield_home(), root / "xdg" / "promptsuite-shield")
+                self.assertEqual(paths.estimate_home(), root / "xdg" / "promptsuite-estimate")
                 self.assertEqual(paths.claude_config_dir(), root / "claude")
                 self.assertEqual(paths.copilot_home_dir(), root / "copilot")
 
-            env["PROMPT_SUITE_HOME"] = str(root / "custom-suite")
+            env["PROMPTSUITE_HOME"] = str(root / "custom-suite")
             with mock.patch.dict(os.environ, env, clear=False):
                 self.assertEqual(paths.suite_home(), root / "custom-suite")
 
             with (
-                mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": "", "LOCALAPPDATA": str(root / "localapp")}),
+                mock.patch.dict(os.environ, {"PROMPTSUITE_HOME": "", "LOCALAPPDATA": str(root / "localapp")}),
                 mock.patch.object(sys, "platform", "win32"),
             ):
-                self.assertEqual(paths.suite_home(), root / "localapp" / "prompt-suite")
+                self.assertEqual(paths.suite_home(), root / "localapp" / "promptsuite")
 
             with (
                 mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "", "COPILOT_HOME": ""}),
@@ -76,7 +76,7 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
             with mock.patch("os.replace", side_effect=OSError("disk full")):
                 with self.assertRaises(OSError):
                     paths.atomic_write_text(target, "fail", mode=None)
-            leftovers = [p for p in target.parent.iterdir() if p.name.startswith(".prompt_suite-")]
+            leftovers = [p for p in target.parent.iterdir() if p.name.startswith(".promptsuite-")]
             self.assertEqual(leftovers, [])
 
             with (
@@ -94,7 +94,7 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
 
             bundle = root / "bundle"
             bundle.mkdir(parents=True)
-            (bundle / "prompt_telemetry-1.8.0-py3-none-any.whl").write_bytes(b"")
+            (bundle / "promptsuite_telemetry-1.8.0-py3-none-any.whl").write_bytes(b"")
             sub = bundle / "sub"
             sub.mkdir()
             self.assertEqual(paths.detect_local_source(bundle), ("bundle", bundle.resolve()))
@@ -141,12 +141,12 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
     def test_probe_cli(self) -> None:
         self.assertEqual(registry.probe_cli("nope"), {"installed": False, "path": None, "version": None})
 
-        fake_proc = mock.Mock(stdout="prompt-telemetry 1.7.0\ndatabase schema: 4\n", stderr="")
-        fake_spec = mock.Mock(origin="/site/prompt_telemetry/__init__.py")
+        fake_proc = mock.Mock(stdout="promptsuite-telemetry 1.7.0\ndatabase schema: 4\n", stderr="")
+        fake_spec = mock.Mock(origin="/site/promptsuite_telemetry/__init__.py")
         with mock.patch("importlib.util.find_spec", return_value=fake_spec), mock.patch("subprocess.run", return_value=fake_proc) as run:
-            res = registry.probe_cli("prompt-telemetry")
-            self.assertEqual(res, {"installed": True, "path": "/site/prompt_telemetry/__init__.py", "version": "1.7.0"})
-            self.assertEqual(run.call_args.args[0][1:], ["-m", "prompt_telemetry", "--version"])  # no console script
+            res = registry.probe_cli("promptsuite-telemetry")
+            self.assertEqual(res, {"installed": True, "path": "/site/promptsuite_telemetry/__init__.py", "version": "1.7.0"})
+            self.assertEqual(run.call_args.args[0][1:], ["-m", "promptsuite_telemetry", "--version"])  # no console script
 
         with mock.patch("importlib.util.find_spec", return_value=fake_spec), mock.patch("subprocess.run", side_effect=OSError("fail")):
             res2 = registry.probe_cli("telemetry")
@@ -155,7 +155,7 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
 
         blank_proc = mock.Mock(stdout="", stderr="")
         with mock.patch("importlib.util.find_spec", return_value=fake_spec), mock.patch("subprocess.run", return_value=blank_proc):
-            self.assertIsNone(registry.probe_cli("prompt-telemetry")["version"])
+            self.assertIsNone(registry.probe_cli("promptsuite-telemetry")["version"])
 
         with mock.patch("importlib.util.find_spec", side_effect=ImportError):
             self.assertFalse(registry.tool_installed("telemetry"))
@@ -168,15 +168,15 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
                 "XDG_DATA_HOME": str(root / "xdg"),
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
-                "PROMPT_SUITE_HOME": str(root / "suite"),
-                "PROMPT_TELEMETRY_HOME": str(root / "tel"),
-                "PROMPT_COMPACT_HOME": str(root / "cmp"),
-                "PROMPT_LIBRARY_HOME": str(root / "lib"),
+                "PROMPTSUITE_HOME": str(root / "suite"),
+                "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
+                "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
+                "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
             }
             # Telemetry setup
             (root / "tel").mkdir(parents=True)
             (root / "tel" / "config.json").write_text(json.dumps({"enabled": True, "capture": "off"}), encoding="utf-8")
-            db = root / "tel" / "prompt-telemetry.db"
+            db = root / "tel" / "promptsuite-telemetry.db"
             conn = sqlite3.connect(db)
             conn.execute("CREATE TABLE prompts (prompt_id TEXT)")
             conn.execute("INSERT INTO prompts VALUES ('p1'), ('p2')")
@@ -190,7 +190,7 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
                 json.dumps({"enabled": True, "preset": "safe", "guard": {"enabled": True, "max_tokens": 1500}}),
                 encoding="utf-8",
             )
-            (root / "cmp" / "prompt-compact.db").write_bytes(b"sqlite")
+            (root / "cmp" / "promptsuite-compact.db").write_bytes(b"sqlite")
 
             # Library setup
             (root / "lib" / "templates").mkdir(parents=True)
@@ -205,8 +205,8 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
                 encoding="utf-8",
             )
             proj = root / "work" / "repo"
-            (proj / ".prompt-library").mkdir(parents=True)
-            (proj / ".prompt-library" / "p.md").write_text("# proj", encoding="utf-8")
+            (proj / ".promptsuite-library").mkdir(parents=True)
+            (proj / ".promptsuite-library" / "p.md").write_text("# proj", encoding="utf-8")
 
             # Claude & Copilot hooks + leftovers of the removed router plugin
             (root / "claude" / "plugins" / "prompt-router" / ".claude-plugin").mkdir(parents=True)
@@ -222,26 +222,26 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
                     "hooks": {
                         "UserPromptSubmit": [
                             "bad",
-                            {"hooks": [{"command": "prompt-telemetry", "args": ["hook", "claude"]}]},
-                            {"hooks": [{"command": "prompt-compact hook claude"}]},
+                            {"hooks": [{"command": "python3", "args": ["-m", "promptsuite_telemetry", "hook", "claude"]}]},
+                            {"hooks": [{"command": "python3 -m promptsuite_compact hook claude"}]},
                         ],
-                        "PreToolUse": [{"hooks": [{"command": "prompt-compact", "args": ["hook", "claude"]}]}],
+                        "PreToolUse": [{"hooks": [{"command": "python3", "args": ["-m", "promptsuite_compact", "hook", "claude"]}]}],
                     },
                 }),
                 encoding="utf-8",
             )
             (root / "copilot" / "hooks").mkdir(parents=True)
-            (root / "copilot" / "hooks" / "prompt_telemetry.json").write_text(
+            (root / "copilot" / "hooks" / "promptsuite_telemetry.json").write_text(
                 json.dumps({
                     "hooks": {
-                        "userPromptSubmitted": [{"exec": "prompt-telemetry", "args": ["hook", "copilot", "userPromptSubmitted"]}],
-                        "agentStop": [{"exec": "prompt-telemetry", "args": ["hook", "copilot", "agentStop"]}],
-                        "sessionEnd": [{"exec": "prompt-telemetry", "args": ["hook", "copilot", "sessionEnd"]}],
+                        "userPromptSubmitted": [{"exec": "python3", "args": ["-m", "promptsuite_telemetry", "hook", "copilot", "userPromptSubmitted"]}],
+                        "agentStop": [{"exec": "python3", "args": ["-m", "promptsuite_telemetry", "hook", "copilot", "agentStop"]}],
+                        "sessionEnd": [{"exec": "python3", "args": ["-m", "promptsuite_telemetry", "hook", "copilot", "sessionEnd"]}],
                     }
                 }),
                 encoding="utf-8",
             )
-            (root / "copilot" / "hooks" / "prompt_compact.json").write_text("{bad json", encoding="utf-8")
+            (root / "copilot" / "hooks" / "promptsuite_compact.json").write_text("{bad json", encoding="utf-8")
             (root / "copilot" / "plugins" / "prompt-router").mkdir(parents=True)
             (root / "copilot" / "plugins" / "prompt-router" / "plugin.json").write_text(
                 json.dumps({"name": "prompt-router", "version": "1.7.0"}), encoding="utf-8"
@@ -283,20 +283,20 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
             env = {
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
-                "PROMPT_SUITE_HOME": str(root / "suite"),
-                "PROMPT_TELEMETRY_HOME": str(root / "tel"),
-                "PROMPT_COMPACT_HOME": str(root / "cmp"),
-                "PROMPT_LIBRARY_HOME": str(root / "lib"),
+                "PROMPTSUITE_HOME": str(root / "suite"),
+                "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
+                "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
+                "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
             }
             (root / "claude").mkdir()
             (root / "claude" / "settings.json").write_text("[1, 2]", encoding="utf-8")
             (root / "copilot" / "hooks").mkdir(parents=True)
-            (root / "copilot" / "hooks" / "prompt_telemetry.json").write_text("   ", encoding="utf-8")
+            (root / "copilot" / "hooks" / "promptsuite_telemetry.json").write_text("   ", encoding="utf-8")
             (root / "copilot" / "installed_plugins.json").write_text(
                 json.dumps({"plugins": ["prompt-router"]}), encoding="utf-8"
             )
             (root / "tel").mkdir()
-            bad_db = root / "tel" / "prompt-telemetry.db"
+            bad_db = root / "tel" / "promptsuite-telemetry.db"
             bad_db.write_text("not sqlite", encoding="utf-8")
 
             git_proj = root / "gproj"

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from _helpers import FakeProc, cookie_of, request, running_server
 
-from prompt_suite.control import jobs, server
+from promptsuite.control import jobs, server
 
 
 class TestReadPaths(unittest.TestCase):

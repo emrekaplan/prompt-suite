@@ -1,8 +1,12 @@
-# Changelog — Prompt Estimate
+# Changelog — PromptSuite Estimate
 
-All notable changes to `tools/estimate/` (`prompt-estimate`) are recorded here under PromptSuite's unified release versions.
+All notable changes to `tools/estimate/` (`promptsuite-estimate`) are recorded here under PromptSuite's unified release versions.
 
 ## [Unreleased]
+
+### Changed
+
+- **BREAKING:** renamed `prompt-estimate` to `promptsuite-estimate`: import package `prompt_estimate` is now `promptsuite_estimate` (`python -m promptsuite_estimate`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite-estimate`, and the Copilot hook file is `promptsuite_estimate.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten.
 
 ### Fixed
 

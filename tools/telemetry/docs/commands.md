@@ -4,35 +4,35 @@
 
 | Command | Purpose |
 | --- | --- |
-| `python -m prompt_telemetry init [--claude] [--copilot] [--apply]` | Create DB, print config; `--apply` writes the hook config (see [Set up](setup.md#1-create-the-database-and-hooks)) |
-| `python -m prompt_telemetry hook claude\|copilot [event]` | Hook entry points (stdin JSON; silent, always exit 0). The Copilot hooks pass the event name; without it, it is inferred from the payload. |
-| `python -m prompt_telemetry import copilot [file]` | Import new OTel lines |
-| `python -m prompt_telemetry import jsonl [file]` | Move prompts recorded without SQLite into the database (see [No SQLite](troubleshooting.md#no-sqlite)); safe to re-run |
-| `python -m prompt_telemetry budget [set\|clear] [--daily TOKENS] [--weekly TOKENS] [--monthly TOKENS] [--repo NAME] [--json] [--exit-code]` | Token caps overall or per repository (`2M`, `500K` and `2_000_000` work), and how much of each is used (see [Budgets](commands.md#budgets)) |
-| `python -m prompt_telemetry verify [--strict]` | Check the prompt hash chain and external anchors; exit 1 on tampering (see [tamper evidence](integrity.md)) |
-| `python -m prompt_telemetry anchor [now\|set\|show\|clear] [--file PATH] [--git REPO]` | Copy the latest chain hash outside the data folder |
-| `python -m prompt_telemetry sql "<query>" [--format table\|csv\|json\|md]` | Read-only SQL over the database; use the [views](schema.md#sql-views) |
-| `python -m prompt_telemetry off` / `on` / `status` | Pause and resume recording, and show the state (see [Turning recording off](privacy-storage.md#turning-recording-off)) |
-| `python -m prompt_telemetry summary [--days 7] [--since DATE] [--until DATE] [--format md\|json] [-o file] [--auto md,json\|off]` | Readable Markdown or JSON summary (see [Summaries](commands.md#summaries)) |
-| `python -m prompt_telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|session\|user]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first; `user` groups by who ran the prompts |
-| `python -m prompt_telemetry tools [--days 7] [--since DATE] [--until DATE] [--limit 30] [--json]` | Tool calls per tool and client: calls, failures, failure rate, prompts. Older records may not include tool names |
-| `python -m prompt_telemetry feedback <prompt_id\|last> <1-5> [--note TEXT] [--client C]` | Rate a prompt (`--clear` removes the rating). `last` is the latest prompt, of client `C` if given. Ratings show in `show`, `export` and the MCP tools |
-| `python -m prompt_telemetry tail [-n|--limit 20] [--json]` | Last prompts (`--json` prints a list of records), with an id prefix to pass to `show` or `feedback` |
-| `python -m prompt_telemetry timeline <session_id> [--json]` | One session in chronological order: prompts, model calls and tool calls, with duration/status/error fields where recorded |
-| `python -m prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with the tokens rebuilt |
-| `python -m prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose token or tool/model-call count is far above your own p95 |
-| `python -m prompt_telemetry pr-summary [--repo R] [--branch B] [--days N] [--format md\|trailer\|json]` | AI usage on the current branch for a PR description or git trailer (see [PR usage summary](commands.md#pr-usage-summary)) |
-| `python -m prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard: totals, daily token and cache-hit charts, tokens per tool, cache waste, anomaly alerts and failed turns |
-| `python -m prompt_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
-| `python -m prompt_telemetry export [--table prompts\|calls] [--format csv\|json\|md] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV, JSON or Markdown tables. Previews are left out unless asked for; `-o` files are created `0600` |
-| `python -m prompt_telemetry prune --older-than DAYS [--yes | --dry-run] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes`; `--dry-run` says so explicitly and cannot be combined with `--yes` |
-| `python -m prompt_telemetry statusline` | One status-bar line: today's tokens, this session's tokens, alerts, a failed last turn, budget warnings (see [Set up](setup.md#4-optional-status-line-claude-code)) |
-| `python -m prompt_telemetry rescan --all` | Reset offsets and re-parse |
-| `python -m prompt_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, recent `errors.log` failures, permissions and budgets |
-| `python -m prompt_telemetry --version` | App version and database schema version (says if the database is missing or will upgrade on first use). Read-only |
-| `python -m prompt_telemetry --info [--json]` | App and schema versions, install location (package, executable, Python), data folder, database path and size, record counts, first and last prompt, users and clients, which AI tool hooks are installed, anchor status. Read-only and fast: it does not verify the hash chain (use `verify`) |
-| `python -m prompt_telemetry uninstall [--claude] [--copilot] [--purge [--yes]]` | Remove the hooks and status line from Claude Code and Copilot CLI (whichever are installed; other hooks are kept; backups are written). Data is kept; `--purge` also deletes it after you type `DELETE` and loses the audit evidence. Ends by telling you to run `python -m pip uninstall prompt-telemetry` |
-| `python -m prompt_telemetry mcp` | MCP server over stdio (see [MCP server](mcp.md#mcp-server)) |
+| `python -m promptsuite_telemetry init [--claude] [--copilot] [--apply]` | Create DB, print config; `--apply` writes the hook config (see [Set up](setup.md#1-create-the-database-and-hooks)) |
+| `python -m promptsuite_telemetry hook claude\|copilot [event]` | Hook entry points (stdin JSON; silent, always exit 0). The Copilot hooks pass the event name; without it, it is inferred from the payload. |
+| `python -m promptsuite_telemetry import copilot [file]` | Import new OTel lines |
+| `python -m promptsuite_telemetry import jsonl [file]` | Move prompts recorded without SQLite into the database (see [No SQLite](troubleshooting.md#no-sqlite)); safe to re-run |
+| `python -m promptsuite_telemetry budget [set\|clear] [--daily TOKENS] [--weekly TOKENS] [--monthly TOKENS] [--repo NAME] [--json] [--exit-code]` | Token caps overall or per repository (`2M`, `500K` and `2_000_000` work), and how much of each is used (see [Budgets](commands.md#budgets)) |
+| `python -m promptsuite_telemetry verify [--strict]` | Check the prompt hash chain and external anchors; exit 1 on tampering (see [tamper evidence](integrity.md)) |
+| `python -m promptsuite_telemetry anchor [now\|set\|show\|clear] [--file PATH] [--git REPO]` | Copy the latest chain hash outside the data folder |
+| `python -m promptsuite_telemetry sql "<query>" [--format table\|csv\|json\|md]` | Read-only SQL over the database; use the [views](schema.md#sql-views) |
+| `python -m promptsuite_telemetry off` / `on` / `status` | Pause and resume recording, and show the state (see [Turning recording off](privacy-storage.md#turning-recording-off)) |
+| `python -m promptsuite_telemetry summary [--days 7] [--since DATE] [--until DATE] [--format md\|json] [-o file] [--auto md,json\|off]` | Readable Markdown or JSON summary (see [Summaries](commands.md#summaries)) |
+| `python -m promptsuite_telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|session\|user]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first; `user` groups by who ran the prompts |
+| `python -m promptsuite_telemetry tools [--days 7] [--since DATE] [--until DATE] [--limit 30] [--json]` | Tool calls per tool and client: calls, failures, failure rate, prompts. Older records may not include tool names |
+| `python -m promptsuite_telemetry feedback <prompt_id\|last> <1-5> [--note TEXT] [--client C]` | Rate a prompt (`--clear` removes the rating). `last` is the latest prompt, of client `C` if given. Ratings show in `show`, `export` and the MCP tools |
+| `python -m promptsuite_telemetry tail [-n|--limit 20] [--json]` | Last prompts (`--json` prints a list of records), with an id prefix to pass to `show` or `feedback` |
+| `python -m promptsuite_telemetry timeline <session_id> [--json]` | One session in chronological order: prompts, model calls and tool calls, with duration/status/error fields where recorded |
+| `python -m promptsuite_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with the tokens rebuilt |
+| `python -m promptsuite_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose token or tool/model-call count is far above your own p95 |
+| `python -m promptsuite_telemetry pr-summary [--repo R] [--branch B] [--days N] [--format md\|trailer\|json]` | AI usage on the current branch for a PR description or git trailer (see [PR usage summary](commands.md#pr-usage-summary)) |
+| `python -m promptsuite_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard: totals, daily token and cache-hit charts, tokens per tool, cache waste, anomaly alerts and failed turns |
+| `python -m promptsuite_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
+| `python -m promptsuite_telemetry export [--table prompts\|calls] [--format csv\|json\|md] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV, JSON or Markdown tables. Previews are left out unless asked for; `-o` files are created `0600` |
+| `python -m promptsuite_telemetry prune --older-than DAYS [--yes | --dry-run] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes`; `--dry-run` says so explicitly and cannot be combined with `--yes` |
+| `python -m promptsuite_telemetry statusline` | One status-bar line: today's tokens, this session's tokens, alerts, a failed last turn, budget warnings (see [Set up](setup.md#4-optional-status-line-claude-code)) |
+| `python -m promptsuite_telemetry rescan --all` | Reset offsets and re-parse |
+| `python -m promptsuite_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, recent `errors.log` failures, permissions and budgets |
+| `python -m promptsuite_telemetry --version` | App version and database schema version (says if the database is missing or will upgrade on first use). Read-only |
+| `python -m promptsuite_telemetry --info [--json]` | App and schema versions, install location (package, executable, Python), data folder, database path and size, record counts, first and last prompt, users and clients, which AI tool hooks are installed, anchor status. Read-only and fast: it does not verify the hash chain (use `verify`) |
+| `python -m promptsuite_telemetry uninstall [--claude] [--copilot] [--purge [--yes]]` | Remove the hooks and status line from Claude Code and Copilot CLI (whichever are installed; other hooks are kept; backups are written). Data is kept; `--purge` also deletes it after you type `DELETE` and loses the audit evidence. Ends by telling you to run `python -m pip uninstall promptsuite-telemetry` |
+| `python -m promptsuite_telemetry mcp` | MCP server over stdio (see [MCP server](mcp.md#mcp-server)) |
 
 ## Usage examples
 
@@ -41,11 +41,11 @@ Day to day, the hooks record everything; these commands read it back. Each one t
 **Token usage**
 
 ```sh
-python -m prompt_telemetry stats                          # last 7 local days, one row per day
-python -m prompt_telemetry stats --days 1 --by model      # today, per model
-python -m prompt_telemetry stats --by session --days 3    # one row per session (with its repo), newest first
-python -m prompt_telemetry stats --since 2026-11-01 --until 2026-11-30 --by repo   # a calendar month, per repo
-python -m prompt_telemetry tail -n 10                     # the last 10 prompts
+python -m promptsuite_telemetry stats                          # last 7 local days, one row per day
+python -m promptsuite_telemetry stats --days 1 --by model      # today, per model
+python -m promptsuite_telemetry stats --by session --days 3    # one row per session (with its repo), newest first
+python -m promptsuite_telemetry stats --since 2026-11-01 --until 2026-11-30 --by repo   # a calendar month, per repo
+python -m promptsuite_telemetry tail -n 10                     # the last 10 prompts
 ```
 
 `--since` and `--until` take local dates and include both days; they replace `--days`. They also work on `tools` and `export`.
@@ -53,12 +53,12 @@ python -m prompt_telemetry tail -n 10                     # the last 10 prompts
 **One prompt in detail, and rating it**
 
 ```sh
-python -m prompt_telemetry tail -n 3                      # find the prompt id
-python -m prompt_telemetry show cc:3f2a                   # totals, route, rating, preview and every model call
-python -m prompt_telemetry feedback cc:3f2a 4 --note "good fix, one retry"
-python -m prompt_telemetry feedback last 2                # rate the most recent prompt
-python -m prompt_telemetry feedback last 5 --client copilot-cli
-python -m prompt_telemetry feedback cc:3f2a --clear       # remove a rating
+python -m promptsuite_telemetry tail -n 3                      # find the prompt id
+python -m promptsuite_telemetry show cc:3f2a                   # totals, route, rating, preview and every model call
+python -m promptsuite_telemetry feedback cc:3f2a 4 --note "good fix, one retry"
+python -m promptsuite_telemetry feedback last 2                # rate the most recent prompt
+python -m promptsuite_telemetry feedback last 5 --client copilot-cli
+python -m promptsuite_telemetry feedback cc:3f2a --clear       # remove a rating
 ```
 
 Any unique start of a prompt id works. Ratings are 1 (bad) to 5 (good) and appear in `show`, `export` and the MCP tools.
@@ -66,9 +66,9 @@ Any unique start of a prompt id works. Ratings are 1 (bad) to 5 (good) and appea
 **One session in time order**
 
 ```sh
-python -m prompt_telemetry stats --by session              # find the session id
-python -m prompt_telemetry timeline 019b...               # unique prefix is enough
-python -m prompt_telemetry timeline 019b... --json        # same data as structured JSON
+python -m promptsuite_telemetry stats --by session              # find the session id
+python -m promptsuite_telemetry timeline 019b...               # unique prefix is enough
+python -m promptsuite_telemetry timeline 019b... --json        # same data as structured JSON
 ```
 
 The table starts with the session's client/repository, then lists each prompt, model call and tool call by timestamp. Model rows include token counts and Copilot AI units when available; tool and prompt rows include recorded status, latency and errors. Older rows that were stored before event timing was recorded are marked `*` and placed at their prompt's start.
@@ -76,8 +76,8 @@ The table starts with the session's client/repository, then lists each prompt, m
 **Tools**
 
 ```sh
-python -m prompt_telemetry tools                          # calls, failures, failure rate and prompts per tool
-python -m prompt_telemetry tools --days 30 --limit 10 --json
+python -m promptsuite_telemetry tools                          # calls, failures, failure rate and prompts per tool
+python -m promptsuite_telemetry tools --days 30 --limit 10 --json
 ```
 
 `fail_pct` counts only calls whose outcome was recorded. Older calls without tool names show as `(unnamed)` until `rescan --all` re-reads transcripts that still exist.
@@ -85,10 +85,10 @@ python -m prompt_telemetry tools --days 30 --limit 10 --json
 **Export and clean-up**
 
 ```sh
-python -m prompt_telemetry export --since 2026-11-01 -o november.csv          # prompts as CSV (file mode 0600)
-python -m prompt_telemetry export --table calls --format json --days 7         # model calls as JSON on stdout
-python -m prompt_telemetry prune --older-than 90                               # shows what would be deleted
-python -m prompt_telemetry prune --older-than 90 --yes --vacuum                # deletes it and compacts the file
+python -m promptsuite_telemetry export --since 2026-11-01 -o november.csv          # prompts as CSV (file mode 0600)
+python -m promptsuite_telemetry export --table calls --format json --days 7         # model calls as JSON on stdout
+python -m promptsuite_telemetry prune --older-than 90                               # shows what would be deleted
+python -m promptsuite_telemetry prune --older-than 90 --yes --vacuum                # deletes it and compacts the file
 ```
 
 ## Dashboard
@@ -98,27 +98,27 @@ python -m prompt_telemetry prune --older-than 90 --yes --vacuum                #
 **Run it**
 
 ```sh
-python -m prompt_telemetry dashboard                       # last 7 local days → dashboard.html in the data folder
-python -m prompt_telemetry dashboard --days 30             # a longer window
-python -m prompt_telemetry dashboard -o ~/usage.html       # write somewhere else
+python -m promptsuite_telemetry dashboard                       # last 7 local days → dashboard.html in the data folder
+python -m promptsuite_telemetry dashboard --days 30             # a longer window
+python -m promptsuite_telemetry dashboard -o ~/usage.html       # write somewhere else
 ```
 
 The command prints the file's full path. Open it in a browser:
 
 ```sh
-open "$(python -m prompt_telemetry dashboard | sed 's/^Dashboard written: //')"        # macOS
-xdg-open "$(python -m prompt_telemetry dashboard | sed 's/^Dashboard written: //')"    # Linux
+open "$(python -m promptsuite_telemetry dashboard | sed 's/^Dashboard written: //')"        # macOS
+xdg-open "$(python -m promptsuite_telemetry dashboard | sed 's/^Dashboard written: //')"    # Linux
 ```
 
-On Windows, run `python -m prompt_telemetry dashboard`, then `start "" "%LOCALAPPDATA%\prompt-telemetry\dashboard.html"`.
+On Windows, run `python -m promptsuite_telemetry dashboard`, then `start "" "%LOCALAPPDATA%\promptsuite-telemetry\dashboard.html"`.
 
-Default location: `~/.local/share/prompt-telemetry/dashboard.html` (`%LOCALAPPDATA%\prompt-telemetry\dashboard.html` on Windows, or under `$PROMPT_TELEMETRY_HOME`).
+Default location: `~/.local/share/promptsuite-telemetry/dashboard.html` (`%LOCALAPPDATA%\promptsuite-telemetry\dashboard.html` on Windows, or under `$PROMPTSUITE_TELEMETRY_HOME`).
 
 ### Update the data
 
-Reloading the page in the browser does not fetch new data. To update the dashboard, run `python -m prompt_telemetry dashboard` again, then reload the page.
+Reloading the page in the browser does not fetch new data. To update the dashboard, run `python -m promptsuite_telemetry dashboard` again, then reload the page.
 
-The database itself fills up as you work, while recording is on (`python -m prompt_telemetry status`):
+The database itself fills up as you work, while recording is on (`python -m promptsuite_telemetry status`):
 
 - **Claude Code:** the hooks import each turn when it ends (`Stop`). A turn that is still running is not counted yet.
 - **Copilot CLI and VS Code:** new lines in the OTel export files (set up in steps 2 and 3) are imported every time you run `dashboard` or another report. Copilot CLI hooks also import them during a session.
@@ -126,11 +126,11 @@ The database itself fills up as you work, while recording is on (`python -m prom
 If something is missing, fill the gaps by hand, then regenerate:
 
 ```sh
-python -m prompt_telemetry import copilot          # import new Copilot OTel lines now
-python -m prompt_telemetry import jsonl            # move prompts recorded without SQLite into the database
-python -m prompt_telemetry rescan --all            # re-read every known transcript and OTel file from the start
-python -m prompt_telemetry doctor                  # if data still doesn't appear: check hooks, OTel files and recording state
-python -m prompt_telemetry dashboard
+python -m promptsuite_telemetry import copilot          # import new Copilot OTel lines now
+python -m promptsuite_telemetry import jsonl            # move prompts recorded without SQLite into the database
+python -m promptsuite_telemetry rescan --all            # re-read every known transcript and OTel file from the start
+python -m promptsuite_telemetry doctor                  # if data still doesn't appear: check hooks, OTel files and recording state
+python -m promptsuite_telemetry dashboard
 ```
 
 `rescan --all` is safe to re-run, but it only reads transcripts and OTel files that still exist.
@@ -141,13 +141,13 @@ Regenerate it on a schedule and reload the browser tab when you want to look:
 
 ```sh
 # Linux/macOS crontab (crontab -e): every 15 minutes. Use the full path of your Python (`python -c "import sys; print(sys.executable)"`).
-*/15 * * * * /path/to/python -m prompt_telemetry dashboard >/dev/null 2>&1
+*/15 * * * * /path/to/python -m promptsuite_telemetry dashboard >/dev/null 2>&1
 ```
 
 On Windows, use Task Scheduler with the full path to your `python.exe` (from `py -3.13 -c "import sys; print(sys.executable)"`):
 
 ```bat
-schtasks /create /sc minute /mo 15 /tn prompt_telemetry_dashboard /tr "C:\path\to\python.exe -m prompt_telemetry dashboard"
+schtasks /create /sc minute /mo 15 /tn promptsuite_telemetry_dashboard /tr "C:\path\to\python.exe -m promptsuite_telemetry dashboard"
 ```
 
 ## Waste detector and anomaly alerts
@@ -163,24 +163,24 @@ The dashboard shows both: the rebuilt cache tokens and alert count as cards, the
 `pr-summary` reports the AI usage recorded on a repository branch, ready to paste into a pull request:
 
 ```sh
-python -m prompt_telemetry pr-summary                     # current repo and branch, Markdown
-python -m prompt_telemetry pr-summary --format trailer    # AI-Usage: 23 prompts, 4.2M tokens, claude-sonnet-5-5 +1
-gh pr create --body "$(python -m prompt_telemetry pr-summary)"
+python -m promptsuite_telemetry pr-summary                     # current repo and branch, Markdown
+python -m promptsuite_telemetry pr-summary --format trailer    # AI-Usage: 23 prompts, 4.2M tokens, claude-sonnet-5-5 +1
+gh pr create --body "$(python -m promptsuite_telemetry pr-summary)"
 ```
 
 - It counts prompts, sessions, models, tokens, tool calls, failed turns and total tokens (plus AI units for Copilot). **No prompt text or preview is included.**
 - Sessions are matched by the repository folder name and the branch they **started** on. A branch switched to mid-session is not seen; pass `--repo`/`--branch` to pick another, and `--days` to limit the window.
-- `--format trailer` prints one `AI-Usage:` line for a commit message (`git commit --trailer "$(python -m prompt_telemetry pr-summary --format trailer)"` with git 2.32+).
+- `--format trailer` prints one `AI-Usage:` line for a commit message (`git commit --trailer "$(python -m promptsuite_telemetry pr-summary --format trailer)"` with git 2.32+).
 - Sharing is your choice: nothing is sent anywhere by the tool.
 
 ## Summaries
 
 ```sh
-python -m prompt_telemetry summary                      # Markdown, last 7 days, to stdout
-python -m prompt_telemetry summary --format json -o week.json
-python -m prompt_telemetry summary --auto md,json       # keep summary.md / summary.json up to date
-python -m prompt_telemetry summary --auto off
-python -m prompt_telemetry export --format md > prompts.md
+python -m promptsuite_telemetry summary                      # Markdown, last 7 days, to stdout
+python -m promptsuite_telemetry summary --format json -o week.json
+python -m promptsuite_telemetry summary --auto md,json       # keep summary.md / summary.json up to date
+python -m promptsuite_telemetry summary --auto off
+python -m promptsuite_telemetry export --format md > prompts.md
 ```
 
 - A summary has totals, tables by day, model, client and repo, and the 10 largest prompts by tokens. It never includes prompt previews.
@@ -190,14 +190,14 @@ python -m prompt_telemetry export --format md > prompts.md
 ## Budgets
 
 ```sh
-python -m prompt_telemetry budget set --daily 2M --monthly 40M       # all usage
-python -m prompt_telemetry budget set --weekly 10M --repo my-service  # one repository (its folder name)
-python -m prompt_telemetry budget                                     # used / limit per period
-python -m prompt_telemetry budget set --daily 0                       # remove one limit
-python -m prompt_telemetry budget clear [--repo my-service]           # remove all limits of a scope
+python -m promptsuite_telemetry budget set --daily 2M --monthly 40M       # all usage
+python -m promptsuite_telemetry budget set --weekly 10M --repo my-service  # one repository (its folder name)
+python -m promptsuite_telemetry budget                                     # used / limit per period
+python -m promptsuite_telemetry budget set --daily 0                       # remove one limit
+python -m promptsuite_telemetry budget clear [--repo my-service]           # remove all limits of a scope
 ```
 
-Or commit limits with the repository, in `.prompt_telemetry.toml` at its root (these win over `budget set --repo` for that repository):
+Or commit limits with the repository, in `.promptsuite_telemetry.toml` at its root (these win over `budget set --repo` for that repository):
 
 ```toml
 [budget]

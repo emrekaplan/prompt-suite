@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_library import config, store
+from promptsuite_library import config, store
 
 
 class TestStoreAndBundle(unittest.TestCase):
@@ -22,7 +22,7 @@ class TestStoreAndBundle(unittest.TestCase):
         (self.repo / ".git").mkdir()
         self.env = mock.patch.dict(
             os.environ,
-            {"PROMPT_LIBRARY_HOME": os.path.join(self.tmp.name, "data")},
+            {"PROMPTSUITE_LIBRARY_HOME": os.path.join(self.tmp.name, "data")},
             clear=False,
         )
         self.env.start()

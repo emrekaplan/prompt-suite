@@ -130,23 +130,23 @@ jobs:
         # v<version> tag is the source of truth for the latest release.
         run: |
           echo "$VERSION" > VERSION
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/telemetry/prompt_telemetry/__init__.py
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/compact/prompt_compact/__init__.py
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/library/prompt_library/__init__.py
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/shield/prompt_shield/__init__.py
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/estimate/prompt_estimate/__init__.py
-          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/suite/prompt_suite/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/telemetry/promptsuite_telemetry/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/compact/promptsuite_compact/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/library/promptsuite_library/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/shield/promptsuite_shield/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/estimate/promptsuite_estimate/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/suite/promptsuite/__init__.py
 
       - name: Check versions agree
         run: |
           fail() { echo "::error::$1"; exit 1; }
           suite=$(tr -d '[:space:]' < VERSION)
-          telemetry=$(cd tools/telemetry && python -c 'import prompt_telemetry; print(prompt_telemetry.__version__)')
-          compact=$(cd tools/compact && python -c 'import prompt_compact; print(prompt_compact.__version__)')
-          library=$(cd tools/library && python -c 'import prompt_library; print(prompt_library.__version__)')
-          shield=$(cd tools/shield && python -c 'import prompt_shield; print(prompt_shield.__version__)')
-          estimate=$(cd tools/estimate && python -c 'import prompt_estimate; print(prompt_estimate.__version__)')
-          suite_pkg=$(cd tools/suite && python -c 'import prompt_suite; print(prompt_suite.__version__)')
+          telemetry=$(cd tools/telemetry && python -c 'import promptsuite_telemetry; print(promptsuite_telemetry.__version__)')
+          compact=$(cd tools/compact && python -c 'import promptsuite_compact; print(promptsuite_compact.__version__)')
+          library=$(cd tools/library && python -c 'import promptsuite_library; print(promptsuite_library.__version__)')
+          shield=$(cd tools/shield && python -c 'import promptsuite_shield; print(promptsuite_shield.__version__)')
+          estimate=$(cd tools/estimate && python -c 'import promptsuite_estimate; print(promptsuite_estimate.__version__)')
+          suite_pkg=$(cd tools/suite && python -c 'import promptsuite; print(promptsuite.__version__)')
           [ "$suite" = "$VERSION" ] || fail "VERSION ($suite) differs from the planned version ($VERSION)"
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
           [ "$compact" = "$suite" ] || fail "compact version ($compact) differs from suite version ($suite)"
@@ -158,7 +158,7 @@ jobs:
       - name: Build the suite bundle (one .zip and one .tar.gz)
         # Only the bundle is published; it holds the telemetry, compact, library, shield, estimate, and suite wheels and sdists.
         run: |
-          bundle="prompt-suite-${VERSION}"
+          bundle="promptsuite-${VERSION}"
           stage="$RUNNER_TEMP/$bundle"
           mkdir -p "$stage" dist
 
@@ -179,28 +179,28 @@ jobs:
 
       - name: Validate release asset set and generate SHA-256 checksums
         run: |
-          assets=("prompt-suite-${VERSION}.zip" "prompt-suite-${VERSION}.tar.gz")
+          assets=("promptsuite-${VERSION}.zip" "promptsuite-${VERSION}.tar.gz")
           for asset in "${assets[@]}"; do
             [ -s "dist/$asset" ] || { echo "::error file=dist/$asset::missing or empty release asset"; exit 1; }
           done
           count=$(find dist -maxdepth 1 -type f | wc -l | tr -d ' ')
           [ "$count" = "${#assets[@]}" ] || { echo "::error::expected ${#assets[@]} release assets, found $count"; exit 1; }
           # The bundle must contain every install package.
-          listing=$(tar -tzf "dist/prompt-suite-${VERSION}.tar.gz")
-          for want in "prompt_telemetry-${VERSION}-py3-none-any.whl" \
-                      "prompt_telemetry-${VERSION}.tar.gz" \
-                      "prompt_compact-${VERSION}-py3-none-any.whl" \
-                      "prompt_compact-${VERSION}.tar.gz" \
-                      "prompt_library-${VERSION}-py3-none-any.whl" \
-                      "prompt_library-${VERSION}.tar.gz" \
-                      "prompt_shield-${VERSION}-py3-none-any.whl" \
-                      "prompt_shield-${VERSION}.tar.gz" \
-                      "prompt_estimate-${VERSION}-py3-none-any.whl" \
-                      "prompt_estimate-${VERSION}.tar.gz" \
-                      "prompt_suite-${VERSION}-py3-none-any.whl" \
-                      "prompt_suite-${VERSION}.tar.gz" \
+          listing=$(tar -tzf "dist/promptsuite-${VERSION}.tar.gz")
+          for want in "promptsuite_telemetry-${VERSION}-py3-none-any.whl" \
+                      "promptsuite_telemetry-${VERSION}.tar.gz" \
+                      "promptsuite_compact-${VERSION}-py3-none-any.whl" \
+                      "promptsuite_compact-${VERSION}.tar.gz" \
+                      "promptsuite_library-${VERSION}-py3-none-any.whl" \
+                      "promptsuite_library-${VERSION}.tar.gz" \
+                      "promptsuite_shield-${VERSION}-py3-none-any.whl" \
+                      "promptsuite_shield-${VERSION}.tar.gz" \
+                      "promptsuite_estimate-${VERSION}-py3-none-any.whl" \
+                      "promptsuite_estimate-${VERSION}.tar.gz" \
+                      "promptsuite-${VERSION}-py3-none-any.whl" \
+                      "promptsuite-${VERSION}.tar.gz" \
                       "install.py" "install.sh" "install.ps1" "install.cmd"; do
-            grep -qxF "prompt-suite-${VERSION}/$want" <<<"$listing" || { echo "::error::bundle is missing $want"; exit 1; }
+            grep -qxF "promptsuite-${VERSION}/$want" <<<"$listing" || { echo "::error::bundle is missing $want"; exit 1; }
           done
           (cd dist && sha256sum "${assets[@]}" > SHA256SUMS)
           (cd dist && sha256sum --strict --check SHA256SUMS)
@@ -211,17 +211,17 @@ jobs:
           {
             section CHANGELOG.md "$VERSION"
             echo
-            echo "Download \`prompt-suite-$VERSION.zip\` or \`prompt-suite-$VERSION.tar.gz\`. Each contains:"
+            echo "Download \`promptsuite-$VERSION.zip\` or \`promptsuite-$VERSION.tar.gz\`. Each contains:"
             echo
             echo "| Component | Version | In the bundle |"
             echo "|---|---|---|"
-            echo "| PromptSuite CLI | $VERSION | \`prompt_suite-$VERSION\` wheel and sdist |"
-            echo "| Prompt Telemetry | $VERSION | \`prompt_telemetry-$VERSION\` wheel and sdist |"
-            echo "| Prompt Compact | $VERSION | \`prompt_compact-$VERSION\` wheel and sdist |"
-            echo "| Prompt Library | $VERSION | \`prompt_library-$VERSION\` wheel and sdist |"
-            echo "| Prompt Shield | $VERSION | \`prompt_shield-$VERSION\` wheel and sdist |"
-            echo "| Prompt Estimate | $VERSION | \`prompt_estimate-$VERSION\` wheel and sdist |"
-            for m in suite:"PromptSuite CLI" telemetry:"Prompt Telemetry" compact:"Prompt Compact" library:"Prompt Library" shield:"Prompt Shield" estimate:"Prompt Estimate"; do
+            echo "| PromptSuite CLI | $VERSION | \`promptsuite-$VERSION\` wheel and sdist |"
+            echo "| PromptSuite Telemetry | $VERSION | \`promptsuite_telemetry-$VERSION\` wheel and sdist |"
+            echo "| PromptSuite Compact | $VERSION | \`promptsuite_compact-$VERSION\` wheel and sdist |"
+            echo "| PromptSuite Library | $VERSION | \`promptsuite_library-$VERSION\` wheel and sdist |"
+            echo "| PromptSuite Shield | $VERSION | \`promptsuite_shield-$VERSION\` wheel and sdist |"
+            echo "| PromptSuite Estimate | $VERSION | \`promptsuite_estimate-$VERSION\` wheel and sdist |"
+            for m in suite:"PromptSuite CLI" telemetry:"PromptSuite Telemetry" compact:"PromptSuite Compact" library:"PromptSuite Library" shield:"PromptSuite Shield" estimate:"PromptSuite Estimate"; do
               body=$(section "tools/${m%%:*}/CHANGELOG.md" "$VERSION")
               [ -n "$body" ] && printf '\n## %s %s\n%s\n' "${m#*:}" "$VERSION" "$body"
             done
@@ -247,7 +247,7 @@ jobs:
         if: ${{ !inputs.publish }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
         with:
-          name: prompt-suite-${{ env.VERSION }}-dry-run
+          name: promptsuite-${{ env.VERSION }}-dry-run
           path: |
             dist/
             notes.md

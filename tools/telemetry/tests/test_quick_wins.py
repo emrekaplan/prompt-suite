@@ -7,7 +7,7 @@ from unittest import mock
 import recording_on  # noqa: F401  (recording on for hook tests)
 from test_manage import DataCase, ago
 
-from prompt_telemetry import claude, copilot, db, report
+from promptsuite_telemetry import claude, copilot, db, report
 
 
 class FeedbackTests(DataCase):

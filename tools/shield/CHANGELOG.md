@@ -1,8 +1,12 @@
-# Changelog — Prompt Shield
+# Changelog — PromptSuite Shield
 
-All notable changes to `modules/shield/` (`prompt-shield`) are recorded here under PromptSuite's unified release versions.
+All notable changes to `tools/shield/` (`promptsuite-shield`) are recorded here under PromptSuite's unified release versions.
 
 ## [Unreleased]
+
+### Changed
+
+- **BREAKING:** renamed `prompt-shield` to `promptsuite-shield`: import package `prompt_shield` is now `promptsuite_shield` (`python -m promptsuite_shield`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite-shield`, and the Copilot hook file is `promptsuite_shield.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten.
 
 ### Fixed
 
@@ -27,7 +31,7 @@ All notable changes to `modules/shield/` (`prompt-shield`) are recorded here und
 
 ### Added
 
-- Initial **Prompt Shield** module (`modules/shield/`, CLI `prompt-shield`): Python 3.13+ stdlib-only local secret/PII leak blocker and tool-call guardrail for Claude Code and GitHub Copilot CLI.
+- Initial **Prompt Shield** module (`tools/shield/`, CLI `prompt-shield`): Python 3.13+ stdlib-only local secret/PII leak blocker and tool-call guardrail for Claude Code and GitHub Copilot CLI.
 - Outbound prompt protection (`UserPromptSubmit` / `userPromptSubmitted`) with `safe`, `balanced` (default), and `strict` presets, typed deterministic per-run redaction (`[REDACTED:LABEL:N]`), `0600` redacted copy recovery (plus optional clipboard copy), hard blocks for high-confidence secrets, and 60s HMAC-tracked re-submit override for medium/PII findings.
 - `PreToolUse` / `preToolUse` guarding for dangerous/exfiltration shell commands (unwrapping `prompt-compact run --`), sensitive file paths, and secret-bearing `Write`/`Edit` payloads — forcing `ask` confirmation by default with opt-in `deny` globally or per rule.
 - Offline & CI CLI utilities: `prompt-shield scan` (files, recursive directories, stdin, and `--staged` git diff with text, `--json`, and `--sarif` outputs), `redact`, and `clip`.

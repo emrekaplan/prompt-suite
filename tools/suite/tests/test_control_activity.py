@@ -14,7 +14,7 @@ from unittest import mock
 
 from _helpers import env_for
 
-from prompt_suite.control import activity
+from promptsuite.control import activity
 
 
 def _now_iso() -> str:
@@ -36,7 +36,7 @@ class TestActivity(unittest.TestCase):
                 (root / key).mkdir()
             now = _now_iso()
 
-            tel = sqlite3.connect(root / "tel" / "prompt-telemetry.db")
+            tel = sqlite3.connect(root / "tel" / "promptsuite-telemetry.db")
             tel.execute(
                 "CREATE TABLE prompts (prompt_id TEXT, client TEXT, model TEXT, started_at TEXT, status TEXT,"
                 " tool_call_count INT, input_tokens INT, output_tokens INT, prompt_preview TEXT)"
@@ -46,7 +46,7 @@ class TestActivity(unittest.TestCase):
             tel.commit()
             tel.close()
 
-            est = sqlite3.connect(root / "est" / "prompt-estimate.db")
+            est = sqlite3.connect(root / "est" / "promptsuite-estimate.db")
             est.execute(
                 "CREATE TABLE estimates (id INTEGER PRIMARY KEY, ts TEXT, host TEXT, task TEXT, pred_turn INT,"
                 " warned INT, status TEXT)"
@@ -55,7 +55,7 @@ class TestActivity(unittest.TestCase):
             est.commit()
             est.close()
 
-            cmp_ = sqlite3.connect(root / "cmp" / "prompt-compact.db")
+            cmp_ = sqlite3.connect(root / "cmp" / "promptsuite-compact.db")
             cmp_.execute("CREATE TABLE events (ts REAL, surface TEXT, command TEXT, tokens_in INT, tokens_out INT)")
             cmp_.execute("INSERT INTO events VALUES (?, 'bash', 'secret-cmd', 100, 40)", (time.time(),))
             cmp_.commit()
@@ -92,7 +92,7 @@ class TestActivity(unittest.TestCase):
             root = Path(td)
             for key in ("tel", "est", "cmp", "shield"):
                 (root / key).mkdir()
-            for rel in ("tel/prompt-telemetry.db", "est/prompt-estimate.db", "cmp/prompt-compact.db"):
+            for rel in ("tel/promptsuite-telemetry.db", "est/promptsuite-estimate.db", "cmp/promptsuite-compact.db"):
                 sqlite3.connect(root / rel).close()  # empty DB, missing tables
             (root / "shield" / "events.jsonl").mkdir()  # unreadable as a file
             with mock.patch.dict(os.environ, env_for(root), clear=False):

@@ -1,4 +1,4 @@
-"""Tests for the prompt-estimate command-line interface."""
+"""Tests for the promptsuite-estimate command-line interface."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from unittest import mock
 
 from helpers import IsolatedCase
 
-from prompt_estimate import __version__, cli, config, install, store
+from promptsuite_estimate import __version__, cli, config, install, store
 
 
 class CliCase(IsolatedCase):
@@ -233,7 +233,7 @@ class SetupCommandTests(CliCase):
         self.assertIn("database: db down", out)
 
     def test_version_info_and_help(self) -> None:
-        self.assertEqual(self.run_cli("--version")[1].strip(), f"prompt-estimate {__version__}")
+        self.assertEqual(self.run_cli("--version")[1].strip(), f"promptsuite-estimate {__version__}")
         rc, out, _ = self.run_cli("--info")
         self.assertIn("Claude Code: not fully installed", out)
         self.run_cli("init", "--apply")
@@ -256,7 +256,7 @@ class SetupCommandTests(CliCase):
         rc, out, _ = self.run_cli("uninstall", "--claude")
         self.assertIn("Claude Code: removed", out)
         self.assertNotIn("Copilot CLI", out)
-        self.assertIn("-m pip uninstall prompt-estimate", out)
+        self.assertIn("-m pip uninstall promptsuite-estimate", out)
         rc, out, _ = self.run_cli("uninstall", "--copilot")
         self.assertIn("Copilot CLI: removed", out)
         rc, out, _ = self.run_cli("uninstall")
@@ -277,16 +277,16 @@ class SetupCommandTests(CliCase):
     def test_module_entry_point(self) -> None:
         import runpy
 
-        with mock.patch.object(sys, "argv", ["prompt-estimate", "--version"]), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(sys, "argv", ["promptsuite-estimate", "--version"]), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(SystemExit) as cm:
-                runpy.run_module("prompt_estimate", run_name="__main__")
+                runpy.run_module("promptsuite_estimate", run_name="__main__")
         self.assertEqual(cm.exception.code, 0)
 
 
 class AlignmentTests(CliCase):
     def test_short_version_and_info_json(self) -> None:
         rc, out, _ = self.run_cli("-V")
-        self.assertEqual((rc, out.strip()), (0, f"prompt-estimate {__version__}"))
+        self.assertEqual((rc, out.strip()), (0, f"promptsuite-estimate {__version__}"))
         rc, out, _ = self.run_cli("--info", "--json")
         self.assertEqual(rc, 0)
         self.assertEqual(json.loads(out)["version"], __version__)

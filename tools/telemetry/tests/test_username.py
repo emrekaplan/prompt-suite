@@ -7,13 +7,13 @@ from unittest import mock
 import recording_on  # noqa: F401
 from test_manage import DataCase
 
-from prompt_telemetry import claude, db, jsonl_store, manage, report
+from promptsuite_telemetry import claude, db, jsonl_store, manage, report
 
 
 def user_env(name=None):
-    """Set or unset PROMPT_TELEMETRY_USER only. Never clear the rest of the environment: on Windows that
+    """Set or unset PROMPTSUITE_TELEMETRY_USER only. Never clear the rest of the environment: on Windows that
     drops SYSTEMROOT, USERPROFILE and PATH, which breaks git and the data-directory lookup."""
-    return mock.patch.dict(os.environ, {"PROMPT_TELEMETRY_USER": name or ""})  # "" counts as unset
+    return mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_USER": name or ""})  # "" counts as unset
 
 
 class CurrentUserTests(DataCase):

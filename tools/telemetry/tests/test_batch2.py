@@ -9,8 +9,8 @@ from unittest import mock
 
 import recording_on  # noqa: F401  (recording on for hook tests)
 
-from prompt_telemetry import copilot, db
-from prompt_telemetry.mcp_server import call_tool
+from promptsuite_telemetry import copilot, db
+from promptsuite_telemetry.mcp_server import call_tool
 
 
 def memory_db():
@@ -29,7 +29,7 @@ class BudgetedReadTests(unittest.TestCase):
     def test_read_stops_between_chunks_when_budget_expires(self):
         source = io.BytesIO(b"x" * (db.READ_CHUNK_BYTES * 4))
         clock = iter((0.0, 2.0))
-        with mock.patch("prompt_telemetry.db.time.monotonic", side_effect=lambda: next(clock)):
+        with mock.patch("promptsuite_telemetry.db.time.monotonic", side_effect=lambda: next(clock)):
             data = db._read_available(source, None, deadline=1.0)
         self.assertEqual(len(data), db.READ_CHUNK_BYTES)
 
@@ -68,7 +68,7 @@ class OversizedRecordTests(unittest.TestCase):
             self._write_source(
                 path, b"x" * (db.MAX_JSONL_LINE_BYTES + 100)
             )
-            with mock.patch("prompt_telemetry.db.log_error") as log_error:
+            with mock.patch("promptsuite_telemetry.db.log_error") as log_error:
                 imported = copilot.import_file(
                     conn, str(path), max_bytes=db.MAX_JSONL_LINE_BYTES
                 )
@@ -92,7 +92,7 @@ class OversizedRecordTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "copilot.jsonl"
             self._write_source(path, b"x" * 4096)
-            with mock.patch("prompt_telemetry.db.log_error"):
+            with mock.patch("promptsuite_telemetry.db.log_error"):
                 for expected_offset in (1024, 2048, 3072, 4096):
                     self.assertEqual(
                         copilot.import_file(conn, str(path), max_bytes=1024), 0
@@ -119,8 +119,8 @@ class OversizedRecordTests(unittest.TestCase):
                 (0.0, 0.0, 2.0, 2.0) * 3 + (0.0, 0.0, 2.0, 2.0, 2.0)
             )
             with mock.patch(
-                "prompt_telemetry.db.time.monotonic", side_effect=lambda: next(clock)
-            ), mock.patch("prompt_telemetry.db.log_error"):
+                "promptsuite_telemetry.db.time.monotonic", side_effect=lambda: next(clock)
+            ), mock.patch("promptsuite_telemetry.db.log_error"):
                 for expected_offset in (
                     db.READ_CHUNK_BYTES,
                     db.READ_CHUNK_BYTES * 2,
@@ -207,7 +207,7 @@ class McpConsistencyTests(unittest.TestCase):
         try:
             add_prompt(conn, "p1")
             add_prompt(conn, "cph:s1:1")
-            with mock.patch("prompt_telemetry.mcp_server._sync"):
+            with mock.patch("promptsuite_telemetry.mcp_server._sync"):
                 self.assertEqual([r["prompt_id"] for r in call_tool(conn, "turn_summary")], ["p1"])
                 days = call_tool(conn, "daily_usage", {"days": 1})
             self.assertEqual(days[0]["prompts"], 1)

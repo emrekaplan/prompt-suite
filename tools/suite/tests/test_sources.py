@@ -1,4 +1,4 @@
-"""Tests for prompt_suite.sources."""
+"""Tests for promptsuite.sources."""
 
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import paths, sources
+from promptsuite import paths, sources
 
 
 def _make_bundle(bundle: Path, version: str = "1.8.0") -> None:
     bundle.mkdir(parents=True, exist_ok=True)
-    for stem in ("prompt_telemetry", "prompt_compact", "prompt_library"):
+    for stem in ("promptsuite_telemetry", "promptsuite_compact", "promptsuite_library"):
         (bundle / f"{stem}-{version}-py3-none-any.whl").write_bytes(b"whl")
 
 
@@ -36,7 +36,7 @@ class TestSources(unittest.TestCase):
     def test_resolve_repo_and_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            env = {"PROMPT_SUITE_HOME": str(root / "suite")}
+            env = {"PROMPTSUITE_HOME": str(root / "suite")}
             repo = root / "repo"
             _make_repo(repo)
             bundle = root / "bundle"
@@ -65,27 +65,27 @@ class TestSources(unittest.TestCase):
             # sdist fallback & version from wheel
             sdist_dir = root / "sdist"
             sdist_dir.mkdir()
-            (sdist_dir / "prompt_telemetry-2.0.0.tar.gz").write_bytes(b"tar")
+            (sdist_dir / "promptsuite_telemetry-2.0.0.tar.gz").write_bytes(b"tar")
             resolved_sdist = sources.resolve_source(from_arg=str(sdist_dir))
             self.assertEqual(resolved_sdist.version, "2.0.0")
 
     def test_archive_extraction_and_security(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            bundle_src = root / "prompt-suite-1.8.0"
+            bundle_src = root / "promptsuite-1.8.0"
             _make_bundle(bundle_src, "1.8.0")
 
             # Valid tar.gz and zip
-            tgz = root / "prompt-suite-1.8.0.tar.gz"
+            tgz = root / "promptsuite-1.8.0.tar.gz"
             with tarfile.open(tgz, "w:gz") as tf:
-                tf.add(bundle_src, arcname="prompt-suite-1.8.0")
-            zfile = root / "prompt-suite-1.8.0.zip"
+                tf.add(bundle_src, arcname="promptsuite-1.8.0")
+            zfile = root / "promptsuite-1.8.0.zip"
             with zipfile.ZipFile(zfile, "w") as zf:
                 for p in bundle_src.rglob("*"):
                     if p.is_file():
-                        zf.write(p, arcname=f"prompt-suite-1.8.0/{p.relative_to(bundle_src)}")
+                        zf.write(p, arcname=f"promptsuite-1.8.0/{p.relative_to(bundle_src)}")
 
-            with mock.patch.dict(os.environ, {"PROMPT_SUITE_HOME": str(root / "suite")}):
+            with mock.patch.dict(os.environ, {"PROMPTSUITE_HOME": str(root / "suite")}):
                 res_tar = sources.resolve_source(from_arg=str(tgz))
                 self.assertEqual(res_tar.version, "1.8.0")
                 res_zip = sources.resolve_source(from_arg=str(zfile))
@@ -150,20 +150,20 @@ class TestSources(unittest.TestCase):
     def test_github_and_https_download_with_sha256_verification(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            bundle_src = root / "prompt-suite-1.8.0"
+            bundle_src = root / "promptsuite-1.8.0"
             _make_bundle(bundle_src, "1.8.0")
-            tgz = root / "prompt-suite-1.8.0.tar.gz"
+            tgz = root / "promptsuite-1.8.0.tar.gz"
             with tarfile.open(tgz, "w:gz") as tf:
-                tf.add(bundle_src, arcname="prompt-suite-1.8.0")
+                tf.add(bundle_src, arcname="promptsuite-1.8.0")
             tgz_bytes = tgz.read_bytes()
             digest = hashlib.sha256(tgz_bytes).hexdigest()
-            sums = f"{digest}  prompt-suite-1.8.0.tar.gz\n".encode("utf-8")
+            sums = f"{digest}  promptsuite-1.8.0.tar.gz\n".encode("utf-8")
             release_meta = json.dumps({
                 "tag_name": "v1.8.0",
                 "assets": [
                     {"name": "ignore.txt", "browser_download_url": "https://example.com/ignore.txt"},
                     "bad",
-                    {"name": "prompt-suite-1.8.0.tar.gz", "browser_download_url": "https://example.com/bundle.tar.gz"},
+                    {"name": "promptsuite-1.8.0.tar.gz", "browser_download_url": "https://example.com/bundle.tar.gz"},
                     {"name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS"},
                 ],
             }).encode("utf-8")
@@ -178,8 +178,8 @@ class TestSources(unittest.TestCase):
                     return io.BytesIO(sums)
                 raise AssertionError(f"unexpected URL {url}")
 
-            env = {"PROMPT_SUITE_HOME": str(root / "suite")}
-            with mock.patch.dict(os.environ, env, clear=False), mock.patch("prompt_suite.sources._open_url", side_effect=fake_open_url):
+            env = {"PROMPTSUITE_HOME": str(root / "suite")}
+            with mock.patch.dict(os.environ, env, clear=False), mock.patch("promptsuite.sources._open_url", side_effect=fake_open_url):
                 src = sources.resolve_source(github_version="1.8.0", use_github=True)
                 self.assertEqual(src.version, "1.8.0")
                 src_latest = sources.resolve_source(use_github=True)
@@ -193,24 +193,24 @@ class TestSources(unittest.TestCase):
 
             # SHA-256 mismatch and missing entry
             with self.assertRaises(sources.SourceError):
-                sources.verify_sha256sums(tgz, "badline\n" + "0" * 64 + "  prompt-suite-1.8.0.tar.gz\n")
+                sources.verify_sha256sums(tgz, "badline\n" + "0" * 64 + "  promptsuite-1.8.0.tar.gz\n")
             with self.assertRaises(sources.SourceError):
                 sources.verify_sha256sums(tgz, f"{digest}  other.tar.gz\n")
 
             # Network/JSON error branches
-            with mock.patch("prompt_suite.sources._open_url", side_effect=urllib.error.URLError("offline")):
+            with mock.patch("promptsuite.sources._open_url", side_effect=urllib.error.URLError("offline")):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
-            with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b"not json")):
+            with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"not json")):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
-            with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b"[]")):
+            with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"[]")):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
-            with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1"}')):
+            with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1"}')):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
-            with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1", "assets": []}')):
+            with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1", "assets": []}')):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(use_github=True)
 
@@ -250,13 +250,13 @@ class TestSources(unittest.TestCase):
             self.assertEqual(sources._open_url(orig_req).read(), b"ok")
 
         # Download size cap
-        with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b"x" * 20)):
+        with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"x" * 20)):
             with self.assertRaises(sources.SourceError):
                 sources._fetch_bytes("https://example.com/big.tar.gz", max_bytes=10)
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            env = {"PROMPT_SUITE_HOME": str(root / "suite")}
+            env = {"PROMPTSUITE_HOME": str(root / "suite")}
             with mock.patch.dict(os.environ, env, clear=False):
                 # Invalid repo slug / version / URL filename
                 with self.assertRaises(sources.SourceError):
@@ -267,32 +267,32 @@ class TestSources(unittest.TestCase):
                     sources.resolve_source(from_arg="https://example.com/bad%20name.tar.gz")
 
                 # Empty basename falls back to bundle.tar.gz and failed extract removes cached download
-                with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(b"corrupt")):
+                with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"corrupt")):
                     with self.assertRaises(sources.SourceError):
                         sources.resolve_source(from_arg="https://example.com/")
                 self.assertFalse((paths.cache_dir() / "downloads" / "bundle.tar.gz").exists())
 
                 # Unsafe tag / asset name / failed sha256 cleanup
                 bad_tag = json.dumps({"tag_name": "../../evil", "assets": []}).encode("utf-8")
-                with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(bad_tag)):
+                with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(bad_tag)):
                     with self.assertRaises(sources.SourceError):
                         sources._download_github_release(version="1.0.0", repo=None)
 
                 bad_asset = json.dumps({
                     "tag_name": "v1.0.0",
                     "assets": [
-                        {"name": "prompt-suite-../evil.tar.gz", "browser_download_url": "https://example.com/a"},
+                        {"name": "promptsuite-../evil.tar.gz", "browser_download_url": "https://example.com/a"},
                         {"name": "SHA256SUMS", "browser_download_url": "https://example.com/s"},
                     ],
                 }).encode("utf-8")
-                with mock.patch("prompt_suite.sources._open_url", return_value=io.BytesIO(bad_asset)):
+                with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(bad_asset)):
                     with self.assertRaises(sources.SourceError):
                         sources._download_github_release(version="1.0.0", repo=None)
 
                 mismatch_meta = json.dumps({
                     "tag_name": "v1.0.0",
                     "assets": [
-                        {"name": "prompt-suite-1.0.0.tar.gz", "browser_download_url": "https://example.com/a.tar.gz"},
+                        {"name": "promptsuite-1.0.0.tar.gz", "browser_download_url": "https://example.com/a.tar.gz"},
                         {"name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS"},
                     ],
                 }).encode("utf-8")
@@ -302,12 +302,12 @@ class TestSources(unittest.TestCase):
                         return io.BytesIO(mismatch_meta)
                     if req.full_url.endswith("a.tar.gz"):
                         return io.BytesIO(b"tampered")
-                    return io.BytesIO(("0" * 64 + "  prompt-suite-1.0.0.tar.gz\n").encode("utf-8"))
+                    return io.BytesIO(("0" * 64 + "  promptsuite-1.0.0.tar.gz\n").encode("utf-8"))
 
-                with mock.patch("prompt_suite.sources._open_url", side_effect=fake_mismatch):
+                with mock.patch("promptsuite.sources._open_url", side_effect=fake_mismatch):
                     with self.assertRaises(sources.SourceError):
                         sources._download_github_release(version="1.0.0", repo=None)
-                self.assertFalse((paths.cache_dir() / "github-v1.0.0" / "prompt-suite-1.0.0.tar.gz").exists())
+                self.assertFalse((paths.cache_dir() / "github-v1.0.0" / "promptsuite-1.0.0.tar.gz").exists())
 
             # Null byte, corrupt archives, member count & extract byte caps
             with self.assertRaises(sources.SourceError):
@@ -387,15 +387,15 @@ class TestSources(unittest.TestCase):
         with mock.patch.object(sources, "_in_virtualenv", return_value=False):
             self.assertEqual(sources.build_install_cmd("pip", p), [py, "-m", "pip", "install", "--user", str(p)])
         self.assertEqual(
-            sources.build_uninstall_cmd("uv", "prompt-compact"), ["uv", "pip", "uninstall", "--python", py, "prompt-compact"]
+            sources.build_uninstall_cmd("uv", "promptsuite-compact"), ["uv", "pip", "uninstall", "--python", py, "promptsuite-compact"]
         )
-        self.assertEqual(sources.build_uninstall_cmd("pip", "prompt-compact"), [py, "-m", "pip", "uninstall", "-y", "prompt-compact"])
+        self.assertEqual(sources.build_uninstall_cmd("pip", "promptsuite-compact"), [py, "-m", "pip", "uninstall", "-y", "promptsuite-compact"])
         cmd = sources.build_install_cmd("uv", p)
         self.assertEqual(cmd[:3], ["uv", "pip", "install"])  # never `uv tool install`
         self.assertNotIn("pipx", cmd)
 
     def test_pipx_is_never_used(self) -> None:
-        p = Path("/tmp/prompt_compact-1.8.0-py3-none-any.whl")
+        p = Path("/tmp/promptsuite_compact-1.8.0-py3-none-any.whl")
         with mock.patch.object(sources.shutil, "which", return_value="/usr/bin/pipx"):
             self.assertNotIn("pipx", sources.build_install_cmd("pip", p, force=True)[0])
-            self.assertNotIn("pipx", sources.build_uninstall_cmd("pip", "prompt-compact")[0])
+            self.assertNotIn("pipx", sources.build_uninstall_cmd("pip", "promptsuite-compact")[0])

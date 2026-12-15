@@ -12,7 +12,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from prompt_compact import cli, clipboard, config, install, store
+from promptsuite_compact import cli, clipboard, config, install, store
 
 
 class TestInstallAndCli(unittest.TestCase):
@@ -27,9 +27,9 @@ class TestInstallAndCli(unittest.TestCase):
             {
                 "CLAUDE_CONFIG_DIR": self.claude_dir,
                 "COPILOT_HOME": self.copilot_dir,
-                "PROMPT_COMPACT_HOME": self.data_dir,
-                "PROMPT_COMPACT": "",
-                "PROMPT_COMPACT_GUARD": "",
+                "PROMPTSUITE_COMPACT_HOME": self.data_dir,
+                "PROMPTSUITE_COMPACT": "",
+                "PROMPTSUITE_COMPACT_GUARD": "",
             },
             clear=False,
         )
@@ -109,7 +109,7 @@ class TestInstallAndCli(unittest.TestCase):
         # Second uninstall is a clean no-op
         rc, out, _ = self._run_cli(["uninstall"])
         self.assertEqual(rc, 0)
-        self.assertIn("no prompt-compact hooks found", out)
+        self.assertIn("no promptsuite-compact hooks found", out)
 
         # Purge aborted when user doesn't type DELETE, then confirmed with --yes
         with mock.patch("builtins.input", return_value="no"):
@@ -200,7 +200,7 @@ class TestInstallAndCli(unittest.TestCase):
                                 "matcher": "Bash",
                                 "hooks": [
                                     {"type": "command", "command": "other"},
-                                    {"type": "command", "command": "prompt-compact", "args": ["hook", "claude"]},
+                                    {"type": "command", "command": "python3", "args": ["-m", "promptsuite_compact", "hook", "claude"]},
                                 ],
                             },
                         ],
@@ -237,9 +237,9 @@ class TestInstallAndCli(unittest.TestCase):
         self.assertEqual(rc, 1)
 
         # Doctor env bypass notice
-        with mock.patch.dict(os.environ, {"PROMPT_COMPACT": "0"}):
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_COMPACT": "0"}):
             rc, out, _ = self._run_cli(["doctor"])
-            self.assertIn("PROMPT_COMPACT env var", out)
+            self.assertIn("PROMPTSUITE_COMPACT env var", out)
 
     def test_text_clip_guard_config_raw_stats_tail_and_hook(self) -> None:
         # text via args, stdin, file, diff, stats
@@ -380,9 +380,9 @@ class TestInstallAndCli(unittest.TestCase):
                                 "matcher": "*",
                                 "hooks": [
                                     "not-a-dict",
-                                    {"type": "command", "command": "prompt-compact hook claude", "timeout": 5},
-                                    {"type": "command", "command": "prompt-compact hook claude", "timeout": "bad"},
-                                    {"type": "command", "command": "prompt-compact hook claude", "timeout": 60},
+                                    {"type": "command", "command": "python3 -m promptsuite_compact hook claude", "timeout": 5},
+                                    {"type": "command", "command": "python3 -m promptsuite_compact hook claude", "timeout": "bad"},
+                                    {"type": "command", "command": "python3 -m promptsuite_compact hook claude", "timeout": 60},
                                 ],
                             },
                         ],
