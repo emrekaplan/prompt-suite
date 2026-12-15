@@ -34,13 +34,13 @@ class TestClipboard(unittest.TestCase):
 
         ok_proc = subprocess.CompletedProcess(args=["pbpaste"], returncode=0, stdout="hello", stderr="")
         fail_proc = subprocess.CompletedProcess(args=["pbpaste"], returncode=1, stdout="", stderr="err")
-        with mock.patch.object(clipboard, "_read_cmd", return_value=["pbpaste"]), mock.patch(
-            "subprocess.run", return_value=ok_proc
-        ):
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(
+            clipboard, "_read_cmd", return_value=["pbpaste"]
+        ), mock.patch("subprocess.run", return_value=ok_proc):
             self.assertEqual(clipboard.read_clipboard(), "hello")
-        with mock.patch.object(clipboard, "_read_cmd", return_value=["pbpaste"]), mock.patch(
-            "subprocess.run", return_value=fail_proc
-        ):
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(
+            clipboard, "_read_cmd", return_value=["pbpaste"]
+        ), mock.patch("subprocess.run", return_value=fail_proc):
             with self.assertRaises(clipboard.ClipboardError):
                 clipboard.read_clipboard()
         with mock.patch.object(clipboard, "_write_cmd", return_value=["pbcopy"]), mock.patch(

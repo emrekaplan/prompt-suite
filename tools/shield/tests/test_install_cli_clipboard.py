@@ -171,9 +171,9 @@ class InstallCliClipboardTests(unittest.TestCase):
             with self.assertRaises(clipboard.ClipboardError):
                 clipboard.write_clipboard("x")
 
-        with mock.patch.object(clipboard, "_read_cmd", return_value=["pbpaste"]), mock.patch.object(
-            clipboard, "_write_cmd", return_value=["pbcopy"]
-        ):
+        with mock.patch.object(clipboard.sys, "platform", "darwin"), mock.patch.object(
+            clipboard, "_read_cmd", return_value=["pbpaste"]
+        ), mock.patch.object(clipboard, "_write_cmd", return_value=["pbcopy"]):
             with mock.patch("subprocess.run", return_value=subprocess.CompletedProcess(["pbpaste"], 0, "ok", "")):
                 self.assertEqual(clipboard.read_clipboard(), "ok")
             with mock.patch("subprocess.run", return_value=subprocess.CompletedProcess(["pbpaste"], 1, "", "err")):
