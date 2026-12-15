@@ -16,6 +16,9 @@ stays in the module changelogs.
 
 - **Turn every tool on or off from the installer.** `python scripts/install.py --yes --enable-all` installs and then switches telemetry, compact, shield and estimate on; `--disable-all` leaves them off. Without a flag, the installer now asks "Turn all tools on now?" (default no, because telemetry then records prompts). On/off applies to the tool, not to a single host.
 
+- **Repair mode.** `python scripts/install.py --repair --yes` checks every installed tool against the release, reinstalls what is missing or modified, and rewrites the hooks and `/promptsuite` command for the hosts you use.
+- **Complete uninstall.** `--uninstall --purge` also deletes recorded data and backup files, and the installer lists anything it could not remove. Without `--purge` your data stays, and interactive uninstall asks.
+
 ### Fixed
 
 - **Hints now work when another `python` is first on your PATH.** Messages such as "Enable with: python -m prompt_estimate on" and "Next: python -m prompt_suite on" show the exact interpreter the tools were installed into, so you can paste them as they are.

@@ -6,6 +6,7 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ### Added
 
+- Installer: `--repair` (reinstall missing or modified code, rewrite hooks and skills) and `--uninstall --purge` (data and `.bak` backups); uninstall lists leftovers. E2E covers tamper, repair and purge.
 - Installer: `--enable-all` / `--disable-all` (mutually exclusive) run `prompt_suite on|off` for the installed tools after install or upgrade; an interactive "Turn all tools on now?" question (default no) covers the same.
 
 ### Fixed
