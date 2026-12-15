@@ -31,6 +31,10 @@ stays in the module changelogs.
 - **`prompt_suite status` shows your hooks.** It reported "claude=not installed" and "copilot=not installed" for every tool even after install; it now recognises the current hook form.
 - **No traceback in the Version column.** `compact --version` no longer crashes when its database cannot be read, and `status` never prints a failed probe's error as a version.
 
+### Changed
+
+- **`/promptsuite` leaves toggles to you.** Read-only commands (`status`, `doctor`, `stats`, `config show`, ...) still run in chat. Commands that change settings (`on`, `off`, `config ...`, `prune`) now print the exact command instead: in Claude Code type `!` and paste it, or use a terminal. This fixes the `Operation not permitted` error inside Claude Code's sandbox and auto mode's "Undermining Oversight" block, and keeps switching guardrails on or off in your hands.
+
 ## 4.2.0 - 2026-12-15
 
 ### Added

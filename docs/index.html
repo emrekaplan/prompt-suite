@@ -1999,7 +1999,7 @@ python3 install.py --upgrade --yes --disable-all</code></pre>
 /promptsuite compact ste on
 /promptsuite estimate doctor
 /promptsuite                      # lists the tools</code></pre>
-      <p class="note">It runs <code>python -m prompt_suite run &lt;tool&gt; &lt;command&gt;</code>, which works in any terminal too. Install, upgrade, uninstall and Mission Control stay terminal-only.</p>
+      <p class="note">It runs <code>python -m prompt_suite run &lt;tool&gt; &lt;command&gt;</code>, which works in any terminal too. Install, upgrade, uninstall and Mission Control stay terminal-only. Read-only commands run in chat; commands that change settings (<code>on</code>, <code>off</code>, <code>config</code>, <code>prune</code>) print the exact command for you to run with <code>!</code> in Claude Code or in a terminal, because the agent sandbox blocks those writes.</p>
 
       <div class="accordion" id="install-accordion">
         <div class="accordion-header">

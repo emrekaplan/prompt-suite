@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import shlex
 import subprocess
 import sys
 
@@ -10,6 +12,36 @@ from .launcher import localize
 
 # `/promptsuite install ...` is not offered: the slash command runs unattended in a chat.
 _BLOCKED_SUITE_COMMANDS = {"install", "upgrade", "uninstall", "control"}
+
+
+# Read-only commands run in the agent. Everything else (on, off, config changes, prune, ...) changes
+# guardrail state under ~/.local/share/prompt-*, which Claude Code's sandbox blocks and auto mode refuses
+# as self-modification, so the slash command prints the command for the user to run with `!` instead.
+_READ_ONLY_FIRST = {
+    "status", "doctor", "stats", "tail", "show", "list", "search", "render", "lint", "verify", "timeline",
+    "waste", "alerts", "summary", "tools", "routing", "pr-summary", "calculate", "context", "accuracy",
+    "calibration", "scan", "redact", "help",
+}
+_NESTED = {"config", "repo", "rules", "allow", "preset", "ste", "guard", "builtins", "anchor", "budget"}
+_READ_ONLY_SECOND = {"show", "list", "status"}
+
+
+def is_read_only(args: list[str]) -> bool:
+    words = [a for a in args if not a.startswith("-")]
+    flags = [a for a in args if a.startswith("-")]
+    if not words:
+        return all(f in ("-V", "--version", "-h", "--help") for f in flags) and bool(flags)
+    if words[0] in _READ_ONLY_FIRST:
+        return True
+    return words[0] in _NESTED and len(words) > 1 and words[1] in _READ_ONLY_SECOND
+
+
+def terminal_command(module: str, args: list[str]) -> str:
+    py = sys.executable
+    quoted = f'"{py}"' if " " in py else py
+    # Quote user arguments so a pasted command cannot carry shell metacharacters (`;`, `$(...)`, `|`).
+    rest = " ".join(a if os.name == "nt" or not a else shlex.quote(a) for a in args)
+    return " ".join(x for x in (quoted, "-m", module, rest) if x)
 
 
 def usage() -> str:
@@ -48,6 +80,12 @@ def run_tool(tool: str | None, args: list[str]) -> int:
     else:
         print(f"prompt-suite run: unknown tool {tool!r}\n\n{usage()}", file=sys.stderr)
         return 2
+    if not is_read_only(args):
+        print("prompt-suite run: this command changes PromptSuite settings, so it is not run from the agent "
+              "(Claude Code's sandbox blocks the write and auto mode treats it as changing its own guardrails).\n"
+              "Run it yourself: in Claude Code type `!` followed by the command, or paste it in a terminal.\n\n"
+              f"    {terminal_command(module, args)}", file=sys.stderr)
+        return 3
     try:
         return subprocess.run([sys.executable, "-m", module, *args], check=False).returncode
     except OSError as exc:

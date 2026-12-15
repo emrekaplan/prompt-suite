@@ -104,13 +104,37 @@ class RunTests(unittest.TestCase):
     def test_dispatches_to_python_dash_m(self) -> None:
         with mock.patch.object(registry, "tool_installed", return_value=True), \
                 mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)) as run:
-            self.assertEqual(self.run_cli("shield", "on")[0], 0)
-            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_shield", "on"])
-            self.assertEqual(run_rc := runner.run_tool("compact", ["--", "ste", "on"]), 0)
-            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_compact", "ste", "on"])
+            self.assertEqual(self.run_cli("shield", "status")[0], 0)
+            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_shield", "status"])
+            self.assertEqual(run_rc := runner.run_tool("compact", ["--", "config", "show"]), 0)
+            self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_compact", "config", "show"])
             self.assertEqual(run_rc, 0)
             self.assertEqual(runner.run_tool("suite", ["status"]), 0)
             self.assertEqual(run.call_args.args[0], [sys.executable, "-m", "prompt_suite", "status"])
+
+    def test_mutating_commands_print_the_terminal_command_and_do_not_run(self) -> None:
+        with mock.patch.object(registry, "tool_installed", return_value=True), \
+                mock.patch("subprocess.run") as run:
+            rc, _, err = self.run_cli("compact", "on")
+            self.assertEqual(rc, 3)
+            self.assertIn(f"{sys.executable} -m prompt_compact on", err)
+            self.assertIn("`!`", err)
+            for argv in (("shield", "off"), ("compact", "ste", "on"), ("estimate", "prune", "--older-than", "9"),
+                         ("shield", "config", "set"), ("suite", "init")):
+                self.assertEqual(self.run_cli(*argv)[0], 3, argv)
+            run.assert_not_called()
+
+    def test_printed_command_quotes_arguments(self) -> None:
+        if os.name == "nt":
+            self.skipTest("posix quoting")
+        cmd = runner.terminal_command("prompt_compact", ["on", "x; rm -rf ~"])
+        self.assertIn("'x; rm -rf ~'", cmd)
+
+    def test_is_read_only(self) -> None:
+        for args in (["status"], ["doctor", "--json"], ["config", "show"], ["tail", "--limit", "3"], ["--version"]):
+            self.assertTrue(runner.is_read_only(args), args)
+        for args in ([], ["on"], ["config"], ["config", "set", "x"], ["prune"], ["ste", "on"]):
+            self.assertFalse(runner.is_read_only(args), args)
 
     def test_missing_tool_and_blocked_suite_commands(self) -> None:
         with mock.patch.object(registry, "tool_installed", return_value=False):
@@ -123,7 +147,7 @@ class RunTests(unittest.TestCase):
     def test_oserror_is_reported(self) -> None:
         with mock.patch.object(registry, "tool_installed", return_value=True), \
                 mock.patch("subprocess.run", side_effect=OSError("boom")):
-            rc, _, err = self.run_cli("shield", "on")
+            rc, _, err = self.run_cli("shield", "status")
         self.assertEqual(rc, 127)
         self.assertIn("boom", err)
 

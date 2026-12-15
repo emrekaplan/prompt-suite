@@ -54,6 +54,10 @@ tool and show its output as is. Add nothing else.
 - Do not run it if the arguments contain anything but letters, digits, spaces and
   `- _ . / = : , @`. Ask the user instead.
 - On PowerShell, put `&` in front of the quoted path.
+- Commands that change settings (`on`, `off`, `config ...`, `prune`, ...) are not run by `run`: it prints
+  the exact command and exits with code 3. Show that command to the user and tell them to run it
+  themselves (in Claude Code type `!` and paste it). Never run it another way: not outside the sandbox,
+  not with `-m prompt_<tool>` directly, not by editing the config files.
 - If the output says a tool is not installed, show it and stop.
 
 If no tool is given, or the tool is unknown, run `{quoted} -m prompt_suite run list` and show the output.

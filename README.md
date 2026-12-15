@@ -82,7 +82,7 @@ Wrappers for shells: `scripts/install.sh`, `scripts/install.ps1`, `scripts/insta
 /promptsuite                        # lists the tools
 ```
 
-Python tools run through `python -m prompt_suite run <tool> <args>` (the same dispatcher works in any terminal). `install`, `upgrade`, `uninstall` and `control` are not available through `/promptsuite`.
+Python tools run through `python -m prompt_suite run <tool> <args>` (the same dispatcher works in any terminal). `install`, `upgrade`, `uninstall` and `control` are not available through `/promptsuite`. Read-only commands (`status`, `doctor`, `stats`, `config show`, ...) run in chat; commands that change settings (`on`, `off`, `config ...`, `prune`) print the exact command instead, to run yourself with `!` in Claude Code or in a terminal. Claude Code's sandbox blocks the write and auto mode refuses an agent toggling guardrails.
 
 ## Tools
 

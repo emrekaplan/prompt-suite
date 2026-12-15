@@ -22,6 +22,8 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ### Changed
 
+- `/promptsuite` no longer runs settings-changing commands (`on`, `off`, `config ...`, `prune`, ...) from the agent. `run` prints the exact command for you to run with `!` (Claude Code) or in a terminal, and exits 3. Read-only commands still run. This avoids the sandbox `PermissionError` and auto mode's "Undermining Oversight" block.
+
 - Installer: per-host questions (Claude Code, Copilot CLI) for install, upgrade and uninstall, plus `--hosts` and `--keep-packages`. It passes `--claude`/`--copilot` to `init` and each tool's `uninstall`; the suite CLI itself is unchanged.
 - `scripts/install.py --upgrade` (upgrade all) and a menu entry for it; uninstall all documented for Windows, macOS and Linux. Installer e2e covers upgrade and uninstall.
 - `doctor` reports a `copilot_sandbox` section and, on Windows, warns when the hook interpreter may be unreadable in Copilot's sandbox or when `PATH`/`PYTHONPATH`/`GOPATH`/`JAVA_HOME` list missing folders (a suspected, unverified cause of `0x80070002`). Diagnostic only; it changes nothing.

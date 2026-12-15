@@ -5,7 +5,7 @@ Runs on Linux, macOS and Windows (CI). No uv, no sha256sum. Checks that
   1. the venv has no console-script launchers (prompt-*.exe on Windows),
   2. every hook in the Claude and Copilot configs is `<absolute python> -m prompt_<tool> ...`,
   3. each hook runs with an almost empty environment (what a sandbox gives it) and exits 0,
-  4. `/promptsuite` skill files exist and `run shield on` works,
+  4. `/promptsuite` skill files exist, `run` runs read-only commands and prints toggles,
   5. repair restores tampered code and hooks; uninstall (--purge) removes hooks, skills, packages, data and backups.
 """
 
@@ -93,10 +93,12 @@ def main() -> int:
 
         for host in (".claude", ".copilot"):
             check((home / host / "skills" / "promptsuite" / "SKILL.md").is_file(), f"/promptsuite skill written for {host}")
+        r = run([py, "-m", "prompt_suite", "run", "shield", "status"], env)
+        check(r.returncode == 0, f"`run shield status` (read-only) works: {r.stdout.strip()[:80]}")
         r = run([py, "-m", "prompt_suite", "run", "shield", "on"], env)
-        check(r.returncode == 0 and "on" in r.stdout, f"`run shield on` works: {r.stdout.strip()}")
-        r = run([py, "-m", "prompt_suite", "run", "compact", "ste", "on"], env)
-        check(r.returncode == 0, f"`run compact ste on` works: {r.stdout.strip()[:80]}")
+        check(r.returncode == 3 and "-m prompt_shield on" in r.stderr, "`run shield on` prints the terminal command and does not run")
+        r = run([py, "-m", "prompt_shield", "on"], env)
+        check(r.returncode == 0 and "on" in r.stdout, f"the printed command works in a terminal: {r.stdout.strip()[:80]}")
 
         res = run([py, str(ROOT / "scripts" / "install.py"), "--upgrade", "--yes", "--installer", "pip", "--source", str(ROOT / "tools")], env)
         print(res.stdout[-800:], res.stderr[-800:])
