@@ -10,7 +10,7 @@ Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 |---|---|---|
 | Data folder | `~/.local/share/promptsuite-telemetry` | `%LOCALAPPDATA%\promptsuite-telemetry` |
 | Privacy of the files | Owner-only modes (`0600` files, `0700` folders) | Your user profile's ACLs (other users can't read it) |
-| Command | `python -m promptsuite_telemetry` (no launcher on `PATH`, no `.exe`) | `py -3.13 -m promptsuite_telemetry` or `python -m promptsuite_telemetry` |
+| Command | `python -m promptsuite_telemetry` (no launcher on `PATH`, no `.exe`) | `py -3 -m promptsuite_telemetry` or `python -m promptsuite_telemetry` |
 | Find the interpreter hooks use | `python -c "import sys; print(sys.executable)"` | same |
 
 `PROMPTSUITE_TELEMETRY_HOME` overrides the data folder on every platform. The database file is `promptsuite-telemetry.db` inside it; `python -m promptsuite_telemetry doctor` prints the folder and `python -m promptsuite_telemetry --info` shows its location, size and contents.

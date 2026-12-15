@@ -1982,19 +1982,50 @@
       <details class="install-details">
       <summary><span class="summary-title">Install from the release</span><span class="summary-meta">4 steps · click to expand</span></summary>
       <div class="install-body">
-      <ol class="steps">
-        <li>Download <code>promptsuite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
-        <li>Verify the download (compare the hash with the matching line in <code>SHA256SUMS</code>; case does not matter):
-          <ul>
-            <li>Linux: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
-            <li>macOS: <code>shasum -a 256 -c SHA256SUMS --ignore-missing</code></li>
-            <li>Windows PowerShell: <code>Get-FileHash .\promptsuite-{{VERSION}}.zip -Algorithm SHA256</code></li>
-            <li>Windows cmd: <code>certutil -hashfile promptsuite-{{VERSION}}.zip SHA256</code></li>
-            <li>Any OS, only Python: <code>python scripts/install.py --verify promptsuite-{{VERSION}}.zip</code> (from a checkout) reads <code>SHA256SUMS</code> next to the zip.</li>
-          </ul></li>
-        <li>Unpack it: <code>unzip promptsuite-{{VERSION}}.zip</code>, <code>tar -xzf promptsuite-{{VERSION}}.tar.gz</code>, or on Windows <code>Expand-Archive .\promptsuite-{{VERSION}}.zip .</code></li>
-        <li>Run the installer from the unpacked folder. It asks install or uninstall, then yes/no, and installs every tool one after another. It uses <code>uv</code> if present, otherwise <code>python -m pip</code>:</li>
-      </ol>
+      <div class="accordion" id="install-steps-accordion">
+        <details>
+          <summary><span class="summary-title">Requirements</span><span class="summary-meta">Python 3.13+, pip, uv optional</span></summary>
+          <div class="details-body">
+            <ul>
+              <li><strong>Python 3.13 or later</strong>: <a href="https://www.python.org/downloads/" rel="noopener">python.org downloads</a>. The installer stops if it is older.</li>
+              <li><strong>pip</strong>: <a href="https://pip.pypa.io/en/stable/installation/" rel="noopener">pip installation guide</a>. Check with <code>python -m pip --version</code>.</li>
+              <li><strong>uv</strong> (optional): <a href="https://docs.astral.sh/uv/getting-started/installation/" rel="noopener">uv installation guide</a>. If it is on your <code>PATH</code> the installer uses it; otherwise it uses pip.</li>
+            </ul>
+            <p>Not sure what is installed? Run <code>python scripts/install.py --check</code> (or <code>py -3 install.py --check</code> on Windows). It prints a pass or fail table and changes nothing.</p>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Download</span><span class="summary-meta">the release files</span></summary>
+          <div class="details-body">
+            <p>Download <code>promptsuite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</p>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Verify the download</span><span class="summary-meta">hash check</span></summary>
+          <div class="details-body">
+            <p>Compare the hash with the matching line in <code>SHA256SUMS</code>; case does not matter.</p>
+            <ul>
+              <li>Linux: <code>sha256sum -c SHA256SUMS --ignore-missing</code></li>
+              <li>macOS: <code>shasum -a 256 -c SHA256SUMS --ignore-missing</code></li>
+              <li>Windows PowerShell: <code>Get-FileHash .\promptsuite-{{VERSION}}.zip -Algorithm SHA256</code></li>
+              <li>Windows cmd: <code>certutil -hashfile promptsuite-{{VERSION}}.zip SHA256</code></li>
+              <li>Any OS, only Python: <code>python scripts/install.py --verify promptsuite-{{VERSION}}.zip</code> (from a checkout) reads <code>SHA256SUMS</code> next to the zip.</li>
+            </ul>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Unpack it</span><span class="summary-meta">zip, tar or Expand-Archive</span></summary>
+          <div class="details-body">
+            <p>Unpack it: <code>unzip promptsuite-{{VERSION}}.zip</code>, <code>tar -xzf promptsuite-{{VERSION}}.tar.gz</code>, or on Windows <code>Expand-Archive .\promptsuite-{{VERSION}}.zip .</code></p>
+          </div>
+        </details>
+        <details>
+          <summary><span class="summary-title">Run the installer</span><span class="summary-meta">from the unpacked folder</span></summary>
+          <div class="details-body">
+            <p>Run the installer from the unpacked folder. It asks install or uninstall, then yes/no, and installs every tool one after another. It uses <code>uv</code> if present, otherwise <code>python -m pip</code>.</p>
+          </div>
+        </details>
+      </div>
 
       <figure class="code-block copyable">
         <figcaption id="cap-install-cli" class="code-head">
@@ -2019,8 +2050,8 @@ python -m promptsuite control --open</code></pre>
       <h3 id="upgrade-uninstall-all">Upgrade all or uninstall all</h3>
       <p>The same script upgrades or removes every tool in one run. Uninstall also removes the hooks and status line for Claude Code and Copilot CLI and the <code>/promptsuite</code> command. Your local data stays.</p>
       <pre tabindex="0"><code># Windows (PowerShell or cmd), from the new release folder
-py -3.13 install.py --upgrade --yes        # upgrade all, refreshes hooks
-py -3.13 install.py --uninstall --yes      # uninstall all
+py -3 install.py --upgrade --yes        # upgrade all, refreshes hooks
+py -3 install.py --uninstall --yes      # uninstall all
 
 # macOS and Linux
 python3 install.py --upgrade --yes         # or: sh install.sh --upgrade --yes
@@ -2034,7 +2065,7 @@ python3 install.py --upgrade --only shield,compact --dry-run</code></pre>
       <pre tabindex="0"><code>python3 install.py --yes --hosts claude              # Claude Code hooks only
 python3 install.py --yes --hosts copilot             # Copilot CLI hooks only
 python3 install.py --yes --hosts none                # packages only
-python3 install.py --uninstall --yes --hosts copilot   # remove Copilot hooks, keep Claude's and the packages
+python3 install.py --uninstall --yes --hosts copilot   # remove Copilot hooks; Claude's hooks stay, so the packages stay too
 python3 install.py --uninstall --yes --keep-packages   # remove hooks only</code></pre>
       <h3 id="installer-repair">Repair, upgrade and complete uninstall</h3>
       <p><code>--repair</code> (or <code>r</code> in the menu) compares every installed tool with the release, reinstalls anything missing or modified, deletes stray files inside the packages, and rewrites the hooks and <code>/promptsuite</code> skills for the hosts you choose. <code>--upgrade</code> reinstalls everything and rewrites old-style hooks. <code>--uninstall --yes --purge</code> removes packages, hooks, skills, data and <code>.bak</code> backups, then lists anything left; without <code>--purge</code> your data stays.</p>
@@ -2045,7 +2076,7 @@ python3 install.py --uninstall --yes --purge</code></pre>
       <pre tabindex="0"><code>python3 install.py --yes --enable-all     # install, then turn all tools on
 python3 install.py --upgrade --yes --disable-all</code></pre>
 
-      <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m promptsuite_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3.13 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
+      <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m promptsuite_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
 
       <h3 id="promptsuite-command">Run any tool from chat: <code>/promptsuite</code></h3>
       <p>The installer (or <code>python -m promptsuite init --apply</code>) adds one slash command to Claude Code and Copilot CLI:</p>

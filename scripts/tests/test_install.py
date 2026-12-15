@@ -674,3 +674,57 @@ class RepairTests(unittest.TestCase):
                 inst.do_repair(["shield"], src.parent, "pip", ["claude", "copilot"], dry_run=False, runner=rec, out=lambda *_: None)
             self.assertFalse(any("pip" in c and "install" in c for c in (" ".join(x) for x in rec.calls)))
             self.assertIn(["-m", "promptsuite", "init", "--apply"], [c[1:] for c in rec.calls])
+
+
+class PrerequisiteTests(unittest.TestCase):
+    def test_all_present_passes(self) -> None:
+        rows, ok = inst.check_prerequisites(pip_ok=lambda: True, which=lambda _: "/bin/uv")
+        self.assertTrue(ok)
+        self.assertEqual([r[1] for r in rows], ["OK", "OK", "OK"])
+
+    def test_missing_pip_fails_with_link(self) -> None:
+        rows, ok = inst.check_prerequisites(pip_ok=lambda: False, which=lambda _: None)
+        self.assertFalse(ok)
+        pip = next(r for r in rows if r[0] == "pip")
+        self.assertEqual(pip[1], "FAIL")
+        self.assertEqual(pip[3], inst.PREREQ_LINKS["pip"])
+
+    def test_missing_uv_is_optional_not_a_failure(self) -> None:
+        rows, ok = inst.check_prerequisites(pip_ok=lambda: True, which=lambda _: None)
+        self.assertTrue(ok)
+        uv = next(r for r in rows if r[0] == "uv")
+        self.assertEqual(uv[1], "optional")
+        self.assertIn("pip", uv[2])
+
+    def test_old_python_fails(self) -> None:
+        with mock.patch.object(inst, "sys") as fake_sys:
+            fake_sys.version_info = (3, 12, 0)
+            fake_sys.version = "3.12.0 (x)"
+            rows, ok = inst.check_prerequisites(pip_ok=lambda: True, which=lambda _: "/bin/uv")
+        self.assertFalse(ok)
+        self.assertEqual(rows[0][1], "FAIL")
+
+    def test_print_shows_install_link_only_for_problems(self) -> None:
+        lines: list[str] = []
+        inst.print_prerequisites([("Python", "OK", "3.14", "L1"), ("pip", "FAIL", "no", "L2")], out=lines.append)
+        text = "\n".join(lines)
+        self.assertIn("OK       Python", text)
+        self.assertIn("install: L2", text)
+        self.assertNotIn("L1", text)
+
+    def test_check_flag_exits_without_installing(self) -> None:
+        with mock.patch.object(inst, "check_prerequisites", return_value=([], True)), \
+                mock.patch.object(inst, "print_prerequisites"), \
+                mock.patch.object(inst, "run") as run, \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(inst.main(["--check"]), 0)
+        run.assert_not_called()
+
+    def test_failed_prerequisites_stop_before_any_change(self) -> None:
+        with mock.patch.object(inst, "check_prerequisites", return_value=([], False)), \
+                mock.patch.object(inst, "print_prerequisites"), \
+                mock.patch.object(inst, "run") as run, \
+                redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(inst.main(["--yes"]), 1)
+        run.assert_not_called()
+        self.assertIn("Nothing changed", out.getvalue())

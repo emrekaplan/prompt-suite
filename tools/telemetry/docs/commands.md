@@ -144,7 +144,7 @@ Regenerate it on a schedule and reload the browser tab when you want to look:
 */15 * * * * /path/to/python -m promptsuite_telemetry dashboard >/dev/null 2>&1
 ```
 
-On Windows, use Task Scheduler with the full path to your `python.exe` (from `py -3.13 -c "import sys; print(sys.executable)"`):
+On Windows, use Task Scheduler with the full path to your `python.exe` (from `py -3 -c "import sys; print(sys.executable)"`):
 
 ```bat
 schtasks /create /sc minute /mo 15 /tn promptsuite_telemetry_dashboard /tr "C:\path\to\python.exe -m promptsuite_telemetry dashboard"
