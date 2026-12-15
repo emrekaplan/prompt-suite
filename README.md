@@ -49,7 +49,7 @@ On upgrade, the questions default to the hosts that already have hooks. On unins
 
 ```sh
 # Windows (PowerShell or cmd)
-py -3.13 install.py --upgrade --yes
+py -3 install.py --upgrade --yes
 # macOS / Linux
 python3 install.py --upgrade --yes        # or: sh install.sh --upgrade --yes
 ```
@@ -58,7 +58,7 @@ python3 install.py --upgrade --yes        # or: sh install.sh --upgrade --yes
 
 ```sh
 # Windows (PowerShell or cmd)
-py -3.13 install.py --uninstall --yes
+py -3 install.py --uninstall --yes
 # macOS / Linux
 python3 install.py --uninstall --yes      # or: sh install.sh --uninstall --yes
 ```

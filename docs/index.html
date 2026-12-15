@@ -2019,8 +2019,8 @@ python -m promptsuite control --open</code></pre>
       <h3 id="upgrade-uninstall-all">Upgrade all or uninstall all</h3>
       <p>The same script upgrades or removes every tool in one run. Uninstall also removes the hooks and status line for Claude Code and Copilot CLI and the <code>/promptsuite</code> command. Your local data stays.</p>
       <pre tabindex="0"><code># Windows (PowerShell or cmd), from the new release folder
-py -3.13 install.py --upgrade --yes        # upgrade all, refreshes hooks
-py -3.13 install.py --uninstall --yes      # uninstall all
+py -3 install.py --upgrade --yes        # upgrade all, refreshes hooks
+py -3 install.py --uninstall --yes      # uninstall all
 
 # macOS and Linux
 python3 install.py --upgrade --yes         # or: sh install.sh --upgrade --yes
@@ -2045,7 +2045,7 @@ python3 install.py --uninstall --yes --purge</code></pre>
       <pre tabindex="0"><code>python3 install.py --yes --enable-all     # install, then turn all tools on
 python3 install.py --upgrade --yes --disable-all</code></pre>
 
-      <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m promptsuite_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3.13 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
+      <p class="note"><strong>Built for IT-managed clients.</strong> No <code>.exe</code> is installed and none is needed: every tool runs as <code>python -m promptsuite_&lt;tool&gt;</code>, and hooks store the absolute Python path, so they also work inside the Copilot CLI sandbox. No <code>uv</code>, <code>pipx</code> or <code>sha256sum</code> is required. If PowerShell scripts are blocked, use <code>install.cmd</code> or <code>py -3 install.py</code>. Distro Pythons that refuse <code>--user</code> (PEP 668) need a virtualenv: <code>python -m venv .venv</code>, activate it, run the installer again.</p>
 
       <h3 id="promptsuite-command">Run any tool from chat: <code>/promptsuite</code></h3>
       <p>The installer (or <code>python -m promptsuite init --apply</code>) adds one slash command to Claude Code and Copilot CLI:</p>

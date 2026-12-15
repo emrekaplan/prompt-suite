@@ -67,7 +67,7 @@ python -m promptsuite on && python -m promptsuite doctor
 
 - Unzip the release first (the zip holds the wheels; `pip install <zip>` does not work). Verify it with `python scripts/install.py --verify promptsuite-<version>.zip` (hashlib; no `sha256sum`). See [Verify checksums](../../README.md#verify-the-download).
 - Wheels need no build step and no network. Installing from a source folder (`tools/<name>`) makes pip fetch `setuptools` once.
-- Windows: use `py -3.13 -m pip ...` if `python` is not on `PATH`.
+- Windows: use `py -3 -m pip ...` if `python` is not on `PATH`.
 - macOS/Linux distro Pythons may refuse `pip install --user` ("externally-managed-environment", PEP 668). Create a virtualenv (`python -m venv .venv`), activate it, and run the installer again.
 - There are no commands on `PATH` to fix: nothing named `promptsuite-*` is installed. Use `python -m promptsuite ...`.
 
