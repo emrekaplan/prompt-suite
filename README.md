@@ -14,6 +14,14 @@ A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut
 
 ## Install
 
+**Requirements**
+
+- **Python 3.13 or later**: [python.org downloads](https://www.python.org/downloads/)
+- **pip**: [pip installation guide](https://pip.pypa.io/en/stable/installation/) (check with `python -m pip --version`)
+- **uv** (optional): [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/). The installer uses it when it is on your `PATH`, otherwise pip.
+
+Run `python scripts/install.py --check` to see which of these pass. It changes nothing.
+
 One script installs, upgrades or uninstalls every Python tool, one after another. It asks install, upgrade all, uninstall all or quit, then yes/no. It needs only Python 3.13+: it uses `uv` if it is on your `PATH`, otherwise `python -m pip`, and it never needs `sha256sum`.
 
 ```sh
@@ -21,6 +29,7 @@ python scripts/install.py                       # asks: install, upgrade all, un
 python scripts/install.py --yes                 # install everything, register hooks, no questions
 python scripts/install.py --upgrade --yes       # upgrade all: reinstall every tool, refresh hooks
 python scripts/install.py --uninstall --yes     # uninstall all: hooks, /promptsuite and packages
+python scripts/install.py --check                   # only check Python, pip and uv
 python scripts/install.py --only shield,compact --dry-run
 ```
 

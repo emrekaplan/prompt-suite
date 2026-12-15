@@ -4,6 +4,10 @@ All notable changes to `tools/suite/` are documented here under the unified Prom
 
 ## [Unreleased]
 
+### Added
+
+- Installer prerequisite check before any change: Python 3.13+ and pip are required (the installer stops with a pass/fail table if they fail); uv is optional and the installer uses pip without it. New `scripts/install.py --check` runs only this check.
+
 ### Changed
 
 - **BREAKING:** renamed `prompt-suite` to `promptsuite`: import package `prompt_suite` is now `promptsuite` (`python -m promptsuite`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite`, and the Copilot hook file is `promptsuite.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten.

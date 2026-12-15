@@ -21,6 +21,7 @@ Stdlib only; Python 3.13+. Sources, first match wins:
   next to this script: ../tools (a checkout) or the bundle folder this script ships in
 Verify a downloaded archive without sha256sum:
     python scripts/install.py --verify promptsuite-X.Y.Z.zip [--checksums SHA256SUMS]
+    python scripts/install.py --check                      only check prerequisites: Python 3.13+, pip; uv optional
 """
 
 from __future__ import annotations
@@ -140,6 +141,50 @@ def verify(archive: Path, checksums: Path | None = None) -> bool:
     ok = got == want
     print(f"{'OK' if ok else 'MISMATCH'}: {archive.name} sha256 {got}" + ("" if ok else f" (expected {want})"))
     return ok
+
+
+# ---- prerequisites ------------------------------------------------------------------------------
+
+PREREQ_LINKS = {
+    "python": "https://www.python.org/downloads/",
+    "pip": "https://pip.pypa.io/en/stable/installation/",
+    "uv": "https://docs.astral.sh/uv/getting-started/installation/",
+}
+
+
+def pip_available() -> bool:
+    """`python -m pip --version` works for this interpreter. No network; only runs local pip."""
+    try:
+        return subprocess.run(
+            [sys.executable, "-m", "pip", "--version"], capture_output=True, text=True, timeout=60
+        ).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def check_prerequisites(*, pip_ok: Callable[[], bool] = pip_available, which=shutil.which) -> tuple[list[tuple[str, str, str, str]], bool]:
+    """Rows of (name, status, detail, link) and whether the required ones pass.
+
+    Python 3.13+ and pip are required. uv is optional: without it the installer uses pip."""
+    rows: list[tuple[str, str, str, str]] = []
+    py_ok = sys.version_info >= MIN_PYTHON
+    need = f"{MIN_PYTHON[0]}.{MIN_PYTHON[1]}+"
+    rows.append(("Python", "OK" if py_ok else "FAIL", f"{sys.version.split()[0]} (need {need})", PREREQ_LINKS["python"]))
+    has_pip = pip_ok()
+    rows.append(("pip", "OK" if has_pip else "FAIL", "python -m pip works" if has_pip else
+                 "python -m pip does not work; install pip or run: python -m ensurepip --upgrade", PREREQ_LINKS["pip"]))
+    has_uv = which("uv") is not None
+    rows.append(("uv", "OK" if has_uv else "optional",
+                 "found on PATH" if has_uv else "not found; the installer uses pip instead", PREREQ_LINKS["uv"]))
+    return rows, py_ok and has_pip
+
+
+def print_prerequisites(rows: list[tuple[str, str, str, str]], out=print) -> None:
+    out("Prerequisites:")
+    for name, status, detail, link in rows:
+        out(f"  {status:<8} {name:<7} {detail}")
+        if status != "OK":
+            out(f"           {'':<7} install: {link}")
 
 
 # ---- installer commands -------------------------------------------------------------------------
@@ -740,6 +785,7 @@ def build_parser() -> argparse.ArgumentParser:
     toggle = p.add_mutually_exclusive_group()
     toggle.add_argument("--enable-all", action="store_true", help="after install or upgrade, turn every installed tool on (telemetry, compact, shield, estimate)")
     toggle.add_argument("--disable-all", action="store_true", help="after install or upgrade, turn every installed tool off")
+    p.add_argument("--check", action="store_true", help="only check prerequisites (Python 3.13+, pip, uv optional) and exit")
     p.add_argument("--purge", action="store_true", help="uninstall: also delete the tools' data (prompts, hash chain, config) and the .bak backups; only when no host keeps hooks")
     p.add_argument("--keep-packages", action="store_true", help="uninstall: remove hooks but keep the Python packages")
     p.add_argument("--hooks", dest="hooks", action="store_true", default=None, help="same as --hosts both")
@@ -757,6 +803,13 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
             raise InstallError(f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]}+ required (this is {sys.version.split()[0]})")
         if args.verify:
             return 0 if verify(Path(args.verify), Path(args.checksums) if args.checksums else None) else 1
+        rows, prereq_ok = check_prerequisites()
+        print_prerequisites(rows)
+        if args.check:
+            return 0 if prereq_ok else 1
+        if not prereq_ok:
+            print("Install the FAIL items above, then run the installer again. Nothing changed.")
+            return 1
         tools = parse_tools(args.only)
         installer = choose_installer(args.installer)
         mode = (

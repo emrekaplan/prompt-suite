@@ -1982,6 +1982,19 @@
       <details class="install-details">
       <summary><span class="summary-title">Install from the release</span><span class="summary-meta">4 steps · click to expand</span></summary>
       <div class="install-body">
+      <div class="accordion" id="requirements-accordion">
+        <details>
+          <summary><span class="summary-title">Requirements</span><span class="summary-meta">Python 3.13+, pip, uv optional</span></summary>
+          <div class="details-body">
+            <ul>
+              <li><strong>Python 3.13 or later</strong>: <a href="https://www.python.org/downloads/" rel="noopener">python.org downloads</a>. The installer stops if it is older.</li>
+              <li><strong>pip</strong>: <a href="https://pip.pypa.io/en/stable/installation/" rel="noopener">pip installation guide</a>. Check with <code>python -m pip --version</code>.</li>
+              <li><strong>uv</strong> (optional): <a href="https://docs.astral.sh/uv/getting-started/installation/" rel="noopener">uv installation guide</a>. If it is on your <code>PATH</code> the installer uses it; otherwise it uses pip.</li>
+            </ul>
+            <p>Not sure what is installed? Run <code>python scripts/install.py --check</code> (or <code>py -3 install.py --check</code> on Windows). It prints a pass or fail table and changes nothing.</p>
+          </div>
+        </details>
+      </div>
       <ol class="steps">
         <li>Download <code>promptsuite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
         <li>Verify the download (compare the hash with the matching line in <code>SHA256SUMS</code>; case does not matter):
