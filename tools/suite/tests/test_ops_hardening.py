@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from prompt_suite import ops, paths, sources
+from prompt_suite import ops, paths
 
 
 class TestOpsLock(unittest.TestCase):

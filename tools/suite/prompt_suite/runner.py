@@ -7,7 +7,7 @@ import shlex
 import subprocess
 import sys
 
-from . import registry, slash
+from . import registry
 from .launcher import localize
 
 # `/promptsuite install ...` is not offered: the slash command runs unattended in a chat.
