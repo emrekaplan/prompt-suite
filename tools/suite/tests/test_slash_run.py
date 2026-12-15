@@ -124,6 +124,12 @@ class RunTests(unittest.TestCase):
                 self.assertEqual(self.run_cli(*argv)[0], 3, argv)
             run.assert_not_called()
 
+    def test_printed_command_quotes_arguments(self) -> None:
+        if os.name == "nt":
+            self.skipTest("posix quoting")
+        cmd = runner.terminal_command("prompt_compact", ["on", "x; rm -rf ~"])
+        self.assertIn("'x; rm -rf ~'", cmd)
+
     def test_is_read_only(self) -> None:
         for args in (["status"], ["doctor", "--json"], ["config", "show"], ["tail", "--limit", "3"], ["--version"]):
             self.assertTrue(runner.is_read_only(args), args)

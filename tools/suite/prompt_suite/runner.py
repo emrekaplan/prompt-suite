@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import shlex
 import subprocess
 import sys
 
@@ -36,7 +38,9 @@ def is_read_only(args: list[str]) -> bool:
 def terminal_command(module: str, args: list[str]) -> str:
     py = sys.executable
     quoted = f'"{py}"' if " " in py else py
-    return " ".join([quoted, "-m", module, *args])
+    # Quote user arguments so a pasted command cannot carry shell metacharacters (`;`, `$(...)`, `|`).
+    rest = " ".join(a if os.name == "nt" or not a else shlex.quote(a) for a in args)
+    return " ".join(x for x in (quoted, "-m", module, rest) if x)
 
 
 def usage() -> str:
