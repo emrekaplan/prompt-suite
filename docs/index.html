@@ -978,46 +978,41 @@
     margin: 0 0 2rem;
   }
 
-  .tools-list {
-    container: tools / inline-size;
+  .tool-grid {
     list-style: none;
     margin: 0;
     padding: 0;
-    border-block-start: 2px solid var(--border-strong);
-  }
-
-  .tool-row {
     display: grid;
-    grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.6fr) auto;
-    gap: 0.75rem 1.5rem;
-    align-items: baseline;
-    padding-block: 1.5rem;
-    border-block-end: 1px solid var(--border-ui);
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1rem;
   }
 
-  .tool-row h3 {
+  .tool-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1.25rem;
+    border: 1px solid var(--border-ui);
+    border-radius: 0.75rem;
+    background-color: var(--surface-elevated);
+  }
+
+  .tool-card h3 {
     margin: 0;
-    font-size: 1.375rem;
+    font-size: 1.125rem;
     letter-spacing: -0.02em;
   }
 
-  .tool-row p {
+  .tool-card p {
+    flex: 1;
     margin: 0;
     color: var(--muted);
   }
 
-  .tool-row-link {
-    font-size: 0.9375rem;
+  .tool-card-link {
     font-weight: 700;
-    white-space: nowrap;
-    padding-block: 0.35rem;
-  }
-
-  @container tools (inline-size < 44rem) {
-    .tool-row {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.5rem;
-    }
+    font-size: 0.9375rem;
+    padding-block-start: 0.5rem;
   }
 
   .note {
@@ -1258,6 +1253,91 @@
     .copy-button[data-failed] {
       opacity: 1;
     }
+  }
+
+  /* Install: collapsed by default, numbered stepper */
+  .install-details > summary {
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-block: 1rem;
+    border-block-end: 1px solid var(--border-ui);
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .install-details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .install-details > summary::after {
+    content: "+";
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .install-details[open] > summary::after {
+    content: "−";
+  }
+
+  .install-details > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  .install-details > summary .summary-meta {
+    font-size: 0.9375rem;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .install-body {
+    padding-block-start: 1.5rem;
+  }
+
+  ol.steps {
+    list-style: none;
+    counter-reset: step;
+    margin: 0 0 1.5rem;
+    padding: 0;
+  }
+
+  ol.steps > li {
+    position: relative;
+    counter-increment: step;
+    padding: 0 0 1.5rem 3.25rem;
+  }
+
+  ol.steps > li::before {
+    content: counter(step);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border-radius: 50%;
+    background-color: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
+  ol.steps > li::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 1.125rem;
+    inset-block: 2.5rem 0;
+    inline-size: 2px;
+    background-color: var(--border-ui);
+  }
+
+  ol.steps > li:last-child::after {
+    display: none;
   }
 
   /* Accordions (<details> + <summary>) */
@@ -1879,37 +1959,13 @@
 
   <section id="tools" tabindex="-1" class="section">
     <h2 class="section-title">One toolkit.<br>Six independent tools.</h2>
-    <ul class="tools-list" role="list">
-      <li class="tool-row">
-        <h3>PromptSuite CLI</h3>
-        <p>Unified stdlib-only CLI (<code>promptsuite</code>) to install, upgrade, initialize, toggle and inspect every tool. Mission Control (web or terminal UI) runs the same jobs from one screen.</p>
-        <a class="tool-row-link" href="#install">Install CLI <span aria-hidden="true">→</span></a>
-      </li>
-      <li class="tool-row">
-        <h3>PromptSuite Telemetry</h3>
-        <p>Local per-prompt token, latency, and tool-call tracking in SQLite, with budgets, anomaly alerts, PR summaries, MCP and an HTML dashboard.</p>
-        <a class="tool-row-link" href="#use-telemetry">Telemetry guide <span aria-hidden="true">→</span></a>
-      </li>
-      <li class="tool-row">
-        <h3>PromptSuite Compact</h3>
-        <p>Deterministic local compaction for shell tool outputs, pasted logs and prompts. Zero LLM calls, exact exit codes preserved, and a <code>0600</code> raw cache for failed runs.</p>
-        <a class="tool-row-link" href="#use-compact">Compact guide <span aria-hidden="true">→</span></a>
-      </li>
-      <li class="tool-row">
-        <h3>PromptSuite Library</h3>
-        <p>Plain-file Markdown prompt templates with declarative variables, CI linting, offline <code>.tar.gz</code> sharing, and safe native sync to Claude Code skills and Copilot prompts.</p>
-        <a class="tool-row-link" href="#use-library">Library guide <span aria-hidden="true">→</span></a>
-      </li>
-      <li class="tool-row">
-        <h3>PromptSuite Shield</h3>
-        <p>Deterministic local secret/PII leak blocker and tool-call guardrail. Stores zero raw secrets and supports offline/CI SARIF scanning.</p>
-        <a class="tool-row-link" href="#use-shield">Shield guide <span aria-hidden="true">→</span></a>
-      </li>
-      <li class="tool-row">
-        <h3>PromptSuite Estimate</h3>
-        <p>Pre-flight full-turn token estimator. Forecasts cached vs fresh input, output and tool-loop range, and context-window fill; advisory hooks learn from your actuals, and CI gates exit 1 on breach.</p>
-        <a class="tool-row-link" href="#use-estimate">Estimate guide <span aria-hidden="true">→</span></a>
-      </li>
+    <ul class="tool-grid" role="list">
+      <li class="tool-card"><h3>PromptSuite CLI</h3><p>Installs, upgrades, toggles and inspects every tool. Mission Control runs the same jobs.</p><a class="tool-card-link" href="#install">Install CLI <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>PromptSuite Telemetry</h3><p>Local per-prompt tokens, latency and tool calls in SQLite, with budgets and alerts.</p><a class="tool-card-link" href="#use-telemetry">Telemetry guide <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>PromptSuite Compact</h3><p>Deterministic compaction of shell output and logs. Zero LLM calls, exit codes kept.</p><a class="tool-card-link" href="#use-compact">Compact guide <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>PromptSuite Library</h3><p>Markdown prompt templates with variables, CI lint and safe sync to Claude Code and Copilot.</p><a class="tool-card-link" href="#use-library">Library guide <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>PromptSuite Shield</h3><p>Local secret and PII leak blocker, plus a tool-call guardrail. Offline and SARIF in CI.</p><a class="tool-card-link" href="#use-shield">Shield guide <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>PromptSuite Estimate</h3><p>Pre-flight token estimate for a full turn, with context fill and CI gates.</p><a class="tool-card-link" href="#use-estimate">Estimate guide <span aria-hidden="true">→</span></a></li>
     </ul>
     <p class="note">All tools are independent: use any combination you need.</p>
   </section>
@@ -1927,8 +1983,10 @@
     </section>
 
     <section id="install" tabindex="-1" class="doc-section deferred-section">
-      <h2>Install from the release</h2>
-      <ol>
+      <details class="install-details">
+      <summary><span class="summary-title">Install from the release</span><span class="summary-meta">4 steps · click to expand</span></summary>
+      <div class="install-body">
+      <ol class="steps">
         <li>Download <code>promptsuite-{{VERSION}}.zip</code> (or the <code>.tar.gz</code>) and <code>SHA256SUMS</code> into one folder.</li>
         <li>Verify the download (compare the hash with the matching line in <code>SHA256SUMS</code>; case does not matter):
           <ul>
@@ -2145,6 +2203,8 @@ python -m promptsuite_estimate init --apply &amp;&amp; python -m promptsuite_est
           </div>
         </details>
       </div>
+      </div>
+      </details>
     </section>
 
     <section id="upgrade" tabindex="-1" class="doc-section deferred-section">
