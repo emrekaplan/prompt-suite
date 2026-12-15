@@ -4,7 +4,7 @@ import os
 import sys
 from typing import Any
 
-from .launcher import exec_hook
+from .launcher import copilot_hook_entry, exec_hook
 
 _PY, _CL = exec_hook("prompt_telemetry", "claude")
 _, _CP = exec_hook("prompt_telemetry", "copilot")
@@ -28,7 +28,7 @@ COPILOT_HOOKS: dict[str, Any] = {
     "version": 1,
     "hooks": {
         # Pass the event name: camelCase payloads carry none, so it would otherwise be inferred.
-        ev: [{"type": "command", "exec": _PY, "args": [*_CP, ev], "timeoutSec": 5}]
+        ev: [copilot_hook_entry("prompt_telemetry", ev)]
         for ev in ("userPromptSubmitted", "agentStop", "sessionEnd")
     },
 }

@@ -10,6 +10,17 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 4.1.0 - 2026-12-15
+
+### Added
+
+- **Upgrade all and uninstall all in one script.** `python scripts/install.py --upgrade --yes` reinstalls every tool and refreshes hooks; `--uninstall --yes` removes every tool, its hooks and status line for Claude Code and Copilot CLI, and the `/promptsuite` command. The menu now offers install, upgrade all, uninstall all. Examples for Windows, macOS and Linux are in the README and on the site.
+- **`doctor` checks the Copilot sandbox** (Windows): it warns when the hook Python may be unreadable there, or when `PATH`, `PYTHONPATH`, `GOPATH` or `JAVA_HOME` list folders that do not exist.
+
+### Fixed
+
+- **Copilot CLI hooks on Windows** now use the documented `powershell` field with the absolute Python path instead of `exec`/`args`. `init --apply` converts existing entries. This targets the `0x80070002` hook startup error; we could not reproduce it ourselves, so it is not yet confirmed fixed.
+
 ## 4.0.0 - 2026-12-15
 
 ### Added

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config
-from .launcher import classify_hook, exec_hook, migrate_hooks_map
+from .launcher import classify_hook, copilot_hook_entry, exec_hook, migrate_hooks_map
 
 CURRENT = "prompt-compact"  # legacy console-script name, still recognised so upgrades can rewrite it
 MODULE = "prompt_compact"
@@ -59,12 +59,7 @@ COPILOT_HOOKS: dict[str, Any] = {
     "version": 1,
     "hooks": {
         ev: [
-            {
-                "type": "command",
-                "exec": _PY,
-                "args": [*_CP, ev],
-                "timeoutSec": 5,
-            }
+            copilot_hook_entry(MODULE, ev)
         ]
         for ev in ("preToolUse", "userPromptSubmitted")
     },

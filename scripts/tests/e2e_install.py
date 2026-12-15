@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -77,7 +78,13 @@ def main() -> int:
         minimal.update({k: env[k] for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME",
                                              "CLAUDE_CONFIG_DIR", "COPILOT_HOME")})
         for client, e in entries:
-            exe = e["command"] if client == "claude" else e["exec"]
+            if "powershell" in e:  # Windows Copilot form: & 'C:\\python.exe' -m prompt_x hook copilot ev
+                m = re.fullmatch(r"& '((?:[^']|'')+)' (.*)", e["powershell"])
+                check(m is not None, f"powershell hook is `& '<python>' -m ...`: {e['powershell']}")
+                assert m is not None
+                exe, e = m.group(1).replace("''", "'"), {"args": m.group(2).split()}
+            else:
+                exe = e["command"] if client == "claude" else e["exec"]
             check(os.path.isabs(exe) and Path(exe).is_file(), f"{client} hook uses an existing absolute interpreter")
             check(e["args"][:1] == ["-m"] and e["args"][1].startswith("prompt_"), f"{client} hook is `python -m prompt_*`")
             check(Path(exe).suffix.lower() != ".exe" or Path(exe).name.lower().startswith("python"), "hook exe is the interpreter only")
@@ -91,10 +98,17 @@ def main() -> int:
         r = run([py, "-m", "prompt_suite", "run", "compact", "ste", "on"], env)
         check(r.returncode == 0, f"`run compact ste on` works: {r.stdout.strip()[:80]}")
 
+        res = run([py, str(ROOT / "scripts" / "install.py"), "--upgrade", "--yes", "--installer", "pip", "--source", str(ROOT / "tools")], env)
+        print(res.stdout[-800:], res.stderr[-800:])
+        check(res.returncode == 0, "install.py --upgrade --yes reinstalls every tool and refreshes hooks")
+        check(all(f.exists() for f in copilot_files) and "prompt_" in claude.read_text(encoding="utf-8"), "hooks still registered after upgrade")
+
         res = run([py, str(ROOT / "scripts" / "install.py"), "--uninstall", "--yes", "--installer", "pip"], env)
         print(res.stdout[-800:], res.stderr[-800:])
         check(res.returncode == 0, "install.py --uninstall --yes removes everything")
         check(not any(f.exists() for f in copilot_files), "Copilot hook files removed")
+        claude_text = claude.read_text(encoding="utf-8") if claude.exists() else ""
+        check("prompt_" not in claude_text and "prompt-" not in claude_text, "Claude hooks and status line removed from settings.json")
         check(not (home / ".claude" / "skills" / "promptsuite").exists(), "/promptsuite skill removed")
         left = run([py, "-c", "import importlib.util as u; print([m for m in ('prompt_shield','prompt_suite','prompt_compact') if u.find_spec(m)])"], env)
         check(left.stdout.strip() == "[]", f"packages uninstalled ({left.stdout.strip()})")

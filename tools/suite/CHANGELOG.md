@@ -6,6 +6,8 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 
 ### Changed
 
+- `scripts/install.py --upgrade` (upgrade all) and a menu entry for it; uninstall all documented for Windows, macOS and Linux. Installer e2e covers upgrade and uninstall.
+- `doctor` reports a `copilot_sandbox` section and, on Windows, warns when the hook interpreter may be unreadable in Copilot's sandbox or when `PATH`/`PYTHONPATH`/`GOPATH`/`JAVA_HOME` list missing folders (a suspected, unverified cause of `0x80070002`). Diagnostic only; it changes nothing.
 - Installer: `scripts/install.py --no-build-isolation` builds source installs with the setuptools already installed instead of downloading it from PyPI, and prints a note when installing from source folders. Release wheels need no build step.
 - **BREAKING:** removed the `prompt-suite` console script (no `.exe` launcher). Use `python -m prompt_suite`.
 - Added `python -m prompt_suite run <tool> <args>` and the `/promptsuite` skill (written by `init --apply`, removed by `uninstall`; a file you wrote yourself is never touched).

@@ -274,8 +274,13 @@ class InstallTests(IsolatedCase):
         self.assertEqual(install.copilot_missing_events(path), [])
         self.assertEqual(install.apply_copilot(path), (False, [], None))
         data = json.load(open(path))
-        self.assertEqual(data["hooks"]["agentStop"][0]["args"], ["-m", "prompt_estimate", "hook", "copilot", "agentStop"])
-        self.assertTrue(os.path.isabs(data["hooks"]["agentStop"][0]["exec"]))  # no PATH lookup in a sandbox
+        stop = data["hooks"]["agentStop"][0]
+        if "powershell" in stop:  # Windows: documented `powershell` field, absolute quoted interpreter
+            self.assertTrue(stop["powershell"].startswith("& '"))
+            self.assertTrue(stop["powershell"].endswith("-m prompt_estimate hook copilot agentStop"))
+        else:
+            self.assertEqual(stop["args"], ["-m", "prompt_estimate", "hook", "copilot", "agentStop"])
+            self.assertTrue(os.path.isabs(stop["exec"]))  # no PATH lookup in a sandbox
         data["hooks"]["agentStop"].append({"type": "command", "bash": "echo mine"})
         data["hooks"]["extra"] = "weird"
         with open(path, "w", encoding="utf-8") as f:

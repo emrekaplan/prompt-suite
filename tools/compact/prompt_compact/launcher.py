@@ -37,6 +37,44 @@ def exec_hook(module: str, client: str, *rest: str) -> tuple[str, list[str]]:
     return python_exe(), ["-m", module, "hook", client, *rest]
 
 
+def use_powershell() -> bool:
+    """Copilot CLI hooks on Windows use the documented `powershell` field (not `exec`/`args`)."""
+    return os.name == "nt"
+
+
+def _ps_quote(text: str) -> str:
+    return "'" + text.replace("'", "''") + "'"
+
+
+def ps_command(exe: str, args: list[str]) -> str:
+    """PowerShell call-operator string: & 'C:\\path with spaces\\python.exe' -m mod hook copilot event."""
+    return "& " + " ".join([_ps_quote(exe), *(a if re.fullmatch(r"[\w.-]+", a) else _ps_quote(a) for a in args)])
+
+
+def copilot_hook_entry(module: str, event: str, timeout: int = 5) -> dict[str, Any]:
+    """One Copilot CLI hook entry: `powershell` on Windows, `exec`/`args` elsewhere."""
+    exe, args = exec_hook(module, "copilot", event)
+    if use_powershell():
+        return {"type": "command", "powershell": ps_command(exe, args), "timeoutSec": timeout}
+    return {"type": "command", "exec": exe, "args": args, "timeoutSec": timeout}
+
+
+def modernize_copilot_entry(hook: Any, module: str) -> bool:
+    """On Windows, rewrite our exec/args Copilot entry to the `powershell` form. True if changed."""
+    if not use_powershell() or not isinstance(hook, dict):
+        return False
+    args = hook.get("args")
+    exe = hook.get("exec")
+    if not (isinstance(exe, str) and isinstance(args, list) and _is_python(exe)):
+        return False
+    if args[:4] != ["-m", module, "hook", "copilot"]:
+        return False
+    hook.pop("exec")
+    hook.pop("args")
+    hook["powershell"] = ps_command(exe, [str(a) for a in args])
+    return True
+
+
 def _is_python(exe: Any) -> bool:
     if not isinstance(exe, str):
         return False
@@ -83,9 +121,16 @@ def _legacy_shell_re(names: tuple[str, ...], client: str) -> re.Pattern[str]:
     return re.compile(rf"(?:\S*[\\/])?(?:{alt})(?:\.exe)?(?=\s+hook\s+{client}\b)")
 
 
-def rewrite_shell(val: str, client: str, names: tuple[str, ...], module: str) -> str:
-    """Replace `[path/]prompt-x[.exe] hook <client>` in a shell string with `python -m module hook <client>`."""
-    return _legacy_shell_re(names, client).sub(lambda _m: shell_join(module_argv(module)), val)
+def rewrite_shell(val: str, client: str, names: tuple[str, ...], module: str, ps: bool = False) -> str:
+    """Replace `[path/]prompt-x[.exe] hook <client>` in a shell string with `python -m module hook <client>`.
+
+    ps=True writes the PowerShell call-operator form (a quoted path alone is only a string there).
+    """
+
+    def repl(_m: re.Match[str]) -> str:
+        return ps_command(python_exe(), ["-m", module]) if ps else shell_join(module_argv(module))
+
+    return _legacy_shell_re(names, client).sub(repl, val)
 
 
 def migrate_hooks_map(hooks: Any, client: str, name: str, module: str, extra_names: tuple[str, ...] = ()) -> list[str]:
@@ -116,12 +161,18 @@ def migrate_hooks_map(hooks: Any, client: str, name: str, module: str, extra_nam
             for key in ("command", "bash", "powershell"):
                 val = h.get(key)
                 if isinstance(val, str):
-                    val = rewrite_shell(val, client, (name, *extra_names), module)
+                    val = rewrite_shell(val, client, (name, *extra_names), module, ps=key == "powershell")
                     hit |= val != h[key]
                     h[key] = val
+        if client == "copilot":
+            for h in flat:
+                hit |= modernize_copilot_entry(h, module)
         if hit:
             changed.append(event)
     return changed
+
+
+_PS_EXE_RE = re.compile(r"^&\s+'((?:[^']|'')+)'")
 
 
 def dead_interpreters(*config_paths: str) -> list[str]:
@@ -142,6 +193,13 @@ def dead_interpreters(*config_paths: str) -> list[str]:
                     continue  # a shell string, not an executable path
                 if isinstance(val, str) and os.path.isabs(val) and _is_python(val) and not os.path.isfile(val):
                     if val not in found:
+                        found.append(val)
+            ps = node.get("powershell")
+            if isinstance(ps, str):
+                m = _PS_EXE_RE.match(ps)
+                if m:
+                    val = m.group(1).replace("''", "'")
+                    if os.path.isabs(val) and _is_python(val) and not os.path.isfile(val) and val not in found:
                         found.append(val)
             for v in node.values():
                 walk(v)

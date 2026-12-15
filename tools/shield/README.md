@@ -50,7 +50,7 @@ python -m prompt_shield allow add --fingerprint <id>               # or: --repo 
 
 **Cause.** With the sandbox enabled, [command hooks run inside it](https://docs.github.com/en/copilot/reference/hooks-reference) and the sandbox is [deny-by-default](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/understanding-local-sandboxing): a path that is not granted cannot be used, and `PATH`/`env` in a hook grant nothing. Hooks written by earlier versions started a console-script launcher by bare name (`prompt-shield.exe` from the `uv tool` or `pip --user` Scripts folder). Windows error `0x80070002` is `ERROR_FILE_NOT_FOUND`: the sandbox could not resolve that launcher. This is our reading of the symptoms and the docs; the docs do not describe this exact error. The second message is Copilot refusing to widen the sandbox for itself: the policy has to be changed by you (or your admin), outside the session.
 
-**Fix (this version).** Hooks no longer use a launcher. They run `<absolute path to python.exe> -m prompt_shield hook copilot <event>`:
+**Fix (this version).** Hooks no longer use a launcher. They run `<absolute path to python.exe> -m prompt_shield hook copilot <event>`. On Windows the Copilot entry uses the documented `powershell` field (`& 'C:\\...\\python.exe' -m prompt_shield hook copilot <event>`), because the hooks reference says to use `powershell` on Windows; macOS and Linux keep `exec`/`args`:
 
 1. Reinstall with `python scripts/install.py` (or `python -m pip install --force-reinstall <wheel>`), then run `python -m prompt_shield init --apply`. It rewrites old hooks in place.
 2. Start a new Copilot session (hooks are read per session; `/restart-session` also works).
@@ -61,6 +61,8 @@ python -m prompt_shield allow add --fingerprint <id>               # or: --repo 
 - The folder that holds `python.exe` and its standard library. Pythons under `%LOCALAPPDATA%\Programs\Python` are covered by the sandbox's "Allow dev tool access" toggle (on by default). Pythons from uv, a venv or another drive need an explicit read-only entry.
 - Read/write for the data folder `%LOCALAPPDATA%\prompt-shield` if you want events logged. If it is denied the hook still exits 0 (fail-open) but cannot log.
 - Managed machines: ask the admin to allow those paths in the organization policy. Settings marked `(managed)` are read-only for you.
+
+**Check first:** `python -m prompt_suite doctor` (Windows) warns when the hook interpreter is not on `PATH` or under `%LOCALAPPDATA%\Programs`, and when `PATH`, `PYTHONPATH`, `GOPATH` or `JAVA_HOME` list folders that do not exist. "Allow dev tool access" makes those folders readable, so a missing one is our suspected (unverified) trigger for `0x80070002` even when Python itself is readable. Remove the stale entries and start a new session.
 
 **Last resorts:** remove only this tool's Copilot hooks with `python -m prompt_shield uninstall --copilot`, or turn the sandbox off with `/sandbox disable` (not possible when your organization sets `sandbox.allowBypass` to false).
 
