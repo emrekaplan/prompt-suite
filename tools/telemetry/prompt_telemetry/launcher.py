@@ -27,6 +27,29 @@ def module_argv(module: str, *rest: str) -> list[str]:
     return [python_exe(), "-m", module, *rest]
 
 
+def py_cmd(module: str, *rest: str) -> str:
+    """Copy-pasteable `<abs python> -m <module> ...` for hints shown to the user.
+
+    A bare `python` on PATH can be a different interpreter than the one the tools were installed
+    into, so hints name the interpreter that is actually running. Paths with spaces are quoted
+    (PowerShell call operator on Windows, shell quoting elsewhere).
+    """
+    exe = python_exe()
+    if os.name == "nt":
+        head = f"& {_ps_quote(exe)}" if re.search(r"[\s'&()]", exe) else exe
+        tail = " ".join(a if re.fullmatch(r"[\w.=:/\\-]+", a) else _ps_quote(a) for a in ("-m", module, *rest))
+        return f"{head} {tail}"
+    return shlex.join([exe, "-m", module, *rest])
+
+
+_HINT_RE = re.compile(r"\bpython -m (prompt_\w+|pip)\b")
+
+
+def localize(text: str) -> str:
+    """Rewrite `python -m <module>` in a hint to the interpreter that is actually running."""
+    return _HINT_RE.sub(lambda m: py_cmd(m.group(1)), text)
+
+
 def shell_join(argv: list[str]) -> str:
     """Quote argv for one command string (Windows rules on nt, POSIX rules elsewhere)."""
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)

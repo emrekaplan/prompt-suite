@@ -4,7 +4,7 @@ import os
 import sys
 from typing import Any
 
-from .launcher import copilot_hook_entry, exec_hook
+from .launcher import copilot_hook_entry, exec_hook, localize
 
 _PY, _CL = exec_hook("prompt_telemetry", "claude")
 _, _CP = exec_hook("prompt_telemetry", "copilot")
@@ -37,7 +37,7 @@ COPILOT_HOOKS: dict[str, Any] = {
 _NO_SQLITE = ("this Python has no sqlite3 module, so prompts are recorded to {path} "
               "(Claude Code only). Fix: install a Python built with SQLite, e.g. `brew install python`, "
               "or for pyenv install libsqlite3-dev (Debian/Ubuntu) or sqlite-devel (Fedora) and reinstall; "
-              "then run `python -m prompt_telemetry import jsonl`.")
+              + localize("then run `python -m prompt_telemetry import jsonl`."))
 
 
 def _free_name(path: str) -> str:
@@ -67,7 +67,7 @@ def _init(args):
         conn.close()
         print(f"Database ready: {db.db_path()} (WAL, mode 0600)")
     if not recording:
-        print("Recording is off (the default). Turn it on: python -m prompt_telemetry on")
+        print(localize("Recording is off (the default). Turn it on: python -m prompt_telemetry on"))
     both = not (args.claude or args.copilot)
     if args.apply:
         return _apply(args.claude or both, args.copilot or both)
@@ -113,7 +113,7 @@ def _apply(claude, copilot):
         otel = db.otel_dir()
         print("\n# Not applied (edit these yourself):")
         print(f"export COPILOT_OTEL_FILE_EXPORTER_PATH={otel}/copilot-cli.jsonl   # shell profile")
-        print("# VS Code settings.json: see `python -m prompt_telemetry init --copilot` for the otel keys")
+        print(localize("# VS Code settings.json: see `python -m prompt_telemetry init --copilot` for the otel keys"))
     return status
 
 
@@ -170,8 +170,8 @@ def _uninstall(args):
                 print(f"Data deleted: {db.home()}")
     else:
         print(f"\nData kept in {db.home()} (prompts and audit evidence). Delete it later with "
-              "`python -m prompt_telemetry uninstall --purge` while the command is still installed.")
-    print("\nLast step: run `python -m pip uninstall prompt-telemetry` (or `uv pip uninstall prompt-telemetry`).")
+              + localize("`python -m prompt_telemetry uninstall --purge` while the command is still installed."))
+    print(localize("\nLast step: run `python -m pip uninstall prompt-telemetry` (or `uv pip uninstall prompt-telemetry`)."))
     return 0
 
 
@@ -263,7 +263,7 @@ def main(argv=None):
     if argv and argv[0] == "mcp":
         from . import settings
         if settings.store() == "jsonl":
-            print("prompt-telemetry mcp: needs SQLite; run `python -m prompt_telemetry doctor` for the fix", file=sys.stderr)
+            print(localize("prompt-telemetry mcp: needs SQLite; run `python -m prompt_telemetry doctor` for the fix"), file=sys.stderr)
             return 2
         from .mcp_server import serve
         serve()
@@ -555,8 +555,8 @@ def _budget_cmd(args):
     if args.json:
         print(json.dumps(rows, indent=2))
     elif not rows:
-        print("no budgets set; e.g. `python -m prompt_telemetry budget set --daily 2M --monthly 40M`, "
-              f"or a [budget] table in {budget.REPO_FILE} at a repository root")
+        print(localize("no budgets set; e.g. `python -m prompt_telemetry budget set --daily 2M --monthly 40M`, "
+                       f"or a [budget] table in {budget.REPO_FILE} at a repository root"))
     else:
         print(report._table(["scope", "period", "used_tokens", "limit_tokens", "used", "state"],
                             [[r["scope"], budget.PERIOD_LABELS[r["period"]], budget.tokens(r["used"]),
@@ -571,7 +571,7 @@ def _sql_cmd(args):
     try:
         conn = db.connect_readonly()
     except FileNotFoundError:
-        print("prompt-telemetry sql: no database yet; run `python -m prompt_telemetry init`", file=sys.stderr)
+        print(localize("prompt-telemetry sql: no database yet; run `python -m prompt_telemetry init`"), file=sys.stderr)
         return 2
     try:
         cur = conn.execute(args.query)
@@ -604,13 +604,13 @@ def _integrity_cmd(args):
         print(f"anchor git:  {a.get('git') or '(not set)'}")
         return 0
     if not os.path.exists(db.db_path()):
-        print(f"prompt-telemetry {args.cmd}: no database yet; run `python -m prompt_telemetry init`", file=sys.stderr)
+        print(localize(f"prompt-telemetry {args.cmd}: no database yet; run `python -m prompt_telemetry init`"), file=sys.stderr)
         return 2
     conn = db.connect()
     try:
         if args.cmd == "anchor":
             if not integrity.anchor_paths(integrity.anchor_config()):
-                print("prompt-telemetry anchor: no destination; run `python -m prompt_telemetry anchor set --file PATH`",
+                print(localize("prompt-telemetry anchor: no destination; run `python -m prompt_telemetry anchor set --file PATH`"),
                       file=sys.stderr)
                 return 2
             entry, written = integrity.write_anchor(conn)
@@ -636,7 +636,7 @@ def _integrity_cmd(args):
     finally:
         conn.close()
     print(f"sealed records: {r['sealed']}, not yet sealed: {r['unsealed']}, sealed but missing now: {r['missing']}")
-    print(f"anchors checked: {len(anchors)}" + ("" if paths else " (none configured: `python -m prompt_telemetry anchor set --file PATH`)"))
+    print(f"anchors checked: {len(anchors)}" + ("" if paths else localize(" (none configured: `python -m prompt_telemetry anchor set --file PATH`)")))
     for line in r["problems"]:
         print("MISMATCH " + line)
     bad = not r["ok"] or (args.strict and r["missing"])
@@ -666,7 +666,7 @@ def _settings_cmd(args):
         print(f"recording is {args.cmd}" + ("" if changed else " (no change)"))
         if args.cmd == "off":
             print("hooks now do nothing; Claude transcripts and Copilot OTel data from this period are "
-                  "skipped when read later. Turn back on with `python -m prompt_telemetry on`.")
+                  + localize("skipped when read later. Turn back on with `python -m prompt_telemetry on`."))
         return 0
     if args.cmd == "status":
         cfg = settings.load()

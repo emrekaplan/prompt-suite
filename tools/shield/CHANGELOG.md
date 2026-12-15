@@ -4,6 +4,10 @@ All notable changes to `modules/shield/` (`prompt-shield`) are recorded here und
 
 ## [Unreleased]
 
+### Fixed
+
+- Hints ("Next: ...", "Enable with: ...") print the absolute interpreter that is running instead of a bare `python`, which can be a different install.
+
 ### Changed
 
 - Copilot CLI hooks on Windows use the documented `powershell` field (`& '<abs python>' -m prompt_shield hook copilot <event>`) instead of `exec`/`args`; `init --apply` converts existing entries. Not yet confirmed on a real sandbox.

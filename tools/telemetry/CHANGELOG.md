@@ -5,6 +5,10 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- Hints ("Next: ...", "Enable with: ...") print the absolute interpreter that is running instead of a bare `python`, which can be a different install.
+
 ### Changed
 
 - Docs: `routing` and the tier columns are legacy now that Prompt Router was removed from PromptSuite; transcripts that still contain its routing line are read as before.

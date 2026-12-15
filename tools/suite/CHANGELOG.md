@@ -9,6 +9,17 @@ All notable changes to `modules/suite/` are documented here under the unified Pr
 - **BREAKING:** the `router` tool is gone from `install`, `upgrade`, `init`, `on`/`off`, `status`, `doctor`, `uninstall`, Mission Control (tool card, tier-mix panel, routed KPI, `routed_pct`/`router` payload keys) and `/promptsuite` (`/promptsuite router ...`). `--only router` is rejected with the plugin uninstall commands. No more router bundle staging or `copilot plugin install`.
 - Migration helpers: `uninstall` removes the legacy `<suite home>/router/` stage dir (refuses symlinks), `doctor` warns when old router plugin leftovers exist, and `scripts/install.py` prints the two plugin uninstall commands.
 
+### Added
+
+- Installer: `--repair` (reinstall missing or modified code, rewrite hooks and skills) and `--uninstall --purge` (data and `.bak` backups); uninstall lists leftovers. E2E covers tamper, repair and purge.
+- Installer: `--enable-all` / `--disable-all` (mutually exclusive) run `prompt_suite on|off` for the installed tools after install or upgrade; an interactive "Turn all tools on now?" question (default no) covers the same.
+
+### Fixed
+
+- `status` reported `claude=not installed` / `copilot=not installed` for every tool because it only recognised the old console-script hook form. It now recognises `<python> -m prompt_<tool> hook <client>` in command, exec/args, bash and powershell entries.
+- `status` no longer shows a failed version probe's traceback in the Version column; it falls back to the installed package metadata.
+- Hints such as "Enable with: python -m prompt_estimate on" and "Next: ... prompt_suite on" now print the absolute interpreter that is running (quoted when the path has spaces), so they work when a different `python` is first on `PATH`. Applies to the installer and to telemetry, compact, library, shield, estimate and suite.
+
 ### Changed
 
 - Installer: per-host questions (Claude Code, Copilot CLI) for install, upgrade and uninstall, plus `--hosts` and `--keep-packages`. It passes `--claude`/`--copilot` to `init` and each tool's `uninstall`; the suite CLI itself is unchanged.

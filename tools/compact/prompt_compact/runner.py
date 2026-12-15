@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from . import config, filters, rewrite, store
+from .launcher import localize
 
 
 def run_command(
@@ -56,7 +57,7 @@ def run_command(
     output = result.text
     if proc.returncode != 0 and (result.omitted_lines > 0 or result.chars_saved > 0):
         raw_id = store.save_failure_raw(shlex.join(argv), proc.returncode, combined)
-        hint = f"[compacted {result.pct_saved:.0f}%: full output via `python -m prompt_compact raw {raw_id}`]\n"
+        hint = localize(f"[compacted {result.pct_saved:.0f}%: full output via `python -m prompt_compact raw {raw_id}`]\n")
         if output and not output.endswith("\n"):
             output += "\n"
         output += hint
