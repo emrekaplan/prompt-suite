@@ -134,10 +134,10 @@ def main() -> int:
 
         for host in (".claude", ".copilot"):
             check((home / host / "skills" / "promptsuite" / "SKILL.md").is_file(), f"/promptsuite skill written for {host}")
-        r = run([py, "-m", "prompt_suite", "run", "shield", "on"], env)
-        check(r.returncode == 0 and "on" in r.stdout, f"`run shield on` works: {r.stdout.strip()}")
+        r = run([py, "-m", "prompt_suite", "run", "shield", "status"], env)
+        check(r.returncode == 0, f"`run shield status` (read-only) works: {r.stdout.strip()[:80]}")
         r = run([py, "-m", "prompt_suite", "run", "compact", "ste", "on"], env)
-        check(r.returncode == 0, f"`run compact ste on` works: {r.stdout.strip()[:80]}")
+        check(r.returncode == 3 and "-m prompt_compact ste on" in r.stderr, "`run compact ste on` prints the terminal command")
 
         res = run([py, str(ROOT / "scripts" / "install.py"), "--upgrade", "--yes", "--installer", "pip", "--source", str(ROOT / "tools")], env)
         print(res.stdout[-800:], res.stderr[-800:])
