@@ -125,11 +125,20 @@ def in_virtualenv() -> bool:
     return sys.prefix != getattr(sys, "base_prefix", sys.prefix)
 
 
-def install_cmd(installer: str, target: Path, *, python: str | None = None, force: bool = False) -> list[str]:
+def install_cmd(
+    installer: str, target: Path, *, python: str | None = None, force: bool = False, no_build_isolation: bool = False
+) -> list[str]:
     py = python or sys.executable
     if installer == "uv":
-        return ["uv", "pip", "install", "--python", py, *(["--reinstall"] if force else []), str(target)]
+        return [
+            "uv", "pip", "install", "--python", py,
+            *(["--reinstall"] if force else []),
+            *(["--no-build-isolation"] if no_build_isolation else []),
+            str(target),
+        ]
     cmd = [py, "-m", "pip", "install"]
+    if no_build_isolation:
+        cmd.append("--no-build-isolation")
     if not in_virtualenv():
         cmd.append("--user")
     if force:
@@ -173,7 +182,7 @@ def _hint(stderr: str) -> str:
 
 
 def do_install(
-    tools: list[str], source: Path, installer: str, *, force: bool, dry_run: bool, runner: Runner | None = None, out=print
+    tools: list[str], source: Path, installer: str, *, force: bool, dry_run: bool, runner: Runner | None = None, out=print, no_build_isolation: bool = False
 ) -> dict[str, str]:
     runner = runner or run
     results: dict[str, str] = {}
@@ -184,7 +193,12 @@ def do_install(
             out(f"{label}: not found in {source}")
             results[tool] = "missing"
             continue
-        cmd = install_cmd(installer, target, force=force)
+        cmd = install_cmd(installer, target, force=force, no_build_isolation=no_build_isolation)
+        if target.is_dir() and not no_build_isolation and n == 1:
+            out(
+                "note: installing from source folders; pip downloads the build backend (setuptools) from PyPI. "
+                "Use the release wheels, or pre-install setuptools and pass --no-build-isolation, to stay offline."
+            )
         if dry_run:
             out(f"{label}: would run {' '.join(cmd)}")
             results[tool] = "planned"
@@ -315,6 +329,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--source", help="folder with tools/<name> directories or prompt_*.whl files")
     p.add_argument("--installer", choices=("auto", "uv", "pip"), default="auto")
     p.add_argument("--force", action="store_true", help="reinstall even if already installed")
+    p.add_argument(
+        "--no-build-isolation", action="store_true",
+        help="source installs: build with the setuptools already installed instead of downloading it from PyPI",
+    )
     p.add_argument("--hooks", dest="hooks", action="store_true", default=None, help="register hooks after install, no question")
     p.add_argument("--no-hooks", dest="hooks", action="store_false", help="skip hook registration")
     p.add_argument("--dry-run", action="store_true", help="print the commands without running them")
@@ -355,7 +373,9 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
         if not (args.yes or ask_yes_no("Install these tools now?", default=True, input_fn=input_fn)):
             print("Nothing changed.")
             return 0
-        results = do_install(tools, source, installer, force=args.force, dry_run=args.dry_run)
+        results = do_install(
+            tools, source, installer, force=args.force, dry_run=args.dry_run, no_build_isolation=args.no_build_isolation
+        )
         failed = [t for t, r in results.items() if r in ("failed", "missing")]
         rc = 1 if failed else 0
         if any(r in ("installed", "planned") for r in results.values()):

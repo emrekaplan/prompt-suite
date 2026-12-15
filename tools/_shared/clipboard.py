@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
+
+WINDOWS_OPT_IN_ENV = "PROMPT_CLIPBOARD_WINDOWS"
+WINDOWS_OFF_MSG = (
+    f"clipboard is off on Windows by default (managed clients block powershell.exe and clip.exe); "
+    f"set {WINDOWS_OPT_IN_ENV}=1 to enable it"
+)
+
+
+def _windows_enabled() -> bool:
+    return os.environ.get(WINDOWS_OPT_IN_ENV, "").strip().lower() in ("1", "true", "yes", "on")
 
 
 class ClipboardError(RuntimeError):
@@ -15,7 +26,7 @@ def _read_cmd() -> list[str] | None:
     if sys.platform == "darwin":
         return ["pbpaste"] if shutil.which("pbpaste") else None
     if sys.platform == "win32":
-        return ["powershell", "-NoProfile", "-Command", "Get-Clipboard"]
+        return ["powershell", "-NoProfile", "-Command", "Get-Clipboard"] if _windows_enabled() else None
     for cmd in (
         ["wl-paste", "--no-newline"],
         ["xclip", "-selection", "clipboard", "-o"],
@@ -30,7 +41,7 @@ def _write_cmd() -> list[str] | None:
     if sys.platform == "darwin":
         return ["pbcopy"] if shutil.which("pbcopy") else None
     if sys.platform == "win32":
-        return ["clip"]
+        return ["clip"] if _windows_enabled() else None
     for cmd in (
         ["wl-copy"],
         ["xclip", "-selection", "clipboard", "-i"],
@@ -45,7 +56,7 @@ def read_clipboard() -> str:
     """Read UTF-8 text from the system clipboard."""
     cmd = _read_cmd()
     if cmd is None:
-        raise ClipboardError("no clipboard utility found (need pbpaste, wl-paste, xclip, or xsel)")
+        raise ClipboardError(WINDOWS_OFF_MSG if sys.platform == "win32" and not _windows_enabled() else "no clipboard utility found (need pbpaste, wl-paste, xclip, or xsel)")
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=3)
     except subprocess.TimeoutExpired as e:
@@ -59,7 +70,7 @@ def write_clipboard(text: str) -> None:
     """Write UTF-8 text to the system clipboard."""
     cmd = _write_cmd()
     if cmd is None:
-        raise ClipboardError("no clipboard utility found (need pbcopy, wl-copy, xclip, or xsel)")
+        raise ClipboardError(WINDOWS_OFF_MSG if sys.platform == "win32" and not _windows_enabled() else "no clipboard utility found (need pbcopy, wl-copy, xclip, or xsel)")
     try:
         proc = subprocess.run(cmd, input=text, capture_output=True, text=True, check=False, timeout=3)
     except subprocess.TimeoutExpired as e:

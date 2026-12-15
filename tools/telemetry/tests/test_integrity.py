@@ -164,7 +164,7 @@ class IntegrityTests(DataCase):
         cmd = popen.call_args[0][0]
         self.assertIsInstance(cmd, list)
         self.assertFalse(popen.call_args[1].get("shell", False))
-        self.assertIn("git", cmd[2])
+        self.assertEqual(cmd[1:3], ["-m", "prompt_telemetry.anchor_push"])
         self.assertTrue(manage and entry)
 
     def test_git_publish_handles_shell_metachar_repo_and_logs_error(self):

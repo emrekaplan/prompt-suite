@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import unittest
@@ -16,7 +17,14 @@ class TestClipboard(unittest.TestCase):
             self.assertEqual(clipboard._read_cmd(), ["pbpaste"])
             self.assertEqual(clipboard._write_cmd(), ["pbcopy"])
 
-        with mock.patch.object(sys, "platform", "win32"):
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict("os.environ", {}, clear=False):
+            os.environ.pop("PROMPT_CLIPBOARD_WINDOWS", None)
+            self.assertIsNone(clipboard._read_cmd())
+            self.assertIsNone(clipboard._write_cmd())
+            with self.assertRaises(clipboard.ClipboardError) as cm:
+                clipboard.read_clipboard()
+            self.assertIn("PROMPT_CLIPBOARD_WINDOWS", str(cm.exception))
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict("os.environ", {"PROMPT_CLIPBOARD_WINDOWS": "1"}):
             self.assertEqual(clipboard._read_cmd(), ["powershell", "-NoProfile", "-Command", "Get-Clipboard"])
             self.assertEqual(clipboard._write_cmd(), ["clip"])
 

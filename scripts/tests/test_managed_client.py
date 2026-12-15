@@ -23,6 +23,7 @@ FORBIDDEN = {
     "winreg": re.compile(r"^\s*(?:import|from)\s+winreg\b", re.MULTILINE),
     "pickle/marshal": re.compile(r"^\s*(?:import|from)\s+(?:pickle|marshal)\b", re.MULTILINE),
     "base64 payloads": re.compile(r"^\s*(?:import|from)\s+base64\b", re.MULTILINE),
+    "inline python -c": re.compile(r"sys\.executable\s*,\s*[\"']-c[\"']"),
     "execution-policy bypass": re.compile(r"ExecutionPolicy\s+Bypass|Invoke-Expression|\biex\b", re.IGNORECASE),
 }
 # shield's rule table names these words on purpose (it blocks them); the installer scans itself too.

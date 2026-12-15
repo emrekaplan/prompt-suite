@@ -69,6 +69,10 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(inst.install_cmd("pip", t), [py, "-m", "pip", "install", str(t)])
         with mock.patch.object(inst, "in_virtualenv", return_value=False):
             self.assertEqual(inst.install_cmd("pip", t, force=True), [py, "-m", "pip", "install", "--user", "--force-reinstall", str(t)])
+        self.assertEqual(
+            inst.install_cmd("uv", t, no_build_isolation=True), ["uv", "pip", "install", "--python", py, "--no-build-isolation", str(t)]
+        )
+        self.assertIn("--no-build-isolation", inst.install_cmd("pip", t, no_build_isolation=True))
         self.assertEqual(inst.uninstall_cmd("uv", "prompt-shield"), ["uv", "pip", "uninstall", "--python", py, "prompt-shield"])
         self.assertEqual(inst.uninstall_cmd("pip", "prompt-shield"), [py, "-m", "pip", "uninstall", "-y", "prompt-shield"])
 

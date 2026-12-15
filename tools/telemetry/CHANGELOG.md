@@ -7,6 +7,7 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ### Changed
 
+- `anchor set --git` now publishes with `python -m prompt_telemetry.anchor_push` instead of an inline `python -c` script (same behavior, easier for EDR allow-lists).
 - **BREAKING:** removed the `prompt-telemetry` console script (no `.exe` launcher). Use `python -m prompt_telemetry`.
 - Hooks, `statusLine` and MCP examples use `<python> -m prompt_telemetry`; old entries (bare names, `.exe`, shell strings) are rewritten by `init --apply`.
 
