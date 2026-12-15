@@ -11,7 +11,6 @@ All notable changes to Prompt Telemetry are listed here. Versions follow
 
 ### Changed
 
-- Docs: `routing` and the tier columns are legacy now that Prompt Router was removed from PromptSuite; transcripts that still contain its routing line are read as before.
 - Copilot CLI hooks on Windows use the documented `powershell` field instead of `exec`/`args`; `init --apply` rewrites the file.
 - `anchor set --git` now publishes with `python -m prompt_telemetry.anchor_push` instead of an inline `python -c` script (same behavior, easier for EDR allow-lists).
 - **BREAKING:** removed the `prompt-telemetry` console script (no `.exe` launcher). Use `python -m prompt_telemetry`.

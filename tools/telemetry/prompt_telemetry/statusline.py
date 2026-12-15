@@ -23,14 +23,8 @@ def line(conn, session_id):
     if alerts:
         parts.append(f"⚠ {alerts} alert{'s' if alerts > 1 else ''}")
     if session_id:
-        session_tok, route = conn.execute(
-            f"SELECT {_TOTAL}, "
-            "(SELECT route_tier FROM prompts WHERE session_id=? AND route_tier IS NOT NULL "
-            " ORDER BY started_at DESC LIMIT 1) FROM prompts WHERE session_id=?",
-            (session_id, session_id)).fetchone()
+        (session_tok,) = conn.execute(f"SELECT {_TOTAL} FROM prompts WHERE session_id=?", (session_id,)).fetchone()
         parts.append(f"session {tokens(session_tok)} tok")
-        if route:
-            parts.append(f"last tier {route}")
         last = conn.execute("SELECT status, error_type FROM prompts WHERE session_id=? "
                             "ORDER BY started_at DESC, rowid DESC LIMIT 1", (session_id,)).fetchone()
         if last and last[0] == "error":
@@ -56,9 +50,6 @@ def jsonl_line(session_id):
     if session_id:
         mine = [r for r in recs if r.get("session_id") == session_id]
         parts.append(f"session {tokens(sum(record_tokens(r) for r in mine))} tok")
-        tiers = [r["route_tier"] for r in mine if r.get("route_tier")]
-        if tiers:
-            parts.append(f"last tier {tiers[-1]}")
         if mine and mine[-1].get("status") == "error":
             parts.append(f"last turn failed: {mine[-1].get('error_type') or 'error'}")
     return "PT " + " · ".join(parts)

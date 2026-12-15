@@ -15,7 +15,7 @@ class PrSummaryTests(DataCase):
         t = ago(1)
         for pid, sess, branch in (("a", "s1", "feat/x"), ("b", "s1", "feat/x"), ("c", "s2", "main")):
             db.upsert_session(self.conn, sess, "claude-code", t, repo="repo-a", branch=branch)
-            self.prompt(pid, t, session=sess, route=("balanced", "eco", "low") if pid == "a" else None)
+            self.prompt(pid, t, session=sess)
             self.call(pid, f"k{pid}", t, model="claude-sonnet-5-5", tool=f"tool{pid}")
         self.conn.execute("UPDATE prompts SET status='error' WHERE prompt_id='b'")
 
@@ -23,12 +23,12 @@ class PrSummaryTests(DataCase):
         u = insights.pr_usage(self.conn, "repo-a", "feat/x")
         self.assertEqual((u["prompts"], u["sessions"], u["tool_calls"], u["failed_prompts"]), (2, 1, 2, 1))
         self.assertEqual(u["models"], {"claude-sonnet-5-5": 2})
-        self.assertEqual(u["route_tiers"], {"eco": 1})
+        self.assertNotIn("route_tiers", u)
         self.assertEqual(u["total_tokens"], 2200)
         self.assertNotIn("cost_usd", u)
         md = insights.pr_markdown(u)
         for text in ("### AI usage", "| Prompts | 2 in 1 session (", "claude-sonnet-5-5 (2)", "| Total tokens | 2.2K |",
-                     "2 · 1 failed turns", "| Router tiers | eco (1) |", "Token counts only; no prompt text"):
+                     "2 · 1 failed turns", "Token counts only; no prompt text"):
             self.assertIn(text, md)
         self.assertNotIn("hello", md)  # previews are never included
         self.assertEqual(insights.pr_trailer(u), "AI-Usage: 2 prompts, 2.2K tokens, claude-sonnet-5-5")

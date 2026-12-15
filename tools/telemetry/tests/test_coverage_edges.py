@@ -46,8 +46,7 @@ class CoverageEdgeTests(unittest.TestCase):
         columns = ["prompt_id", "session_id", "client", "started_at", "status"]
         values = [prompt_id, session_id, extra.get("client", "claude-code"),
                   started or db.now_iso(), extra.get("status", "done")]
-        for name in ("model", "prompt_preview", "route_strategy", "route_tier", "route_effort",
-                     "route_escalated", "feedback_score", "feedback_note", "error_type"):
+        for name in ("model", "prompt_preview", "feedback_score", "feedback_note", "error_type"):
             if name in extra:
                 columns.append(name)
                 values.append(extra[name])
@@ -89,7 +88,7 @@ class CoverageEdgeTests(unittest.TestCase):
         self.assertEqual(call["cache_write_tokens"], 9)
         self.assertIsNone(call["tools"][0][1])
         self.assertEqual(len(call["tools"][1][1]), 200)
-        self.assertEqual(call["texts"], ["route"])
+        self.assertNotIn("texts", call)
 
     def test_parse_batch_skips_bad_records_and_records_tool_errors(self):
         self.prompt()
@@ -335,8 +334,7 @@ class CoverageEdgeTests(unittest.TestCase):
     def test_reporting_and_dashboard_optional_fields(self):
         self.prompt(
             started="2026-01-01T00:00:00.000Z", status="done", model="m", prompt_preview="hello",
-            route_strategy="balanced", route_tier="eco", route_effort="medium",
-            route_escalated=1, feedback_score=4, feedback_note=None,
+            feedback_score=4, feedback_note=None,
         )
         self.conn.execute(
             "INSERT INTO llm_calls(call_key,prompt_id,client,model,ts,is_subagent,status) "
@@ -355,7 +353,6 @@ class CoverageEdgeTests(unittest.TestCase):
         self.assertIn("timestamp unavailable", data.getvalue())
 
         detail = manage.format_detail(manage.prompt_detail(self.conn, "p1"))
-        self.assertIn("route    balanced -> eco (medium) escalated", detail)
         self.assertIn("rating   4/5", detail)
         self.assertIn('<p class="empty">No telemetry in this period.</p>', dashboard._bars([], 1))
         self.assertIn("/ 2.50 AIU", dashboard._bars([("x", 10, 0, 2.5)], 1, True))

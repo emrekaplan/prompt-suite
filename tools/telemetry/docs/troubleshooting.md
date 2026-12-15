@@ -9,6 +9,6 @@ If reports are missing data, run `python -m prompt_telemetry import copilot`, `p
 Some hand-built Pythons (for example pyenv without the SQLite headers) have no `sqlite3` module. The tool then records Claude Code prompts to `prompts.jsonl` in the data directory instead of failing. Nothing is downloaded or installed for you, because the tool makes no network requests.
 
 - Works: `stats`, `tail`, `show`, `export`, `summary`, `budget`, `statusline`, `doctor`, `on`/`off`/`status`.
-- Needs SQLite: Copilot telemetry (its OTel traces are joined in the database), `dashboard`, `timeline`, `waste`, `alerts`, `routing`, `tools`, `feedback`, `prune`, `rescan` and `mcp`. They exit with a message that says how to fix it.
+- Needs SQLite: Copilot telemetry (its OTel traces are joined in the database), `dashboard`, `timeline`, `waste`, `alerts`, `tools`, `feedback`, `prune`, `rescan` and `mcp`. They exit with a message that says how to fix it.
 - Fix: install a Python built with SQLite (`brew install python`, the python.org installer, or for pyenv install `libsqlite3-dev` / `sqlite-devel` and reinstall the version), reinstall the tool with it, then run `python -m prompt_telemetry import jsonl`. The file is renamed to `prompts.jsonl.imported` afterwards.
 - To use the JSONL store on purpose, set `PROMPT_TELEMETRY_STORE=jsonl` where hooks and commands run.

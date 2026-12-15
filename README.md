@@ -120,7 +120,7 @@ Then unzip (Windows: `Expand-Archive .\prompt-suite-<version>.zip .` or `tar -xf
 
 ### [Prompt Telemetry](tools/telemetry/README.md)
 
-Local per-prompt token, latency, tool-call, and tracking in SQLite (`0600`) with budgets, anomaly alerts, PR summaries, MCP server, and HTML dashboard. See [tool README](tools/telemetry/README.md) for details.
+Local per-prompt token, latency, and tool-call tracking in SQLite (`0600`) with budgets, anomaly alerts, PR summaries, MCP server, and HTML dashboard. See [tool README](tools/telemetry/README.md) for details.
 
 ```sh
 python -m prompt_telemetry init --apply && python -m prompt_telemetry on

@@ -14,7 +14,7 @@
 | `python -m prompt_telemetry sql "<query>" [--format table\|csv\|json\|md]` | Read-only SQL over the database; use the [views](schema.md#sql-views) |
 | `python -m prompt_telemetry off` / `on` / `status` | Pause and resume recording, and show the state (see [Turning recording off](privacy-storage.md#turning-recording-off)) |
 | `python -m prompt_telemetry summary [--days 7] [--since DATE] [--until DATE] [--format md\|json] [-o file] [--auto md,json\|off]` | Readable Markdown or JSON summary (see [Summaries](commands.md#summaries)) |
-| `python -m prompt_telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|tier\|session\|user]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first; `user` groups by who ran the prompts |
+| `python -m prompt_telemetry stats [--days 7] [--since DATE] [--until DATE] [--by day\|repo\|model\|client\|session\|user]` | Totals over whole local days (`--days 1` = today). `--since`/`--until` take local dates (`2026-12-01`, both inclusive) and override `--days`. `tier` groups by Prompt Router strategy and tier; `session` lists sessions newest first; `user` groups by who ran the prompts |
 | `python -m prompt_telemetry tools [--days 7] [--since DATE] [--until DATE] [--limit 30] [--json]` | Tool calls per tool and client: calls, failures, failure rate, prompts. Older records may not include tool names |
 | `python -m prompt_telemetry feedback <prompt_id\|last> <1-5> [--note TEXT] [--client C]` | Rate a prompt (`--clear` removes the rating). `last` is the latest prompt, of client `C` if given. Ratings show in `show`, `export` and the MCP tools |
 | `python -m prompt_telemetry tail [-n|--limit 20] [--json]` | Last prompts (`--json` prints a list of records), with an id prefix to pass to `show` or `feedback` |
@@ -22,12 +22,11 @@
 | `python -m prompt_telemetry waste [--days 7] [--limit 20] [--json]` | Find avoidable cache rebuilds and write-heavy prompts, with the tokens rebuilt |
 | `python -m prompt_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose token or tool/model-call count is far above your own p95 |
 | `python -m prompt_telemetry pr-summary [--repo R] [--branch B] [--days N] [--format md\|trailer\|json]` | AI usage on the current branch for a PR description or git trailer (see [PR usage summary](commands.md#pr-usage-summary)) |
-| `python -m prompt_telemetry routing [--days 7] [--json]` | Legacy: tokens per routing strategy and tier from transcripts written while the removed Prompt Router was in use (see [Routing tiers (legacy)](commands.md#routing-tiers-legacy)) |
 | `python -m prompt_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard: totals, daily token and cache-hit charts, tokens per tool, cache waste, anomaly alerts and failed turns |
 | `python -m prompt_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
 | `python -m prompt_telemetry export [--table prompts\|calls] [--format csv\|json\|md] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV, JSON or Markdown tables. Previews are left out unless asked for; `-o` files are created `0600` |
 | `python -m prompt_telemetry prune --older-than DAYS [--yes | --dry-run] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes`; `--dry-run` says so explicitly and cannot be combined with `--yes` |
-| `python -m prompt_telemetry statusline` | One status-bar line: today's tokens, this session's tokens, last routed tier, alerts, a failed last turn, budget warnings (see [Set up](setup.md#4-optional-status-line-claude-code)) |
+| `python -m prompt_telemetry statusline` | One status-bar line: today's tokens, this session's tokens, alerts, a failed last turn, budget warnings (see [Set up](setup.md#4-optional-status-line-claude-code)) |
 | `python -m prompt_telemetry rescan --all` | Reset offsets and re-parse |
 | `python -m prompt_telemetry doctor` | Check hooks (parses the config and lists missing events), OTel files, recent `errors.log` failures, permissions and budgets |
 | `python -m prompt_telemetry --version` | App version and database schema version (says if the database is missing or will upgrade on first use). Read-only |
@@ -169,7 +168,7 @@ python -m prompt_telemetry pr-summary --format trailer    # AI-Usage: 23 prompts
 gh pr create --body "$(python -m prompt_telemetry pr-summary)"
 ```
 
-- It counts prompts, sessions, models, tokens, tool calls, failed turns, routing tiers (legacy) and total tokens (plus AI units for Copilot). **No prompt text or preview is included.**
+- It counts prompts, sessions, models, tokens, tool calls, failed turns and total tokens (plus AI units for Copilot). **No prompt text or preview is included.**
 - Sessions are matched by the repository folder name and the branch they **started** on. A branch switched to mid-session is not seen; pass `--repo`/`--branch` to pick another, and `--days` to limit the window.
 - `--format trailer` prints one `AI-Usage:` line for a commit message (`git commit --trailer "$(python -m prompt_telemetry pr-summary --format trailer)"` with git 2.32+).
 - Sharing is your choice: nothing is sent anywhere by the tool.
@@ -218,9 +217,3 @@ monthly_tokens = 40_000_000
 - Budgets warn; they never block a prompt.
 - Without SQLite, budgets are read from `prompts.jsonl`.
 
-## Routing tiers (legacy)
-
-Prompt Router was removed from PromptSuite, but telemetry still reads its routing line (`↳ <strategy> → <tier> · <model> · <effort> · <reason>`) from the final reply in the Claude Code transcript. It stores only the strategy, tier, effort and whether the prompt escalated, never the reply text. `routing` then shows the measured tokens per prompt for each tier (input including cache reads and writes, and output) and compares them with the average unrouted Claude Code prompt in the same window (finished prompts with at least one model call; at least 5 are needed). The router prints its own token estimate per reply; this adds measured tokens. The comparison is indicative only: routed and unrouted prompts are different tasks, so a negative saving for the `smart` tier is normal.
-
-- Claude Code only: Copilot OTel exports carry no reply text while content capture is off.
-- Older prompts may have no tier. `python -m prompt_telemetry rescan --all` re-reads the transcripts and fills it in where they still exist.

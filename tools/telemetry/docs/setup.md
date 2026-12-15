@@ -102,7 +102,7 @@ Add to `~/.claude/settings.json`:
 
 Use the absolute path of the Python that has the tool (`python -c "import sys; print(sys.executable)"`; quote it if it has spaces). `init --apply` rewrites an older `prompt-telemetry statusline` entry to this form.
 
-It prints, for example, `PT today 4.2M tok + 2.5 AIU · session 1.1M tok · last tier eco`. Extra parts appear when they apply:
+It prints, for example, `PT today 4.2M tok + 2.5 AIU · session 1.1M tok`. Extra parts appear when they apply:
 
 - `⚠ 2 alerts`: today's prompts that `alerts` flags (far above your own p95 token or tool/model-call count).
 - `last turn failed: rate_limit`: the session's latest turn ended on an API error (from the `StopFailure` hook).

@@ -46,8 +46,6 @@ CREATE TABLE IF NOT EXISTS prompts (
   ai_units       REAL,
   feedback_score INTEGER,
   feedback_note TEXT,
-  route_strategy TEXT, route_tier TEXT, route_effort TEXT,
-  route_escalated INTEGER,
   error_type TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_prompts_session ON prompts(session_id, started_at);
@@ -86,8 +84,8 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 
 # Stable, versioned views for external tools (sqlite3 CLI, notebooks, BI tools) and `python -m prompt_telemetry sql`.
 # Contract: within a views_version, columns are only ever added, never renamed or removed. A removal
-# happens only in a major release and bumps VIEWS_VERSION (2.0.0 removed every money column). Prompt previews are left out; `day` is the local calendar date.
-VIEWS_VERSION = 2
+# happens only in a major release and bumps VIEWS_VERSION (2.0.0 removed every money column; 5.0.0 removed the route_* columns). Prompt previews are left out; `day` is the local calendar date.
+VIEWS_VERSION = 3
 VIEWS = {
     "v_prompts": """
 SELECT p.prompt_id, p.session_id, p.client, s.repo, s.git_branch, p.started_at, p.ended_at,
@@ -96,7 +94,7 @@ SELECT p.prompt_id, p.session_id, p.client, s.repo, s.git_branch, p.started_at, 
        p.cache_read_tokens, p.cache_write_tokens,
        p.input_tokens + p.output_tokens + p.cache_read_tokens + p.cache_write_tokens AS total_tokens,
        p.ai_units,
-       p.route_strategy, p.route_tier, p.route_effort, p.route_escalated, p.feedback_score, p.feedback_note,
+       p.feedback_score, p.feedback_note,
        p.error_type, s.username
 FROM prompts p LEFT JOIN sessions s ON s.session_id = p.session_id
 WHERE NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')""",
@@ -121,7 +119,7 @@ FROM v_prompts GROUP BY day, client""",
 }
 
 # Bump when SCHEMA, VIEWS or a column migration changes; connect() upgrades older databases.
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 PROMPT_TOTALS_SCHEMA_VERSION = 4
 READ_CHUNK_BYTES = 64 * 1024
 MAX_JSONL_LINE_BYTES = 2 * 1024 * 1024
@@ -262,9 +260,6 @@ def init_db(conn):
     _add_column(conn, "sessions", "username", "TEXT")  # NULL for rows recorded before username logging: never guessed
     _add_column(conn, "prompts", "feedback_score", "INTEGER")
     _add_column(conn, "prompts", "feedback_note", "TEXT")
-    for col in ("route_strategy", "route_tier", "route_effort"):
-        _add_column(conn, "prompts", col, "TEXT")
-    _add_column(conn, "prompts", "route_escalated", "INTEGER")
     _add_column(conn, "prompts", "error_type", "TEXT")
     _add_column(conn, "llm_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
     _add_column(conn, "tool_calls", "status", "TEXT NOT NULL DEFAULT 'unknown'")
@@ -292,8 +287,9 @@ def init_db(conn):
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 
-# Removed in 2.0.0 (schema 9): telemetry measures tokens only, never money.
-_MONEY_COLUMNS = {"llm_calls": ("cost_usd", "price_id"), "prompts": ("cost_usd", "cost_incomplete", "cost_basis")}
+# Removed columns: money in 2.0.0 (schema 9), the Prompt Router route_* fields in 5.0.0 (schema 14).
+# Telemetry measures tokens only, never money, and Prompt Router no longer exists.
+_MONEY_COLUMNS = {"llm_calls": ("cost_usd", "price_id"), "prompts": ("cost_usd", "cost_incomplete", "cost_basis", "route_strategy", "route_tier", "route_effort", "route_escalated")}
 
 
 def _columns(conn, table) -> set:

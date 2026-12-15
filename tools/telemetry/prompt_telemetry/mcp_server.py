@@ -66,14 +66,6 @@ TOOLS = [
         },
     },
     {
-        "name": "routing_savings",
-        "description": "Measured tokens per Prompt Router strategy and tier against unrouted Claude Code prompts.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 200}},
-        },
-    },
-    {
         "name": "pr_summary",
         "description": "AI usage recorded on a repository branch (counts, tokens, models) as "
                        "data plus Markdown for a pull request description and a git trailer line.",
@@ -185,8 +177,7 @@ def call_tool(conn, name, arguments=None):
                        p.input_tokens, p.output_tokens, p.cache_read_tokens,
                        p.cache_write_tokens, p.ai_units, p.latency_ms,
                        {selected} p.llm_call_count, p.tool_call_count,
-                       p.feedback_score, p.feedback_note, p.route_strategy, p.route_tier,
-                       p.route_effort, p.route_escalated
+                       p.feedback_score, p.feedback_note
                 FROM prompts p WHERE NOT (p.prompt_id LIKE 'cph:%' AND p.status = 'open')
                 ORDER BY p.started_at DESC LIMIT ?""",
             (limit,),
@@ -210,10 +201,6 @@ def call_tool(conn, name, arguments=None):
         factor = _factor_arg(arguments)
         _sync(conn)
         return insights.find_anomalies(conn, days, baseline, factor)
-    if name == "routing_savings":
-        days = _integer_arg(arguments, "days", 7, 1, 200)
-        _sync(conn)
-        return insights.routing_savings(conn, days)
     if name == "pr_summary":
         repo, branch = arguments.get("repo"), arguments.get("branch")
         if not all(isinstance(v, str) and 0 < len(v) <= 200 for v in (repo, branch)):

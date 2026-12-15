@@ -11,7 +11,7 @@ import os
 import time
 
 from . import db, settings
-from .claude import CLIENT, assistant_call, error_type, git_info, parse_route
+from .claude import CLIENT, assistant_call, error_type, git_info
 from .redact import preview, sha256
 
 try:
@@ -26,7 +26,6 @@ except ImportError:  # Linux and macOS
 PROMPT_COLS = ("prompt_id", "session_id", "client", "status", "kind", "started_at", "ended_at", "latency_ms",
                "model", "llm_call_count", "tool_call_count", "input_tokens", "output_tokens",
                "cache_read_tokens", "cache_write_tokens", "ai_units",
-               "route_strategy", "route_tier", "route_effort", "route_escalated",
                "feedback_score", "feedback_note", "error_type", "prompt_preview", "repo", "git_branch", "username")
 _TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens")
 
@@ -152,7 +151,7 @@ def _new_prompt(p: dict, sid: str) -> dict:
     return {"prompt_id": p.get("prompt_id") or f"cc:{sid}:{int(time.time() * 1000)}:{os.urandom(4).hex()}",
             "session_id": sid, "started_at": db.now_iso(), "transcript": p["transcript_path"],
             "prompt_preview": preview(text, db.capture_mode()), "prompt_sha256": sha256(text),
-            "repo": repo, "git_branch": branch, "username": db.current_user(), "calls": {}, "tools": {}, "route": None}
+            "repo": repo, "git_branch": branch, "username": db.current_user(), "calls": {}, "tools": {}}
 
 
 def _read_new_lines(state: dict, path: str) -> list:
@@ -202,9 +201,6 @@ def _ingest(state: dict, cur: dict, path: str, sub: bool) -> bool:
         for tid, name in c["tools"]:
             t = cur["tools"].setdefault(tid, {"name": None, "status": "unknown"})
             t["name"] = name or t["name"]
-        if main:
-            for text in c["texts"]:
-                cur["route"] = parse_route(text) or cur["route"]
         added = True
     return added
 
@@ -215,7 +211,6 @@ def _finish(state: dict, sid: str, status: str, error: str | None = None):
     last = max((c["ts"] for c in calls if c["ts"]), default=None)
     ended = last if last and last >= cur["started_at"] else db.now_iso()
     main_models = [c["model"] for c in calls if not c["is_subagent"]] or [c["model"] for c in calls]
-    route = cur["route"] or (None, None, None, None)
     rec = {
         "prompt_id": cur["prompt_id"], "session_id": sid, "client": CLIENT, "status": status, "kind": None,
         "started_at": cur["started_at"], "ended_at": ended, "latency_ms": db.ms_between(cur["started_at"], ended),
@@ -223,7 +218,6 @@ def _finish(state: dict, sid: str, status: str, error: str | None = None):
         "tool_call_count": len(cur["tools"]),
         **{k: sum(c[k] for c in calls) for k in _TOKENS[:4]},
         "ai_units": None,
-        "route_strategy": route[0], "route_tier": route[1], "route_effort": route[2], "route_escalated": route[3],
         "feedback_score": None, "feedback_note": None, "error_type": error,
         "prompt_preview": cur["prompt_preview"], "prompt_sha256": cur["prompt_sha256"],
         "repo": cur["repo"], "git_branch": cur["git_branch"], "username": cur.get("username"),
@@ -303,12 +297,10 @@ def import_into(conn, path: str | None = None) -> int:
                              "ON CONFLICT(call_key) DO NOTHING",
                              (t["call_key"], pid, t.get("status") or "unknown", t.get("name")))
             db.recompute_prompt(conn, pid)
-            conn.execute("""UPDATE prompts SET ended_at=?, latency_ms=?, route_strategy=?, route_tier=?,
-                              route_effort=?, route_escalated=?, status=?, error_type=?,
+            conn.execute("""UPDATE prompts SET ended_at=?, latency_ms=?, status=?, error_type=?,
                               feedback_score=COALESCE(feedback_score, ?), feedback_note=COALESCE(feedback_note, ?)
                             WHERE prompt_id=?""",
-                         (r.get("ended_at"), r.get("latency_ms"), r.get("route_strategy"), r.get("route_tier"),
-                          r.get("route_effort"), r.get("route_escalated"), r.get("status") or "done",
+                         (r.get("ended_at"), r.get("latency_ms"), r.get("status") or "done",
                           r.get("error_type"), r.get("feedback_score"),
                           r.get("feedback_note"), pid))
         n += 1

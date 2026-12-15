@@ -306,7 +306,7 @@ def main(argv=None):
     p.add_argument("file", nargs="?")
     p = sub.add_parser("stats", help="totals")
     _add_window(p, 7)
-    p.add_argument("--by", choices=["day", "repo", "model", "client", "tier", "session", "user"], default="day")
+    p.add_argument("--by", choices=["day", "repo", "model", "client", "session", "user"], default="day")
     p = sub.add_parser("tools", help="tool calls per tool: count, failures, prompts")
     _add_window(p, 7)
     p.add_argument("--limit", type=_positive_int, default=30)
@@ -342,9 +342,6 @@ def main(argv=None):
     p.add_argument("--branch", help="branch (default: the current branch)")
     p.add_argument("--days", type=_positive_int, help="only the last N days (default: all)")
     p.add_argument("--format", choices=("md", "trailer", "json"), default="md")
-    p = sub.add_parser("routing", help="measured tokens per Prompt Router tier vs unrouted prompts")
-    p.add_argument("--days", type=_positive_int, default=7)
-    p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p = sub.add_parser("show", help="one prompt in detail, with its model calls")
     p.add_argument("prompt_id", help="prompt id or a unique prefix of one")
     p.add_argument("--json", action="store_true", help="print JSON instead of text")
@@ -484,8 +481,6 @@ def main(argv=None):
                 status = 2
             else:
                 report.pr_summary(conn, repo, branch, args.days, args.format)
-        elif args.cmd == "routing":
-            report.routing(conn, args.days, args.json)
         elif args.cmd == "show":
             from . import manage
             try:

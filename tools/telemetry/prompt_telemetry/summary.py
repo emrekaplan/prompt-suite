@@ -19,8 +19,6 @@ _GROUP_KEYS = {
     "repo": lambda p: p.get("repo") or "(unknown)",
     "model": lambda p: p.get("model") or "(none)",
     "client": lambda p: p.get("client"),
-    "tier": lambda p: (f"{p['route_strategy']} -> {p['route_tier']}"
-                       if p.get("route_strategy") and p.get("route_tier") else "(unrouted)"),
     "session": lambda p: f"{p['session_id']} ({p.get('repo') or '-'})",
 }
 
@@ -103,7 +101,7 @@ def build(days=AUTO_DAYS, since=None, until=None) -> dict:
         "budgets": budgets,
         "top_prompts": [{**{k: p.get(k) for k in ("prompt_id", "started_at", "client", "model")},
                          "tokens": _total(p), "output_tokens": p.get("output_tokens"),
-                         **{k: p.get(k) for k in ("llm_call_count", "tool_call_count", "route_tier")}} for p in top],
+                         **{k: p.get(k) for k in ("llm_call_count", "tool_call_count")}} for p in top],
     }
 
 
