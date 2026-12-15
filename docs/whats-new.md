@@ -10,6 +10,12 @@ improvements" when there are none. Add a curated section for a `feat:` or
 `fix:` change when the commit title is not clear to a user. Technical detail
 stays in the module changelogs.
 
+## 4.3.0 - 2026-12-15
+
+### Changed
+
+- **`/promptsuite` leaves toggles to you.** Read-only commands (`status`, `doctor`, `stats`, `config show`, ...) still run in chat. Commands that change settings (`on`, `off`, `config ...`, `prune`) now print the exact command instead: in Claude Code type `!` and paste it, or use a terminal. This fixes the `Operation not permitted` error inside Claude Code's sandbox and auto mode's "Undermining Oversight" block, and keeps switching guardrails on or off in your hands.
+
 ## 4.2.0 - 2026-12-15
 
 ### Added

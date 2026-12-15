@@ -14,6 +14,10 @@ validation is released automatically.
 
 ## [Unreleased]
 
+### Changed
+
+- `/promptsuite` runs read-only commands only; settings changes (`on`, `off`, `config ...`, `prune`, ...) print the command for you to run with `!` or in a terminal (see the suite changelog).
+
 ### Added
 
 - `scripts/install.py` asks separately for Claude Code and Copilot CLI hooks on install, upgrade and uninstall. New `--hosts claude|copilot|both|none` and `--keep-packages`; `--hooks`/`--no-hooks` stay as aliases for `both`/`none`. Upgrade defaults to the hosts that already have hooks; uninstall keeps the packages while the other host still has hooks.
