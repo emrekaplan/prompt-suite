@@ -245,5 +245,9 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # actions/upload-pages-artifact@v5.0.0
         with:
           path: _site
+          # One name per run attempt: a re-run must not leave two artifacts with the same name.
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # actions/deploy-pages@v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
