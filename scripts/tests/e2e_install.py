@@ -5,7 +5,7 @@ Runs on Linux, macOS and Windows (CI). No uv, no sha256sum. Checks that
   1. the venv has no console-script launchers (prompt-*.exe on Windows),
   2. every hook in the Claude and Copilot configs is `<absolute python> -m prompt_<tool> ...`,
   3. each hook runs with an almost empty environment (what a sandbox gives it) and exits 0,
-  4. `/promptsuite` skill files exist and `run shield on` works,
+  4. `/promptsuite` skill files exist, `run` runs read-only commands and prints toggles,
   5. uninstall removes the hooks, the skills and the packages.
 """
 
@@ -58,6 +58,47 @@ def main() -> int:
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
         bindir = venv / ("Scripts" if os.name == "nt" else "bin")
         py = str(bindir / ("python.exe" if os.name == "nt" else "python"))
+
+        res = run([py, str(ROOT / "scripts" / "install.py"), "--yes", "--installer", "pip", "--source", str(ROOT / "tools")], env)
+        print(res.stdout[-1500:], res.stderr[-1500:])
+        check(res.returncode == 0, "install.py --yes installs all six tools and registers hooks")
+
+        launchers = sorted(p.name for p in bindir.iterdir() if p.name.lower().startswith("prompt"))
+        check(launchers == [], f"no console-script launchers in {bindir.name}/ (found: {launchers})")
+
+        claude = home / ".claude" / "settings.json"
+        copilot_files = sorted((home / ".copilot" / "hooks").glob("prompt_*.json"))
+        check(claude.is_file() and len(copilot_files) >= 4, "Claude settings and four Copilot hook files written")
+        entries = [("claude", e) for e in hook_entries(claude) if "prompt_" in json.dumps(e)]
+        for f in copilot_files:
+            entries += [("copilot", e) for e in hook_entries(f)]
+        check(len(entries) >= 10, f"{len(entries)} hook entries found")
+
+        minimal = {k: v for k, v in os.environ.items() if k in ("SystemRoot", "SYSTEMROOT", "WINDIR", "TEMP", "TMP")}
+        minimal.update({k: env[k] for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME",
+                                             "CLAUDE_CONFIG_DIR", "COPILOT_HOME")})
+        for client, e in entries:
+            if "powershell" in e:  # Windows Copilot form: & 'C:\\python.exe' -m prompt_x hook copilot ev
+                m = re.fullmatch(r"& '((?:[^']|'')+)' (.*)", e["powershell"])
+                check(m is not None, f"powershell hook is `& '<python>' -m ...`: {e['powershell']}")
+                assert m is not None
+                exe, e = m.group(1).replace("''", "'"), {"args": m.group(2).split()}
+            else:
+                exe = e["command"] if client == "claude" else e["exec"]
+            check(os.path.isabs(exe) and Path(exe).is_file(), f"{client} hook uses an existing absolute interpreter")
+            check(e["args"][:1] == ["-m"] and e["args"][1].startswith("prompt_"), f"{client} hook is `python -m prompt_*`")
+            check(Path(exe).suffix.lower() != ".exe" or Path(exe).name.lower().startswith("python"), "hook exe is the interpreter only")
+            r = run([exe, *e["args"]], minimal, input=json.dumps({"prompt": "hello", "cwd": str(tmp)}), timeout=60)
+            check(r.returncode == 0, f"{client} {e['args'][1]} hook runs with a minimal environment (rc={r.returncode} {r.stderr[:200]})")
+
+        for host in (".claude", ".copilot"):
+            check((home / host / "skills" / "promptsuite" / "SKILL.md").is_file(), f"/promptsuite skill written for {host}")
+        r = run([py, "-m", "prompt_suite", "run", "shield", "status"], env)
+        check(r.returncode == 0, f"`run shield status` (read-only) works: {r.stdout.strip()[:80]}")
+        r = run([py, "-m", "prompt_suite", "run", "shield", "on"], env)
+        check(r.returncode == 3 and "-m prompt_shield on" in r.stderr, "`run shield on` prints the terminal command and does not run")
+        r = run([py, "-m", "prompt_shield", "on"], env)
+        check(r.returncode == 0 and "on" in r.stdout, f"the printed command works in a terminal: {r.stdout.strip()[:80]}")
 
         res = run([py, str(ROOT / "scripts" / "install.py"), "--yes", "--installer", "pip", "--source", str(ROOT / "tools")], env)
         print(res.stdout[-1500:], res.stderr[-1500:])
