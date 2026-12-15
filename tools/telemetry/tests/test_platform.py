@@ -95,8 +95,9 @@ class DataHomeTests(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k != "PROMPTSUITE_TELEMETRY_HOME"}
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(db, "WINDOWS", False), \
                 mock.patch("os.path.expanduser", side_effect=lambda p: p.replace("~", "/h", 1)):
-            self.assertEqual(db.home(), "/h/.local/share/promptsuite-telemetry")
-            self.assertEqual(db.db_path(), "/h/.local/share/promptsuite-telemetry/promptsuite-telemetry.db")
+            home = os.path.join("/h", ".local", "share", "promptsuite-telemetry")
+            self.assertEqual(os.path.normpath(db.home()), os.path.normpath(home))
+            self.assertEqual(os.path.normpath(db.db_path()), os.path.normpath(os.path.join(home, "promptsuite-telemetry.db")))
 
     def test_env_override_wins(self):
         with mock.patch.dict(os.environ, {"PROMPTSUITE_TELEMETRY_HOME": "/x"}):
