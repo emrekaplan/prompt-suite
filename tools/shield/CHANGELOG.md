@@ -4,6 +4,10 @@ All notable changes to `tools/shield/` (`promptsuite-shield`) are recorded here 
 
 ## [Unreleased]
 
+### Documentation
+
+- README lists every command and option, including `stats --by`, `tail`, `prune --older-than/--dry-run`, `scan --preset/--sarif`, `rules` and `allow` subcommands, and `uninstall`.
+
 ### Changed
 
 - **BREAKING:** renamed `prompt-shield` to `promptsuite-shield`: import package `prompt_shield` is now `promptsuite_shield` (`python -m promptsuite_shield`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite-shield`, and the Copilot hook file is `promptsuite_shield.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten.

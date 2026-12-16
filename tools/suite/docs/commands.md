@@ -1,6 +1,6 @@
 # PromptSuite CLI Command Reference
 
-All subcommands accept `--only <mods>`, `--skip <mods>`, and `--json`. Valid tool names are `telemetry`, `compact`, `library`, `shield`, and `estimate`.
+`install`, `upgrade`, `init`, `status`, `doctor`, `on`, `off` and `uninstall` accept `--only <mods>`, `--skip <mods>`, and `--json`. `run` and `control` do not. Valid tool names are `telemetry`, `compact`, `library`, `shield`, and `estimate`.
 
 ## Top-level flags
 
@@ -75,7 +75,7 @@ python -m promptsuite status [--only MODS] [--skip MODS] [--json]
 python -m promptsuite doctor [--strict] [--only MODS] [--skip MODS] [--json]
 ```
 
-- `status` is strictly read-only and reports installed state, versions, hook coverage, synced template counts and shield event counts. `--only router` is rejected with a pointer to the plugin uninstall commands.
+- `status` is strictly read-only and reports installed state, versions, hook coverage, synced template counts and shield event counts. `--only router` is rejected with a message that the router was removed.
 - `doctor` checks Python 3.13+, `uv`/`claude`/`copilot` availability, config parse health, version alignment against `promptsuite`, and runs each installed tool's `doctor` command. Pass `--strict` to exit `1` if any selected tool is missing.
 
 ## `uninstall`

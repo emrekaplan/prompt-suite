@@ -4,6 +4,10 @@ All notable changes to `tools/library/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+### Documentation
+
+- README lists every command and option, including `list`/`search` filters, `render --var-file/--stdin-var`, `lint`, `sync`/`unsync` host and target flags, `status`, and `uninstall`.
+
 ### Changed
 
 - **BREAKING:** renamed `prompt-library` to `promptsuite-library`: import package `prompt_library` is now `promptsuite_library` (`python -m promptsuite_library`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite-library`, and the Copilot hook file is `promptsuite_library.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten.
