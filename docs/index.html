@@ -1832,9 +1832,17 @@
   .howto-tool ul li + li {
     margin-block-start: 0.4rem;
   }
-  pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+  @media (max-width: 40rem) {
+    .doc-section .code-block {
+      margin-inline: calc(-1 * var(--gutter) + 0.25rem);
+    }
+    .doc-section pre {
+      font-size: 0.78rem;
+      padding-inline: 0.6rem;
+    }
+  }
+  ol.steps > li > pre {
+    margin-inline-start: -1.5rem;
   }
 </style>
 <noscript><style>.theme-toggle,.copy,.toggle-all{display:none}</style></noscript>
@@ -2077,8 +2085,7 @@
             <span class="tip" role="status"></span>
           </span>
           <pre role="region" aria-labelledby="cap-install-cli" tabindex="0"><code id="code-install-cli">cd promptsuite-{{VERSION}}
-# or install.sh / install.ps1 / install.cmd
-python install.py
+python install.py                       # or install.sh / install.ps1 / install.cmd
 python -m promptsuite on &amp;&amp; python -m promptsuite doctor
 python -m promptsuite control --open</code></pre>
         </div>
@@ -2102,15 +2109,11 @@ python -m promptsuite control --open</code></pre>
                 <span class="tip" role="status"></span>
               </span>
               <pre role="region" aria-labelledby="cap-upgrade-uninstall-all-1" tabindex="0"><code id="code-upgrade-uninstall-all-1"># Windows (PowerShell or cmd), from the new release folder
-# upgrade all, refreshes hooks
-py -3 install.py --upgrade --yes
-# uninstall all
-py -3 install.py --uninstall --yes
+py -3 install.py --upgrade --yes        # upgrade all, refreshes hooks
+py -3 install.py --uninstall --yes      # uninstall all
 # macOS and Linux
-# or: sh install.sh --upgrade --yes
-python3 install.py --upgrade --yes
-# or: sh install.sh --uninstall --yes
-python3 install.py --uninstall --yes
+python3 install.py --upgrade --yes         # or: sh install.sh --upgrade --yes
+python3 install.py --uninstall --yes       # or: sh install.sh --uninstall --yes
 # Only some tools, or preview first
 python3 install.py --upgrade --only shield,compact --dry-run</code></pre>
             </div>
@@ -2133,16 +2136,11 @@ python3 install.py --upgrade --only shield,compact --dry-run</code></pre>
                 </button>
                 <span class="tip" role="status"></span>
               </span>
-              <pre role="region" aria-labelledby="cap-installer-hosts-1" tabindex="0"><code id="code-installer-hosts-1"># Claude Code hooks only
-python3 install.py --yes --hosts claude
-# Copilot CLI hooks only
-python3 install.py --yes --hosts copilot
-# packages only
-python3 install.py --yes --hosts none
-# remove Copilot hooks; Claude's hooks stay, so the packages stay too
-python3 install.py --uninstall --yes --hosts copilot
-# remove hooks only
-python3 install.py --uninstall --yes --keep-packages</code></pre>
+              <pre role="region" aria-labelledby="cap-installer-hosts-1" tabindex="0"><code id="code-installer-hosts-1">python3 install.py --yes --hosts claude              # Claude Code hooks only
+python3 install.py --yes --hosts copilot             # Copilot CLI hooks only
+python3 install.py --yes --hosts none                # packages only
+python3 install.py --uninstall --yes --hosts copilot   # remove Copilot hooks; Claude's hooks stay, so the packages stay too
+python3 install.py --uninstall --yes --keep-packages   # remove hooks only</code></pre>
             </div>
           </figure>
           </div>
@@ -2185,8 +2183,7 @@ python3 install.py --uninstall --yes --purge</code></pre>
                 </button>
                 <span class="tip" role="status"></span>
               </span>
-              <pre role="region" aria-labelledby="cap-installer-enable-1" tabindex="0"><code id="code-installer-enable-1"># install, then turn all tools on
-python3 install.py --yes --enable-all
+              <pre role="region" aria-labelledby="cap-installer-enable-1" tabindex="0"><code id="code-installer-enable-1">python3 install.py --yes --enable-all     # install, then turn all tools on
 python3 install.py --upgrade --yes --disable-all</code></pre>
             </div>
           </figure>
@@ -2212,8 +2209,7 @@ python3 install.py --upgrade --yes --disable-all</code></pre>
               <pre role="region" aria-labelledby="cap-promptsuite-command-1" tabindex="0"><code id="code-promptsuite-command-1">/promptsuite shield on
 /promptsuite compact ste on
 /promptsuite estimate doctor
-# lists the tools
-/promptsuite</code></pre>
+/promptsuite                      # lists the tools</code></pre>
             </div>
           </figure>
           <p class="note">It runs <code>python -m promptsuite run &lt;tool&gt; &lt;command&gt;</code>, which works in any terminal too. Install, upgrade, uninstall and Mission Control stay terminal-only. Read-only commands run in chat; commands that change settings (<code>on</code>, <code>off</code>, <code>config</code>, <code>prune</code>) print the exact command for you to run with <code>!</code> in Claude Code or in a terminal, because the agent sandbox blocks those writes.</p>
@@ -2585,12 +2581,9 @@ python -m pip uninstall promptsuite-estimate</code></pre>
             <li>
               <strong>Turn tools on or off</strong>
               <p>Installed tools start switched off. Turn every tool on at once, or one tool at a time.</p>
-              <pre tabindex="0"><code># every installed tool
-python -m promptsuite on
-# one tool
-python -m promptsuite_shield on
-# switch everything off again
-python -m promptsuite off</code></pre>
+              <pre tabindex="0"><code>python -m promptsuite on             # every installed tool
+python -m promptsuite_shield on      # one tool
+python -m promptsuite off            # switch everything off again</code></pre>
             </li>
             <li>
               <strong>Check status and health</strong>
@@ -2601,12 +2594,9 @@ python -m promptsuite doctor</code></pre>
             <li>
               <strong>Run tools from Claude Code or Copilot CLI</strong>
               <p>Read-only commands run in chat. Commands that change settings print the exact command for you to run with <code>!</code>.</p>
-              <pre tabindex="0"><code># list the tools
-/promptsuite
-# read-only: run in chat
-/promptsuite estimate doctor
-# prints a ! command to run
-/promptsuite shield on</code></pre>
+              <pre tabindex="0"><code>/promptsuite                        # list the tools
+/promptsuite estimate doctor        # read-only: run in chat
+/promptsuite shield on              # prints a ! command to run</code></pre>
             </li>
           </ol>
         <article class="howto-tool" id="use-suite">
@@ -2623,12 +2613,9 @@ python -m promptsuite doctor</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-suite-setup" tabindex="0"><code id="code-use-suite-setup"># write hooks, the /promptsuite skill and synced library files
-python -m promptsuite init --apply
-# read-only view of every tool
-python -m promptsuite status
-# check Python, PATH, versions and hooks
-python -m promptsuite doctor</code></pre>
+                <pre role="region" aria-labelledby="cap-use-suite-setup" tabindex="0"><code id="code-use-suite-setup">python -m promptsuite init --apply        # write hooks, the /promptsuite skill and synced library files
+python -m promptsuite status              # read-only view of every tool
+python -m promptsuite doctor              # check Python, PATH, versions and hooks</code></pre>
               </div>
             </figure>
           <h4>Everyday commands</h4>
@@ -2642,22 +2629,14 @@ python -m promptsuite doctor</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-suite-daily" tabindex="0"><code id="code-use-suite-daily"># enable recording, compaction, shield and estimate hooks
-python -m promptsuite on
-# also block oversized pastes (Compact)
-python -m promptsuite on --guard --max-tokens 2000
-# pause everything; hooks stay installed
-python -m promptsuite off
-# exit 1 on any problem, for CI
-python -m promptsuite doctor --strict
-# Mission Control in your browser
-python -m promptsuite control --open
-# the same controls in your terminal
-python -m promptsuite control --tui
-# static, read-only HTML snapshot
-python -m promptsuite control --snapshot out.html
-# print the suite version
-python -m promptsuite -V</code></pre>
+                <pre role="region" aria-labelledby="cap-use-suite-daily" tabindex="0"><code id="code-use-suite-daily">python -m promptsuite on                  # enable recording, compaction, shield and estimate hooks
+python -m promptsuite on --guard --max-tokens 2000   # also block oversized pastes (Compact)
+python -m promptsuite off                 # pause everything; hooks stay installed
+python -m promptsuite doctor --strict     # exit 1 on any problem, for CI
+python -m promptsuite control --open      # Mission Control in your browser
+python -m promptsuite control --tui       # the same controls in your terminal
+python -m promptsuite control --snapshot out.html   # static, read-only HTML snapshot
+python -m promptsuite -V                  # print the suite version</code></pre>
               </div>
             </figure>
           <ul>
@@ -2679,12 +2658,9 @@ python -m promptsuite -V</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-telemetry-setup" tabindex="0"><code id="code-use-telemetry-setup"># create the database and merge Claude Code and Copilot CLI hooks
-python -m promptsuite_telemetry init --apply
-# start recording (off by default)
-python -m promptsuite_telemetry on
-# check hooks, OTel files, permissions and budgets
-python -m promptsuite_telemetry doctor</code></pre>
+                <pre role="region" aria-labelledby="cap-use-telemetry-setup" tabindex="0"><code id="code-use-telemetry-setup">python -m promptsuite_telemetry init --apply   # create the database and merge Claude Code and Copilot CLI hooks
+python -m promptsuite_telemetry on              # start recording (off by default)
+python -m promptsuite_telemetry doctor          # check hooks, OTel files, permissions and budgets</code></pre>
               </div>
             </figure>
           <h4>Everyday commands</h4>
@@ -2698,35 +2674,21 @@ python -m promptsuite_telemetry doctor</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-telemetry-daily" tabindex="0"><code id="code-use-telemetry-daily"># recent prompts with tokens and latency
-python -m promptsuite_telemetry tail -n 20
-# totals by day, repo, model or client
-python -m promptsuite_telemetry stats --days 7 --by model
-# one prompt in detail, with its model calls
-python -m promptsuite_telemetry show last
-# tool calls: count, failures, prompts
-python -m promptsuite_telemetry tools --days 7
-# one session: prompts, model calls, tools
-python -m promptsuite_telemetry timeline &lt;session_id&gt;
-# rate a prompt 1 to 5
-python -m promptsuite_telemetry feedback last 4 --note "clear answer"
-# local usage limits
-python -m promptsuite_telemetry budget set --daily 2M --monthly 40M
-# exit 1 when a budget is exceeded
-python -m promptsuite_telemetry budget show --exit-code
-# prompts far above your own baseline
-python -m promptsuite_telemetry alerts --days 1 --exit-code
-# self-contained HTML report
-python -m promptsuite_telemetry dashboard -o report.html
-# readable summary, no SQLite tools needed
-python -m promptsuite_telemetry summary --days 7 --format md
-# AI usage for a PR description
-python -m promptsuite_telemetry pr-summary --format md
+                <pre role="region" aria-labelledby="cap-use-telemetry-daily" tabindex="0"><code id="code-use-telemetry-daily">python -m promptsuite_telemetry tail -n 20             # recent prompts with tokens and latency
+python -m promptsuite_telemetry stats --days 7 --by model   # totals by day, repo, model or client
+python -m promptsuite_telemetry show last               # one prompt in detail, with its model calls
+python -m promptsuite_telemetry tools --days 7          # tool calls: count, failures, prompts
+python -m promptsuite_telemetry timeline &lt;session_id&gt;   # one session: prompts, model calls, tools
+python -m promptsuite_telemetry feedback last 4 --note "clear answer"   # rate a prompt 1 to 5
+python -m promptsuite_telemetry budget set --daily 2M --monthly 40M      # local usage limits
+python -m promptsuite_telemetry budget show --exit-code  # exit 1 when a budget is exceeded
+python -m promptsuite_telemetry alerts --days 1 --exit-code   # prompts far above your own baseline
+python -m promptsuite_telemetry dashboard -o report.html   # self-contained HTML report
+python -m promptsuite_telemetry summary --days 7 --format md  # readable summary, no SQLite tools needed
+python -m promptsuite_telemetry pr-summary --format md        # AI usage for a PR description
 python -m promptsuite_telemetry sql "SELECT model, SUM(input_tokens) FROM v_llm_calls GROUP BY model" --format md
-# check the hash chain and anchors
-python -m promptsuite_telemetry verify
-# preview; add --yes to delete
-python -m promptsuite_telemetry prune --older-than 90 --dry-run</code></pre>
+python -m promptsuite_telemetry verify                        # check the hash chain and anchors
+python -m promptsuite_telemetry prune --older-than 90 --dry-run   # preview; add --yes to delete</code></pre>
               </div>
             </figure>
           <h4>What is recorded (and what is not)</h4>
@@ -2757,12 +2719,9 @@ python -m promptsuite_telemetry prune --older-than 90 --dry-run</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-compact-setup" tabindex="0"><code id="code-use-compact-setup"># create the database; add PreToolUse and guardrail hooks
-python -m promptsuite_compact init --apply
-# enable command compaction (off by default)
-python -m promptsuite_compact on
-# verify hooks and database
-python -m promptsuite_compact doctor</code></pre>
+                <pre role="region" aria-labelledby="cap-use-compact-setup" tabindex="0"><code id="code-use-compact-setup">python -m promptsuite_compact init --apply   # create the database; add PreToolUse and guardrail hooks
+python -m promptsuite_compact on              # enable command compaction (off by default)
+python -m promptsuite_compact doctor          # verify hooks and database</code></pre>
               </div>
             </figure>
           <h4>Everyday commands</h4>
@@ -2776,25 +2735,16 @@ python -m promptsuite_compact doctor</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-compact-daily" tabindex="0"><code id="code-use-compact-daily"># compacted output; the exit code is kept
-python -m promptsuite_compact run -- pytest -q
-# bypass compaction for one run
-python -m promptsuite_compact run --raw -- git status
-# failed commands with saved full output
-python -m promptsuite_compact raw --list
-# print the latest failure in full
-python -m promptsuite_compact raw
-# compact stdin; savings to stderr
-cat build.log | python -m promptsuite_compact text --stats
+                <pre role="region" aria-labelledby="cap-use-compact-daily" tabindex="0"><code id="code-use-compact-daily">python -m promptsuite_compact run -- pytest -q        # compacted output; the exit code is kept
+python -m promptsuite_compact run --raw -- git status  # bypass compaction for one run
+python -m promptsuite_compact raw --list               # failed commands with saved full output
+python -m promptsuite_compact raw                      # print the latest failure in full
+cat build.log | python -m promptsuite_compact text --stats   # compact stdin; savings to stderr
 python -m promptsuite_compact text -f big.log --preset aggressive --diff
-# compact the clipboard in place
-python -m promptsuite_compact clip --stats
-# safe | balanced | aggressive
-python -m promptsuite_compact config preset safe
-# oversized-paste guardrail
-python -m promptsuite_compact guard on --max-tokens 2000
-# token-savings totals
-python -m promptsuite_compact stats --days 7 --by command</code></pre>
+python -m promptsuite_compact clip --stats             # compact the clipboard in place
+python -m promptsuite_compact config preset safe       # safe | balanced | aggressive
+python -m promptsuite_compact guard on --max-tokens 2000   # oversized-paste guardrail
+python -m promptsuite_compact stats --days 7 --by command  # token-savings totals</code></pre>
               </div>
             </figure>
           <ul>
@@ -2816,12 +2766,9 @@ python -m promptsuite_compact stats --days 7 --by command</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-library-setup" tabindex="0"><code id="code-use-library-setup"># resolved templates: project, user, then built-ins
-python -m promptsuite_library list
-# write skills (Claude) and prompts (Copilot)
-python -m promptsuite_library sync --apply
-# templates, lint status and synced files
-python -m promptsuite_library doctor</code></pre>
+                <pre role="region" aria-labelledby="cap-use-library-setup" tabindex="0"><code id="code-use-library-setup">python -m promptsuite_library list                  # resolved templates: project, user, then built-ins
+python -m promptsuite_library sync --apply           # write skills (Claude) and prompts (Copilot)
+python -m promptsuite_library doctor                 # templates, lint status and synced files</code></pre>
               </div>
             </figure>
           <h4>Everyday commands</h4>
@@ -2835,18 +2782,13 @@ python -m promptsuite_library doctor</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-library-daily" tabindex="0"><code id="code-use-library-daily"># metadata, variables and body
-python -m promptsuite_library show code-review
+                <pre role="region" aria-labelledby="cap-use-library-daily" tabindex="0"><code id="code-use-library-daily">python -m promptsuite_library show code-review               # metadata, variables and body
 git diff | python -m promptsuite_library render code-review --stdin-var diff
-# fill and copy
-python -m promptsuite_library render code-review --var focus="races" --clip
+python -m promptsuite_library render code-review --var focus="races" --clip   # fill and copy
 python -m promptsuite_library new my-check --scope project --title "My check" --description "..." --tags review,security
-# frontmatter, conditionals, variables, token budgets
-python -m promptsuite_library lint --strict
-# project files; remove stale managed ones
-python -m promptsuite_library sync --apply --target project --prune
-# share offline
-python -m promptsuite_library export team.tar.gz --scope project
+python -m promptsuite_library lint --strict           # frontmatter, conditionals, variables, token budgets
+python -m promptsuite_library sync --apply --target project --prune   # project files; remove stale managed ones
+python -m promptsuite_library export team.tar.gz --scope project      # share offline
 python -m promptsuite_library import team.tar.gz --scope project</code></pre>
               </div>
             </figure>
@@ -2869,12 +2811,9 @@ python -m promptsuite_library import team.tar.gz --scope project</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-shield-setup" tabindex="0"><code id="code-use-shield-setup"># create config; write prompt and tool-call hooks
-python -m promptsuite_shield init --apply
-# enable shielding (off by default)
-python -m promptsuite_shield on
-# config, hooks, PATH and sandbox health
-python -m promptsuite_shield doctor</code></pre>
+                <pre role="region" aria-labelledby="cap-use-shield-setup" tabindex="0"><code id="code-use-shield-setup">python -m promptsuite_shield init --apply   # create config; write prompt and tool-call hooks
+python -m promptsuite_shield on              # enable shielding (off by default)
+python -m promptsuite_shield doctor          # config, hooks, PATH and sandbox health</code></pre>
               </div>
             </figure>
           <h4>Everyday commands</h4>
@@ -2888,29 +2827,18 @@ python -m promptsuite_shield doctor</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-shield-daily" tabindex="0"><code id="code-use-shield-daily"># scan files; exit 1 on findings
-python -m promptsuite_shield scan .
-# pre-commit: added lines of the staged diff
-python -m promptsuite_shield scan --staged
-# SARIF 2.1.0 for CI code scanning
-python -m promptsuite_shield scan src/ --sarif
-# read stdin
-cat app.log | python -m promptsuite_shield scan
-# redacted copy, mode 0600
-python -m promptsuite_shield redact leak.log -o clean.log
-# preview clipboard redaction
-python -m promptsuite_shield clip --dry-run
-# active detection rules
-python -m promptsuite_shield rules list
+                <pre role="region" aria-labelledby="cap-use-shield-daily" tabindex="0"><code id="code-use-shield-daily">python -m promptsuite_shield scan .                       # scan files; exit 1 on findings
+python -m promptsuite_shield scan --staged                  # pre-commit: added lines of the staged diff
+python -m promptsuite_shield scan src/ --sarif              # SARIF 2.1.0 for CI code scanning
+cat app.log | python -m promptsuite_shield scan             # read stdin
+python -m promptsuite_shield redact leak.log -o clean.log   # redacted copy, mode 0600
+python -m promptsuite_shield clip --dry-run                 # preview clipboard redaction
+python -m promptsuite_shield rules list                     # active detection rules
 python -m promptsuite_shield allow add --rule &lt;rule_id&gt; --path 'tests/fixtures/**'
-# safe | balanced | strict
-python -m promptsuite_shield config preset strict
-# what was caught, by rule
-python -m promptsuite_shield stats --days 7 --by rule
-# recent events
-python -m promptsuite_shield tail -n 20
-# preview old events
-python -m promptsuite_shield prune --older-than 30 --dry-run</code></pre>
+python -m promptsuite_shield config preset strict           # safe | balanced | strict
+python -m promptsuite_shield stats --days 7 --by rule       # what was caught, by rule
+python -m promptsuite_shield tail -n 20                     # recent events
+python -m promptsuite_shield prune --older-than 30 --dry-run   # preview old events</code></pre>
               </div>
             </figure>
           <ul>
@@ -2932,12 +2860,9 @@ python -m promptsuite_shield prune --older-than 30 --dry-run</code></pre>
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-estimate-setup" tabindex="0"><code id="code-use-estimate-setup"># write advisory hooks (installed off)
-python -m promptsuite_estimate init --apply
-# enable advisories
-python -m promptsuite_estimate on
-# check hooks and settings
-python -m promptsuite_estimate doctor</code></pre>
+                <pre role="region" aria-labelledby="cap-use-estimate-setup" tabindex="0"><code id="code-use-estimate-setup">python -m promptsuite_estimate init --apply   # write advisory hooks (installed off)
+python -m promptsuite_estimate on              # enable advisories
+python -m promptsuite_estimate doctor          # check hooks and settings</code></pre>
               </div>
             </figure>
           <h4>Everyday commands</h4>
@@ -2953,23 +2878,15 @@ python -m promptsuite_estimate doctor</code></pre>
                 </span>
                 <pre role="region" aria-labelledby="cap-use-estimate-daily" tabindex="0"><code id="code-use-estimate-daily">python -m promptsuite_estimate calculate "refactor @src/app.py" --effort high
 python -m promptsuite_estimate calculate "review this" --file src/app.py --glob "tests/*.py"
-# include the working-tree git diff
-python -m promptsuite_estimate calculate --diff
-# prompt from stdin
-git diff | python -m promptsuite_estimate calculate -
-# CI gate: exit 1 on breach
-python -m promptsuite_estimate calculate "..." --max-tokens 40000 --max-context-pct 60 --json
-# context-window fill
-python -m promptsuite_estimate context --host both
+python -m promptsuite_estimate calculate --diff              # include the working-tree git diff
+git diff | python -m promptsuite_estimate calculate -        # prompt from stdin
+python -m promptsuite_estimate calculate "..." --max-tokens 40000 --max-context-pct 60 --json   # CI gate: exit 1 on breach
+python -m promptsuite_estimate context --host both           # context-window fill
 python -m promptsuite_estimate accuracy --days 30 --by task # predictions compared with actuals
-# learned token factor and ranges
-python -m promptsuite_estimate calibration show
-# stored estimates
-python -m promptsuite_estimate stats --days 7
-# recent estimates
-python -m promptsuite_estimate tail -n 10
-# relaxed | balanced | strict
-python -m promptsuite_estimate config preset balanced
+python -m promptsuite_estimate calibration show             # learned token factor and ranges
+python -m promptsuite_estimate stats --days 7               # stored estimates
+python -m promptsuite_estimate tail -n 10                   # recent estimates
+python -m promptsuite_estimate config preset balanced       # relaxed | balanced | strict
 python -m promptsuite_estimate prune --older-than 90 --dry-run</code></pre>
               </div>
             </figure>
