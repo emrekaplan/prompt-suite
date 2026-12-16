@@ -23,7 +23,7 @@
 | `python -m promptsuite_telemetry alerts [--days 1] [--baseline-days 30] [--factor 3] [--json] [--exit-code]` | Flag prompts whose token or tool/model-call count is far above your own p95 |
 | `python -m promptsuite_telemetry pr-summary [--repo R] [--branch B] [--days N] [--format md\|trailer\|json]` | AI usage on the current branch for a PR description or git trailer (see [PR usage summary](commands.md#pr-usage-summary)) |
 | `python -m promptsuite_telemetry dashboard [--days 7] [-o path]` | Generate a local HTML dashboard: totals, daily token and cache-hit charts, tokens per tool, cache waste, anomaly alerts and failed turns |
-| `python -m promptsuite_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, route, rating, preview and every model call (an id prefix is enough if it is unique) |
+| `python -m promptsuite_telemetry show <prompt_id> [--json]` | One prompt in detail: totals, rating, preview and every model call (an id prefix is enough if it is unique) |
 | `python -m promptsuite_telemetry export [--table prompts\|calls] [--format csv\|json\|md] [--days N] [--since DATE] [--until DATE] [--include-preview] [-o file]` | Export to CSV, JSON or Markdown tables. Previews are left out unless asked for; `-o` files are created `0600` |
 | `python -m promptsuite_telemetry prune --older-than DAYS [--yes | --dry-run] [--vacuum]` | Delete prompts older than DAYS, with their calls and empty sessions. Dry run unless `--yes`; `--dry-run` says so explicitly and cannot be combined with `--yes` |
 | `python -m promptsuite_telemetry statusline` | One status-bar line: today's tokens, this session's tokens, alerts, a failed last turn, budget warnings (see [Set up](setup.md#4-optional-status-line-claude-code)) |
@@ -54,7 +54,7 @@ python -m promptsuite_telemetry tail -n 10                     # the last 10 pro
 
 ```sh
 python -m promptsuite_telemetry tail -n 3                      # find the prompt id
-python -m promptsuite_telemetry show cc:3f2a                   # totals, route, rating, preview and every model call
+python -m promptsuite_telemetry show cc:3f2a                   # totals, rating, preview and every model call
 python -m promptsuite_telemetry feedback cc:3f2a 4 --note "good fix, one retry"
 python -m promptsuite_telemetry feedback last 2                # rate the most recent prompt
 python -m promptsuite_telemetry feedback last 5 --client copilot-cli

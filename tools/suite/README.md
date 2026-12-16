@@ -13,7 +13,7 @@ python -m promptsuite control                     # Mission Control web UI on 12
 python -m promptsuite control --tui               # terminal UI (also: --open, --port, --read-only, --writable)
 python -m promptsuite control --snapshot out.html # static read-only HTML snapshot
 python -m promptsuite control --json              # status JSON for scripts
-promptsuite -V                          # print the suite version
+python -m promptsuite -V                          # print the suite version
 python -m promptsuite --info                      # show versions, data dir, and detected local source
 ```
 
@@ -31,7 +31,7 @@ python -m promptsuite off                         # disable recording, compactio
 
 ### Configuration
 
-All subcommands accept tool filters and output flags:
+`install`, `upgrade`, `init`, `status`, `doctor`, `on`, `off` and `uninstall` accept tool filters and output flags. `run`, `control` and the `--info` and `--version` top-level flags do not:
 
 - `--only <mods>` / `--skip <mods>`: target specific tools (`telemetry`, `compact`, `library`, `shield`, `estimate`).
 - `--claude` / `--copilot`: limit `init` or `uninstall` to one host; `--target user|project` and `--prune` control `library` sync.
