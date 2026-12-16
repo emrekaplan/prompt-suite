@@ -367,7 +367,7 @@ def run_toggle(
     guard: bool = False,
     guard_max_tokens: int | None = None,
 ) -> tuple[int, dict[str, Any]]:
-    """Enable or disable telemetry recording and compact PreToolUse/guardrail hooks."""
+    """Run `<tool> on|off` for each selected tool: telemetry, compact, shield and estimate. Library is manual."""
     verb = "on" if enable else "off"
     rc = 0
     results: dict[str, Any] = {}

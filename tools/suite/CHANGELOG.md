@@ -4,6 +4,10 @@ All notable changes to `tools/suite/` are documented here under the unified Prom
 
 ## [Unreleased]
 
+### Fixed
+
+- `on` and `off` help text now lists every tool they switch (telemetry, compact, shield, estimate); library stays manual.
+
 ### Added
 
 - Installer prerequisite check before any change: Python 3.13+ and pip are required (the installer stops with a pass/fail table if they fail); uv is optional and the installer uses pip without it. New `scripts/install.py --check` runs only this check.
