@@ -255,8 +255,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_tool_filters(p_doc)
 
     for name, help_text in (
-        ("on", "enable telemetry recording and compact PreToolUse compaction"),
-        ("off", "disable telemetry recording and compact PreToolUse compaction"),
+        ("on", "turn on telemetry recording, compact, shield and estimate hooks (library is manual)"),
+        ("off", "turn off telemetry recording, compact, shield and estimate hooks (library is manual)"),
     ):
         p_t = sub.add_parser(name, help=help_text)
         p_t.add_argument("--guard", action="store_true", help="also toggle compact oversized-paste guardrail")

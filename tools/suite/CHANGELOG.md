@@ -4,9 +4,9 @@ All notable changes to `tools/suite/` are documented here under the unified Prom
 
 ## [Unreleased]
 
-### Documentation
+### Fixed
 
-- Command reference and README match the CLI: `python -m promptsuite -V` replaces the bare `promptsuite -V`, and the `--only`/`--skip`/`--json` scope is stated per command. Removed the stale `--only router` note.
+- `on` and `off` help text now lists every tool they switch (telemetry, compact, shield, estimate); library stays manual.
 
 ### Added
 
