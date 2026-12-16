@@ -49,28 +49,28 @@
     --shadow-light: 0 4px 18px rgb(20 32 51 / 0.08);
     --shadow-scroll-edge-light: rgb(20 32 51 / 0.14);
 
-    --fg-dark: #eef3fc;
-    --bg-dark: #0d1522;
-    --surface-dark: #152234;
-    --surface-elevated-dark: #19283d;
-    --code-bg-dark: #121d2e;
-    --muted-dark: #b3c3da;
-    --border-subtle-dark: #253650;
-    --border-ui-dark: #6c82a3;
-    --border-strong-dark: #eef3fc;
-    --accent-dark: #96b3ff;
+    --fg-dark: #d6dfed;
+    --bg-dark: #222427;
+    --surface-dark: #1f1f1f;
+    --surface-elevated-dark: #1f1f1f;
+    --code-bg-dark: #1a1b1d;
+    --muted-dark: #a7b2c5;
+    --border-subtle-dark: #33363d;
+    --border-ui-dark: #778298;
+    --border-strong-dark: #d6dfed;
+    --accent-dark: #7f92ef;
     --button-dark: #3254d1;
     --button-hover-dark: #4366e6;
-    --band-bg-dark: #1c2f4f;
-    --band-fg-dark: #eef3fc;
-    --band-muted-dark: #c9d7ec;
-    --install-bg-dark: #172740;
-    --install-accent-dark: #a3bdff;
-    --scroll-thumb-dark: #7b91b2;
-    --scroll-track-dark: #142033;
+    --band-bg-dark: #1f1f1f;
+    --band-fg-dark: #d6dfed;
+    --band-muted-dark: #a7b2c5;
+    --install-bg-dark: #1f1f1f;
+    --install-accent-dark: #9aa9f0;
+    --scroll-thumb-dark: #778298;
+    --scroll-track-dark: #222427;
     --warn-bg-dark: #2a2011;
     --warn-border-dark: #e0a138;
-    --header-glass-dark: rgb(13 21 34 / 0.92);
+    --header-glass-dark: rgb(34 36 39 / 0.92);
     --shadow-dark: 0 6px 22px rgb(0 0 0 / 0.35);
     --shadow-scroll-edge-dark: rgb(0 0 0 / 0.35);
 
@@ -945,14 +945,14 @@
 
   /* Statement Band */
   .band {
-    background-color: var(--band-bg);
-    color: var(--band-fg);
-    border: 1px solid var(--border-ui);
+    background-color: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--border-subtle);
     padding: clamp(1.5rem, 3.5vw, 2.25rem);
   }
 
   .band h2 {
-    color: var(--band-fg);
+    color: var(--fg);
     margin: 0 0 0.5rem;
     font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
     letter-spacing: -0.03em;
@@ -960,7 +960,7 @@
   }
 
   .band p {
-    color: var(--band-muted);
+    color: var(--muted);
     margin: 0;
     max-inline-size: 65ch;
   }
@@ -1799,6 +1799,39 @@
     }
   }
 }
+  /* How to use chapter */
+  .howto .lead-sm {
+    color: var(--muted);
+    margin: 0 0 0.75rem;
+    max-inline-size: 70ch;
+  }
+  .howto > h3 {
+    margin-block: 2rem 0.75rem;
+  }
+  .howto-tool {
+    padding-block: 2rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .howto-tool h3 {
+    margin: 0 0 0.35rem;
+  }
+  .howto-tool > p {
+    color: var(--muted);
+    margin: 0 0 1rem;
+    max-inline-size: 70ch;
+  }
+  .howto-tool h4 {
+    font-size: 0.95rem;
+    margin: 1.25rem 0 0.5rem;
+    color: var(--fg);
+  }
+  .howto-tool ul {
+    color: var(--muted);
+    padding-inline-start: 1.25rem;
+  }
+  .howto-tool ul li + li {
+    margin-block-start: 0.4rem;
+  }
 </style>
 <noscript><style>.theme-toggle,.copy,.toggle-all{display:none}</style></noscript>
 </head>
@@ -1846,10 +1879,9 @@
         <ul id="site-menu" class="site-menu" popover="auto">
           <li><a href="#tools">Tools</a></li>
           <li><a href="#download">Download</a></li>
-          <li><a href="#install">Install</a></li>
-          <li><a href="#upgrade">Upgrade</a></li>
+          <li><a href="#install">Installation</a></li>
+          <li><a href="#how-to-use">How to use</a></li>
           <li><a href="#whats-new">What's new</a></li>
-          <li><a href="#how-to-use">Tool guides</a></li>
           <li class="menu-repo-item"><a href="https://github.com/lunaai-lab/prompt-suite">View on GitHub <span aria-hidden="true">↗</span></a></li>
         </ul>
       </nav>
@@ -2321,37 +2353,6 @@ python -m promptsuite_estimate init --apply &amp;&amp; python -m promptsuite_est
       </details>
     </section>
 
-    <section id="quick-use" tabindex="-1" class="doc-section deferred-section">
-      <details class="install-details">
-        <summary><span class="summary-title">How to use</span><span class="summary-meta">turn on, check and run each tool · full guides at the bottom</span></summary>
-        <div class="install-body">
-          <ol class="steps">
-            <li>
-              <strong>Turn tools on or off</strong>
-              <p>Installed tools start switched off. Turn every tool on at once, or one tool at a time.</p>
-              <pre tabindex="0"><code>python -m promptsuite on             # every installed tool
-python -m promptsuite_shield on      # one tool
-python -m promptsuite off            # switch everything off again</code></pre>
-            </li>
-            <li>
-              <strong>Check status and health</strong>
-              <p><code>status</code> shows every tool on or off. <code>doctor</code> checks Python, PATH, versions and hooks.</p>
-              <pre tabindex="0"><code>python -m promptsuite status
-python -m promptsuite doctor</code></pre>
-            </li>
-            <li>
-              <strong>Run tools from Claude Code or Copilot CLI</strong>
-              <p>Read-only commands run in chat. Commands that change settings print the exact command for you to run with <code>!</code>.</p>
-              <pre tabindex="0"><code>/promptsuite                        # list the tools
-/promptsuite estimate doctor        # read-only: run in chat
-/promptsuite shield on              # prints a ! command to run</code></pre>
-            </li>
-          </ol>
-          <p class="note">Each tool's full commands are in <a href="#how-to-use">the per-tool guides</a> at the bottom of this page.</p>
-        </div>
-      </details>
-    </section>
-
     <section id="upgrade" tabindex="-1" class="doc-section deferred-section">
       <details class="install-details">
       <summary><span class="summary-title">Upgrade and uninstall</span><span class="summary-meta">upgrade, repair, or remove each tool · click to expand</span></summary>
@@ -2559,6 +2560,331 @@ python -m pip uninstall promptsuite-estimate</code></pre>
       </details>
     </section>
 
+    <section id="how-to-use" tabindex="-1" class="doc-section deferred-section howto">
+      <h2>How to use</h2>
+        <p class="lead-sm">Every tool is a plain Python command. Copy a block with the copy button and run it in a terminal.</p>
+        <p class="note">Use the same Python that installed PromptSuite. If <code>python</code> points elsewhere, use the absolute path the installer printed, or <code>python3</code>. Every tool also works from Claude Code or Copilot CLI through <code>/promptsuite</code>.</p>
+        <h3>Start here</h3>
+        <ol class="steps">
+            <li>
+              <strong>Turn tools on or off</strong>
+              <p>Installed tools start switched off. Turn every tool on at once, or one tool at a time.</p>
+              <pre tabindex="0"><code>python -m promptsuite on             # every installed tool
+python -m promptsuite_shield on      # one tool
+python -m promptsuite off            # switch everything off again</code></pre>
+            </li>
+            <li>
+              <strong>Check status and health</strong>
+              <p><code>status</code> shows every tool on or off. <code>doctor</code> checks Python, PATH, versions and hooks.</p>
+              <pre tabindex="0"><code>python -m promptsuite status
+python -m promptsuite doctor</code></pre>
+            </li>
+            <li>
+              <strong>Run tools from Claude Code or Copilot CLI</strong>
+              <p>Read-only commands run in chat. Commands that change settings print the exact command for you to run with <code>!</code>.</p>
+              <pre tabindex="0"><code>/promptsuite                        # list the tools
+/promptsuite estimate doctor        # read-only: run in chat
+/promptsuite shield on              # prints a ! command to run</code></pre>
+            </li>
+          </ol>
+        <article class="howto-tool" id="use-suite">
+          <h3>PromptSuite CLI</h3>
+          <p>Installs, upgrades, switches and inspects every tool from one command.</p>
+          <h4>Set up and check</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-suite-setup" class="code-head"><span>PromptSuite CLI: set up</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-suite-setup" aria-label="Copy PromptSuite CLI: set up">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-suite-setup" tabindex="0"><code id="code-use-suite-setup">python -m promptsuite init --apply        # write hooks, the /promptsuite skill and synced library files
+python -m promptsuite status              # read-only view of every tool
+python -m promptsuite doctor              # check Python, PATH, versions and hooks</code></pre>
+              </div>
+            </figure>
+          <h4>Everyday commands</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-suite-daily" class="code-head"><span>PromptSuite CLI: commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-suite-daily" aria-label="Copy PromptSuite CLI: commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-suite-daily" tabindex="0"><code id="code-use-suite-daily">python -m promptsuite on                  # enable recording, compaction, shield and estimate hooks
+python -m promptsuite on --guard --max-tokens 2000   # also block oversized pastes (Compact)
+python -m promptsuite off                 # pause everything; hooks stay installed
+python -m promptsuite doctor --strict     # exit 1 on any problem, for CI
+python -m promptsuite control --open      # Mission Control in your browser
+python -m promptsuite control --tui       # the same controls in your terminal
+python -m promptsuite control --snapshot out.html   # static, read-only HTML snapshot
+python -m promptsuite -V                  # print the suite version</code></pre>
+              </div>
+            </figure>
+          <ul>
+            <li>Mission Control starts read-only. Enter the one-time 8-digit code printed in the terminal to unlock actions, or pass <code>--writable</code> on a trusted machine.</li>
+            <li>Use <code>--only</code> or <code>--skip</code> with <code>init</code>, <code>on</code>, <code>off</code> or <code>status</code> to target specific tools (for example <code>--only shield,compact</code>).</li>
+          </ul>
+        </article>
+        <article class="howto-tool" id="use-telemetry">
+          <h3>PromptSuite Telemetry</h3>
+          <p>Records prompts, token counts, latency and tool calls in a local SQLite file, with budgets and alerts.</p>
+          <h4>Set up and check</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-telemetry-setup" class="code-head"><span>PromptSuite Telemetry: set up</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-telemetry-setup" aria-label="Copy PromptSuite Telemetry: set up">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-telemetry-setup" tabindex="0"><code id="code-use-telemetry-setup">python -m promptsuite_telemetry init --apply   # create the database and merge Claude Code and Copilot CLI hooks
+python -m promptsuite_telemetry on              # start recording (off by default)
+python -m promptsuite_telemetry doctor          # check hooks, OTel files, permissions and budgets</code></pre>
+              </div>
+            </figure>
+          <h4>Everyday commands</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-telemetry-daily" class="code-head"><span>PromptSuite Telemetry: commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-telemetry-daily" aria-label="Copy PromptSuite Telemetry: commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-telemetry-daily" tabindex="0"><code id="code-use-telemetry-daily">python -m promptsuite_telemetry tail -n 20             # recent prompts with tokens and latency
+python -m promptsuite_telemetry stats --days 7 --by model   # totals by day, repo, model or client
+python -m promptsuite_telemetry show last               # one prompt in detail, with its model calls
+python -m promptsuite_telemetry tools --days 7          # tool calls: count, failures, prompts
+python -m promptsuite_telemetry timeline &lt;session_id&gt;   # one session: prompts, model calls, tools
+python -m promptsuite_telemetry feedback last 4 --note "clear answer"   # rate a prompt 1 to 5
+python -m promptsuite_telemetry budget set --daily 2M --monthly 40M      # local usage limits
+python -m promptsuite_telemetry budget show --exit-code  # exit 1 when a budget is exceeded
+python -m promptsuite_telemetry alerts --days 1 --exit-code   # prompts far above your own baseline
+python -m promptsuite_telemetry dashboard -o report.html   # self-contained HTML report
+python -m promptsuite_telemetry summary --days 7 --format md  # readable summary, no SQLite tools needed
+python -m promptsuite_telemetry pr-summary --format md        # AI usage for a PR description
+python -m promptsuite_telemetry sql "SELECT model, SUM(input_tokens) FROM v_llm_calls GROUP BY model" --format md
+python -m promptsuite_telemetry verify                        # check the hash chain and anchors
+python -m promptsuite_telemetry prune --older-than 90 --dry-run   # preview; add --yes to delete</code></pre>
+              </div>
+            </figure>
+          <h4>What is recorded (and what is not)</h4>
+                      <p>Telemetry records only AI tools that run <strong>on this machine</strong> and call the local hooks.</p>
+                      <ul>
+                        <li><strong>Recorded:</strong> Claude Code (terminal, IDE extensions and the desktop app's Claude Code all use the hooks in <code>~/.claude/settings.json</code>) and GitHub Copilot CLI.</li>
+                        <li><strong>Not recorded:</strong> claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions, Copilot in the browser or IDE chat without the CLI hooks, and anything on another machine.</li>
+                        <li><strong>Copilot tokens</strong> need <code>COPILOT_OTEL_FILE_EXPORTER_PATH</code>. Without it, prompts still appear after about 10 minutes, without token data.</li>
+                        <li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>python -m promptsuite_telemetry tail</code>; if it is empty, run <code>python -m promptsuite_telemetry doctor</code>.</li>
+                      </ul>
+                      <p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
+          <ul>
+            <li>Each session stores the user name: <code>PROMPTSUITE_TELEMETRY_USER</code> if set, otherwise the OS login.</li>
+            <li>Run <code>verify</code> after upgrading, then <code>anchor set --file anchors.jsonl</code> to copy the latest chain hash to a synced or shared drive.</li>
+          </ul>
+        </article>
+        <article class="howto-tool" id="use-compact">
+          <h3>PromptSuite Compact</h3>
+          <p>Deterministically shrinks noisy command output, logs and prompts. No LLM calls; exit codes are kept.</p>
+          <h4>Set up and check</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-compact-setup" class="code-head"><span>PromptSuite Compact: set up</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-compact-setup" aria-label="Copy PromptSuite Compact: set up">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-compact-setup" tabindex="0"><code id="code-use-compact-setup">python -m promptsuite_compact init --apply   # create the database; add PreToolUse and guardrail hooks
+python -m promptsuite_compact on              # enable command compaction (off by default)
+python -m promptsuite_compact doctor          # verify hooks and database</code></pre>
+              </div>
+            </figure>
+          <h4>Everyday commands</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-compact-daily" class="code-head"><span>PromptSuite Compact: commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-compact-daily" aria-label="Copy PromptSuite Compact: commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-compact-daily" tabindex="0"><code id="code-use-compact-daily">python -m promptsuite_compact run -- pytest -q        # compacted output; the exit code is kept
+python -m promptsuite_compact run --raw -- git status  # bypass compaction for one run
+python -m promptsuite_compact raw --list               # failed commands with saved full output
+python -m promptsuite_compact raw                      # print the latest failure in full
+cat build.log | python -m promptsuite_compact text --stats   # compact stdin; savings to stderr
+python -m promptsuite_compact text -f big.log --preset aggressive --diff
+python -m promptsuite_compact clip --stats             # compact the clipboard in place
+python -m promptsuite_compact config preset safe       # safe | balanced | aggressive
+python -m promptsuite_compact guard on --max-tokens 2000   # oversized-paste guardrail
+python -m promptsuite_compact stats --days 7 --by command  # token-savings totals</code></pre>
+              </div>
+            </figure>
+          <ul>
+            <li>Failed commands keep their full output in a <code>0600</code> file (the last 20). Passing commands write nothing to disk.</li>
+            <li><code>ste on</code> rewrites prompts in Simplified Technical English through your <code>claude</code> CLI. It needs network access and uses a little quota, so it is off by default.</li>
+          </ul>
+        </article>
+        <article class="howto-tool" id="use-library">
+          <h3>PromptSuite Library</h3>
+          <p>Markdown prompt templates with variables, lint, safe sync to Claude Code and Copilot, and offline sharing.</p>
+          <h4>Set up and check</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-library-setup" class="code-head"><span>PromptSuite Library: set up</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-library-setup" aria-label="Copy PromptSuite Library: set up">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-library-setup" tabindex="0"><code id="code-use-library-setup">python -m promptsuite_library list                  # resolved templates: project, user, then built-ins
+python -m promptsuite_library sync --apply           # write skills (Claude) and prompts (Copilot)
+python -m promptsuite_library doctor                 # templates, lint status and synced files</code></pre>
+              </div>
+            </figure>
+          <h4>Everyday commands</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-library-daily" class="code-head"><span>PromptSuite Library: commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-library-daily" aria-label="Copy PromptSuite Library: commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-library-daily" tabindex="0"><code id="code-use-library-daily">python -m promptsuite_library show code-review               # metadata, variables and body
+git diff | python -m promptsuite_library render code-review --stdin-var diff
+python -m promptsuite_library render code-review --var focus="races" --clip   # fill and copy
+python -m promptsuite_library new my-check --scope project --title "My check" --description "..." --tags review,security
+python -m promptsuite_library lint --strict           # frontmatter, conditionals, variables, token budgets
+python -m promptsuite_library sync --apply --target project --prune   # project files; remove stale managed ones
+python -m promptsuite_library export team.tar.gz --scope project      # share offline
+python -m promptsuite_library import team.tar.gz --scope project</code></pre>
+              </div>
+            </figure>
+          <ul>
+            <li>Layers: project (<code>.promptsuite-library/</code>) overrides user templates, which override the built-in starter templates.</li>
+            <li>Hand-written skills and prompts are never overwritten. Use <code>--force</code> only when you mean to replace unmanaged files at the target paths.</li>
+          </ul>
+        </article>
+        <article class="howto-tool" id="use-shield">
+          <h3>PromptSuite Shield</h3>
+          <p>Blocks secrets and PII before they leave your machine, guards risky tool calls, and scans files offline.</p>
+          <h4>Set up and check</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-shield-setup" class="code-head"><span>PromptSuite Shield: set up</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-shield-setup" aria-label="Copy PromptSuite Shield: set up">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-shield-setup" tabindex="0"><code id="code-use-shield-setup">python -m promptsuite_shield init --apply   # create config; write prompt and tool-call hooks
+python -m promptsuite_shield on              # enable shielding (off by default)
+python -m promptsuite_shield doctor          # config, hooks, PATH and sandbox health</code></pre>
+              </div>
+            </figure>
+          <h4>Everyday commands</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-shield-daily" class="code-head"><span>PromptSuite Shield: commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-shield-daily" aria-label="Copy PromptSuite Shield: commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-shield-daily" tabindex="0"><code id="code-use-shield-daily">python -m promptsuite_shield scan .                       # scan files; exit 1 on findings
+python -m promptsuite_shield scan --staged                  # pre-commit: added lines of the staged diff
+python -m promptsuite_shield scan src/ --sarif              # SARIF 2.1.0 for CI code scanning
+cat app.log | python -m promptsuite_shield scan             # read stdin
+python -m promptsuite_shield redact leak.log -o clean.log   # redacted copy, mode 0600
+python -m promptsuite_shield clip --dry-run                 # preview clipboard redaction
+python -m promptsuite_shield rules list                     # active detection rules
+python -m promptsuite_shield allow add --rule &lt;rule_id&gt; --path 'tests/fixtures/**'
+python -m promptsuite_shield config preset strict           # safe | balanced | strict
+python -m promptsuite_shield stats --days 7 --by rule       # what was caught, by rule
+python -m promptsuite_shield tail -n 20                     # recent events
+python -m promptsuite_shield prune --older-than 30 --dry-run   # preview old events</code></pre>
+              </div>
+            </figure>
+          <ul>
+            <li>Prompt blocking stops leaked secrets (explicit override) and optional PII (re-submit within 60 s to override). A redacted copy is saved with typed IDs such as <code>[REDACTED:AWS_KEY:1]</code>.</li>
+            <li>Tool-call guardrails ask before dangerous commands, sensitive paths (<code>.env</code>, <code>~/.ssh</code>) and secret-bearing writes. Set <code>config tool-action deny</code> to block instead.</li>
+          </ul>
+        </article>
+        <article class="howto-tool" id="use-estimate">
+          <h3>PromptSuite Estimate</h3>
+          <p>Forecasts the token cost of a full turn before you send it, with advisory hooks and CI gates. It never blocks.</p>
+          <h4>Set up and check</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-estimate-setup" class="code-head"><span>PromptSuite Estimate: set up</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-estimate-setup" aria-label="Copy PromptSuite Estimate: set up">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-estimate-setup" tabindex="0"><code id="code-use-estimate-setup">python -m promptsuite_estimate init --apply   # write advisory hooks (installed off)
+python -m promptsuite_estimate on              # enable advisories
+python -m promptsuite_estimate doctor          # check hooks and settings</code></pre>
+              </div>
+            </figure>
+          <h4>Everyday commands</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-estimate-daily" class="code-head"><span>PromptSuite Estimate: commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-estimate-daily" aria-label="Copy PromptSuite Estimate: commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-estimate-daily" tabindex="0"><code id="code-use-estimate-daily">python -m promptsuite_estimate calculate "refactor @src/app.py" --effort high
+python -m promptsuite_estimate calculate "review this" --file src/app.py --glob "tests/*.py"
+python -m promptsuite_estimate calculate --diff              # include the working-tree git diff
+git diff | python -m promptsuite_estimate calculate -        # prompt from stdin
+python -m promptsuite_estimate calculate "..." --max-tokens 40000 --max-context-pct 60 --json   # CI gate: exit 1 on breach
+python -m promptsuite_estimate context --host both           # context-window fill
+python -m promptsuite_estimate accuracy --days 30 --by task # predictions compared with actuals
+python -m promptsuite_estimate calibration show             # learned token factor and ranges
+python -m promptsuite_estimate stats --days 7               # stored estimates
+python -m promptsuite_estimate tail -n 10                   # recent estimates
+python -m promptsuite_estimate config preset balanced       # relaxed | balanced | strict
+python -m promptsuite_estimate prune --older-than 90 --dry-run</code></pre>
+              </div>
+            </figure>
+          <ul>
+            <li>Forecasts show cached versus fresh input, a low, mid and high output range, and projected context-window fill. They are tokens and percentages only, with no prices.</li>
+            <li>The model learns from your own actuals and stores no raw prompt text, in a <code>0600</code> local SQLite file. <code>PROMPTSUITE_ESTIMATE=0</code> bypasses the hooks for one run.</li>
+          </ul>
+        </article>
+    </section>
+
     <section id="whats-new" tabindex="-1" class="doc-section deferred-section">
       <h2>What's new</h2>
       <div class="whats-new-body">
@@ -2566,199 +2892,6 @@ python -m pip uninstall promptsuite-estimate</code></pre>
       </div>
     </section>
 
-    <section id="how-to-use" tabindex="-1" class="doc-section deferred-section">
-      <div class="accordion" id="how-to-use-accordion">
-        <div class="accordion-header">
-          <h2>Tool guides</h2>
-          <button type="button" class="toggle-all" commandfor="how-to-use-accordion" command="--toggle-all" aria-expanded="false">
-            <span class="expand">Expand all</span>
-            <span class="collapse">Collapse all</span>
-          </button>
-        </div>
-
-        <details id="use-suite">
-          <summary><span class="summary-title">PromptSuite CLI</span><span class="summary-meta">status, toggles, diagnostics and Mission Control</span></summary>
-          <div class="details-body">
-            <figure class="code-block copyable">
-              <figcaption id="cap-use-suite" class="code-head"><span>Quick start commands</span></figcaption>
-              <div class="code-body">
-                <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-suite" aria-label="Copy PromptSuite CLI usage commands">
-                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
-                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
-                  </button>
-                  <span class="tip" role="status"></span>
-                </span>
-                <pre role="region" aria-labelledby="cap-use-suite" tabindex="0"><code id="code-use-suite">python -m promptsuite status             # read-only view of every tool
-python -m promptsuite on                   # enable recording, compaction, shield and estimate hooks
-python -m promptsuite doctor               # check Python, PATH, versions and tool health
-python -m promptsuite control --open       # Mission Control in your browser (read-only until unlocked)</code></pre>
-              </div>
-            </figure>
-            <ul>
-              <li><code>python -m promptsuite control --tui</code>: the same controls in your terminal.</li>
-              <li><code>python -m promptsuite control --snapshot out.html</code>: a static, read-only HTML page you can archive or share.</li>
-              <li><code>python -m promptsuite on --guard --max-tokens 2000</code>: also enables Compact's oversized-paste guardrail.</li>
-            </ul>
-          </div>
-        </details>
-
-        <details id="use-telemetry">
-          <summary><span class="summary-title">PromptSuite Telemetry</span><span class="summary-meta">local SQLite tracking, budgets, dashboards</span></summary>
-          <div class="details-body">
-            <figure class="code-block copyable">
-              <figcaption id="cap-use-telemetry" class="code-head"><span>Quick start commands</span></figcaption>
-              <div class="code-body">
-                <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-telemetry" aria-label="Copy PromptSuite Telemetry usage commands">
-                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
-                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
-                  </button>
-                  <span class="tip" role="status"></span>
-                </span>
-                <pre role="region" aria-labelledby="cap-use-telemetry" tabindex="0"><code id="code-use-telemetry">python -m promptsuite_telemetry init --apply   # create the database and add Claude Code and Copilot CLI hooks
-python -m promptsuite_telemetry on             # start recording (off by default)
-python -m promptsuite_telemetry doctor         # check the setup
-python -m promptsuite_telemetry tail --json    # recent prompts, as JSON</code></pre>
-              </div>
-            </figure>
-            <ul>
-              <li><code>python -m promptsuite_telemetry stats --days 7 --by model</code>: usage totals by day, repo, model, client or session.</li>
-              <li><code>python -m promptsuite_telemetry timeline &lt;session_id&gt;</code> and <code>show &lt;prompt_id&gt;</code>: what happened in a session or one prompt.</li>
-              <li><code>python -m promptsuite_telemetry tools</code>: tool-call outcomes.</li>
-              <li><code>python -m promptsuite_telemetry stats --by user</code>: who ran what. Each session stores the user name (the <code>PROMPTSUITE_TELEMETRY_USER</code> environment variable if set, otherwise the OS login) and each prompt a UTC start time.</li>
-              <li><code>python -m promptsuite_telemetry budget set --daily 2M --monthly 40M</code>: configure local usage budgets and anomaly alerts.</li>
-              <li><code>python -m promptsuite_telemetry dashboard -o report.html</code>: a local HTML report.</li>
-              <li><code>python -m promptsuite_telemetry pr-summary</code>: summarize AI usage on the current branch for PR notes.</li>
-              <li><code>python -m promptsuite_telemetry --version</code> shows the program and database versions; <code>python -m promptsuite_telemetry --info</code> shows install location, data location, database size and usage statistics (<code>--json</code> for scripts).</li>
-              <li><code>python -m promptsuite_telemetry sql "SELECT ..."</code>, <code>export</code>, <code>prune</code>: query, export or delete your data. <code>prune</code> is a dry run unless you pass <code>--yes</code>.</li>
-            </ul>
-
-            <h3>What is recorded (and what is not)</h3>
-            <p>Telemetry records only AI tools that run <strong>on this machine</strong> and call the local hooks.</p>
-            <ul>
-              <li><strong>Recorded:</strong> Claude Code (terminal, IDE extensions and the desktop app's Claude Code all use the hooks in <code>~/.claude/settings.json</code>) and GitHub Copilot CLI.</li>
-              <li><strong>Not recorded:</strong> claude.ai in the browser, the desktop app's plain chat, Claude Code on the web and other cloud or remote sessions, Copilot in the browser or IDE chat without the CLI hooks, and anything on another machine.</li>
-              <li><strong>Copilot tokens</strong> need <code>COPILOT_OTEL_FILE_EXPORTER_PATH</code>. Without it, prompts still appear after about 10 minutes, without token data.</li>
-              <li><strong>30-second check:</strong> <code>claude -p "say hi"</code>, then <code>python -m promptsuite_telemetry tail</code>; if it is empty, run <code>python -m promptsuite_telemetry doctor</code>.</li>
-            </ul>
-            <p class="note">Everything stays on your machine in a local SQLite file; prompt previews are redacted and optional. It is local evidence, not a tamper-proof audit log. Copilot OTel export, VS Code, the status line and MCP need a few extra manual settings.</p>
-          </div>
-        </details>
-
-        <details id="use-compact">
-          <summary><span class="summary-title">PromptSuite Compact</span><span class="summary-meta">deterministic command, log, and prompt compaction</span></summary>
-          <div class="details-body">
-            <figure class="code-block copyable">
-              <figcaption id="cap-use-compact" class="code-head"><span>Quick start commands</span></figcaption>
-              <div class="code-body">
-                <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-compact" aria-label="Copy PromptSuite Compact usage commands">
-                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
-                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
-                  </button>
-                  <span class="tip" role="status"></span>
-                </span>
-                <pre role="region" aria-labelledby="cap-use-compact" tabindex="0"><code id="code-use-compact">python -m promptsuite_compact init --apply     # add PreToolUse and opt-in guardrail hooks
-python -m promptsuite_compact on               # enable PreToolUse command compaction (off by default)
-python -m promptsuite_compact doctor           # verify hooks and database
-python -m promptsuite_compact stats --by command</code></pre>
-              </div>
-            </figure>
-            <ul>
-              <li><code>python -m promptsuite_compact run -- pytest -q</code>: compact noisy command output deterministically while preserving exact exit codes.</li>
-              <li><code>python -m promptsuite_compact raw</code> / <code>raw --list</code>: inspect full raw output saved from the last 20 failed commands (<code>0600</code> permissions; passing commands write nothing to disk).</li>
-              <li><code>python -m promptsuite_compact text</code> and <code>python -m promptsuite_compact clip</code>: compact prompts, stack traces, logs, diffs, and JSON with <code>safe</code>, <code>balanced</code>, or <code>aggressive</code> presets while keeping code blocks, paths, flags, and quotes untouched.</li>
-              <li><code>python -m promptsuite_compact guard on --max-tokens 2000</code>: opt-in oversized-paste guardrail that blocks once with a compacted version ready to paste (submitting unchanged again auto-allows).</li>
-              <li><code>python -m promptsuite_compact ste on</code>: optional rewrite of your prompt in Simplified Technical English. It calls a small model through your own <code>claude</code> CLI, so it needs network access and uses a little quota. Off by default.</li>
-            </ul>
-          </div>
-        </details>
-
-        <details id="use-library">
-          <summary><span class="summary-title">PromptSuite Library</span><span class="summary-meta">layered Markdown templates, lint, sync, sharing</span></summary>
-          <div class="details-body">
-            <figure class="code-block copyable">
-              <figcaption id="cap-use-library" class="code-head"><span>Quick start commands</span></figcaption>
-              <div class="code-body">
-                <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-library" aria-label="Copy PromptSuite Library usage commands">
-                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
-                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
-                  </button>
-                  <span class="tip" role="status"></span>
-                </span>
-                <pre role="region" aria-labelledby="cap-use-library" tabindex="0"><code id="code-use-library">python -m promptsuite_library list                       # inspect resolved templates (project &gt; user &gt; built-ins)
-git diff | python -m promptsuite_library render code-review
-python -m promptsuite_library sync --apply               # write pl-&lt;id&gt; skills (Claude) and prompts (Copilot)
-python -m promptsuite_library lint --strict              # validate frontmatter, conditionals, vars and token budgets</code></pre>
-              </div>
-            </figure>
-            <ul>
-              <li><strong>Layered plain files:</strong> project (<code>.promptsuite-library/</code>) overrides user (<code>~/.local/share/promptsuite-library/templates/</code>) overrides the 8 built-in starter templates.</li>
-              <li><strong>Declarative rendering:</strong> supports <code>{{var}}</code>, <code>{{var|default}}</code>, <code>{{#if var}}...{{/if}}</code>, <code>--var</code>, <code>--var-file</code>, stdin binding, and <code>--clip</code>.</li>
-              <li><strong>Safe sync &amp; offline sharing:</strong> managed markers ensure hand-authored skills/prompts are never overwritten; share packs offline via <code>export</code> / <code>import</code> (<code>.tar.gz</code> or folder).</li>
-            </ul>
-          </div>
-        </details>
-
-        <details id="use-shield">
-          <summary><span class="summary-title">PromptSuite Shield</span><span class="summary-meta">secret/PII blocking, tool guardrails, SARIF scan</span></summary>
-          <div class="details-body">
-            <figure class="code-block copyable">
-              <figcaption id="cap-use-shield" class="code-head"><span>Quick start commands</span></figcaption>
-              <div class="code-body">
-                <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-shield" aria-label="Copy PromptSuite Shield usage commands">
-                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
-                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
-                  </button>
-                  <span class="tip" role="status"></span>
-                </span>
-                <pre role="region" aria-labelledby="cap-use-shield" tabindex="0"><code id="code-use-shield">python -m promptsuite_shield init --apply                # install prompt and tool-call guardrail hooks
-python -m promptsuite_shield on                          # enable prompt + tool-call shielding (off by default)
-python -m promptsuite_shield scan --staged --sarif       # scan git staged diff with SARIF 2.1.0 output
-python -m promptsuite_shield redact leak.log -o clean.log
-python -m promptsuite_shield prune --older-than 30 --dry-run   # preview old events before deleting</code></pre>
-              </div>
-            </figure>
-            <ul>
-              <li><strong>Outbound prompt blocking:</strong> blocks leaked secrets (explicit override) and optional PII (60s re-submit override), saving a <code>0600</code> redacted copy with typed deterministic IDs (<code>[REDACTED:AWS_KEY:1]</code>).</li>
-              <li><strong>Tool-call guardrails:</strong> flags dangerous/exfiltration shell commands, sensitive paths (<code>.env</code>, <code>~/.ssh</code>, keys), and secret-bearing writes with <code>ask</code> confirmation by default (opt-in <code>deny</code>).</li>
-              <li><strong>Zero raw secrets stored:</strong> user-only config and an append-only <code>0600</code> <code>events.jsonl</code> metadata log with keyed HMAC fingerprints power <code>stats</code>, <code>tail</code>, and Mission Control.</li>
-            </ul>
-          </div>
-        </details>
-
-        <details id="use-estimate">
-          <summary><span class="summary-title">PromptSuite Estimate</span><span class="summary-meta">pre-flight token forecast, advisory hooks, CI gates</span></summary>
-          <div class="details-body">
-            <figure class="code-block copyable">
-              <figcaption id="cap-use-estimate" class="code-head"><span>Quick start commands</span></figcaption>
-              <div class="code-body">
-                <span class="copy">
-                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-estimate" aria-label="Copy PromptSuite Estimate usage commands">
-                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
-                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
-                  </button>
-                  <span class="tip" role="status"></span>
-                </span>
-                <pre role="region" aria-labelledby="cap-use-estimate" tabindex="0"><code id="code-use-estimate">python -m promptsuite_estimate calculate "refactor @src/app.py" --effort high   # on-demand forecast
-python -m promptsuite_estimate calculate "..." --max-tokens 40000 --json         # CI gate: exit 1 on breach
-python -m promptsuite_estimate init --apply &amp;&amp; python -m promptsuite_estimate on               # advisory hooks (installed off)
-python -m promptsuite_estimate accuracy --days 30 --by task                      # predictions vs actuals
-python -m promptsuite_estimate stats --days 7                                     # token totals for the last 7 days</code></pre>
-              </div>
-            </figure>
-            <ul>
-              <li><strong>Full-turn forecast:</strong> cached vs fresh input, a low/mid/high output and tool-loop range, and projected context-window fill. Tokens and percentages only, no prices.</li>
-              <li><strong>Advisory hooks:</strong> a banner warns before an expensive turn and never blocks. <code>PROMPTSUITE_ESTIMATE=0</code> bypasses them.</li>
-              <li><strong>Self-calibrating, private:</strong> learns from your own actuals; stores no raw prompt text in a <code>0600</code> local SQLite database.</li>
-            </ul>
-          </div>
-        </details>
-      </div>
-    </section>
   </div>
 </main>
 
