@@ -4,6 +4,10 @@ All notable changes to `tools/compact/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+### Documentation
+
+- README lists every command and option: `run --raw/--max-lines`, `text`, `clip`, `status`, `tail`, `doctor --json`, `guard status`, `ste status`, `init` and `uninstall` flags.
+
 ### Changed
 
 - **BREAKING:** renamed `prompt-compact` to `promptsuite-compact`: import package `prompt_compact` is now `promptsuite_compact` (`python -m promptsuite_compact`), env vars `PROMPT_...` are now `PROMPTSUITE_...`, the data folder is `promptsuite-compact`, and the Copilot hook file is `promptsuite_compact.json`. No compatibility layer. Hook entries that name a console script are no longer recognised or rewritten.
