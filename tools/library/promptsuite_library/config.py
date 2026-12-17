@@ -132,6 +132,21 @@ def load_config() -> dict[str, Any]:
     return _normalize_config(parsed)
 
 
+def unsafe_purge_reason(target: Path) -> str | None:
+    """Return a reason string if `target` is unsafe to recursively delete, else None."""
+    if target.is_symlink():
+        return f"refusing to purge symlink path: {target}"
+    resolved = target.resolve()
+    if resolved == resolved.parent:
+        return f"refusing to purge filesystem root: {resolved}"
+    home = Path.home().resolve()
+    if resolved == home or home.is_relative_to(resolved):
+        return f"refusing to purge home directory or ancestor: {resolved}"
+    if resolved == Path(tempfile.gettempdir()).resolve():
+        return f"refusing to purge system temp directory: {resolved}"
+    return None
+
+
 def save_config(cfg: dict[str, Any]) -> Path:
     normalized = _normalize_config(cfg)
     path = config_path()

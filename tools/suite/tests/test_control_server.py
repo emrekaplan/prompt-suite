@@ -8,6 +8,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from _helpers import FakeProc, cookie_of, request, running_server
 
@@ -191,6 +192,23 @@ class TestUnlockAndWrites(unittest.TestCase):
                 conn.close()
             finally:
                 server.SSE_ACTIVITY_SECONDS = old
+
+    def test_session_eviction_and_sse_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as td, running_server(Path(td), "writable") as srv:
+            tokens = [srv.new_session()[0] for _ in range(server.MAX_SESSIONS + 5)]
+            self.assertEqual(len(srv.sessions), server.MAX_SESSIONS)
+            self.assertNotIn(tokens[0], srv.sessions)
+            self.assertIn(tokens[-1], srv.sessions)
+
+            with mock.patch.object(server, "MAX_SSE_CLIENTS", 1):
+                c1 = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=5)
+                c1.request("GET", "/api/events", headers={"Host": f"127.0.0.1:{srv.server_port}"})
+                r1 = c1.getresponse()
+                self.assertEqual(r1.status, 200)
+                try:
+                    self.assertEqual(request(srv, "GET", "/api/events")[0], 503)
+                finally:
+                    c1.close()
 
 
 if __name__ == "__main__":

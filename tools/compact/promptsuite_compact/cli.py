@@ -514,6 +514,10 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             rc = 1
     if args.purge:
         ddir = config.data_dir()
+        reason = config.unsafe_purge_reason(ddir)
+        if reason:
+            print(f"promptsuite-compact uninstall: {reason}", file=sys.stderr)
+            return 1
         if not args.yes:
             reply = input(f"Permanently delete {ddir}? Type DELETE to confirm: ")
             if reply.strip() != "DELETE":

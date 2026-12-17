@@ -245,6 +245,9 @@ def statusline_owner(path: str | None = None) -> str | None:
 def purge_data() -> bool:
     """Delete the entire promptsuite-estimate data directory."""
     folder = config.data_dir()
+    reason = config.unsafe_purge_reason(folder)
+    if reason:
+        raise ApplyError(reason)
     if not folder.exists():
         return False
     shutil.rmtree(folder)

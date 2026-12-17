@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import tempfile
+from pathlib import Path
 from unittest import mock
 
 from helpers import IsolatedCase
@@ -342,3 +343,19 @@ class AlignmentTests(CliCase):
         self.assertEqual((data["total"], data["done"], data["warned"]), (1, 1, 1))
         self.assertEqual(self.run_cli("stats", "--days", "0")[0], 2)
         self.assertIn("Pruned 1 estimate(s)", self.run_cli("prune", "--older-than", "30")[1])
+
+    def test_purge_refuses_unsafe_targets(self) -> None:
+        home_dir = self.root / "fakehome"
+        home_dir.mkdir()
+        (home_dir / "keep.txt").write_text("ok", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_ESTIMATE_HOME": str(home_dir)}), mock.patch.object(
+            Path, "home", return_value=home_dir
+        ):
+            rc, _, err = self.run_cli("uninstall", "--purge", "--yes")
+        self.assertEqual(rc, 1)
+        self.assertIn("refusing", err)
+        self.assertTrue((home_dir / "keep.txt").is_file())
+        with mock.patch.object(install, "purge_data", side_effect=install.ApplyError("blocked")):
+            rc, _, err = self.run_cli("uninstall", "--purge", "--yes")
+        self.assertEqual(rc, 1)
+        self.assertIn("blocked", err)

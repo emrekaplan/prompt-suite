@@ -381,8 +381,16 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             print(f"error: {e}", file=sys.stderr)
             rc = 1
     if args.purge:
+        reason = config.unsafe_purge_reason(config.data_dir())
+        if reason:
+            print(f"promptsuite-estimate uninstall: {reason}", file=sys.stderr)
+            return 1
         if args.yes or input("Delete all promptsuite-estimate data? Type DELETE: ").strip() == "DELETE":
-            print("Data purged." if install.purge_data() else "No data directory.")
+            try:
+                print("Data purged." if install.purge_data() else "No data directory.")
+            except install.ApplyError as exc:
+                print(f"promptsuite-estimate uninstall: {exc}", file=sys.stderr)
+                return 1
         else:
             print("Purge aborted.")
     print(localize("Remove the package with: python -m pip uninstall promptsuite-estimate  (or: uv pip uninstall promptsuite-estimate)"))

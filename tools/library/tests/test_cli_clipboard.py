@@ -239,6 +239,23 @@ class TestCli(unittest.TestCase):
         rc, out, _ = self._run(["uninstall", "--purge", "--yes"])
         self.assertIn("already absent", out)
 
+    def test_purge_refuses_unsafe_targets(self) -> None:
+        self.assertIsNotNone(config.unsafe_purge_reason(Path("/")))
+        self.assertIsNotNone(config.unsafe_purge_reason(Path(tempfile.gettempdir())))
+        link = Path(self.tmp.name) / "symdata"
+        link.symlink_to(Path(self.tmp.name))
+        self.assertIsNotNone(config.unsafe_purge_reason(link))
+        home_dir = Path(self.tmp.name) / "fakehome"
+        home_dir.mkdir()
+        (home_dir / "keep.txt").write_text("ok", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_LIBRARY_HOME": str(home_dir)}), mock.patch.object(
+            Path, "home", return_value=home_dir
+        ):
+            rc, _, err = self._run(["uninstall", "--purge", "--yes"])
+        self.assertEqual(rc, 1)
+        self.assertIn("refusing", err)
+        self.assertTrue((home_dir / "keep.txt").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

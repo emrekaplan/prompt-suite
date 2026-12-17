@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import fnmatch
 import math
+import os
 import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -340,7 +341,14 @@ _COMMAND_RULES: tuple[Rule, ...] = (
         severity="high",
         label="CMD_RM_RF",
         description="Destructive recursive rm targeting root, home, or wildcard",
-        pattern=re.compile(r"""(?i)(?:^|[;&|]\s*)(?:sudo\s+)?rm\s+(?:-[a-z]*r[a-z]*f[a-z]*|-[a-z]*f[a-z]*r[a-z]*|--recursive\s+--force|--force\s+--recursive)\s+(?:/+(?:\*|\s|$)|~(?:/\*|/|\s|$)|\$HOME(?:/\*|/|\s|$)|\.\.?(?:/|\s|$)|\*(?:\s|$))"""),
+        pattern=re.compile(
+            r"""(?i)(?:^|[;&|]\s*)(?:(?:sudo|env|command)\s+)?(?:[A-Za-z0-9_./-]{1,120}/)?rm\s+"""
+            r"""(?:-[a-z]*r[a-z]*f[a-z]*|-[a-z]*f[a-z]*r[a-z]*"""
+            r"""|-[a-z]*r[a-z]*\s+-[a-z]*f[a-z]*|-[a-z]*f[a-z]*\s+-[a-z]*r[a-z]*"""
+            r"""|--recursive\s+--force|--force\s+--recursive"""
+            r"""|-r\s+--force|--force\s+-r|--recursive\s+-f|-f\s+--recursive)\s+"""
+            r"""(?:/+(?:\*|\s|$)|~(?:/\*|/|\s|$)|\$HOME(?:/\*|/|\s|$)|\.\.?(?:/|\s|$)|\*(?:\s|$))"""
+        ),
     ),
     Rule(
         id="cmd_pipe_to_shell",
@@ -356,7 +364,10 @@ _COMMAND_RULES: tuple[Rule, ...] = (
         severity="high",
         label="CMD_DISK_WIPE",
         description="Raw block device write or format command",
-        pattern=re.compile(r"(?i)(?:^|[;&|]\s*)(?:sudo\s+)?(?:mkfs(?:\.[a-z0-9]+)?\b|wipefs\b|dd\b[^\n]{0,200}\bof=/dev/)"),
+        pattern=re.compile(
+            r"(?i)(?:^|[;&|]\s*)(?:(?:sudo|env|command)\s+)?(?:[A-Za-z0-9_./-]{1,120}/)?"
+            r"(?:mkfs(?:\.[a-z0-9]+)?\b|wipefs\b|dd\b[^\n]{0,200}\bof=/dev/)"
+        ),
     ),
     Rule(
         id="cmd_chmod_777_root",
@@ -364,7 +375,10 @@ _COMMAND_RULES: tuple[Rule, ...] = (
         severity="high",
         label="CMD_CHMOD_777",
         description="Recursive world-writable chmod on root or home",
-        pattern=re.compile(r"(?i)(?:^|[;&|]\s*)(?:sudo\s+)?chmod\s+(?:-R|--recursive)\s+777\s+(?:/|~|\$HOME)"),
+        pattern=re.compile(
+            r"(?i)(?:^|[;&|]\s*)(?:(?:sudo|env|command)\s+)?(?:[A-Za-z0-9_./-]{1,120}/)?"
+            r"chmod\s+(?:-R|--recursive)\s+777\s+(?:/|~|\$HOME)"
+        ),
     ),
     Rule(
         id="cmd_git_force_push",
@@ -388,7 +402,9 @@ _COMMAND_RULES: tuple[Rule, ...] = (
         severity="medium",
         label="CMD_GIT_CLEAN",
         description="Destructive git clean removing untracked files/directories",
-        pattern=re.compile(r"(?i)\bgit\s+clean\s+-[a-z]*f[a-z]*[dx]"),
+        pattern=re.compile(
+            r"(?i)\bgit\s+clean\s+(?:-[a-z]*f[a-z]*[dx]|-[a-z]*[dx][a-z]*f|-[a-z]*f[a-z]*\s+-[a-z]*[dx]|-[a-z]*[dx][a-z]*\s+-[a-z]*f)"
+        ),
     ),
     Rule(
         id="cmd_secret_exfil",
@@ -407,7 +423,7 @@ _COMMAND_RULES: tuple[Rule, ...] = (
         label="CMD_SENSITIVE_READ",
         description="Shell command reading sensitive credential or .env file",
         pattern=re.compile(
-            r"(?i)\b(?:cat|head|tail|less|more|sed|awk|bat)\b[^\n]{0,160}(?:~|\$HOME)?/?(?:\.ssh/id_(?:rsa|ed25519|ecdsa|dsa)(?!\.pub)|\.aws/credentials|\.netrc|\.git-credentials|(?:^|[\s/\"'])\.env(?:\.(?!example|sample|template|dist)[a-z0-9_-]+)?(?=$|[\s\"';|&]))"
+            r"(?i)(?:^|[;&|\s])(?:[A-Za-z0-9_./-]{1,120}/)?(?:cat|head|tail|less|more|sed|awk|bat|grep|rg|cp|strings|base64|xxd|od|nl|tac|python3?|perl|ruby|node)\b[^\n]{0,160}(?:~|\$HOME)?/?(?:\.ssh/id_(?:rsa|ed25519|ecdsa|dsa)(?!\.pub)|\.aws/credentials|\.netrc|\.git-credentials|(?:^|[\s/\"'])\.env(?:\.(?!example|sample|template|dist)[a-z0-9_-]+)?(?=$|[\s\"';|&]))"
         ),
     ),
 )
@@ -455,7 +471,11 @@ _SSH_KEY_NAMES = {"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"}
 _PRIVATE_KEY_EXTS = {".pem", ".key", ".p12", ".pfx", ".jks"}
 _TOKEN_FILENAMES = {".netrc", ".npmrc", ".pypirc", ".git-credentials"}
 _COMPACT_WRAPPER_RE = re.compile(
-    r"^\s*(?:promptsuite-compact|(?:'[^']*'|\"[^\"]*\"|\S+)\s+-m\s+promptsuite_compact)\s+run\s+(?:--raw\s+)?--\s+"
+    r"^\s*"
+    r"(?:cd\s+(?:'[^']*'|\"[^\"]*\"|\S+)\s*&&\s*)?"
+    r"(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|\"[^\"]*\"|\S+)\s+)*"
+    r"(?:promptsuite-compact|(?:'[^']*'|\"[^\"]*\"|\S+)\s+-m\s+promptsuite_compact)\s+"
+    r"run\s+(?:--raw\s+)?--\s+"
 )
 _ENTROPY_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_/\-.])[A-Za-z0-9+/_=\-]{20,128}(?![A-Za-z0-9_/\-.])")
 _HEX_RE = re.compile(r"^[0-9a-fA-F]+$")
@@ -812,56 +832,73 @@ def _match_builtin_path_rule(norm: str, name: str, lower_parts: tuple[str, ...])
 
 def check_file_path(raw_path: str, cfg: dict[str, Any]) -> list[Finding]:
     """Check whether a file path targets sensitive credentials, keys, or .env files."""
-    if not raw_path or not raw_path.strip() or _is_path_allowlisted(raw_path, cfg):
+    if not raw_path or not raw_path.strip():
         return []
-    norm = raw_path.strip().replace("\\", "/")
-    p = PurePosixPath(norm)
-    name = p.name
-    lower_parts = tuple(part.lower() for part in p.parts)
+    stripped = raw_path.strip()
+    norm = stripped.replace("\\", "/")
+    candidates = [norm]
+    expanded = os.path.expanduser(stripped)
+    real_norm: str | None = None
+    if os.path.lexists(expanded):
+        resolved = os.path.realpath(expanded).replace("\\", "/")
+        if resolved != os.path.abspath(expanded).replace("\\", "/"):
+            real_norm = resolved
+            candidates.append(real_norm)
+    if _is_path_allowlisted(norm, cfg) and (real_norm is None or _is_path_allowlisted(real_norm, cfg)):
+        return []
+
     allow_fps = set(cfg.get("allowlist", {}).get("fingerprints", []))
+    custom_path_rules = [
+        r for r in compile_custom_rules(cfg)
+        if r.category == "path" and is_rule_active(r, cfg) and r.pattern is not None
+    ]
     findings: list[Finding] = []
+    seen_rules: set[str] = set()
 
-    matched_builtin = _match_builtin_path_rule(norm, name, lower_parts)
-    if matched_builtin:
-        rule = next(r for r in _PATH_RULES if r.id == matched_builtin)
-        if is_rule_active(rule, cfg) and not _matches_allowlist_pattern(norm, cfg):
-            fp = store.fingerprint(rule.id, norm)
-            if fp not in allow_fps:
-                findings.append(
-                    Finding(
-                        rule_id=rule.id,
-                        category=rule.category,
-                        severity=rule.severity,
-                        label=rule.label,
-                        description=rule.description,
-                        start=0,
-                        end=len(norm),
-                        line=1,
-                        column=1,
-                        fingerprint=fp,
-                        path=norm,
+    for cand in candidates:
+        p = PurePosixPath(cand)
+        matched_builtin = _match_builtin_path_rule(cand, p.name, tuple(part.lower() for part in p.parts))
+        if matched_builtin and matched_builtin not in seen_rules:
+            rule = next(r for r in _PATH_RULES if r.id == matched_builtin)
+            if is_rule_active(rule, cfg) and not _matches_allowlist_pattern(cand, cfg):
+                fp = store.fingerprint(rule.id, cand)
+                if fp not in allow_fps:
+                    seen_rules.add(rule.id)
+                    findings.append(
+                        Finding(
+                            rule_id=rule.id,
+                            category=rule.category,
+                            severity=rule.severity,
+                            label=rule.label,
+                            description=rule.description,
+                            start=0,
+                            end=len(cand),
+                            line=1,
+                            column=1,
+                            fingerprint=fp,
+                            path=cand,
+                        )
                     )
-                )
 
-    for rule in compile_custom_rules(cfg):
-        if rule.category != "path" or not is_rule_active(rule, cfg) or rule.pattern is None:
-            continue
-        if rule.pattern.search(norm) and not _matches_allowlist_pattern(norm, cfg):
-            fp = store.fingerprint(rule.id, norm)
-            if fp not in allow_fps:
-                findings.append(
-                    Finding(
-                        rule_id=rule.id,
-                        category=rule.category,
-                        severity=rule.severity,
-                        label=rule.label,
-                        description=rule.description,
-                        start=0,
-                        end=len(norm),
-                        line=1,
-                        column=1,
-                        fingerprint=fp,
-                        path=norm,
+        for rule in custom_path_rules:
+            assert rule.pattern is not None
+            if rule.id not in seen_rules and rule.pattern.search(cand) and not _matches_allowlist_pattern(cand, cfg):
+                fp = store.fingerprint(rule.id, cand)
+                if fp not in allow_fps:
+                    seen_rules.add(rule.id)
+                    findings.append(
+                        Finding(
+                            rule_id=rule.id,
+                            category=rule.category,
+                            severity=rule.severity,
+                            label=rule.label,
+                            description=rule.description,
+                            start=0,
+                            end=len(cand),
+                            line=1,
+                            column=1,
+                            fingerprint=fp,
+                            path=cand,
+                        )
                     )
-                )
     return findings

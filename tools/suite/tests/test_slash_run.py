@@ -125,6 +125,9 @@ class RunTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_printed_command_quotes_arguments(self) -> None:
+        with mock.patch("promptsuite.launcher.os.name", "nt"):
+            nt_cmd = runner.terminal_command("promptsuite_compact", ["on", "x; calc.exe"])
+            self.assertIn("'x; calc.exe'", nt_cmd)
         if os.name == "nt":
             self.skipTest("posix quoting")
         cmd = runner.terminal_command("promptsuite_compact", ["on", "x; rm -rf ~"])

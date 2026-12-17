@@ -23,6 +23,9 @@ from . import activity, data, jobs, ui
 COOKIE_NAME = "ps_session"
 MAX_BODY = 16 * 1024
 MAX_UNLOCK_FAILURES = 5
+MAX_SESSIONS = 32
+MAX_SSE_CLIENTS = 16
+REQUEST_TIMEOUT_SECONDS = 15.0
 SSE_ACTIVITY_SECONDS = 5.0
 _JSON = "application/json; charset=utf-8"
 
@@ -76,6 +79,7 @@ class ControlServer(ThreadingHTTPServer):
             self.unlock_code = f"{secrets.randbelow(10**8):08d}"
         self.unlock_failures = 0
         self.sessions: dict[str, str] = {}  # session token -> csrf token
+        self.active_sse = 0
         self.state_lock = threading.Lock()
         self.stopping = threading.Event()
         super().__init__(server_address, ControlHandler)
@@ -83,6 +87,8 @@ class ControlServer(ThreadingHTTPServer):
     def new_session(self) -> tuple[str, str]:
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         with self.state_lock:
+            while len(self.sessions) >= MAX_SESSIONS:
+                self.sessions.pop(next(iter(self.sessions)))
             self.sessions[token] = csrf
         return token, csrf
 
@@ -107,6 +113,7 @@ class ControlServer(ThreadingHTTPServer):
 
 class ControlHandler(BaseHTTPRequestHandler):
     server: ControlServer
+    timeout = REQUEST_TIMEOUT_SECONDS
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         return
@@ -264,19 +271,25 @@ class ControlHandler(BaseHTTPRequestHandler):
             self._write_response(200, "text/event-stream", b"", head_only=True)
             return
         srv = self.server
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-        self._send_common_headers(vary_fetch=True)
-        self.send_header("Connection", "close")
-        self.end_headers()
-        self.close_connection = True
-
-        def emit(event: str, payload: Any) -> None:
-            self.wfile.write(f"event: {event}\ndata: {json.dumps(payload)}\n\n".encode())
-            self.wfile.flush()
-
-        seq = -1
+        with srv.state_lock:
+            if srv.active_sse >= MAX_SSE_CLIENTS:
+                self._json(503, {"error": "too many active event streams"})
+                return
+            srv.active_sse += 1
         try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self._send_common_headers(vary_fetch=True)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            self.connection.settimeout(None)
+
+            def emit(event: str, payload: Any) -> None:
+                self.wfile.write(f"event: {event}\ndata: {json.dumps(payload)}\n\n".encode())
+                self.wfile.flush()
+
+            seq = -1
             while not srv.stopping.is_set():
                 new_seq = srv.runner.wait_for_change(seq, timeout=SSE_ACTIVITY_SECONDS)
                 if new_seq != seq:
@@ -286,6 +299,9 @@ class ControlHandler(BaseHTTPRequestHandler):
                     emit("activity", activity.collect_activity())
         except (BrokenPipeError, ConnectionResetError, OSError):
             return
+        finally:
+            with srv.state_lock:
+                srv.active_sse -= 1
 
     # -- writes ------------------------------------------------------------
     def _method_not_allowed(self) -> None:

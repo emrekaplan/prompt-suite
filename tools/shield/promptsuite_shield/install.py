@@ -267,6 +267,9 @@ def uninstall_copilot(path: str | None = None) -> tuple[bool, list[str], str | N
 def purge_data() -> bool:
     """Delete the entire promptsuite-shield data directory."""
     folder = config.data_dir()
+    reason = config.unsafe_purge_reason(folder)
+    if reason:
+        raise ApplyError(reason)
     if not folder.exists():
         return False
     shutil.rmtree(folder)

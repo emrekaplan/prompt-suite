@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import os
-import shlex
 import subprocess
 import sys
 
 from . import registry
-from .launcher import localize
+from .launcher import localize, py_cmd
 
 # `/promptsuite install ...` is not offered: the slash command runs unattended in a chat.
 _BLOCKED_SUITE_COMMANDS = {"install", "upgrade", "uninstall", "control"}
@@ -37,11 +35,7 @@ def is_read_only(args: list[str]) -> bool:
 
 
 def terminal_command(module: str, args: list[str]) -> str:
-    py = sys.executable
-    quoted = f'"{py}"' if " " in py else py
-    # Quote user arguments so a pasted command cannot carry shell metacharacters (`;`, `$(...)`, `|`).
-    rest = " ".join(a if os.name == "nt" or not a else shlex.quote(a) for a in args)
-    return " ".join(x for x in (quoted, "-m", module, rest) if x)
+    return py_cmd(module, *args)
 
 
 def usage() -> str:
