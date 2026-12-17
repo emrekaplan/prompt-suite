@@ -143,6 +143,17 @@ class TestDashboardHTML(unittest.TestCase):
         live = dashboard_html.render_html(payload, serve_mode=True, nonce="n-123")
         self.assertIn('<script nonce="n-123">', live)
         self.assertIn('id="refresh-btn"', live)
+        for rendered in (doc, live):
+            self.assertIn("-m promptsuite install --only compact", rendered)
+            for stale in (
+                "promptsuite-telemetry ",
+                "promptsuite-compact ",
+                "promptsuite-library ",
+                "promptsuite-shield ",
+                "promptsuite-estimate ",
+                ">promptsuite ",
+            ):
+                self.assertNotIn(stale, rendered)
 
     def test_empty_payload_and_write_snapshot_atomic(self) -> None:
         with tempfile.TemporaryDirectory() as td:

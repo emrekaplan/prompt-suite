@@ -146,9 +146,12 @@ class TestDashboardData(unittest.TestCase):
             with (
                 mock.patch.dict(os.environ, env, clear=False),
                 which_patch(side_effect=lambda c: "/bin/pl" if c == "promptsuite-library" else None),
-                mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout=cli_json, stderr="")),
+                mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout=cli_json, stderr="")) as m_run,
             ):
                 payload = dashboard_data.collect_dashboard_payload(days=7, cwd=proj)
+                import sys as _sys
+
+                self.assertEqual(m_run.call_args.args[0], [_sys.executable, "-m", "promptsuite_library", "list", "--json"])
 
             self.assertEqual(payload["default_days"], 7)
             self.assertEqual(payload["library"]["scopes"]["builtin"], 1)

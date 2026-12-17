@@ -6,7 +6,6 @@ import json
 import math
 import os
 import re
-import shutil
 import sqlite3
 import subprocess
 import time
@@ -520,11 +519,10 @@ def _parse_markdown_template(path: Path, scope: str) -> dict[str, Any] | None:
 
 def _collect_library(mod_info: dict[str, Any], cwd: str | Path | None = None) -> dict[str, Any]:
     templates_by_id: dict[str, dict[str, Any]] = {}
-    cli_bin = shutil.which("promptsuite-library")
-    if cli_bin:
+    if registry.tool_installed("library"):
         try:
             proc = subprocess.run(
-                [cli_bin, "list", "--json"],
+                [*registry.tool_argv("library"), "list", "--json"],
                 capture_output=True,
                 text=True,
                 timeout=5,

@@ -10,7 +10,7 @@ from . import clipboard, config, rewrite, secrets, ste, store
 from . import text as text_mod
 from .tokens import estimate_tokens, format_tokens
 
-_COPILOT_SHELL_TOOLS = {"bash", "shell", "run_in_terminal", "terminal", "powershell"}
+_COPILOT_SHELL_TOOLS = {"bash", "shell", "run_in_terminal", "terminal"}
 
 
 def _handle_guard(prompt: str, cwd: str | None, cfg: dict[str, Any]) -> dict[str, Any] | None:

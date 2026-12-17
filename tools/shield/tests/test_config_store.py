@@ -175,13 +175,40 @@ class ConfigStoreTests(unittest.TestCase):
         with mock.patch.object(store, "hash_salt", return_value=b""):
             self.assertEqual(len(store.fingerprint("r", "v")), 16)
 
-        # Corrupt salt regenerated
+        # Corrupt or empty salt regenerated
         config.salt_path().write_text("not-hex!", encoding="utf-8")
         self.assertEqual(len(store.hash_salt()), 32)
+        config.salt_path().write_text("", encoding="utf-8")
+        self.assertEqual(len(store.hash_salt()), 32)
+
+        # Concurrent salt creation converges on identical 32-byte 0o600 salt
+        import os
+        import stat
+        from concurrent.futures import ThreadPoolExecutor
+
+        config.salt_path().unlink()
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            salts = list(pool.map(lambda _: store.hash_salt(), range(8)))
+        self.assertEqual(len(set(salts)), 1)
+        self.assertEqual(len(salts[0]), 32)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(config.salt_path().stat().st_mode), 0o600)
+
+        # FileExistsError fallback on os.link reads peer-created salt without temp leftovers
+        config.salt_path().unlink()
+
+        def race_link(src, dst):
+            with open(dst, "w", encoding="utf-8") as f:
+                f.write(("ab" * 32) + "\n")
+            raise FileExistsError("peer won")
+
+        with mock.patch("promptsuite_shield.store.os.link", side_effect=race_link):
+            self.assertEqual(store.hash_salt(), b"\xab" * 32)
+        self.assertEqual(list(config.salt_path().parent.glob(".salt-*")), [])
 
         # Unwritable salt returns empty bytes
         config.salt_path().unlink()
-        with mock.patch.object(config, "atomic_write_text", side_effect=OSError("ro")):
+        with mock.patch.object(config, "ensure_data_dir", side_effect=OSError("ro")):
             self.assertEqual(store.hash_salt(), b"")
 
         # Empty events

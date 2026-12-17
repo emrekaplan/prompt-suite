@@ -7,6 +7,7 @@ paths or secrets ever leave the stores.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -18,6 +19,7 @@ from .data import _ro_connect
 IN_FLIGHT_WINDOW_HOURS = 6
 FEED_LIMIT = 40
 _PER_SOURCE = 25
+_SHIELD_TAIL_BYTES = 128 * 1024
 
 
 def _iso_cutoff(hours: int) -> str:
@@ -119,9 +121,17 @@ def _shield_feed(events_file: Path, hours: int) -> list[dict[str, Any]]:
     if not events_file.is_file():
         return []
     try:
-        lines = events_file.read_text(encoding="utf-8").splitlines()[-200:]
+        with events_file.open("rb") as fh:
+            end = fh.seek(0, os.SEEK_END)
+            start = max(0, end - _SHIELD_TAIL_BYTES)
+            fh.seek(start)
+            raw = fh.read()
     except OSError:
         return []
+    lines = raw.decode("utf-8", "replace").splitlines()
+    if start > 0:
+        lines = lines[1:]  # drop potentially truncated leading line
+    lines = lines[-200:]
     cutoff = _iso_cutoff(hours)
     out: list[dict[str, Any]] = []
     for line in lines:

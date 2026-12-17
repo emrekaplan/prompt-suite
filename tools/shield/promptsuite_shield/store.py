@@ -14,6 +14,7 @@ import hmac
 import json
 import os
 import sys
+import tempfile
 import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -40,21 +41,40 @@ def _parse_iso(ts: str) -> datetime | None:
 
 
 def hash_salt() -> bytes:
-    """Return per-install 32-byte random salt (0600), creating it if missing."""
+    """Return per-install 32-byte random salt (0600), creating it atomically if missing."""
     path = config.salt_path()
+    corrupt = False
     try:
         raw = path.read_text(encoding="utf-8").strip()
         if raw:
             return bytes.fromhex(raw)
-    except (OSError, ValueError):
+        corrupt = True
+    except ValueError:
+        corrupt = True
+    except OSError:
         pass
-    salt = os.urandom(32)
     try:
         config.ensure_data_dir()
-        config.atomic_write_text(path, salt.hex() + "\n", mode=0o600)
-    except OSError:
+        salt = os.urandom(32)
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".salt-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(salt.hex() + "\n")
+            os.chmod(tmp, 0o600)
+            if corrupt:
+                os.replace(tmp, path)
+                return salt
+            try:
+                os.link(tmp, path)
+                return salt
+            except FileExistsError:
+                raw = path.read_text(encoding="utf-8").strip()
+                return bytes.fromhex(raw) if raw else b""
+        finally:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
+    except (OSError, ValueError):
         return b""
-    return salt
 
 
 def _keyed_hex(payload: str) -> str:

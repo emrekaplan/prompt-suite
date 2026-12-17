@@ -57,6 +57,10 @@ class TestRewrite(unittest.TestCase):
         assert plan2 is not None
         self.assertEqual(plan2.rewritten, "CI=1 " + W + " go test ./...")
 
+        plan3 = rewrite.plan_rewrite('FOO="a b" pytest -q')
+        assert plan3 is not None
+        self.assertEqual(plan3.rewritten, "FOO='a b' " + W + " pytest -q")
+
     def test_unsafe_or_disallowed_commands_not_rewritten(self) -> None:
         blocked = [
             "",
@@ -81,6 +85,13 @@ class TestRewrite(unittest.TestCase):
             "pytest $(echo -q)",
             'pytest "$(echo -q)"',
             "pytest `echo -q`",
+            "pytest $FLAGS",
+            'rg "$PAT" src/',
+            "pytest tests/*.py",
+            "ls ~/src",
+            "pytest -q # note",
+            "ls src/[a-z].py",
+            "FOO=$BAR pytest",
             "git status\necho hi",
             "cd a && cd b && pytest",
             "echo hi && pytest",
@@ -107,6 +118,12 @@ class TestRewrite(unittest.TestCase):
         self.assertIsNone(rewrite.plan_rewrite("git diff", disabled_commands=["git"]))
         self.assertIsNone(rewrite.plan_rewrite("pytest", disabled_commands=["tests"]))
         self.assertIsNotNone(rewrite.plan_rewrite("git status", disabled_commands=["git diff"]))
+
+    def test_windows_backslash_commands_not_rewritten(self) -> None:
+        from unittest import mock
+
+        with mock.patch.object(rewrite.os, "name", "nt"):
+            self.assertIsNone(rewrite.plan_rewrite(r"pytest tests\a.py"))
 
 
 if __name__ == "__main__":

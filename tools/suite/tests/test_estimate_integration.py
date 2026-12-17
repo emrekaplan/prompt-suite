@@ -144,7 +144,7 @@ class TestEstimateIntegration(unittest.TestCase):
         self.assertIn("Not Installed", miss)
         off = dashboard_html._tool_card("estimate", {**base, "installed": True, "enabled": False})
         self.assertIn("Installed (Off)", off)
-        self.assertIn("promptsuite-estimate on", off)
+        self.assertIn("-m promptsuite_estimate on", off)
         on = dashboard_html._tool_card("estimate", {**base, "installed": True, "enabled": True})
         self.assertIn("Active", on)
         self.assertIn("No PromptSuite Estimate predictions", dashboard_html._render_estimate_tasks({"by_task": {}}))

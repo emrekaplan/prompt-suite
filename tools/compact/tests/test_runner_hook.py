@@ -258,6 +258,14 @@ class TestRunnerAndHooks(unittest.TestCase):
         self.assertEqual(rc2, 0)
         self.assertIn(W + " git status", json.loads(out2.getvalue())["modifiedArgs"]["command"])
 
+        # Copilot powershell is not rewritten (only POSIX bash/shell tools)
+        self.assertIsNone(
+            hook.handle_copilot_payload(
+                {"toolName": "powershell", "toolArgs": {"command": "pytest -q"}},
+                event_name="preToolUse",
+            )
+        )
+
         # Empty, invalid JSON, non-dict JSON, unknown client all fail open (exit 0)
         self.assertEqual(hook.run_hook(["claude"], stdin_text=""), 0)
         self.assertEqual(hook.run_hook(["claude"], stdin_text="{bad"), 0)
