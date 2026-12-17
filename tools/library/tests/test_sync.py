@@ -54,7 +54,9 @@ class TestSync(unittest.TestCase):
         copilot_second = config.copilot_prompts_dir("user") / f"pl-{second.id}.prompt.md"
         self.assertTrue(sync.is_managed_file(claude_second))
         self.assertTrue(sync.is_managed_file(copilot_second))
-        self.assertIn("$ARGUMENTS", claude_second.read_text(encoding="utf-8"))
+        claude_text = claude_second.read_text(encoding="utf-8")
+        self.assertIn("$ARGUMENTS", claude_text)
+        self.assertIn("disable-model-invocation: true", claude_text)
         self.assertIn("${input:", copilot_second.read_text(encoding="utf-8"))
 
         # Second apply is idempotent (unchanged)
@@ -108,6 +110,13 @@ class TestSync(unittest.TestCase):
         self.assertEqual(un["removed"], [str(copilot_first)])
         self.assertEqual(un["skipped"], [str(unmanaged)])
         self.assertTrue(unmanaged.exists())
+
+        # Project-scope templates are refused when targeting user-global directories, but allowed for target="project"
+        proj_tpl = store.parse_template("---\nid: proj-only\n---\nHello project\n", scope="project", source="p.md")
+        with self.assertRaises(ValueError):
+            sync.sync_templates([proj_tpl], target="user", apply=True)
+        sync.sync_templates([proj_tpl], target="project", apply=True, cwd=self.tmp.name)
+        self.assertTrue((config.claude_skills_dir("project", self.tmp.name) / "pl-proj-only" / "SKILL.md").is_file())
 
         # Corrupt manifest falls back cleanly
         config.manifest_path().write_text("[]", encoding="utf-8")

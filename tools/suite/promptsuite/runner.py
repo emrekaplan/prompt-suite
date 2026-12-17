@@ -20,17 +20,37 @@ _BLOCKED_SUITE_COMMANDS = {"install", "upgrade", "uninstall", "control"}
 _READ_ONLY_FIRST = {
     "status", "doctor", "stats", "tail", "show", "list", "search", "render", "lint", "verify", "timeline",
     "waste", "alerts", "summary", "tools", "routing", "pr-summary", "calculate", "context", "accuracy",
-    "calibration", "scan", "redact", "help",
+    "scan", "help",
 }
-_NESTED = {"config", "repo", "rules", "allow", "preset", "ste", "guard", "builtins", "anchor", "budget"}
+_NESTED = {"config", "repo", "rules", "allow", "preset", "ste", "guard", "builtins", "anchor", "budget", "calibration"}
 _READ_ONLY_SECOND = {"show", "list", "status"}
+_COMMAND_MUTATING_FLAGS: dict[str, set[str]] = {
+    "render": {"--var-file", "--clip"},
+    "summary": {"--auto", "-o", "--output"},
+    "ste": {"--model", "--effort", "--timeout"},
+    "guard": {"--max-tokens", "--copy", "--no-copy", "--preset"},
+}
+
+
+def _flag_names(flags: list[str]) -> set[str]:
+    names: set[str] = set()
+    for flag in flags:
+        head = flag.split("=", 1)[0]
+        names.add(head)
+        if len(head) > 2 and head[0] == "-" and head[1] != "-":
+            names.add(head[:2])
+    return names
 
 
 def is_read_only(args: list[str]) -> bool:
+    if "--" in args:
+        return False
     words = [a for a in args if not a.startswith("-")]
     flags = [a for a in args if a.startswith("-")]
     if not words:
         return all(f in ("-V", "--version", "-h", "--help") for f in flags) and bool(flags)
+    if _flag_names(flags) & _COMMAND_MUTATING_FLAGS.get(words[0], set()):
+        return False
     if words[0] in _READ_ONLY_FIRST:
         return True
     return words[0] in _NESTED and len(words) > 1 and words[1] in _READ_ONLY_SECOND
@@ -66,8 +86,9 @@ def run_tool(tool: str | None, args: list[str]) -> int:
               "`copilot plugin uninstall prompt-router`.", file=sys.stderr)
         return 2
     if tool == "suite":
-        if args and args[0] in _BLOCKED_SUITE_COMMANDS:
-            print(localize(f"promptsuite run: `{args[0]}` is not available here; run `python -m promptsuite {args[0]}` "
+        first_word = next((a for a in args if not a.startswith("-")), None)
+        if first_word in _BLOCKED_SUITE_COMMANDS:
+            print(localize(f"promptsuite run: `{first_word}` is not available here; run `python -m promptsuite {first_word}` "
                   "in a terminal."), file=sys.stderr)
             return 2
         module = "promptsuite"

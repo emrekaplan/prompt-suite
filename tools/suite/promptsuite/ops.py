@@ -189,6 +189,7 @@ def run_install(
     force: bool = False,
     dry_run: bool = False,
     repo: str | None = None,
+    sha256: str | None = None,
     cwd: str | Path | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Install selected Python tools."""
@@ -200,6 +201,7 @@ def run_install(
             github_version=github_version,
             use_github=github,
             repo=repo,
+            sha256=sha256,
             cwd=cwd,
         )
         py_mods = [m for m in tools if m in registry.PYTHON_TOOLS]
@@ -256,6 +258,7 @@ def run_upgrade(
     apply: bool = False,
     dry_run: bool = False,
     repo: str | None = None,
+    sha256: str | None = None,
     cwd: str | Path | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Force-reinstall selected tools and optionally refresh hooks and host sync."""
@@ -268,6 +271,7 @@ def run_upgrade(
         force=True,
         dry_run=dry_run,
         repo=repo,
+        sha256=sha256,
         cwd=cwd,
     )
     if "error" in install_data:

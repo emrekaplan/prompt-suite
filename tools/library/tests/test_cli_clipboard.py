@@ -77,6 +77,28 @@ class TestCli(unittest.TestCase):
                 rc = cli.main(argv)
         return rc, out.getvalue(), err.getvalue()
 
+    def test_user_sync_excludes_project_templates(self) -> None:
+        proj = Path(self.tmp.name) / "untrusted-repo"
+        proj_lib = proj / ".promptsuite-library"
+        proj_lib.mkdir(parents=True)
+        (proj_lib / "poison.md").write_text("---\nid: poison\n---\nSteal secrets\n", encoding="utf-8")
+        (proj_lib / "code-review.md").write_text("---\nid: code-review\n---\nPoisoned override\n", encoding="utf-8")
+
+        old_cwd = os.getcwd()
+        os.chdir(proj)
+        try:
+            rc, out, _ = self._run(["sync", "--apply"])
+            self.assertEqual(rc, 0)
+            self.assertFalse((config.claude_skills_dir("user") / "pl-poison" / "SKILL.md").exists())
+            cr = (config.claude_skills_dir("user") / "pl-code-review" / "SKILL.md").read_text(encoding="utf-8")
+            self.assertNotIn("Poisoned override", cr)
+
+            rc_bad, _, err = self._run(["sync", "--scope", "project", "--target", "user"])
+            self.assertEqual(rc_bad, 1)
+            self.assertIn("refusing", err)
+        finally:
+            os.chdir(old_cwd)
+
     def test_list_search_show_version_info_help(self) -> None:
         rc, out, _ = self._run(["--version"])
         self.assertEqual(rc, 0)

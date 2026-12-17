@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import sys
 import tarfile
 import urllib.error
@@ -26,6 +27,9 @@ DEFAULT_REPO = "lunaai-lab/prompt-suite"
 _REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _VERSION_ARG_RE = re.compile(r"^v?[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$")
 _SAFE_SEG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")
+_NUMERIC_HOST_RE = re.compile(
+    r"^(?:0[xX][0-9a-fA-F]+|0[0-7]*|[0-9]+)(?:\.(?:0[xX][0-9a-fA-F]+|0[0-7]*|[0-9]+)){0,3}$"
+)
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 2000
 MAX_EXTRACT_BYTES = 200 * 1024 * 1024
@@ -61,6 +65,16 @@ def _unwrap_extracted(dest: Path) -> Path:
     entries = list(dest.iterdir())
     if len(entries) == 1 and entries[0].is_dir():
         return entries[0]
+    return dest
+
+
+def _unpack_dir(archive: Path) -> Path:
+    base = (paths.cache_dir() / "unpacked").resolve()
+    safe_stem = re.sub(r"[^A-Za-z0-9._-]", "_", archive.stem).strip("._-") or "archive"
+    digest = hashlib.sha256(str(archive).encode("utf-8")).hexdigest()[:12]
+    dest = (base / f"{safe_stem}-{digest}").resolve()
+    if not dest.is_relative_to(base) or dest == base:
+        raise SourceError(f"unsafe archive unpack path for {archive.name!r}")
     return dest
 
 
@@ -142,10 +156,44 @@ def extract_archive(archive: Path, dest: Path) -> Path:
     raise SourceError(f"unsupported archive format: {archive.name} (expected .zip or .tar.gz)")
 
 
+def _is_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return _is_public_ip(ip.ipv4_mapped)
+    return ip.is_global and not (
+        ip.is_multicast
+        or ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def _resolve_host_ips(host: str, port: int) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise SourceError(f"failed to resolve host {host!r}: {exc}") from exc
+    ips: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+    for info in infos:
+        addr = info[4][0]
+        if isinstance(addr, str):
+            raw_ip = addr.split("%", 1)[0]
+            try:
+                ips.append(ipaddress.ip_address(raw_ip))
+            except ValueError as exc:
+                raise SourceError(f"invalid resolved address {addr!r} for {host!r}") from exc
+    if not ips:
+        raise SourceError(f"host {host!r} resolved to no IP addresses")
+    return ips
+
+
 def _validate_https_url(url: str) -> str:
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme.lower() != "https" or not parsed.hostname:
         raise SourceError(f"refusing non-HTTPS URL: {url}")
+    if parsed.username is not None or parsed.password is not None:
+        raise SourceError(f"refusing URL with embedded credentials: {url}")
     host = parsed.hostname.lower().rstrip(".")
     if host == "localhost" or host.endswith(".localhost"):
         raise SourceError(f"refusing localhost URL: {url}")
@@ -153,8 +201,23 @@ def _validate_https_url(url: str) -> str:
         ip = ipaddress.ip_address(host)
     except ValueError:
         ip = None
-    if ip is not None and (not ip.is_global or ip.is_multicast):
-        raise SourceError(f"refusing private or non-routable IP URL: {url}")
+    if ip is not None:
+        if not _is_public_ip(ip):
+            raise SourceError(f"refusing private or non-routable IP URL: {url}")
+        return url
+    if _NUMERIC_HOST_RE.fullmatch(host):
+        raise SourceError(f"refusing non-canonical numeric host URL: {url}")
+    for addr in _resolve_host_ips(host, parsed.port or 443):
+        if not _is_public_ip(addr):
+            raise SourceError(f"refusing hostname resolving to non-public IP: {url}")
+    return url
+
+
+def _validate_github_asset_url(url: str) -> str:
+    _validate_https_url(url)
+    host = (urllib.parse.urlparse(url).hostname or "").lower().rstrip(".")
+    if host != "github.com" and not host.endswith(".githubusercontent.com"):
+        raise SourceError(f"refusing non-GitHub release asset URL: {url}")
     return url
 
 
@@ -206,6 +269,19 @@ def _fetch_json(url: str) -> dict[str, Any]:
     return parsed
 
 
+def verify_sha256_digest(archive: Path, expected_sha256: str) -> None:
+    """Verify `archive` against an expected 64-char hex SHA-256 digest."""
+    expected = expected_sha256.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise SourceError(f"invalid SHA-256 digest: {expected_sha256!r}")
+    with archive.open("rb") as f:
+        actual = hashlib.file_digest(f, "sha256").hexdigest().lower()
+    if not hmac.compare_digest(actual, expected):
+        raise SourceError(
+            f"SHA-256 mismatch for {archive.name}: expected {expected}, got {actual}"
+        )
+
+
 def verify_sha256sums(archive: Path, sums_text: str) -> None:
     """Verify `archive` against an expected entry inside `SHA256SUMS`."""
     expected: str | None = None
@@ -219,12 +295,7 @@ def verify_sha256sums(archive: Path, sums_text: str) -> None:
             break
     if expected is None:
         raise SourceError(f"no SHA-256 entry for {archive.name} in SHA256SUMS")
-    with archive.open("rb") as f:
-        actual = hashlib.file_digest(f, "sha256").hexdigest().lower()
-    if not hmac.compare_digest(actual, expected):
-        raise SourceError(
-            f"SHA-256 mismatch for {archive.name}: expected {expected}, got {actual}"
-        )
+    verify_sha256_digest(archive, expected)
 
 
 def _download_github_release(
@@ -264,8 +335,8 @@ def _download_github_release(
     asset_name = str(archive_asset["name"])
     if ".." in asset_name or not _SAFE_SEG_RE.fullmatch(asset_name):
         raise SourceError(f"unsafe release asset name: {asset_name!r}")
-    archive_url = str(archive_asset.get("browser_download_url") or "")
-    sums_url = str(sums_asset.get("browser_download_url") or "")
+    archive_url = _validate_github_asset_url(str(archive_asset.get("browser_download_url") or ""))
+    sums_url = _validate_github_asset_url(str(sums_asset.get("browser_download_url") or ""))
     stage = paths.cache_dir() / f"github-{tag}"
     stage.mkdir(parents=True, exist_ok=True)
     archive_path = stage / asset_name
@@ -326,6 +397,7 @@ def resolve_source(
     *,
     use_github: bool = False,
     repo: str | None = None,
+    sha256: str | None = None,
     cwd: str | Path | None = None,
 ) -> ResolvedSource:
     """Resolve install source from `--from`, `--github`, or auto-detected local folder."""
@@ -345,14 +417,25 @@ def resolve_source(
             archive_path = dl_dir / filename
             archive_path.write_bytes(data)
             try:
-                root = extract_archive(archive_path, paths.cache_dir() / "unpacked" / archive_path.stem)
+                if sha256:
+                    verify_sha256_digest(archive_path, sha256)
+                else:
+                    sums_url = urllib.parse.urljoin(from_arg, "SHA256SUMS")
+                    try:
+                        sums_text = _fetch_bytes(sums_url, max_bytes=1024 * 1024).decode("utf-8", errors="replace")
+                    except SourceError as exc:
+                        raise SourceError(
+                            f"failed to verify remote archive {from_arg}: pass --sha256 or host SHA256SUMS beside the archive ({exc})"
+                        ) from exc
+                    verify_sha256sums(archive_path, sums_text)
+                root = extract_archive(archive_path, _unpack_dir(archive_path))
             except BaseException:
                 archive_path.unlink(missing_ok=True)
                 raise
             return _resolve_bundle(root)
         local = Path(from_arg).expanduser().resolve()
         if local.is_file():
-            root = extract_archive(local, paths.cache_dir() / "unpacked" / local.stem)
+            root = extract_archive(local, _unpack_dir(local))
             return _resolve_bundle(root)
         if not local.is_dir():
             raise SourceError(f"source path not found: {local}")

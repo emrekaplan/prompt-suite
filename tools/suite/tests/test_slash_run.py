@@ -131,9 +131,45 @@ class RunTests(unittest.TestCase):
         self.assertIn("'x; rm -rf ~'", cmd)
 
     def test_is_read_only(self) -> None:
-        for args in (["status"], ["doctor", "--json"], ["config", "show"], ["tail", "--limit", "3"], ["--version"]):
+        for args in (
+            ["status"],
+            ["doctor", "--json"],
+            ["config", "show"],
+            ["tail", "--limit", "3"],
+            ["--version"],
+            ["render", "id", "--var", "k=v"],
+            ["summary", "--days", "7"],
+            ["ste", "status"],
+            ["guard", "status"],
+            ["calibration", "show"],
+            ["scan", "--preset", "strict"],
+        ):
             self.assertTrue(runner.is_read_only(args), args)
-        for args in ([], ["on"], ["config"], ["config", "set", "x"], ["prune"], ["ste", "on"]):
+        for args in (
+            [],
+            ["on"],
+            ["config"],
+            ["config", "set", "x"],
+            ["prune"],
+            ["ste", "on"],
+            ["redact", "a.txt", "-o", "b.txt"],
+            ["redact", "a.txt"],
+            ["calibration", "reset"],
+            ["calibration"],
+            ["render", "id", "--var-file", "k=/etc/passwd"],
+            ["render", "id", "--var-file=k=/etc/passwd"],
+            ["render", "id", "--clip"],
+            ["summary", "--auto", "md"],
+            ["summary", "-o", "/tmp/x"],
+            ["summary", "-o/tmp/x"],
+            ["summary", "--output=/tmp/x"],
+            ["ste", "status", "--model", "opus"],
+            ["ste", "status", "--timeout=9"],
+            ["guard", "status", "--max-tokens", "999999"],
+            ["guard", "status", "--max-tokens=999999"],
+            ["guard", "status", "--copy"],
+            ["status", "--", "x"],
+        ):
             self.assertFalse(runner.is_read_only(args), args)
 
     def test_missing_tool_and_blocked_suite_commands(self) -> None:
@@ -143,6 +179,7 @@ class RunTests(unittest.TestCase):
         self.assertIn("not installed", err)
         for blocked in ("install", "uninstall", "upgrade", "control"):
             self.assertEqual(self.run_cli("suite", blocked)[0], 2, blocked)
+        self.assertEqual(self.run_cli("suite", "--json", "install")[0], 2)
 
     def test_oserror_is_reported(self) -> None:
         with mock.patch.object(registry, "tool_installed", return_value=True), \
