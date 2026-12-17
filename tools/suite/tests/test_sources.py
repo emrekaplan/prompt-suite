@@ -340,14 +340,18 @@ class TestSources(unittest.TestCase):
                 with self.assertRaises(sources.SourceError):
                     sources.extract_archive(cap_zip, root / "z_rel")
 
-            # Tar count, size, negative member size, and containment checks
+            # Tar directory entry + 3 files for count, size, negative size, sparse, extractfile=None, containment
             cap_tar = root / "cap.tar.gz"
             with tarfile.open(cap_tar, "w:gz") as tf:
-                for fname in ("a.txt", "b.txt", "c.txt"):
+                d_info = tarfile.TarInfo(name="sub")
+                d_info.type = tarfile.DIRTYPE
+                tf.addfile(d_info)
+                for fname in ("sub/a.txt", "sub/b.txt", "sub/c.txt"):
                     payload = b"z" * 20
                     ti = tarfile.TarInfo(name=fname)
                     ti.size = len(payload)
                     tf.addfile(ti, io.BytesIO(payload))
+            sources.extract_archive(cap_tar, root / "ok_tar")
             with mock.patch.object(sources, "MAX_ARCHIVE_MEMBERS", 2):
                 with self.assertRaises(sources.SourceError):
                     sources.extract_archive(cap_tar, root / "t_cnt")
@@ -356,9 +360,22 @@ class TestSources(unittest.TestCase):
                     sources.extract_archive(cap_tar, root / "t_sz")
             neg_member = tarfile.TarInfo(name="neg.txt")
             neg_member.size = -1
-            with mock.patch.object(tarfile.TarFile, "getmembers", return_value=[neg_member]):
+            with mock.patch.object(tarfile.TarFile, "next", side_effect=[neg_member, neg_member, None]):
                 with self.assertRaises(sources.SourceError):
                     sources.extract_archive(cap_tar, root / "t_neg")
+            gnu_sparse = tarfile.TarInfo(name="gnu_sparse.txt")
+            gnu_sparse.type = tarfile.GNUTYPE_SPARSE
+            with mock.patch.object(tarfile.TarFile, "next", side_effect=[gnu_sparse, gnu_sparse, None]):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_tar, root / "t_gnu_sparse")
+            pax_sparse = tarfile.TarInfo(name="pax_sparse.txt")
+            pax_sparse.pax_headers = {"GNU.sparse.major": "1"}
+            with mock.patch.object(tarfile.TarFile, "next", side_effect=[pax_sparse, pax_sparse, None]):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_tar, root / "t_pax_sparse")
+            with mock.patch.object(tarfile.TarFile, "extractfile", return_value=None):
+                with self.assertRaises(sources.SourceError):
+                    sources.extract_archive(cap_tar, root / "t_none")
             with mock.patch.object(Path, "is_relative_to", return_value=False):
                 with self.assertRaises(sources.SourceError):
                     sources.extract_archive(cap_tar, root / "t_rel")
@@ -377,15 +394,37 @@ class TestSources(unittest.TestCase):
         py = sys.executable
         # Install into the running interpreter (no `uv tool`/pipx: those create exe launchers).
         self.assertEqual(
-            sources.build_install_cmd("uv", p, force=True), ["uv", "pip", "install", "--python", py, "--reinstall", str(p)]
+            sources.build_install_cmd("uv", p, force=True),
+            ["uv", "pip", "install", "--python", py, "--no-index", "--no-deps", "--reinstall", str(p)],
         )
         with mock.patch.object(sources, "_in_virtualenv", return_value=True):
-            self.assertEqual(sources.build_install_cmd("pip", p, force=False), [py, "-m", "pip", "install", str(p)])
             self.assertEqual(
-                sources.build_install_cmd("pip", p, force=True), [py, "-m", "pip", "install", "--force-reinstall", str(p)]
+                sources.build_install_cmd("pip", p, force=False),
+                [py, "-m", "pip", "install", "--no-index", "--no-deps", "--disable-pip-version-check", str(p)],
+            )
+            self.assertEqual(
+                sources.build_install_cmd("pip", p, force=True),
+                [
+                    py,
+                    "-m",
+                    "pip",
+                    "install",
+                    "--no-index",
+                    "--no-deps",
+                    "--disable-pip-version-check",
+                    "--force-reinstall",
+                    str(p),
+                ],
             )
         with mock.patch.object(sources, "_in_virtualenv", return_value=False):
-            self.assertEqual(sources.build_install_cmd("pip", p), [py, "-m", "pip", "install", "--user", str(p)])
+            self.assertEqual(
+                sources.build_install_cmd("pip", p),
+                [py, "-m", "pip", "install", "--no-index", "--no-deps", "--disable-pip-version-check", "--user", str(p)],
+            )
+        d = Path("/tmp/repo-tool")
+        self.assertEqual(sources.build_install_cmd("uv", d), ["uv", "pip", "install", "--python", py, str(d)])
+        with mock.patch.object(sources, "_in_virtualenv", return_value=True):
+            self.assertEqual(sources.build_install_cmd("pip", d), [py, "-m", "pip", "install", str(d)])
         self.assertEqual(
             sources.build_uninstall_cmd("uv", "promptsuite-compact"), ["uv", "pip", "uninstall", "--python", py, "promptsuite-compact"]
         )

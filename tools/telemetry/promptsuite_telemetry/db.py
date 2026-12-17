@@ -5,6 +5,7 @@ import getpass
 import json
 import os
 import re
+import tempfile
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -175,13 +176,40 @@ def sqlite_uri(path: str, mode: str = "ro") -> str:
     return f"{Path(os.path.abspath(path)).as_uri()}?mode={mode}"
 
 
+_LOG_MAX_BYTES = 64 * 1024
+_LOG_KEEP_BYTES = 32 * 1024
+_LOG_MAX_LINE = 1000
+
+
+def _append_bounded_log(path: str, line: str) -> None:
+    clean = line.replace("\r", " ").replace("\n", " ")[:_LOG_MAX_LINE]
+    fd = private_open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as f:
+        f.write(clean + "\n")
+    os.chmod(path, 0o600)
+    if os.path.getsize(path) > _LOG_MAX_BYTES:
+        with open(path, "rb") as rf:
+            data = rf.read()
+        tail = data[-_LOG_KEEP_BYTES:]
+        nl = tail.find(b"\n")
+        if nl != -1:
+            tail = tail[nl + 1:]
+        tfd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".log-", suffix=".tmp")
+        try:
+            with os.fdopen(tfd, "wb") as wf:
+                wf.write(tail)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
+            raise
+
+
 def log_error(msg: str):
     try:
         ensure_dirs()
-        fd = private_open(error_log_path(), os.O_WRONLY | os.O_APPEND | os.O_CREAT)
-        with os.fdopen(fd, "a", encoding="utf-8") as f:
-            f.write(f"{now_iso()} {msg}\n")
-        os.chmod(error_log_path(), 0o600)
+        _append_bounded_log(error_log_path(), f"{now_iso()} {msg}")
     except Exception:  # noqa: BLE001, S110 - logging must never break a hook
         pass
 

@@ -543,3 +543,33 @@ class DefaultOffTests(DataCase):
         self.assertNotIn("enabled", settings.load())
         settings.save({"enabled": False})
         self.assertFalse(settings.enabled())
+
+    def test_log_error_sanitizes_permissions_and_bounds_size(self):
+        import stat
+
+        log_path = db.error_log_path()
+        db.log_error("one\ntwo\rthree " + ("A" * 1200))
+        with open(log_path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("one two three ", lines[0])
+        self.assertLessEqual(len(lines[0]), db._LOG_MAX_LINE)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(log_path).st_mode), 0o600)
+
+        with mock.patch.object(db, "_LOG_MAX_BYTES", 200), mock.patch.object(db, "_LOG_KEEP_BYTES", 100):
+            for idx in range(10):
+                db.log_error(f"entry-{idx:02d}-" + ("x" * 35))
+        with open(log_path, "rb") as f:
+            trimmed = f.read()
+        self.assertLessEqual(len(trimmed), 200)
+        self.assertIn(b"entry-09-", trimmed)
+        self.assertNotIn(b"entry-00-", trimmed)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(log_path).st_mode), 0o600)
+
+        with mock.patch.object(db, "_LOG_MAX_BYTES", 10), mock.patch(
+            "promptsuite_telemetry.db.os.replace", side_effect=OSError("disk full")
+        ):
+            db.log_error("trigger")
+        self.assertEqual([n for n in os.listdir(os.path.dirname(log_path)) if n.startswith(".log-")], [])

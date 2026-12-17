@@ -165,7 +165,7 @@ jobs:
               ? fs.readFileSync('bundle/summary.md', 'utf8')
               : `${MARKER}\n## AI PR Gate: no summary produced (treat as FAIL)\n`;
             if (!body.includes(MARKER)) body = `${MARKER}\n${body}`;
-            body = body.replace(/@(?=[A-Za-z0-9-])/g, '@​');   // neutralize @mentions from tool output
+            body = body.replace(/@(?=[A-Za-z0-9-])/g, '@\u200b');   // neutralize @mentions from tool output
             if (body.length > 60000) body = body.slice(0, 60000) + '\n\n_(truncated; see run artifacts)_';
             const comments = await github.paginate(github.rest.issues.listComments,
               { owner, repo, issue_number, per_page: 100 });

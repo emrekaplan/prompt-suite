@@ -11,11 +11,13 @@ import os
 import subprocess
 import sys
 
+from . import db
+
 STEPS = (("add", None), ("commit", "-q"), ("push", "-q"))
 
 
 def run(repo: str, name: str, msg: str, log_path: str) -> int:
-    for step in (["add", name], ["commit", "-q", "-m", msg], ["push", "-q"]):
+    for step in (["add", "--", name], ["commit", "-q", "-m", msg], ["push", "-q"]):
         try:
             res = subprocess.run(["git", "-C", repo, *step], capture_output=True, text=True, timeout=60)
             code, out = res.returncode, (res.stderr or res.stdout or f"exit {res.returncode}")
@@ -33,9 +35,7 @@ def _log(log_path: str, message: str) -> None:
         d = os.path.dirname(log_path)
         if d:
             os.makedirs(d, mode=0o700, exist_ok=True)
-        fd = os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-        with os.fdopen(fd, "a", encoding="utf-8") as f:
-            f.write(f"{ts} {message}\n")
+        db._append_bounded_log(log_path, f"{ts} {message}")
     except OSError:
         pass
 

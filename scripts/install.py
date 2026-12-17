@@ -36,6 +36,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -208,14 +209,18 @@ def install_cmd(
     installer: str, target: Path, *, python: str | None = None, force: bool = False, no_build_isolation: bool = False
 ) -> list[str]:
     py = python or sys.executable
+    is_wheel = target.suffix.lower() == ".whl"
     if installer == "uv":
         return [
             "uv", "pip", "install", "--python", py,
+            *(["--no-index", "--no-deps"] if is_wheel else []),
             *(["--reinstall"] if force else []),
             *(["--no-build-isolation"] if no_build_isolation else []),
             str(target),
         ]
     cmd = [py, "-m", "pip", "install"]
+    if is_wheel:
+        cmd.extend(["--no-index", "--no-deps", "--disable-pip-version-check"])
     if no_build_isolation:
         cmd.append("--no-build-isolation")
     if not in_virtualenv():
@@ -547,9 +552,28 @@ def _strip_old_claude_hooks(path: Path, *, write: bool = True) -> int:
         removed += 1
     if removed and write:
         backup = path.with_name(path.name + ".bak-promptsuite-rename")
-        if not backup.exists():
-            backup.write_bytes(path.read_bytes())
-        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        raw_bytes = path.read_bytes()
+        mode = os.stat(path).st_mode & 0o777
+        try:
+            bfd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            pass
+        else:
+            with os.fdopen(bfd, "wb") as bf:
+                bf.write(raw_bytes)
+            if os.name != "nt":
+                os.chmod(backup, 0o600)
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".settings-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(json.dumps(data, indent=2) + "\n")
+            if os.name != "nt":
+                os.chmod(tmp, mode)
+            os.replace(tmp, path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
+            raise
     return removed
 
 

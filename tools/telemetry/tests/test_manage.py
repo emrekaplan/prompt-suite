@@ -111,6 +111,23 @@ class ExportTests(DataCase):
         with self.assertRaises(ValueError):
             manage.export(self.conn, fmt="xml")
 
+    def test_csv_formula_neutralization_preserves_numbers_and_json_md(self):
+        rows = [["=CMD()", "+1", "-2", "@SUM(1)", "\tcmd", "\rcmd", 42, -5, "safe"]]
+        cols = ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
+        csv_buf = io.StringIO()
+        with contextlib.redirect_stdout(csv_buf):
+            manage.write_export(cols, rows, fmt="csv")
+        csv_lines = [line for line in csv_buf.getvalue().split("\n") if line]
+        parsed = next(csv.reader([csv_lines[1]]))
+        self.assertEqual(parsed, ["'=CMD()", "'+1", "'-2", "'@SUM(1)", "'\tcmd", "'\rcmd", "42", "-5", "safe"])
+
+        for fmt in ("json", "md"):
+            other_buf = io.StringIO()
+            with contextlib.redirect_stdout(other_buf):
+                manage.write_export(cols[:1], [["=CMD()"]], fmt=fmt)
+            self.assertNotIn("'=CMD()", other_buf.getvalue())
+            self.assertIn("=CMD()", other_buf.getvalue())
+
 
 class PruneTests(DataCase):
     def setUp(self):

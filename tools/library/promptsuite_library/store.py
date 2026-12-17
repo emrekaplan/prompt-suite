@@ -23,6 +23,7 @@ SCOPES = ("project", "user", "builtin")
 MAX_IMPORT_FILES = 500
 MAX_IMPORT_FILE_BYTES = 256 * 1024
 MAX_IMPORT_TOTAL_BYTES = 5 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 2000
 
 
 def _is_safe_archive_member(name: str) -> bool:
@@ -299,7 +300,16 @@ def import_bundle(
     elif source.is_file() and source.name.endswith((".tar.gz", ".tgz")):
         try:
             with tarfile.open(source, "r:gz") as tf:
-                for member in tf.getmembers():
+                seen_members = 0
+                while (member := tf.next()) is not None:
+                    seen_members += 1
+                    if seen_members > MAX_ARCHIVE_MEMBERS:
+                        raise ValueError(f"archive exceeds maximum member count ({MAX_ARCHIVE_MEMBERS})")
+                    if member.type == tarfile.GNUTYPE_SPARSE or any(
+                        k.startswith("GNU.sparse") for k in member.pax_headers
+                    ):
+                        errors.append(f"rejected unsafe archive member: {member.name}")
+                        continue
                     if not member.isfile() or not member.name.endswith(".md"):
                         continue
                     if not _is_safe_archive_member(member.name):

@@ -63,6 +63,11 @@ class InstallCliClipboardTests(unittest.TestCase):
         self.assertTrue(changed)
         self.assertEqual(set(added), {"UserPromptSubmit", "PreToolUse"})
         self.assertIsNotNone(backup)
+        if os.name != "nt":
+            import stat
+
+            assert backup is not None
+            self.assertEqual(stat.S_IMODE(Path(backup).stat().st_mode), 0o600)
         # Idempotent second apply
         self.assertEqual(install.apply_claude(), (False, [], None))
         self.assertEqual(install.claude_missing_events(), [])

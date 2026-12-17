@@ -200,10 +200,12 @@ def write_anchor(conn, a=None, push=True):
         if existing and existing[-1].get("head") == h:
             continue
         os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-        with open(p, "a", encoding="utf-8") as f:
+        fd = db.private_open(p, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, sort_keys=True) + "\n")
+        os.chmod(p, 0o600)
         written.append(p)
-    if a.get("git") and any(p.startswith(a["git"]) for p in written) and push:
+    if a.get("git") and os.path.join(a["git"], ANCHOR_NAME) in written and push:
         _git_publish(a["git"], entry)
     return entry, written
 

@@ -82,7 +82,7 @@ def _write_json(path: str, data: dict[str, Any]) -> str | None:
     if os.path.exists(path):
         mode = os.stat(path).st_mode & 0o777
         backup = f"{path}.bak-{time.strftime('%Y%m%d-%H%M%S')}"
-        shutil.copy2(path, backup)
+        config.atomic_write_text(Path(backup), Path(path).read_text(encoding="utf-8"), mode=0o600)
     config.atomic_write_text(Path(path), json.dumps(data, indent=2) + "\n", mode=mode)
     return backup
 
