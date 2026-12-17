@@ -107,6 +107,15 @@ def _print_doctor(data: dict[str, Any]) -> None:
         print(f"  [{badge}] {mod} (installed={info['installed']}, version={ver})")
         for issue in info["issues"]:
             print(f"      ! {issue}")
+    vs = data.get("vscode")
+    if vs:
+        print(f"  VS Code: settings={vs['settings']} ({vs['settings_path']})")
+        for key, value in vs["keys"].items():
+            print(f"      {key}: {'not set' if value is None else json.dumps(value)}")
+        print(f"      Copilot hook files: {len(vs['copilot_hook_files'])}")
+        print(f"      Claude Code hooks shared with the extension: {'yes' if vs['claude_hooks_shared'] else 'no'}")
+        for hint in vs["hints"]:
+            print(f"      hint: {hint}")
     for warn in data["warnings"]:
         print(f"  warning: {warn}")
 

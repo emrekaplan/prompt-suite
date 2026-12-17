@@ -13,6 +13,10 @@ validation is released automatically.
 
 ## [Unreleased]
 
+### Added
+
+- `promptsuite doctor` reports how VS Code can pick up PromptSuite (Copilot hook files, `settings.json` keys, the Claude Code extension sharing `~/.claude/settings.json`) and prints the snippets to add. It is read-only; VS Code settings are never edited.
+
 ### Changed
 
 - **BREAKING: everything is renamed to `promptsuite`.** The suite is `promptsuite` (package, `python -m promptsuite`, data folder `promptsuite`, env vars `PROMPTSUITE_*`); each tool is `promptsuite-<tool>` (`promptsuite-telemetry`, `-compact`, `-library`, `-shield`, `-estimate`), imported and run as `python -m promptsuite_<tool>`, with data in `promptsuite-<tool>`, env vars `PROMPTSUITE_<TOOL>_*` (for example `PROMPTSUITE_TELEMETRY_USER`), Copilot hook files `promptsuite_<tool>.json` and release files `promptsuite-<version>.zip`. The GitHub repository name and the `tools/<name>/` folders do not change. There is no compatibility layer: the old module names, env vars and console-script names are gone, and the code that rewrote console-script (`.exe`) hooks is removed. `scripts/install.py` (install, upgrade, repair) finds an earlier `prompt-*` install, removes its hooks, Copilot hook files and pip packages, and moves its data folders to the new names (files inside are renamed too; it asks first).

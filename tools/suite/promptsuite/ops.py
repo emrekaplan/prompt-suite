@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from . import __version__, paths, registry, sandbox, slash, sources
+from . import __version__, paths, registry, sandbox, slash, sources, vscode
 from .launcher import localize
 
 _LOCK_STALE_SECONDS = 3600
@@ -450,6 +450,9 @@ def run_doctor(
             "leftovers of the removed Prompt Router found; remove the plugin: " + "; ".join(LEGACY_ROUTER_INSTRUCTIONS)
         )
 
+    vscode_info = vscode.report(telemetry_installed=bool(inspected.get("telemetry", {}).get("installed")))
+    warnings.extend(vscode_info["warnings"])
+
     for mod in tools:
         info = inspected[mod]
         issues = list(info.get("issues", []))
@@ -493,6 +496,7 @@ def run_doctor(
             "strict": strict,
             "suite_version": __version__,
             "environment": env,
+            "vscode": vscode_info,
             "warnings": warnings,
             "tools": checks,
         },

@@ -77,6 +77,19 @@ python -m promptsuite doctor [--strict] [--only MODS] [--skip MODS] [--json]
 
 - `status` is strictly read-only and reports installed state, versions, hook coverage, synced template counts and shield event counts. `--only router` is rejected with a message that the router was removed.
 - `doctor` checks Python 3.13+, `uv`/`claude`/`copilot` availability, config parse health, version alignment against `promptsuite`, and runs each installed tool's `doctor` command. Pass `--strict` to exit `1` if any selected tool is missing.
+- `doctor` also reports VS Code (read-only, see [VS Code](#vs-code-doctor-check)). It never changes a file and never affects the exit code, except through `--strict` for tools.
+
+### VS Code doctor check
+
+`doctor` looks for VS Code's user `settings.json` (Windows: `%APPDATA%\Code\User`, macOS: `~/Library/Application Support/Code/User`, Linux: `$XDG_CONFIG_HOME/Code/User` or `~/.config/Code/User`) and prints:
+
+- `settings`: `ok`, `missing`, `invalid` or `unreadable`. JSON with comments and trailing commas is accepted.
+- The values of `chat.useHooks`, `chat.hooks.showWarnings` and `github.copilot.chat.otel.outfile`. `not set` means the key is absent.
+- How many `promptsuite_*.json` Copilot hook files are in `~/.copilot/hooks/`, which VS Code's Copilot harness reads.
+- Whether `~/.claude/settings.json` mentions PromptSuite hooks. The Claude Code VS Code extension shares that file with the CLI.
+- Hints with the exact snippet to add by hand, for example the Copilot token-count OTel key when telemetry is installed.
+
+PromptSuite never edits VS Code's `settings.json`, because VS Code allows comments and a rewrite could drop them. Agent hooks in VS Code Copilot are a preview feature, so `doctor` cannot prove that VS Code runs them.
 
 ## `uninstall`
 

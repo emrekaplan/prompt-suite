@@ -10,6 +10,7 @@ All notable changes to `tools/suite/` are documented here under the unified Prom
 
 ### Added
 
+- `doctor` has a read-only VS Code section: it finds VS Code's user `settings.json` on Windows, macOS and Linux, reports `chat.useHooks`, `chat.hooks.showWarnings` and the Copilot OTel key, counts the Copilot hook files in `~/.copilot/hooks/`, and prints the snippets to add by hand. It never edits VS Code settings. Covered by path tests for all three platforms.
 - Installer prerequisite check before any change: Python 3.13+ and pip are required (the installer stops with a pass/fail table if they fail); uv is optional and the installer uses pip without it. New `scripts/install.py --check` runs only this check.
 
 ### Changed

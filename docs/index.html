@@ -1933,7 +1933,7 @@
   <section class="hero">
     <div class="hero-copy">
       <h1 id="main-content" tabindex="-1">Better prompts.<br><span>On your terms.</span></h1>
-      <p class="lead">PromptSuite is a local-first toolkit for Claude Code and GitHub Copilot. It compacts noisy context, manages reusable prompt templates, blocks secret and PII leaks, and measures local token usage — all offline with zero external Python dependencies.</p>
+      <p class="lead">PromptSuite is a local-first toolkit for Claude Code and GitHub Copilot. It compacts noisy context, manages reusable prompt templates, blocks secret and PII leaks, and measures local token usage — all offline with zero external Python dependencies. It works in the Claude Code and Copilot CLIs, and its hooks reach the Claude Code VS Code extension and Copilot Chat in VS Code.</p>
       <div class="actions">
         <a class="btn-primary" href="#download">Get PromptSuite <span aria-hidden="true">↗</span></a>
         <a class="btn-secondary" href="#tools">Explore the tools <span aria-hidden="true">↓</span></a>
@@ -2591,7 +2591,7 @@ python -m promptsuite off            # switch everything off again</code></pre>
             </li>
             <li>
               <strong>Check status and health</strong>
-              <p><code>status</code> shows every tool on or off. <code>doctor</code> checks Python, PATH, versions and hooks.</p>
+              <p><code>status</code> shows every tool on or off. <code>doctor</code> checks Python, PATH, versions, hooks and your VS Code setup (read-only, prints snippets to add by hand).</p>
               <pre tabindex="0"><code>python -m promptsuite status
 python -m promptsuite doctor</code></pre>
             </li>
@@ -2601,6 +2601,11 @@ python -m promptsuite doctor</code></pre>
               <pre tabindex="0"><code>/promptsuite                        # list the tools
 /promptsuite estimate doctor        # read-only: run in chat
 /promptsuite shield on              # prints a ! command to run</code></pre>
+            </li>
+            <li>
+              <strong>Use it in VS Code</strong>
+              <p>The Claude Code extension shares <code>~/.claude/settings.json</code> with the CLI, so the same hooks apply there. Copilot Chat in agent mode reads <code>~/.copilot/hooks/</code>, which the installer writes too. VS Code calls agent hooks a preview feature. Run <code>doctor</code> in the VS Code terminal for a read-only check of your VS Code settings. PromptSuite never edits VS Code settings. Not yet verified in a running VS Code.</p>
+              <pre tabindex="0"><code>python -m promptsuite doctor        # includes a VS Code section</code></pre>
             </li>
           </ol>
         <article class="howto-tool" id="use-suite">

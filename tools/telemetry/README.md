@@ -123,6 +123,10 @@ python -m promptsuite_telemetry uninstall [--claude] [--copilot] [--purge] [--ye
 
 The internal entry points `hook claude|copilot` (hook stdin) and the stdio MCP server (`python -m promptsuite_telemetry mcp`) are called by the hosts, not by you. See [MCP](docs/mcp.md).
 
+### VS Code
+
+Copilot Chat in VS Code needs the OTel file export in VS Code's `settings.json` for token counts. The installer does not edit VS Code settings. `python -m promptsuite doctor` shows whether the key is set and prints the line to add. Steps: [setup](docs/setup.md#3-vs-code-copilot-chat-turn-on-the-otel-file-export).
+
 ### Configuration
 
 - **Data folder:** `~/.local/share/promptsuite-telemetry` (`%LOCALAPPDATA%\promptsuite-telemetry` on Windows). Override with `PROMPTSUITE_TELEMETRY_HOME`.

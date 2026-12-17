@@ -80,6 +80,8 @@ Leave `COPILOT_OTEL_CAPTURE_CONTENT` unset or off. If you set `PROMPTSUITE_TELEM
 
 ### 3. VS Code Copilot Chat: turn on the OTel file export
 
+`python -m promptsuite doctor` shows whether this key is already set and prints the snippet if it is missing.
+
 Add to your VS Code user `settings.json`, with the path `init --copilot` prints:
 
 ```json
