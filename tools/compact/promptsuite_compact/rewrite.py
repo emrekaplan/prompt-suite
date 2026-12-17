@@ -47,7 +47,7 @@ class RewritePlan:
 
 
 def _contains_unsafe_shell_syntax(command: str) -> bool:
-    """Check for pipes, redirects, subshells, multiline, or background operators outside quotes."""
+    """Check for pipes, redirects, subshells, expansions, unquoted globs, comments, or multiline."""
     if "\n" in command or "\r" in command:
         return True
     in_single = False
@@ -74,17 +74,15 @@ def _contains_unsafe_shell_syntax(command: str) -> bool:
             i += 1
             continue
         if in_double:
-            if ch == "`" or (ch == "$" and i + 1 < n and command[i + 1] == "("):
+            if ch in "`$":
                 return True
             i += 1
             continue
         if in_single:
             i += 1
             continue
-        # Outside quotes: inspect operators
-        if ch in "|><;`(){}":
-            return True
-        if ch == "$" and i + 1 < n and command[i + 1] == "(":
+        # Outside quotes: reject operators, expansions, unquoted globs, comments, history
+        if ch in "|><;`(){}$*?[]~#!":
             return True
         if ch == "&":
             if i + 1 < n and command[i + 1] == "&":
@@ -243,10 +241,17 @@ def _is_disabled(command_key: str, family: str, disabled: list[str]) -> bool:
     )
 
 
+def _quote_env_assign(assign: str) -> str:
+    key, val = assign.split("=", 1)
+    return f"{key}={shlex.quote(val)}"
+
+
 def plan_rewrite(command: str, disabled_commands: list[str] | None = None) -> RewritePlan | None:
     """Return a RewritePlan if `command` is safe and allowlisted, else None."""
     raw = command.strip()
     if not raw:
+        return None
+    if os.name == "nt" and "\\" in raw:
         return None
     if _contains_unsafe_shell_syntax(raw):
         return None
@@ -284,7 +289,7 @@ def plan_rewrite(command: str, disabled_commands: list[str] | None = None) -> Re
 
     wrapped = shlex.join(module_argv("promptsuite_compact", "run", "--", *cmd_tokens))
     if env_prefix:
-        wrapped = f"{shlex.join(env_prefix)} {wrapped}"
+        wrapped = f"{' '.join(_quote_env_assign(e) for e in env_prefix)} {wrapped}"
     if cd_prefix:
         wrapped = f"{cd_prefix} && {wrapped}"
     return RewritePlan(rewritten=wrapped, command_key=command_key, family=family)

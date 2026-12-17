@@ -100,6 +100,22 @@ class TestActivity(unittest.TestCase):
             self.assertEqual(out["feed"], [])
             self.assertEqual(out["in_flight"], [])
 
+    def test_shield_feed_seeks_tail_on_large_events_file(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for key in ("tel", "est", "cmp", "shield"):
+                (root / key).mkdir()
+            now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            old_line = json.dumps({"ts": "2000-01-01T00:00:00Z", "action": "block", "rule_id": "old"}) + "\n"
+            repeat = (160 * 1024) // len(old_line) + 1
+            tail_line = json.dumps({"ts": now, "action": "block", "category": "secret", "rule_id": "tail-hit"}) + "\n"
+            (root / "shield" / "events.jsonl").write_text(old_line * repeat + tail_line, encoding="utf-8")
+            with mock.patch.dict(os.environ, env_for(root), clear=False):
+                out = activity.collect_activity()
+            shield_events = [e for e in out["feed"] if e["tool"] == "shield"]
+            self.assertEqual(len(shield_events), 1)
+            self.assertIn("tail-hit", shield_events[0]["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

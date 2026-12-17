@@ -153,10 +153,10 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = localize("promptsuite install --only telemetry && python -m promptsuite init --apply --only telemetry")
+            setup_cmd = localize("python -m promptsuite install --only telemetry && python -m promptsuite init --apply --only telemetry")
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
-            setup_cmd = "promptsuite-telemetry on"
+            setup_cmd = localize("python -m promptsuite_telemetry on")
     elif tool == "compact":
         detail = (
             f"Compaction: {'on' if info['enabled'] else 'off'} ({info['preset']}) · "
@@ -164,10 +164,10 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = localize("promptsuite install --only compact && python -m promptsuite init --apply --only compact")
+            setup_cmd = localize("python -m promptsuite install --only compact && python -m promptsuite init --apply --only compact")
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
-            setup_cmd = "promptsuite-compact on"
+            setup_cmd = localize("python -m promptsuite_compact on")
     elif tool == "shield":
         detail = (
             f"Shield: {'on' if info['enabled'] else 'off'} ({info['preset']}, {info['tool_action']}) · "
@@ -175,10 +175,10 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = localize("promptsuite install --only shield && python -m promptsuite init --apply --only shield")
+            setup_cmd = localize("python -m promptsuite install --only shield && python -m promptsuite init --apply --only shield")
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
-            setup_cmd = "promptsuite-shield on"
+            setup_cmd = localize("python -m promptsuite_shield on")
     elif tool == "estimate":
         detail = (
             f"Advisories: {'on' if info['enabled'] else 'off'} ({info['preset']}, {info['advisory']}) · "
@@ -186,19 +186,19 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         )
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = localize("promptsuite install --only estimate && python -m promptsuite init --apply --only estimate")
+            setup_cmd = localize("python -m promptsuite install --only estimate && python -m promptsuite init --apply --only estimate")
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
-            setup_cmd = "promptsuite-estimate on"
+            setup_cmd = localize("python -m promptsuite_estimate on")
     else:
         total_tpl = info["user_templates"] + info["project_templates"]
         detail = f"Custom: {total_tpl} · Synced: {info['synced_total']} (missing: {info['missing_synced']})"
         if not installed:
             badge_cls, badge_text = "miss", "Not Installed"
-            setup_cmd = localize("promptsuite install --only library && python -m promptsuite_library sync --apply")
+            setup_cmd = localize("python -m promptsuite install --only library && python -m promptsuite_library sync --apply")
         elif info["missing_synced"] > 0 or info["synced_total"] == 0:
             badge_cls, badge_text = "warn", "Needs Sync"
-            setup_cmd = "promptsuite-library sync --apply"
+            setup_cmd = localize("python -m promptsuite_library sync --apply")
 
     remediation = (
         _copy_snippet(f"fix-{tool}", setup_cmd, f"Copy {title} setup command")
@@ -1134,7 +1134,7 @@ def render_html(
       <div class="kv"><div class="k">Failed turns</div><div class="v" id="tel-errors">{_fmt_num(tel['failed_turns'])}</div></div>
     </div>
     {_render_budgets(tel['budgets'])}
-    <div class="hints">{_copy_snippet("hint-tel", "promptsuite-telemetry dashboard && python -m promptsuite_telemetry waste", "Copy telemetry CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-tel", localize("python -m promptsuite_telemetry dashboard && python -m promptsuite_telemetry waste"), "Copy telemetry CLI commands")}</div>
   </article>
 
   <article class="card">
@@ -1146,7 +1146,7 @@ def render_html(
       <div class="kv"><div class="k">Raw failures</div><div class="v" id="cmp-raw">{_fmt_num(cmp_data['raw_failures'])}</div></div>
     </div>
     {_render_compact_surfaces(cmp_data)}
-    <div class="hints">{_copy_snippet("hint-cmp", "promptsuite-compact stats --days 7 --by command && python -m promptsuite_compact raw --list", "Copy compact CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-cmp", localize("python -m promptsuite_compact stats --days 7 --by command && python -m promptsuite_compact raw --list"), "Copy compact CLI commands")}</div>
   </article>
 
   <article class="card">
@@ -1159,7 +1159,7 @@ def render_html(
     </div>
     <p class="detail">Prefix: <code>{html.escape(str(lib['prefix']))}</code> · Total synced: {lib['synced_total']}{html.escape(drift_note)}</p>
     <div class="tags">{tags_html}</div>
-    <div class="hints">{_copy_snippet("hint-lib", "promptsuite-library list && python -m promptsuite_library doctor", "Copy library CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-lib", localize("python -m promptsuite_library list && python -m promptsuite_library doctor"), "Copy library CLI commands")}</div>
   </article>
 
   <article class="card">
@@ -1171,7 +1171,7 @@ def render_html(
       <div class="kv"><div class="k">Preset / Action</div><div class="v">{html.escape(str(sh_data.get('preset', 'balanced')))} / {html.escape(str(sh_data.get('tool_action', 'ask')))}</div></div>
     </div>
     {_render_shield_rules(sh_data)}
-    <div class="hints">{_copy_snippet("hint-sh", "promptsuite-shield stats --days 7 --by rule && python -m promptsuite_shield tail -n 10", "Copy shield CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-sh", localize("python -m promptsuite_shield stats --days 7 --by rule && python -m promptsuite_shield tail -n 10"), "Copy shield CLI commands")}</div>
   </article>
 
   <article class="card">
@@ -1184,7 +1184,7 @@ def render_html(
       <div class="kv"><div class="k">Warned</div><div class="v" id="est-warned">{_fmt_num(est_data['warned'])}</div></div>
     </div>
     {_render_estimate_tasks(est_data)}
-    <div class="hints">{_copy_snippet("hint-est", "promptsuite-estimate accuracy --days 7 --by task && python -m promptsuite_estimate calibration show", "Copy estimate CLI commands")}</div>
+    <div class="hints">{_copy_snippet("hint-est", localize("python -m promptsuite_estimate accuracy --days 7 --by task && python -m promptsuite_estimate calibration show"), "Copy estimate CLI commands")}</div>
   </article>
 </section>
 
