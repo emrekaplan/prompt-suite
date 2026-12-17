@@ -8,7 +8,7 @@ Unified installer, lifecycle manager, health checker, and Mission Control (web a
 
 ```sh
 python -m promptsuite status                      # read-only status across all tools (--json)
-python -m promptsuite doctor                      # check Python, PATH, versions, and tool health (--strict)
+python -m promptsuite doctor                      # check Python, PATH, versions, tool health and VS Code setup (--strict)
 python -m promptsuite control                     # Mission Control web UI on 127.0.0.1 (--open, --tui, --read-only, --writable)
 python -m promptsuite control --tui               # terminal UI (also: --open, --port, --read-only, --writable)
 python -m promptsuite control --snapshot out.html # static read-only HTML snapshot
