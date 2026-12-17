@@ -22,9 +22,14 @@ class TestBuildCommand(unittest.TestCase):
             [*base, "install", "--installer", "auto", "--dry-run", "--force", "--only", "telemetry,shield"],
         )
         self.assertEqual(
-            jobs.build_command("upgrade", {"source": "github", "version": "v1.2.3", "repo": "a/b", "apply": True, "installer": "uv"}),
-            [*base, "upgrade", "--github", "v1.2.3", "--repo", "a/b", "--installer", "uv", "--apply"],
+            jobs.build_command("upgrade", {"source": "github", "version": "v1.2.3", "repo": "lunaai-lab/prompt-suite", "apply": True, "installer": "uv"}),
+            [*base, "upgrade", "--github", "v1.2.3", "--repo", "lunaai-lab/prompt-suite", "--installer", "uv", "--apply"],
         )
+        with mock.patch.dict("os.environ", {"PROMPTSUITE_REPO": "org/fork"}):
+            self.assertEqual(
+                jobs.build_command("install", {"source": "github", "repo": "org/fork"})[3:7],
+                ["install", "--github", "--repo", "org/fork"],
+            )
         self.assertEqual(
             jobs.build_command("install", {"source": "github"})[3:6], ["install", "--github", "--installer"]
         )
@@ -58,11 +63,15 @@ class TestBuildCommand(unittest.TestCase):
             ("rm", {}),
             ("install", {"source": "ftp"}),
             ("install", {"source": "path", "from": "-rf"}),
+            ("install", {"source": "path", "from": "https://evil.example/bundle.tar.gz"}),
             ("install", {"source": "path"}),
             ("install", {"source": "github", "version": "1; rm"}),
+            ("install", {"source": "github", "version": "1.2.3\n"}),
             ("install", {"source": "github", "repo": "nope"}),
+            ("install", {"source": "github", "repo": "attacker/evil"}),
             ("install", {"installer": "conda"}),
             ("install", {"tools": "telemetry;ls"}),
+            ("install", {"tools": "telemetry\n"}),
             ("install", {"tools": "ghost"}),
             ("install", {"tools": 5}),
             ("init", {"target": "etc"}),
@@ -71,6 +80,8 @@ class TestBuildCommand(unittest.TestCase):
             ("config", {"key": "estimate.warn_pct", "value": "abc"}),
             ("config", {"key": "estimate.warn_pct", "value": "500"}),
             ("config", {"key": "library.prefix", "value": "a b"}),
+            ("config", {"key": "library.prefix", "value": "-evil"}),
+            ("config", {"key": "library.prefix", "value": "pl-\n"}),
             ("config", {"key": "library.prefix", "value": 3}),
         ]
         for action, params in bad:

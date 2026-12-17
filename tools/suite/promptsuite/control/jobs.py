@@ -11,6 +11,7 @@ the owning tool's own CLI.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -20,18 +21,18 @@ from collections import deque
 from collections.abc import Callable
 from typing import Any
 
-from .. import registry
+from .. import registry, sources
 
 LOG_LIMIT = 500
 LINE_LIMIT = 2000
 KILL_GRACE_SECONDS = 3.0
 CONFIRM_TOKEN = "DELETE"
 
-_TOOL_LIST = re.compile(r"^[a-z]+(,[a-z]+)*$")
-_SAFE_REF = re.compile(r"^[^-\s\x00-\x1f][^\x00-\x1f]{0,1023}$")
-_SAFE_VERSION = re.compile(r"^v?[0-9]+(\.[0-9]+){0,3}([-+][A-Za-z0-9.]+)?$")
-_SAFE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-_PREFIX = re.compile(r"^[A-Za-z0-9_-]{0,32}$")
+_TOOL_LIST = re.compile(r"[a-z]+(,[a-z]+)*")
+_SAFE_REF = re.compile(r"[^-\s\x00-\x1f][^\x00-\x1f]{0,1023}")
+_SAFE_VERSION = re.compile(r"v?[0-9]+(\.[0-9]+){0,3}([-+][A-Za-z0-9.]+)?")
+_SAFE_REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+_PREFIX = re.compile(r"(?:[A-Za-z0-9_][A-Za-z0-9_-]{0,31})?")
 
 SUITE_ACTIONS = ("install", "upgrade", "init", "on", "off", "uninstall")
 PREVIEWABLE = ("install", "upgrade", "init")
@@ -64,8 +65,8 @@ def _int_range(low: int, high: int) -> Callable[[Any], str]:
 
 
 def _prefix(value: Any) -> str:
-    if not isinstance(value, str) or not _PREFIX.match(value):
-        raise ActionError("prefix must be up to 32 letters, digits, '_' or '-'")
+    if not isinstance(value, str) or not _PREFIX.fullmatch(value):
+        raise ActionError("prefix must be up to 32 letters, digits, '_' or '-' without a leading '-'")
     return value
 
 
@@ -110,7 +111,7 @@ def _tools_arg(params: dict[str, Any]) -> list[str]:
         return []
     if isinstance(tools, list):
         tools = ",".join(str(t) for t in tools)
-    if not isinstance(tools, str) or not _TOOL_LIST.match(tools):
+    if not isinstance(tools, str) or not _TOOL_LIST.fullmatch(tools):
         raise ActionError("tools must be a comma-separated list of tool names")
     for name in tools.split(","):
         if name not in registry.ALL_TOOLS:
@@ -128,20 +129,28 @@ def _source_args(params: dict[str, Any], action: str) -> list[str]:
         return []
     if source == "path":
         ref = params.get("from")
-        if not isinstance(ref, str) or not _SAFE_REF.match(ref):
-            raise ActionError("source path or URL is missing or contains unsupported characters")
+        if not isinstance(ref, str) or not _SAFE_REF.fullmatch(ref):
+            raise ActionError("source path is missing or contains unsupported characters")
+        if "://" in ref:
+            raise ActionError("source path must be a local filesystem path, not a URL")
         return ["--from", ref]
     if source == "github":
         version = params.get("version")
         out = ["--github"]
         if version not in (None, ""):
-            if not isinstance(version, str) or not _SAFE_VERSION.match(version):
+            if not isinstance(version, str) or not _SAFE_VERSION.fullmatch(version):
                 raise ActionError("invalid release version")
             out.append(version)
         repo = params.get("repo")
         if repo not in (None, ""):
-            if not isinstance(repo, str) or not _SAFE_REPO.match(repo):
+            if not isinstance(repo, str) or not _SAFE_REPO.fullmatch(repo):
                 raise ActionError("repo must look like owner/name")
+            allowed_repos = {sources.DEFAULT_REPO}
+            env_repo = os.environ.get("PROMPTSUITE_REPO")
+            if env_repo:
+                allowed_repos.add(env_repo)
+            if repo not in allowed_repos:
+                raise ActionError("custom GitHub repositories are not permitted from Mission Control")
             out += ["--repo", repo]
         return out
     raise ActionError(f"{action}: source must be auto, path or github")

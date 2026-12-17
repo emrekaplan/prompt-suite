@@ -389,6 +389,29 @@ class InstallCliClipboardTests(unittest.TestCase):
         # Second purge when data dir already gone
         self.assertEqual(self._run_cli(["uninstall", "--purge", "--yes"])[0], 0)
 
+        # Unsafe purge targets (root, temp dir, symlink, home dir, and CLI error path)
+        self.assertIsNotNone(config.unsafe_purge_reason(Path("/")))
+        self.assertIsNotNone(config.unsafe_purge_reason(Path(tempfile.gettempdir())))
+        link = Path(self.tmp.name) / "symshield"
+        link.symlink_to(Path(self.tmp.name))
+        self.assertIsNotNone(config.unsafe_purge_reason(link))
+        home_dir = Path(self.tmp.name) / "fakehome"
+        home_dir.mkdir()
+        (home_dir / "keep.txt").write_text("ok", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_SHIELD_HOME": str(home_dir)}), mock.patch.object(
+            Path, "home", return_value=home_dir
+        ):
+            with self.assertRaises(install.ApplyError):
+                install.purge_data()
+            rc, _, err = self._run_cli(["uninstall", "--purge", "--yes"])
+            self.assertEqual(rc, 1)
+            self.assertIn("refusing", err)
+        with mock.patch.object(install, "purge_data", side_effect=install.ApplyError("blocked")):
+            rc, _, err = self._run_cli(["uninstall", "--purge", "--yes"])
+            self.assertEqual(rc, 1)
+            self.assertIn("blocked", err)
+        self.assertTrue((home_dir / "keep.txt").is_file())
+
 
 class TestWindowsClipboardShield(unittest.TestCase):
     def test_clip_exe_fallbacks(self) -> None:

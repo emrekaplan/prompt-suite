@@ -404,6 +404,10 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
     print(f"Removed {len(res['removed'])} synced file(s).")
     if args.purge:
         ddir = config.data_dir()
+        reason = config.unsafe_purge_reason(ddir)
+        if reason:
+            print(f"promptsuite-library uninstall: {reason}", file=sys.stderr)
+            return 1
         if not args.yes:
             reply = input(f"Permanently delete {ddir}? Type DELETE to confirm: ")
             if reply.strip() != "DELETE":

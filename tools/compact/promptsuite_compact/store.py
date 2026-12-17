@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -12,7 +13,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import boundedlog, config
+from . import boundedlog, config, secrets
 from .tokens import CompactionResult
 
 SCHEMA_VERSION = 1
@@ -20,14 +21,24 @@ RAW_RING_LIMIT = 20
 GUARD_RETRY_WINDOW_SEC = 600
 
 
-def _connect(path: Path | None = None) -> sqlite3.Connection:
-    target = path or config.db_path()
-    target.parent.mkdir(parents=True, exist_ok=True)
+def _secure_db_files(target: Path) -> None:
+    if sys.platform != "win32":
+        for candidate in (target, Path(f"{target}-wal"), Path(f"{target}-shm")):
+            try:
+                os.chmod(candidate, 0o600)
+            except OSError:
+                pass
+
+
+def _connect() -> sqlite3.Connection:
+    config.ensure_data_dir()
+    target = config.db_path()
     conn = sqlite3.connect(str(target), timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")
     _ensure_schema(conn)
+    _secure_db_files(target)
     return conn
 
 
@@ -64,7 +75,7 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
 def init_db() -> Path:
     """Create/upgrade the SQLite database and return its path."""
     path = config.db_path()
-    conn = _connect(path)
+    conn = _connect()
     conn.close()
     return path
 
@@ -265,8 +276,31 @@ def fetch_stats(days: int | None = None, group_by: str | None = None) -> dict[st
         conn.close()
 
 
+def _redact_raw_text(text: str) -> str:
+    out = text
+    for pat in (*secrets.PROVIDER_SECRET_PATTERNS, secrets.US_SSN):
+        out = pat.sub("[REDACTED]", out)
+
+    def _mask_assign(m: re.Match[str]) -> str:
+        full = m.group(0)
+        if "[REDACTED" in full:
+            return full
+        assert m.lastindex is not None
+        s = m.start(m.lastindex) - m.start(0)
+        e = m.end(m.lastindex) - m.start(0)
+        return full[:s] + "[REDACTED]" + full[e:]
+
+    out = secrets.GENERIC_SECRET_ASSIGN.sub(_mask_assign, out)
+    out = secrets.CREDIT_CARD.sub(
+        lambda m: "[REDACTED]" if secrets.luhn_valid(m.group(0)) else m.group(0),
+        out,
+    )
+    return out
+
+
 def save_failure_raw(command: str, exit_code: int, raw_text: str) -> str:
-    """Save raw output of a failed command to the 0600 ring buffer (last 20 failures)."""
+    """Save redacted raw output of a failed command to the 0600 ring buffer (last 20 failures)."""
+    config.ensure_data_dir()
     rdir = config.raw_dir()
     rdir.mkdir(parents=True, exist_ok=True)
     if sys.platform != "win32":
@@ -275,8 +309,10 @@ def save_failure_raw(command: str, exit_code: int, raw_text: str) -> str:
     short = uuid.uuid4().hex[:6]
     raw_id = f"{stamp}-{short}"
     target = rdir / f"{raw_id}.log"
-    header = f"# command: {command}\n# exit_code: {exit_code}\n# saved_at: {stamp}Z\n\n"
-    config.atomic_write_text(target, header + raw_text, mode=0o600)
+    safe_cmd = _redact_raw_text(command)
+    safe_body = _redact_raw_text(raw_text)
+    header = f"# command: {safe_cmd}\n# exit_code: {exit_code}\n# saved_at: {stamp}Z\n\n"
+    config.atomic_write_text(target, header + safe_body, mode=0o600)
     _prune_raw_ring(rdir)
     return raw_id
 

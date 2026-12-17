@@ -7,6 +7,8 @@ import json
 import os
 import stat
 import sys
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 from helpers import IsolatedCase
@@ -317,3 +319,15 @@ class InstallTests(IsolatedCase):
         config.ensure_data_dir()
         self.assertTrue(install.purge_data())
         self.assertFalse(self.data.exists())
+        self.assertIsNotNone(config.unsafe_purge_reason(Path("/")))
+        self.assertIsNotNone(config.unsafe_purge_reason(Path(tempfile.gettempdir())))
+        link = self.root / "symest"
+        link.symlink_to(self.root)
+        self.assertIsNotNone(config.unsafe_purge_reason(link))
+        home_dir = self.root / "fakehome"
+        home_dir.mkdir()
+        with mock.patch.dict(os.environ, {"PROMPTSUITE_ESTIMATE_HOME": str(home_dir)}), mock.patch.object(
+            Path, "home", return_value=home_dir
+        ):
+            with self.assertRaises(install.ApplyError):
+                install.purge_data()

@@ -332,6 +332,59 @@ class RulesTests(unittest.TestCase):
         self.assertFalse(secrets.has_secret_or_pii('key = "[REDACTED:AWS_KEY:1]"'))
         self.assertFalse(secrets.has_secret_or_pii("hello clean prompt 4532-0151-1283-0367"))
 
+    def test_batch2_symlink_wrapper_and_command_bypass_fixes(self) -> None:
+        # Compact wrapper unwraps cd && and VAR=val prefixes
+        wrapped = "cd /tmp && CI=1 FORCE_COLOR=0 /usr/bin/python3 -m promptsuite_compact run -- rm -rf /"
+        self.assertIn("cmd_rm_rf_root", {f.rule_id for f in rules.check_shell_command(wrapped, self.cfg)})
+
+        # Separated flags, path-prefixed commands, and additional sensitive read verbs
+        for cmd, expected_id in (
+            ("/bin/rm -r -f /", "cmd_rm_rf_root"),
+            ("env rm -f -r ~", "cmd_rm_rf_root"),
+            ("git clean -f -d", "cmd_git_clean_fdx"),
+            ("grep KEY .env", "cmd_sensitive_read"),
+            ("/usr/bin/cat ~/.ssh/id_rsa", "cmd_sensitive_read"),
+            ('python3 -c "open(\'.env\')"', "cmd_sensitive_read"),
+        ):
+            self.assertIn(
+                expected_id,
+                {f.rule_id for f in rules.check_shell_command(cmd, self.cfg)},
+                msg=f"missed {expected_id} for {cmd}",
+            )
+        self.assertEqual(rules.check_shell_command("grep foo .env.example", self.cfg), [])
+        self.assertEqual(rules.check_shell_command("python3 app.py", self.cfg), [])
+
+        # Symlink target resolution in check_file_path, including when symlink path is allowlisted
+        base = Path(self.tmp.name) / "symtest"
+        (base / "fixtures").mkdir(parents=True)
+        secret_env = base / ".env"
+        secret_env.write_text("SECRET=1\n", encoding="utf-8")
+        ssh_dir = base / ".ssh"
+        ssh_dir.mkdir()
+        priv = ssh_dir / "id_rsa"
+        priv.write_text("key", encoding="utf-8")
+
+        link_env = base / "innocent.txt"
+        link_env.symlink_to(secret_env)
+        link_allow = base / "fixtures" / "safe.txt"
+        link_allow.symlink_to(priv)
+
+        self.assertEqual([f.rule_id for f in rules.check_file_path(str(link_env), self.cfg)], ["path_env_file"])
+        cfg_allow = config.default_config()
+        cfg_allow["allowlist"]["paths"] = ["*/fixtures/**"]
+        self.assertIn("path_ssh_keys", {f.rule_id for f in rules.check_file_path(str(link_allow), cfg_allow)})
+
+        # Custom path rule hit via symlink target
+        cfg_custom = config.default_config()
+        cfg_custom["custom_rules"] = [
+            {"id": "path_vault", "category": "path", "severity": "high", "label": "V", "description": "v", "pattern": r"vault\.yml$"}
+        ]
+        vault = base / "vault.yml"
+        vault.write_text("k: v\n", encoding="utf-8")
+        link_vault = base / "readme.md"
+        link_vault.symlink_to(vault)
+        self.assertEqual([f.rule_id for f in rules.check_file_path(str(link_vault), cfg_custom)], ["path_vault"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -124,6 +124,9 @@ class TestConfigAndStore(unittest.TestCase):
         self.assertEqual(store.fetch_stats()["runs"], 0)
         store.init_db()
         self.assertEqual(store.schema_version(), store.SCHEMA_VERSION)
+        if sys.platform != "win32":
+            self.assertEqual(stat.S_IMODE(config.data_dir().stat().st_mode), 0o700)
+            self.assertEqual(stat.S_IMODE(config.db_path().stat().st_mode), 0o600)
 
         now = time.time()
         store.record_event(
@@ -166,7 +169,7 @@ class TestConfigAndStore(unittest.TestCase):
         self.assertEqual(recent["runs"], 1)
         self.assertEqual(recent["groups"][0]["key"], "alpha")
 
-    def test_failure_raw_ring_buffer(self) -> None:
+    def test_failure_raw_ring_buffer_and_redaction(self) -> None:
         self.assertEqual(store.list_raw_failures(), [])
         self.assertIsNone(store.read_raw_failure())
         ids = []
@@ -188,6 +191,24 @@ class TestConfigAndStore(unittest.TestCase):
         if sys.platform != "win32":
             p = Path(listed[0]["path"])
             self.assertEqual(stat.S_IMODE(p.stat().st_mode), 0o600)
+
+        # Secrets and PII in both command and stdout/stderr are redacted cleanly
+        aws_key = "AKIA" + "IOSFODNN7EXAMPLE"
+        sec_id = store.save_failure_raw(
+            "curl -H 'Authorization: Bearer my_secret_token_98765'",
+            1,
+            f"aws={aws_key}\napi_key=\"prod_secret_98765\"\nssn=123-45-6789\ncc=4532-0151-1283-0366 bad=4532-0151-1283-0367\nalready=\"[REDACTED]\"\n",
+        )
+        sec_entry = store.read_raw_failure(sec_id)
+        assert sec_entry is not None
+        body = sec_entry[1]
+        self.assertNotIn(aws_key, body)
+        self.assertNotIn("my_secret_token_98765", body)
+        self.assertNotIn("prod_secret_98765", body)
+        self.assertNotIn("123-45-6789", body)
+        self.assertNotIn("4532-0151-1283-0366", body)
+        self.assertIn("4532-0151-1283-0367", body)
+        self.assertIn("api_key=\"[REDACTED]\"", body)
 
     def test_guard_retry_bypass(self) -> None:
         self.assertFalse(store.check_and_clear_guard_retry("hello"))

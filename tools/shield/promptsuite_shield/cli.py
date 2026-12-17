@@ -462,15 +462,23 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             print("Copilot CLI: no PromptSuite Shield hooks found")
 
     if args.purge:
+        reason = config.unsafe_purge_reason(config.data_dir())
+        if reason:
+            print(f"promptsuite-shield uninstall: {reason}", file=sys.stderr)
+            return 1
         if not args.yes:
             reply = input(f"Type DELETE to permanently delete {config.data_dir()}: ").strip()
             if reply != "DELETE":
                 print("Purge aborted; local data kept.")
                 return 0
-        if install.purge_data():
-            print(f"Deleted {config.data_dir()}")
-        else:
-            print("Data directory not present.")
+        try:
+            if install.purge_data():
+                print(f"Deleted {config.data_dir()}")
+            else:
+                print("Data directory not present.")
+        except install.ApplyError as exc:
+            print(f"promptsuite-shield uninstall: {exc}", file=sys.stderr)
+            return 1
     print(localize("Next step: python -m pip uninstall promptsuite-shield  (or: uv pip uninstall promptsuite-shield)"))
     return 0
 
