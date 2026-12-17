@@ -91,6 +91,13 @@ python -m pip uninstall promptsuite
 
 Pass `--keep-packages` to remove hooks and synced files without uninstalling Python packages.
 
+## VS Code
+
+- The Claude Code VS Code extension shares `~/.claude/settings.json` with the CLI, so the installed hooks and `/promptsuite` apply there too.
+- Copilot Chat in VS Code reads hooks from `~/.copilot/hooks/`, the same files the installer writes for Copilot CLI. VS Code calls agent hooks a preview feature.
+- `python -m promptsuite doctor` has a read-only VS Code section. It shows where VS Code's `settings.json` is, the `chat.useHooks`, `chat.hooks.showWarnings` and Copilot OTel values, and the Copilot hook files it found. It prints snippets to add by hand and never edits VS Code settings.
+- Not yet verified in a running VS Code. See [the command reference](docs/commands.md#vs-code-doctor-check) for the settings paths on each OS.
+
 ## Docs
 
 [Command reference](docs/commands.md) · [`CHANGELOG.md`](CHANGELOG.md)

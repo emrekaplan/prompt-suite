@@ -10,7 +10,7 @@
 
 [Project website](https://lunaai-lab.github.io/prompt-suite/)
 
-A local-first toolkit for **Claude Code** and **GitHub Copilot** designed to cut model costs, trim noisy context, standardize reusable prompts, prevent secret/PII leaks, and forecast and measure real token usage — all offline with zero external Python dependencies. Every tool lives under [`tools/`](tools/), runs independently on Linux, macOS, and Windows, and ships together in each [PromptSuite release](https://github.com/lunaai-lab/prompt-suite/releases/latest).
+A local-first toolkit for **Claude Code** and **GitHub Copilot** (CLI and VS Code) designed to cut model costs, trim noisy context, standardize reusable prompts, prevent secret/PII leaks, and forecast and measure real token usage — all offline with zero external Python dependencies. Every tool lives under [`tools/`](tools/), runs independently on Linux, macOS, and Windows, and ships together in each [PromptSuite release](https://github.com/lunaai-lab/prompt-suite/releases/latest).
 
 ## Install
 
@@ -92,6 +92,17 @@ Wrappers for shells: `scripts/install.sh`, `scripts/install.ps1`, `scripts/insta
 ```
 
 Python tools run through `python -m promptsuite run <tool> <args>` (the same dispatcher works in any terminal). `install`, `upgrade`, `uninstall` and `control` are not available through `/promptsuite`. Read-only commands (`status`, `doctor`, `stats`, `config show`, ...) run in chat; commands that change settings (`on`, `off`, `config ...`, `prune`) print the exact command instead, to run yourself with `!` in Claude Code or in a terminal. Claude Code's sandbox blocks the write and auto mode refuses an agent toggling guardrails.
+
+### VS Code support
+
+PromptSuite works from VS Code too, with the same installer and no extra packages:
+
+- **Claude Code extension:** it shares `~/.claude/settings.json` (hooks, permissions, env) with the CLI, so the hooks the installer writes apply to the extension as well.
+- **Copilot Chat (agent mode):** the installer writes hook files to `~/.copilot/hooks/`, which VS Code's Copilot harness reads. VS Code calls agent hooks a preview feature, so check the setup with `python -m promptsuite doctor`, which has a read-only VS Code section.
+- **Copilot token counts in VS Code:** add the OTel key to VS Code's `settings.json` by hand. `doctor` prints the exact line. PromptSuite never edits VS Code settings.
+- **Tools in VS Code's terminal:** every tool runs in the integrated terminal, for example `python -m promptsuite status`.
+
+Not yet verified in a running VS Code. Details are in the [suite README](tools/suite/README.md#vs-code).
 
 ## Tools
 
