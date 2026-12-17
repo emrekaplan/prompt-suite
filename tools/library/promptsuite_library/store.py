@@ -65,6 +65,7 @@ def collect_templates(
     *,
     scope: str | None = None,
     include_builtins: bool = True,
+    include_project: bool = True,
     cwd: str | None = None,
 ) -> tuple[list[Template], list[tuple[str, str]]]:
     """Collect templates with layered precedence: project > user > builtin.
@@ -88,10 +89,11 @@ def collect_templates(
     errors.extend(u_errs)
     for tpl in user_tpls:
         resolved[tpl.id] = tpl
-    proj_tpls, p_errs = _load_dir_templates(config.find_project_dir(cwd), scope="project")
-    errors.extend(p_errs)
-    for tpl in proj_tpls:
-        resolved[tpl.id] = tpl
+    if include_project:
+        proj_tpls, p_errs = _load_dir_templates(config.find_project_dir(cwd), scope="project")
+        errors.extend(p_errs)
+        for tpl in proj_tpls:
+            resolved[tpl.id] = tpl
 
     return sorted(resolved.values(), key=lambda t: t.id), errors
 

@@ -287,7 +287,7 @@ class TestInstallAndCli(unittest.TestCase):
             rc, _, err = self._run_cli(["clip"])
             self.assertEqual(rc, 1)
 
-        # guard CLI
+        # guard & ste status reject mutating flags
         rc, out, _ = self._run_cli(["guard", "on", "--max-tokens", "1500", "--copy", "--preset", "safe"])
         self.assertEqual(rc, 0)
         self.assertIn("Guardrail: on", out)
@@ -296,6 +296,19 @@ class TestInstallAndCli(unittest.TestCase):
         self.assertIn("copy=False", out)
         rc, _, _ = self._run_cli(["guard", "--max-tokens", "0"])
         self.assertEqual(rc, 2)
+        rc, _, err = self._run_cli(["guard", "status", "--max-tokens", "999"])
+        self.assertEqual(rc, 2)
+        self.assertIn("does not accept", err)
+        self.assertEqual(config.load_config()["guard"]["max_tokens"], 1500)
+        rc, out, _ = self._run_cli(["guard", "status"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Guardrail:", out)
+        rc, _, err = self._run_cli(["ste", "status", "--model", "opus"])
+        self.assertEqual(rc, 2)
+        self.assertIn("does not accept", err)
+        rc, out, _ = self._run_cli(["ste", "status"])
+        self.assertEqual(rc, 0)
+        self.assertIn("STE:", out)
 
         # config CLI
         rc, out, _ = self._run_cli(["config", "show"])

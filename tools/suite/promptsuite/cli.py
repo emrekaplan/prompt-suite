@@ -232,6 +232,7 @@ def build_parser() -> argparse.ArgumentParser:
             help="download and verify release bundle from GitHub Releases (latest or specified version)",
         )
         p.add_argument("--repo", default=None, help=f"GitHub owner/repo (default: {sources.DEFAULT_REPO})")
+        p.add_argument("--sha256", default=None, help="expected SHA-256 hex digest when installing from an HTTPS URL")
         p.add_argument("--installer", choices=("auto", "uv", "pip"), default="auto")
         p.add_argument("--dry-run", action="store_true", help="preview without installing or staging")
         if name == "install":
@@ -364,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
             force=args.force,
             dry_run=args.dry_run,
             repo=args.repo,
+            sha256=args.sha256,
         )
         print(json.dumps(data, indent=2)) if as_json else _print_install_or_upgrade(data, "install")
         return rc
@@ -380,6 +382,7 @@ def main(argv: list[str] | None = None) -> int:
             apply=args.apply,
             dry_run=args.dry_run,
             repo=args.repo,
+            sha256=args.sha256,
         )
         print(json.dumps(data, indent=2)) if as_json else _print_install_or_upgrade(data, "upgrade")
         return rc

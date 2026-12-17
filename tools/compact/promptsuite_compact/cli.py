@@ -308,6 +308,9 @@ def _cmd_raw(args: argparse.Namespace) -> int:
 
 
 def _cmd_ste(args: argparse.Namespace) -> int:
+    if args.action == "status" and any(v is not None for v in (args.model, args.effort, args.timeout)):
+        print("promptsuite-compact ste: 'status' does not accept configuration flags", file=sys.stderr)
+        return 2
     cfg = config.load_config()
     ste_cfg = cfg["ste"]
     changed = False
@@ -335,6 +338,11 @@ def _cmd_ste(args: argparse.Namespace) -> int:
 
 
 def _cmd_guard(args: argparse.Namespace) -> int:
+    if args.action == "status" and any(
+        (args.max_tokens is not None, args.copy is True, args.no_copy is True, args.preset is not None)
+    ):
+        print("promptsuite-compact guard: 'status' does not accept configuration flags", file=sys.stderr)
+        return 2
     cfg = config.load_config()
     guard = cfg["guard"]
     action = args.action
@@ -575,12 +583,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_raw.add_argument("--list", action="store_true", help="list cached failure outputs")
 
     p_ste = sub.add_parser("ste", help="configure opt-in STE prompt rewrite (calls the claude CLI with a small model)")
-    p_ste.add_argument("action", nargs="?", choices=("status", "on", "off"), default="status")
+    p_ste.add_argument("action", nargs="?", choices=("status", "on", "off"), default=None)
     p_ste.add_argument("--model", default=None, help="model alias for the rewrite (default: haiku)")
     p_ste.add_argument("--effort", default=None, help="effort level for the rewrite (default: low)")
     p_ste.add_argument("--timeout", type=int, default=None, help="seconds before the rewrite is skipped")
     p_guard = sub.add_parser("guard", help="configure opt-in UserPromptSubmit oversized-paste guardrail")
-    p_guard.add_argument("action", nargs="?", choices=("status", "on", "off"), default="status")
+    p_guard.add_argument("action", nargs="?", choices=("status", "on", "off"), default=None)
     p_guard.add_argument("--max-tokens", type=int, default=None, help="token threshold to trigger guardrail")
     p_guard.add_argument("--preset", choices=config.PRESETS, default=None, help="preset used for compacted paste")
     p_guard.add_argument("--copy", action="store_true", default=None, help="also copy compacted prompt to clipboard")

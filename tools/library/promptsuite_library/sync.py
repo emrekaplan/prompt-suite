@@ -39,6 +39,7 @@ def _render_claude_skill(tpl: Template, skill_name: str) -> str:
         "---",
         f"name: {skill_name}",
         f"description: {_quote_yaml(desc)}",
+        "disable-model-invocation: true",
         "---",
         marker,
         "",
@@ -142,6 +143,8 @@ def sync_templates(
     cwd: str | None = None,
 ) -> dict[str, Any]:
     """Plan or execute syncing `templates` to Claude Code skills and/or Copilot prompts."""
+    if target == "user" and any(tpl.scope == "project" for tpl in templates):
+        raise ValueError("refusing to sync project-scope templates to user target; use target='project'")
     cfg = config.load_config()
     eff_prefix = config.validate_prefix(cfg["prefix"] if prefix is None else prefix)
     claude_dir = config.claude_skills_dir(target=target, cwd=cwd)

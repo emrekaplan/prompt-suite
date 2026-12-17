@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import io
+import ipaddress
 import json
 import os
+import socket
 import stat
 import sys
 import tarfile
@@ -90,6 +92,18 @@ class TestSources(unittest.TestCase):
                 self.assertEqual(res_tar.version, "1.8.0")
                 res_zip = sources.resolve_source(from_arg=str(zfile))
                 self.assertEqual(res_zip.version, "1.8.0")
+                # Regression: `...zip` has stem `..`; must unpack inside `unpacked/`, never wiping cache_dir
+                sentinel = paths.cache_dir() / "sentinel.txt"
+                sentinel.parent.mkdir(parents=True, exist_ok=True)
+                sentinel.write_text("keep", encoding="utf-8")
+                dot_zip = root / "...zip"
+                dot_zip.write_bytes(zfile.read_bytes())
+                res_dots = sources.resolve_source(from_arg=str(dot_zip))
+                self.assertEqual(res_dots.version, "1.8.0")
+                self.assertTrue(sentinel.is_file())
+                with mock.patch.object(Path, "is_relative_to", return_value=False):
+                    with self.assertRaises(sources.SourceError):
+                        sources._unpack_dir(zfile)
                 # Re-extract over existing dest
                 sources.extract_archive(tgz, root / "out_tgz")
                 sources.extract_archive(tgz, root / "out_tgz")
@@ -161,31 +175,45 @@ class TestSources(unittest.TestCase):
             release_meta = json.dumps({
                 "tag_name": "v1.8.0",
                 "assets": [
-                    {"name": "ignore.txt", "browser_download_url": "https://example.com/ignore.txt"},
+                    {"name": "ignore.txt", "browser_download_url": "https://github.com/lunaai-lab/prompt-suite/releases/download/v1.8.0/ignore.txt"},
                     "bad",
-                    {"name": "promptsuite-1.8.0.tar.gz", "browser_download_url": "https://example.com/bundle.tar.gz"},
-                    {"name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS"},
+                    {"name": "promptsuite-1.8.0.tar.gz", "browser_download_url": "https://github.com/lunaai-lab/prompt-suite/releases/download/v1.8.0/promptsuite-1.8.0.tar.gz"},
+                    {"name": "SHA256SUMS", "browser_download_url": "https://objects.githubusercontent.com/github-production-release-asset/SHA256SUMS"},
                 ],
             }).encode("utf-8")
 
             def fake_open_url(req, timeout=30):
                 url = req.full_url
-                if "releases/" in url:
+                if "releases/" in url and "download/" not in url:
                     return io.BytesIO(release_meta)
-                if url.endswith("bundle.tar.gz"):
+                if url.endswith("promptsuite-1.8.0.tar.gz"):
                     return io.BytesIO(tgz_bytes)
                 if url.endswith("SHA256SUMS"):
                     return io.BytesIO(sums)
                 raise AssertionError(f"unexpected URL {url}")
 
+            pub_dns = [ipaddress.ip_address("93.184.216.34")]
             env = {"PROMPTSUITE_HOME": str(root / "suite")}
-            with mock.patch.dict(os.environ, env, clear=False), mock.patch("promptsuite.sources._open_url", side_effect=fake_open_url):
+            with (
+                mock.patch.dict(os.environ, env, clear=False),
+                mock.patch("promptsuite.sources._resolve_host_ips", return_value=pub_dns),
+                mock.patch("promptsuite.sources._open_url", side_effect=fake_open_url),
+            ):
                 src = sources.resolve_source(github_version="1.8.0", use_github=True)
                 self.assertEqual(src.version, "1.8.0")
                 src_latest = sources.resolve_source(use_github=True)
                 self.assertEqual(src_latest.version, "1.8.0")
-                src_https = sources.resolve_source(from_arg="https://example.com/bundle.tar.gz")
+                # Remote archive with sibling SHA256SUMS
+                src_https = sources.resolve_source(from_arg="https://example.com/dl/promptsuite-1.8.0.tar.gz")
                 self.assertEqual(src_https.version, "1.8.0")
+                # Remote archive with explicit sha256 digest
+                src_pin = sources.resolve_source(from_arg="https://example.com/dl/promptsuite-1.8.0.tar.gz", sha256=digest)
+                self.assertEqual(src_pin.version, "1.8.0")
+                # Explicit sha256 mismatch or invalid format cleans up downloaded archive
+                with self.assertRaises(sources.SourceError):
+                    sources.resolve_source(from_arg="https://example.com/dl/promptsuite-1.8.0.tar.gz", sha256="badhex")
+                with self.assertRaises(sources.SourceError):
+                    sources.resolve_source(from_arg="https://example.com/dl/promptsuite-1.8.0.tar.gz", sha256="0" * 64)
 
             # Non-HTTPS URL rejected
             with self.assertRaises(sources.SourceError):
@@ -197,29 +225,46 @@ class TestSources(unittest.TestCase):
             with self.assertRaises(sources.SourceError):
                 sources.verify_sha256sums(tgz, f"{digest}  other.tar.gz\n")
 
+            # Non-GitHub asset URL host rejected
+            evil_asset = json.dumps({
+                "tag_name": "v1.0.0",
+                "assets": [
+                    {"name": "promptsuite-1.0.0.tar.gz", "browser_download_url": "https://evil.example/a.tar.gz"},
+                    {"name": "SHA256SUMS", "browser_download_url": "https://github.com/lunaai-lab/prompt-suite/releases/download/v1.0.0/SHA256SUMS"},
+                ],
+            }).encode("utf-8")
+            with (
+                mock.patch("promptsuite.sources._resolve_host_ips", return_value=pub_dns),
+                mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(evil_asset)),
+            ):
+                with self.assertRaises(sources.SourceError):
+                    sources.resolve_source(use_github=True)
+
             # Network/JSON error branches
-            with mock.patch("promptsuite.sources._open_url", side_effect=urllib.error.URLError("offline")):
-                with self.assertRaises(sources.SourceError):
-                    sources.resolve_source(use_github=True)
-            with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"not json")):
-                with self.assertRaises(sources.SourceError):
-                    sources.resolve_source(use_github=True)
-            with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"[]")):
-                with self.assertRaises(sources.SourceError):
-                    sources.resolve_source(use_github=True)
-            with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1"}')):
-                with self.assertRaises(sources.SourceError):
-                    sources.resolve_source(use_github=True)
-            with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1", "assets": []}')):
-                with self.assertRaises(sources.SourceError):
-                    sources.resolve_source(use_github=True)
+            with mock.patch("promptsuite.sources._resolve_host_ips", return_value=pub_dns):
+                with mock.patch("promptsuite.sources._open_url", side_effect=urllib.error.URLError("offline")):
+                    with self.assertRaises(sources.SourceError):
+                        sources.resolve_source(use_github=True)
+                with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"not json")):
+                    with self.assertRaises(sources.SourceError):
+                        sources.resolve_source(use_github=True)
+                with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"[]")):
+                    with self.assertRaises(sources.SourceError):
+                        sources.resolve_source(use_github=True)
+                with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1"}')):
+                    with self.assertRaises(sources.SourceError):
+                        sources.resolve_source(use_github=True)
+                with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b'{"tag_name": "v1", "assets": []}')):
+                    with self.assertRaises(sources.SourceError):
+                        sources.resolve_source(use_github=True)
 
     def test_ssrf_redirects_caps_corrupt_archives_and_cleanup(self) -> None:
         import urllib.request
 
-        # Blocked hosts/schemes/IPs
+        # Blocked hosts/schemes/IPs/credentials/numeric aliases
         for bad_url in (
             "http://example.com/bundle.tar.gz",
+            "https://user:pass@example.com/bundle.tar.gz",
             "https://localhost/bundle.tar.gz",
             "https://foo.localhost/bundle.tar.gz",
             "https://127.0.0.1/bundle.tar.gz",
@@ -227,37 +272,61 @@ class TestSources(unittest.TestCase):
             "https://169.254.169.254/latest",
             "https://224.0.0.1/bundle.tar.gz",
             "https://[::1]/bundle.tar.gz",
+            "https://[::ffff:127.0.0.1]/bundle.tar.gz",
+            "https://2130706433/bundle.tar.gz",
+            "https://0x7f000001/bundle.tar.gz",
+            "https://127.1/bundle.tar.gz",
             "https://",
         ):
             with self.subTest(bad_url=bad_url), self.assertRaises(sources.SourceError):
                 sources._validate_https_url(bad_url)
 
+        # Public literal IP and DNS resolution validation via socket.getaddrinfo
+        with mock.patch("socket.getaddrinfo", return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]):
+            self.assertEqual(sources._validate_https_url("https://93.184.216.34/b.tar.gz"), "https://93.184.216.34/b.tar.gz")
+            self.assertEqual(sources._validate_https_url("https://[::ffff:93.184.216.34]/b.tar.gz"), "https://[::ffff:93.184.216.34]/b.tar.gz")
+            self.assertEqual(sources._validate_https_url("https://example.com/b.tar.gz"), "https://example.com/b.tar.gz")
+        with mock.patch("socket.getaddrinfo", return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))]):
+            with self.assertRaises(sources.SourceError):
+                sources._validate_https_url("https://localtest.me/b.tar.gz")
+        with mock.patch("socket.getaddrinfo", side_effect=OSError("dns failed")):
+            with self.assertRaises(sources.SourceError):
+                sources._validate_https_url("https://nxdomain.invalid/b.tar.gz")
+        with mock.patch("socket.getaddrinfo", return_value=[]):
+            with self.assertRaises(sources.SourceError):
+                sources._resolve_host_ips("empty.example", 443)
+        with mock.patch("socket.getaddrinfo", return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("not-an-ip", 443))]):
+            with self.assertRaises(sources.SourceError):
+                sources._resolve_host_ips("badip.example", 443)
+
         # Redirect handler blocks downgrade / loopback and allows HTTPS->HTTPS
-        handler = sources._HttpsRedirectHandler()
-        orig_req = urllib.request.Request("https://example.com/start")
-        for redir in ("http://example.com/next", "https://127.0.0.1/next", "//192.168.1.1/next"):
-            with self.assertRaises(sources.SourceError):
-                handler.redirect_request(orig_req, io.BytesIO(), 302, "Found", {}, redir)
-        ok_req = handler.redirect_request(orig_req, io.BytesIO(), 302, "Found", {}, "/v2/bundle.tar.gz")
-        self.assertIsNotNone(ok_req)
-        assert ok_req is not None
-        self.assertEqual(ok_req.full_url, "https://example.com/v2/bundle.tar.gz")
+        pub_dns = [ipaddress.ip_address("93.184.216.34")]
+        with mock.patch("promptsuite.sources._resolve_host_ips", return_value=pub_dns):
+            handler = sources._HttpsRedirectHandler()
+            orig_req = urllib.request.Request("https://example.com/start")
+            for redir in ("http://example.com/next", "https://127.0.0.1/next", "//192.168.1.1/next"):
+                with self.assertRaises(sources.SourceError):
+                    handler.redirect_request(orig_req, io.BytesIO(), 302, "Found", {}, redir)
+            ok_req = handler.redirect_request(orig_req, io.BytesIO(), 302, "Found", {}, "/v2/bundle.tar.gz")
+            self.assertIsNotNone(ok_req)
+            assert ok_req is not None
+            self.assertEqual(ok_req.full_url, "https://example.com/v2/bundle.tar.gz")
 
-        # _open_url builds opener cleanly
-        fake_opener = mock.MagicMock()
-        fake_opener.open.return_value = io.BytesIO(b"ok")
-        with mock.patch("urllib.request.build_opener", return_value=fake_opener):
-            self.assertEqual(sources._open_url(orig_req).read(), b"ok")
+            # _open_url builds opener cleanly
+            fake_opener = mock.MagicMock()
+            fake_opener.open.return_value = io.BytesIO(b"ok")
+            with mock.patch("urllib.request.build_opener", return_value=fake_opener):
+                self.assertEqual(sources._open_url(orig_req).read(), b"ok")
 
-        # Download size cap
-        with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"x" * 20)):
-            with self.assertRaises(sources.SourceError):
-                sources._fetch_bytes("https://example.com/big.tar.gz", max_bytes=10)
+            # Download size cap
+            with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"x" * 20)):
+                with self.assertRaises(sources.SourceError):
+                    sources._fetch_bytes("https://example.com/big.tar.gz", max_bytes=10)
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             env = {"PROMPTSUITE_HOME": str(root / "suite")}
-            with mock.patch.dict(os.environ, env, clear=False):
+            with mock.patch.dict(os.environ, env, clear=False), mock.patch("promptsuite.sources._resolve_host_ips", return_value=pub_dns):
                 # Invalid repo slug / version / URL filename
                 with self.assertRaises(sources.SourceError):
                     sources._download_github_release(version=None, repo="../evil")
@@ -266,8 +335,8 @@ class TestSources(unittest.TestCase):
                 with self.assertRaises(sources.SourceError):
                     sources.resolve_source(from_arg="https://example.com/bad%20name.tar.gz")
 
-                # Empty basename falls back to bundle.tar.gz and failed extract removes cached download
-                with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(b"corrupt")):
+                # Empty basename falls back to bundle.tar.gz and missing SHA256SUMS removes cached download
+                with mock.patch("promptsuite.sources._open_url", side_effect=[io.BytesIO(b"corrupt"), urllib.error.URLError("404")]):
                     with self.assertRaises(sources.SourceError):
                         sources.resolve_source(from_arg="https://example.com/")
                 self.assertFalse((paths.cache_dir() / "downloads" / "bundle.tar.gz").exists())
@@ -281,8 +350,8 @@ class TestSources(unittest.TestCase):
                 bad_asset = json.dumps({
                     "tag_name": "v1.0.0",
                     "assets": [
-                        {"name": "promptsuite-../evil.tar.gz", "browser_download_url": "https://example.com/a"},
-                        {"name": "SHA256SUMS", "browser_download_url": "https://example.com/s"},
+                        {"name": "promptsuite-../evil.tar.gz", "browser_download_url": "https://github.com/a/b/releases/a"},
+                        {"name": "SHA256SUMS", "browser_download_url": "https://github.com/a/b/releases/s"},
                     ],
                 }).encode("utf-8")
                 with mock.patch("promptsuite.sources._open_url", return_value=io.BytesIO(bad_asset)):
@@ -292,13 +361,13 @@ class TestSources(unittest.TestCase):
                 mismatch_meta = json.dumps({
                     "tag_name": "v1.0.0",
                     "assets": [
-                        {"name": "promptsuite-1.0.0.tar.gz", "browser_download_url": "https://example.com/a.tar.gz"},
-                        {"name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS"},
+                        {"name": "promptsuite-1.0.0.tar.gz", "browser_download_url": "https://github.com/a/b/releases/a.tar.gz"},
+                        {"name": "SHA256SUMS", "browser_download_url": "https://github.com/a/b/releases/SHA256SUMS"},
                     ],
                 }).encode("utf-8")
 
                 def fake_mismatch(req, timeout=30):
-                    if "releases/" in req.full_url:
+                    if "api.github.com" in req.full_url:
                         return io.BytesIO(mismatch_meta)
                     if req.full_url.endswith("a.tar.gz"):
                         return io.BytesIO(b"tampered")

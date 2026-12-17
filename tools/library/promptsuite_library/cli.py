@@ -287,11 +287,19 @@ def _cmd_import(args: argparse.Namespace) -> int:
 
 
 def _cmd_sync(args: argparse.Namespace) -> int:
+    if args.target == "user" and args.scope == "project":
+        print(
+            "promptsuite-library sync: refusing to sync project-scope templates into user-global directories; "
+            "use --target project",
+            file=sys.stderr,
+        )
+        return 1
     cfg = config.load_config()
     include_builtins = False if args.no_builtins else bool(cfg["include_builtins"])
     templates, parse_errors = store.collect_templates(
         scope=args.scope,
         include_builtins=include_builtins,
+        include_project=(args.target != "user"),
     )
     selected = store.filter_templates(templates, tag=args.tag)
     do_claude = args.claude or not args.copilot
