@@ -408,6 +408,11 @@ class TestInstallAndCli(unittest.TestCase):
         self.assertTrue(changed)
         self.assertEqual(added, ["UserPromptSubmit"])
         self.assertIsNotNone(backup)
+        if os.name != "nt":
+            import stat
+
+            assert backup is not None
+            self.assertEqual(stat.S_IMODE(Path(backup).stat().st_mode), 0o600)
         updated = json.loads(claude_settings.read_text(encoding="utf-8"))
         self.assertEqual(updated["hooks"]["UserPromptSubmit"][1]["hooks"][1]["timeout"], 30)
         self.assertEqual(updated["hooks"]["UserPromptSubmit"][1]["hooks"][2]["timeout"], 30)

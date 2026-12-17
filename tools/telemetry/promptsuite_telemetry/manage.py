@@ -137,12 +137,21 @@ def export(conn, table="prompts", fmt="csv", days=None, include_preview=False, o
     return write_export(cols, rows, fmt, output)
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(val: object) -> object:
+    if isinstance(val, str) and val.startswith(_CSV_FORMULA_PREFIXES):
+        return "'" + val
+    return val
+
+
 def write_export(cols, rows, fmt="csv", output=None) -> int:
     buf = io.StringIO()
     if fmt == "csv":
         w = csv.writer(buf, lineterminator="\n")
         w.writerow(cols)
-        w.writerows(rows)
+        w.writerows([_csv_safe(v) for v in r] for r in rows)
     elif fmt == "json":
         json.dump([dict(zip(cols, r)) for r in rows], buf, indent=2)
         buf.write("\n")

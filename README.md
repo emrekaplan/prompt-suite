@@ -10,7 +10,7 @@
 
 [Project website](https://lunaai-lab.github.io/prompt-suite/)
 
-A local-first toolkit for **Claude Code** and **GitHub Copilot** (CLI and VS Code) designed to cut model costs, trim noisy context, standardize reusable prompts, prevent secret/PII leaks, and forecast and measure real token usage — all offline with zero external Python dependencies. Every tool lives under [`tools/`](tools/), runs independently on Linux, macOS, and Windows, and ships together in each [PromptSuite release](https://github.com/lunaai-lab/prompt-suite/releases/latest).
+A local-first toolkit for **Claude Code** and **GitHub Copilot** (CLI and VS Code) designed to cut model costs, trim noisy context, standardize reusable prompts, prevent secret/PII leaks, and forecast and measure real token usage — running offline by default with zero external Python dependencies (with optional explicit opt-in network features such as `--github` / `--from https://...`, `telemetry anchor set --git`, and `compact ste on`). Every tool lives under [`tools/`](tools/), runs independently on Linux, macOS, and Windows, and ships together in each [PromptSuite release](https://github.com/lunaai-lab/prompt-suite/releases/latest).
 
 ## Install
 
@@ -77,7 +77,7 @@ Wrappers for shells: `scripts/install.sh`, `scripts/install.ps1`, `scripts/insta
 ### Built for IT-managed clients
 
 - **No `.exe` files.** Tools have no console-script entry points. Hooks and commands run `<absolute python> -m promptsuite_<tool> ...`, which also works inside the Copilot CLI sandbox. Details: [PromptSuite Shield sandbox notes](tools/shield/README.md#copilot-cli-sandbox-hook-failed-0x80070002).
-- **Nothing to download or run beyond Python.** Standard library only, no `shell=True`, no `eval`/`exec`, no registry or native-library calls, no network access at runtime. CI fails if any of that appears ([guardrail tests](scripts/tests/test_managed_client.py)).
+- **Nothing to download or run beyond Python.** Standard library only, no `shell=True`, no `eval`/`exec`, no registry or native-library calls, and no background network access by default (only explicit opt-in commands such as `--github`, `--from https://...`, `telemetry anchor set --git`, or `compact ste on` perform network requests). CI fails if any disallowed construct appears ([guardrail tests](scripts/tests/test_managed_client.py)).
 - **Everything installs into one interpreter**, so what IT approved (`python.exe`) is the only program that ever starts.
 
 ### Run any tool from chat: `/promptsuite`

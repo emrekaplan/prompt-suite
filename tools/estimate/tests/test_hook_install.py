@@ -191,6 +191,8 @@ class InstallTests(IsolatedCase):
         self.assertEqual(install.apply_claude(path), (False, [], None))
         if sys.platform != "win32":
             self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o640)
+            assert backup is not None
+            self.assertEqual(stat.S_IMODE(os.stat(backup).st_mode), 0o600)
         changed, removed, _ = install.uninstall_claude(path)
         self.assertTrue(changed)
         self.assertEqual(json.load(open(path)), mine)

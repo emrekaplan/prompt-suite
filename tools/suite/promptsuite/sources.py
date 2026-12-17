@@ -123,24 +123,41 @@ def _extract_tar(archive: Path, dest: Path) -> Path:
     dest_resolved = dest.resolve()
     try:
         with tarfile.open(archive, "r:*") as tf:
-            members = tf.getmembers()
-            if len(members) > MAX_ARCHIVE_MEMBERS:
-                raise SourceError(f"tar archive exceeds maximum member count ({MAX_ARCHIVE_MEMBERS})")
+            member_count = 0
             total_bytes = 0
-            for member in members:
+            while (member := tf.next()) is not None:
+                member_count += 1
+                if member_count > MAX_ARCHIVE_MEMBERS:
+                    raise SourceError(f"tar archive exceeds maximum member count ({MAX_ARCHIVE_MEMBERS})")
                 parts = _validate_rel_parts(member.name)
-                if member.issym() or member.islnk() or not (member.isfile() or member.isdir()):
+                if (
+                    member.type == tarfile.GNUTYPE_SPARSE
+                    or any(k.startswith("GNU.sparse") for k in member.pax_headers)
+                    or member.issym()
+                    or member.islnk()
+                    or not (member.isfile() or member.isdir())
+                ):
                     raise SourceError(f"unsafe archive member {member.name!r}")
                 if member.size < 0:
                     raise SourceError(f"invalid archive member size for {member.name!r}")
-                total_bytes += member.size
-                if total_bytes > MAX_EXTRACT_BYTES:
-                    raise SourceError(
-                        f"tar archive exceeds maximum extracted size ({MAX_EXTRACT_BYTES} bytes)"
-                    )
-                if not dest_resolved.joinpath(*parts).resolve().is_relative_to(dest_resolved):
+                target = dest_resolved.joinpath(*parts)
+                if not target.resolve().is_relative_to(dest_resolved):
                     raise SourceError(f"unsafe tar extraction path: {member.name!r}")
-            tf.extractall(dest, filter="data")
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                src = tf.extractfile(member)
+                if src is None:
+                    raise SourceError(f"failed to read archive member {member.name!r}")
+                with src, target.open("wb") as dst:
+                    while chunk := src.read(65536):
+                        total_bytes += len(chunk)
+                        if total_bytes > MAX_EXTRACT_BYTES:
+                            raise SourceError(
+                                f"tar archive exceeds maximum extracted size ({MAX_EXTRACT_BYTES} bytes)"
+                            )
+                        dst.write(chunk)
     except (tarfile.TarError, OSError, EOFError) as exc:
         raise SourceError(f"failed to extract tar archive {archive}: {exc}") from exc
     return _unwrap_extracted(dest)
@@ -478,13 +495,18 @@ def build_install_cmd(installer: str, target: Path, *, force: bool = False) -> l
     Never `uv tool install`/pipx: those give each tool its own venv and console-script exe,
     which managed clients block and the Copilot sandbox cannot resolve.
     """
+    is_wheel = target.suffix.lower() == ".whl"
     if installer == "uv":
         cmd = ["uv", "pip", "install", "--python", sys.executable]
+        if is_wheel:
+            cmd.extend(["--no-index", "--no-deps"])
         if force:
             cmd.append("--reinstall")
         cmd.append(str(target))
         return cmd
     cmd = [sys.executable, "-m", "pip", "install"]
+    if is_wheel:
+        cmd.extend(["--no-index", "--no-deps", "--disable-pip-version-check"])
     if not _in_virtualenv():
         cmd.append("--user")
     if force:

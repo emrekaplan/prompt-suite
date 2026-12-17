@@ -347,3 +347,50 @@ class IntegrityEdgeTests(IntegrityTests):
             integrity.write_anchor(self.conn)
         logged.assert_called_once()
         self.assertIsNone(integrity.write_anchor(self.conn, {})[0])
+
+    def test_anchor_permissions_git_delimiter_and_prefix_match(self):
+        import stat
+
+        from promptsuite_telemetry import anchor_push
+
+        self.seed()
+        integrity.seal(self.conn)
+        _, h = integrity.head(self.conn)
+
+        repo = os.path.join(self.tmp, "repo")
+        os.makedirs(repo, exist_ok=True)
+        git_anchor = os.path.join(repo, integrity.ANCHOR_NAME)
+        with open(git_anchor, "w", encoding="utf-8") as gf:
+            gf.write(json.dumps({"seq": 1, "head": h}) + "\n")
+
+        prefixed = os.path.join(self.tmp, "repo-extra", "anchors.jsonl")
+        a = {"file": prefixed, "git": repo}
+        with mock.patch("subprocess.Popen") as m_popen:
+            entry, written = integrity.write_anchor(self.conn, a, push=True)
+        self.assertIsNotNone(entry)
+        self.assertEqual(written, [prefixed])
+        m_popen.assert_not_called()
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(prefixed).st_mode), 0o600)
+
+        log_path = db.error_log_path()
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout="", stderr="")) as m_run:
+            rc = anchor_push.run(repo, "-weird-name.jsonl", "msg", log_path)
+            self.assertEqual(anchor_push.main([repo, "a.jsonl", "msg", log_path]), 0)
+        self.assertEqual(rc, 0)
+        self.assertEqual(m_run.call_args_list[0].args[0], ["git", "-C", repo, "add", "--", "-weird-name.jsonl"])
+        self.assertEqual(anchor_push.main([]), 2)
+
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=1, stdout="", stderr="rejected\n")):
+            self.assertEqual(anchor_push.run(repo, "a.jsonl", "msg", log_path), 1)
+        with mock.patch("subprocess.run", side_effect=OSError("no git")):
+            self.assertEqual(anchor_push.run(repo, "a.jsonl", "msg", log_path), 1)
+        with open(log_path, encoding="utf-8") as lf:
+            err_txt = lf.read()
+        self.assertIn("rejected", err_txt)
+        self.assertIn("no git", err_txt)
+
+        sub_log = os.path.join(self.tmp, "pushlogs", "push.log")
+        with mock.patch.object(db, "_append_bounded_log", side_effect=OSError("ro")):
+            anchor_push._log(sub_log, "boom")
+        self.assertTrue(os.path.isdir(os.path.dirname(sub_log)))

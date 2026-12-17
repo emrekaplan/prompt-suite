@@ -198,6 +198,19 @@ class TestStoreAndBundle(unittest.TestCase):
                 store.import_bundle(cap_dir, scope="user")
             with self.assertRaises(ValueError):
                 store.import_bundle(cap_tar, scope="user")
+        with mock.patch.object(store, "MAX_ARCHIVE_MEMBERS", 2):
+            with self.assertRaises(ValueError):
+                store.import_bundle(cap_tar, scope="user")
+
+        # Sparse tar members (GNU & PAX) are rejected cleanly
+        gnu_sparse = tarfile.TarInfo(name="gnu_sparse.md")
+        gnu_sparse.type = tarfile.GNUTYPE_SPARSE
+        pax_sparse = tarfile.TarInfo(name="pax_sparse.md")
+        pax_sparse.pax_headers = {"GNU.sparse.major": "1"}
+        with mock.patch.object(tarfile.TarFile, "next", side_effect=[gnu_sparse, gnu_sparse, pax_sparse, None]):
+            sparse_res = store.import_bundle(cap_tar, scope="user")
+        self.assertEqual(sparse_res["imported"], [])
+        self.assertEqual(len(sparse_res["errors"]), 2)
 
 
 if __name__ == "__main__":

@@ -65,14 +65,30 @@ class SourceTests(unittest.TestCase):
 class CommandTests(unittest.TestCase):
     def test_install_commands_never_use_tool_or_pipx(self) -> None:
         t = Path("/x/shield")
+        w = Path("/x/promptsuite_shield-1.2.0-py3-none-any.whl")
         py = sys.executable
         self.assertEqual(
             inst.install_cmd("uv", t, force=True), ["uv", "pip", "install", "--python", py, "--reinstall", str(t)]
         )
+        self.assertEqual(
+            inst.install_cmd("uv", w, force=True),
+            ["uv", "pip", "install", "--python", py, "--no-index", "--no-deps", "--reinstall", str(w)],
+        )
         with mock.patch.object(inst, "in_virtualenv", return_value=True):
             self.assertEqual(inst.install_cmd("pip", t), [py, "-m", "pip", "install", str(t)])
+            self.assertEqual(
+                inst.install_cmd("pip", w),
+                [py, "-m", "pip", "install", "--no-index", "--no-deps", "--disable-pip-version-check", str(w)],
+            )
         with mock.patch.object(inst, "in_virtualenv", return_value=False):
             self.assertEqual(inst.install_cmd("pip", t, force=True), [py, "-m", "pip", "install", "--user", "--force-reinstall", str(t)])
+            self.assertEqual(
+                inst.install_cmd("pip", w, force=True),
+                [
+                    py, "-m", "pip", "install", "--no-index", "--no-deps", "--disable-pip-version-check",
+                    "--user", "--force-reinstall", str(w),
+                ],
+            )
         self.assertEqual(
             inst.install_cmd("uv", t, no_build_isolation=True), ["uv", "pip", "install", "--python", py, "--no-build-isolation", str(t)]
         )
@@ -578,6 +594,10 @@ class OldNamesTests(unittest.TestCase):
         self.assertEqual(settings["hooks"]["Stop"], [{"hooks": [{"type": "command", "command": "notify-send"}]}])
         self.assertEqual(len(settings["hooks"]["SessionEnd"]), 1)  # the new-name hook stays
         self.assertTrue((root / "c" / "settings.json.bak-promptsuite-rename").exists())
+        if os.name != "nt":
+            import stat
+
+            self.assertEqual(stat.S_IMODE((root / "c" / "settings.json.bak-promptsuite-rename").stat().st_mode), 0o600)
         self.assertFalse((root / "p" / "hooks" / "prompt_shield.json").exists())
         self.assertTrue((root / "p" / "hooks" / "promptsuite_shield.json").exists())
         self.assertTrue((root / "d" / "promptsuite-telemetry" / "promptsuite-telemetry.db").exists())
@@ -586,6 +606,20 @@ class OldNamesTests(unittest.TestCase):
         self.assertEqual(len(rec.calls), 1)
         self.assertIn("prompt-shield", rec.calls[0])
         self.assertEqual(inst._strip_old_claude_hooks(root / "c" / "settings.json", write=False), 0)  # idempotent
+
+        with tempfile.TemporaryDirectory() as td2:
+            import stat
+
+            s_path = Path(td2) / "settings.json"
+            bak_path = Path(td2) / "settings.json.bak-promptsuite-rename"
+            s_path.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "prompt-telemetry hook"}]}]}}))
+            if os.name != "nt":
+                os.chmod(s_path, 0o640)
+            bak_path.write_bytes(b"keep-existing")
+            self.assertEqual(inst._strip_old_claude_hooks(s_path, write=True), 1)
+            self.assertEqual(bak_path.read_bytes(), b"keep-existing")
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(s_path.stat().st_mode), 0o640)
 
     def test_dry_run_changes_nothing_and_existing_new_folder_is_kept(self) -> None:
         root = Path(self.tmp.name)

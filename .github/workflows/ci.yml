@@ -61,7 +61,7 @@ jobs:
             echo "shield=$(has "^tools/shield/|$py_shared|$shared")"
             echo "estimate=$(has "^tools/estimate/|$py_shared|$shared")"
             echo "suite=$(has "^tools/suite/|$py_shared|$shared")"
-            echo "installer=$(has "^(scripts/|tools/[^/]+/(promptsuite_[a-z]+/|pyproject\.toml)|\.github/workflows/python-tool-ci\.yml)|$py_shared|$shared")"
+            echo "installer=$(has "^(scripts/|tools/[^/]+/(promptsuite(_[a-z]+)?/|pyproject\.toml)|\.github/workflows/python-tool-ci\.yml)|$py_shared|$shared")"
             echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|tools/[^/]+/CHANGELOG\.md|tools/telemetry/promptsuite_telemetry/__init__\.py|tools/telemetry/pyproject\.toml|tools/compact/promptsuite_compact/__init__\.py|tools/compact/pyproject\.toml|tools/library/promptsuite_library/__init__\.py|tools/library/pyproject\.toml|tools/shield/promptsuite_shield/__init__\.py|tools/shield/pyproject\.toml|tools/estimate/promptsuite_estimate/__init__\.py|tools/estimate/pyproject\.toml|tools/suite/promptsuite/__init__\.py|tools/suite/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/|scripts/)|$shared")"
           } >> "$GITHUB_OUTPUT"
 

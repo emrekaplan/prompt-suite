@@ -7,7 +7,6 @@ back up a file before changing it, and write atomically so a crash cannot leave 
 import copy
 import json
 import os
-import shutil
 import tempfile
 import time
 
@@ -72,6 +71,20 @@ def _read_json(path: str) -> dict | None:
     return data
 
 
+def _backup_private(src: str, dst: str) -> None:
+    with open(src, "rb") as rf:
+        data = rf.read()
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dst) or ".", prefix=".promptsuite_telemetry-bak-")
+    try:
+        with os.fdopen(fd, "wb") as wf:
+            wf.write(data)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, dst)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
 def _write_json(path: str, data: dict) -> str | None:
     """Atomically replace path, keeping its mode; returns the backup path if a file was replaced."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -80,7 +93,7 @@ def _write_json(path: str, data: dict) -> str | None:
     if os.path.exists(path):
         mode = os.stat(path).st_mode & 0o777
         backup = f"{path}.bak-{time.strftime('%Y%m%d-%H%M%S')}"
-        shutil.copy2(path, backup)
+        _backup_private(path, backup)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".promptsuite_telemetry-", suffix=".json")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -221,7 +234,7 @@ def remove_copilot(path: str | None = None) -> tuple[str, list[str], str | None]
         return path, [], None
     if not hooks and set(config) <= {"version", "hooks"}:
         backup = f"{path}.bak-{time.strftime('%Y%m%d-%H%M%S')}"
-        shutil.copy2(path, backup)
+        _backup_private(path, backup)
         os.unlink(path)
         return path, removed, backup
     return path, removed, _write_json(path, config)
