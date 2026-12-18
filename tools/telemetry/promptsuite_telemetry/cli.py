@@ -183,8 +183,8 @@ def _uninstall(args):
 
 def _unsafe_purge_home(home: str) -> str | None:
     """Reason to refuse purging `home` (a symlink, filesystem root, home dir or temp root), else None."""
-    from pathlib import Path
     import tempfile
+    from pathlib import Path
     target = Path(home)
     if target.is_symlink():
         return f"refusing to purge symlink path: {target}"
