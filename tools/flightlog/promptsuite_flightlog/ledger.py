@@ -1081,15 +1081,16 @@ def get_event(selector: str) -> dict[str, Any] | None:
         row: tuple[Any, ...] | None = None
         if selector == "last":
             row = conn.execute("SELECT seq FROM events ORDER BY seq DESC LIMIT 1").fetchone()
-        elif selector.isdigit():
-            row = conn.execute("SELECT seq FROM events WHERE seq=?", (int(selector),)).fetchone()
         else:
-            rows = conn.execute(
-                "SELECT seq FROM events WHERE event_id LIKE ? ORDER BY seq DESC LIMIT 2",
-                (f"{selector}%",),
-            ).fetchall()
-            if len(rows) == 1:
-                row = rows[0]
+            if selector.isdigit():
+                row = conn.execute("SELECT seq FROM events WHERE seq=?", (int(selector),)).fetchone()
+            if row is None:
+                rows = conn.execute(
+                    "SELECT seq FROM events WHERE event_id LIKE ? ORDER BY seq DESC LIMIT 2",
+                    (f"{selector}%",),
+                ).fetchall()
+                if len(rows) == 1:
+                    row = rows[0]
         if row is None:
             return None
         target_seq = int(row[0])

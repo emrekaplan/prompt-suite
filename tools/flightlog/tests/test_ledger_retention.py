@@ -41,15 +41,19 @@ class LedgerRetentionTests(unittest.TestCase):
             payload={"prompt": "fix bug"},
             cfg=cfg,
         )
-        e2 = ledger.append_event(
-            flight_id="f1",
-            client="claude-code",
-            kind="tool_post",
-            actor="tool",
-            meta={"repo": "demo", "branch": "main", "tool_name": "Edit"},
-            payload={"tool_name": "Edit", "file_path": "a.py", "before_sha256": "aaa", "after_sha256": "bbb", "status": "ok"},
-            cfg=cfg,
-        )
+        with mock.patch(
+            "promptsuite_flightlog.ledger.uuid.uuid4",
+            return_value=mock.Mock(hex="1234567890abcdef0123456789abcdef"),
+        ):
+            e2 = ledger.append_event(
+                flight_id="f1",
+                client="claude-code",
+                kind="tool_post",
+                actor="tool",
+                meta={"repo": "demo", "branch": "main", "tool_name": "Edit"},
+                payload={"tool_name": "Edit", "file_path": "a.py", "before_sha256": "aaa", "after_sha256": "bbb", "status": "ok"},
+                cfg=cfg,
+            )
         self.assertEqual((e1["seq"], e2["seq"]), (1, 2))
         ver = ledger.verify_ledger()
         self.assertTrue(ver["ok"], ver)
@@ -63,7 +67,9 @@ class LedgerRetentionTests(unittest.TestCase):
         self.assertEqual(len(ledger.flight_timeline("f1", kind="tool_post")), 1)
         self.assertEqual(ledger.get_event("1")["seq"], 1)
         self.assertEqual(ledger.get_event("last")["seq"], 2)
-        self.assertEqual(ledger.get_event(e2["event_id"][:6])["seq"], 2)
+        self.assertEqual(ledger.get_event("123456")["seq"], 2)
+        self.assertEqual(ledger.get_event("1234567890ab")["seq"], 2)
+        self.assertIsNone(ledger.get_event("999999"))
         self.assertEqual(len(ledger.search_events("fix", flight_id="f1", days=7)), 1)
         self.assertEqual(len(ledger.query_files(flight_id="f1", path_substr="a.py", days=7)), 1)
         self.assertEqual(ledger.stats_summary(days=7)["flights"], 1)
