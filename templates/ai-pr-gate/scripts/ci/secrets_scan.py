@@ -7,16 +7,17 @@ fake secrets) are skipped. Only the `secret` category blocks (PII matches are ig
 
 from __future__ import annotations
 
+import os
+
 import argparse
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 from changed_lines import added_lines
 
-ALLOWED = Path(".ci/secrets-allowed-paths.txt")
+ALLOWED = Path(os.environ.get("GATE_CONFIG", ".ci")) / "secrets-allowed-paths.txt"
 
 
 def allowed_prefixes() -> tuple[str, ...]:

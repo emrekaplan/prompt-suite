@@ -153,7 +153,7 @@ class CoverageEdgeTests(unittest.TestCase):
             fake_db.connect.side_effect = RuntimeError("database unavailable")
             with self.assertRaises(RuntimeError):
                 claude.handle_hook({
-                    "session_id": "s", "transcript_path": "x",
+                    "session_id": "s", "transcript_path": os.path.join(tempfile.gettempdir(), "x.jsonl"),
                     "hook_event_name": "UserPromptSubmit",
                 })
 

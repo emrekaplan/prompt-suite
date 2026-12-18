@@ -7,6 +7,8 @@ approver does the registry check. Scans every tools/*/pyproject.toml. Exit: 0 ok
 
 from __future__ import annotations
 
+import os
+
 import argparse
 import re
 import subprocess
@@ -14,7 +16,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-APPROVALS = Path(".ci/approved-dependencies.toml")
+APPROVALS = Path(os.environ.get("GATE_CONFIG", ".ci")) / "approved-dependencies.toml"
 REQ_NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 
 

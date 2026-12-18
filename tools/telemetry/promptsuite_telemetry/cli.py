@@ -168,6 +168,10 @@ def _uninstall(args):
                     print("Data kept (no confirmation; use --yes in scripts).")
                     files = []
             if files:
+                reason = _unsafe_purge_home(db.home())
+                if reason:
+                    print(reason, file=sys.stderr)
+                    return 1
                 _purge(files)
                 print(f"Data deleted: {db.home()}")
     else:
@@ -175,6 +179,24 @@ def _uninstall(args):
               + localize("`python -m promptsuite_telemetry uninstall --purge` while the command is still installed."))
     print(localize("\nLast step: run `python -m pip uninstall promptsuite-telemetry` (or `uv pip uninstall promptsuite-telemetry`)."))
     return 0
+
+
+def _unsafe_purge_home(home: str) -> str | None:
+    """Reason to refuse purging `home` (a symlink, filesystem root, home dir or temp root), else None."""
+    from pathlib import Path
+    import tempfile
+    target = Path(home)
+    if target.is_symlink():
+        return f"refusing to purge symlink path: {target}"
+    resolved = target.resolve()
+    if resolved == resolved.parent:
+        return f"refusing to purge filesystem root: {resolved}"
+    user_home = Path.home().resolve()
+    if resolved == user_home or user_home.is_relative_to(resolved):
+        return f"refusing to purge home directory or ancestor: {resolved}"
+    if resolved == Path(tempfile.gettempdir()).resolve():
+        return f"refusing to purge system temp directory: {resolved}"
+    return None
 
 
 def _purge_targets() -> list[str]:

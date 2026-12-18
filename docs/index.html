@@ -2038,7 +2038,7 @@
       <ul>
         <li>Every GitHub Action is pinned to a full commit SHA, and workflows run with read-only tokens by default.</li>
         <li>A red-flag scan blocks <code>eval</code>, <code>exec</code>, <code>pickle</code>, <code>os.system</code>, <code>shell=True</code>, <code>ctypes</code>, base64 blobs, unlisted hosts, and credential-file paths.</li>
-        <li>CI tooling is hash-locked. Release archives carry build provenance and a <code>SHA256SUMS</code> file.</li>
+        <li>CI tooling is hash-locked. Release archives carry a <code>SHA256SUMS</code> file. Build provenance is recorded only where GitHub stores attestations.</li>
       </ul>
       <p>To run unreviewed code, use the included dev container (<code>.devcontainer/</code>) or the <code>docker run --network none</code> command. Neither mounts your home folder or credentials. Never run an agent with permission prompts skipped on a machine that holds real secrets.</p>
       <p><a href="https://github.com/lunaai-lab/prompt-suite/blob/main/docs/security.md">Full security guide</a></p>
@@ -2087,6 +2087,7 @@
               <li>Windows PowerShell: <code>Get-FileHash .\promptsuite-{{VERSION}}.zip -Algorithm SHA256</code></li>
               <li>Windows cmd: <code>certutil -hashfile promptsuite-{{VERSION}}.zip SHA256</code></li>
               <li>Any OS, only Python: <code>python scripts/install.py --verify promptsuite-{{VERSION}}.zip</code> (from a checkout) reads <code>SHA256SUMS</code> next to the zip.</li>
+              <li>Optional provenance: <code>gh attestation verify promptsuite-{{VERSION}}.zip --repo lunaai-lab/prompt-suite</code>. It only works when GitHub stored an attestation for that release.</li>
             </ul>
           </div>
         </details>
@@ -2736,7 +2737,7 @@ python -m promptsuite -V                  # print the suite version</code></pre>
               </div>
             </figure>
           <ul>
-            <li>Mission Control starts read-only. Enter the one-time 8-digit code printed in the terminal to unlock actions, or pass <code>--writable</code> on a trusted machine.</li>
+            <li>Mission Control starts read-only. Enter the one-time 8-digit code printed in the terminal to unlock actions. <code>--writable</code> only skips the wait for the code: the code is still required, for that run only, and the server always listens on 127.0.0.1.</li>
             <li>Use <code>--only</code> or <code>--skip</code> with <code>init</code>, <code>on</code>, <code>off</code> or <code>status</code> to target specific tools (for example <code>--only shield,compact</code>).</li>
           </ul>
         </article>

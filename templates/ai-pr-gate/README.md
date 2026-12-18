@@ -16,6 +16,10 @@ Principle: trust execution evidence, not an agent's description of its own work.
 `gate-evidence/check-<name>.json`; `ci-gate` merges them into one bundle with a SHA-256 digest and fails if any
 expected check is missing, failed, timed out, skipped or cancelled.
 
+## Trust model
+
+CI checks out the base commit's `scripts/ci/` and `.ci/` into `.gate-trusted/` and runs the gate from there. A PR can change code the gate scans, but not the checks or the allowlists that judge it. Locally, `GATE_CI` and `GATE_CONFIG` default to the checkout, so `scripts/ci/gate.sh all` still works on your branch. Changes to the gate itself therefore take effect after they merge to the base branch.
+
 ## Run it locally
 
 ```bash
