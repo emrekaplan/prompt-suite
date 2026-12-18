@@ -296,13 +296,17 @@ def _open_rw_db(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     new_file = not db_path.exists()
     conn = sqlite3.connect(str(db_path), timeout=5.0)
-    if new_file and sys.platform != "win32":
-        with contextlib.suppress(OSError):
-            os.chmod(db_path, 0o600)
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.executescript(_INDEX_SCHEMA)
-    return conn
+    try:
+        if new_file and sys.platform != "win32":
+            with contextlib.suppress(OSError):
+                os.chmod(db_path, 0o600)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.executescript(_INDEX_SCHEMA)
+        return conn
+    except BaseException:
+        conn.close()
+        raise
 
 
 def _open_ro_db(db_path: Path) -> sqlite3.Connection | None:
@@ -461,6 +465,9 @@ def _rebuild_index_unlocked() -> dict[str, Any]:
             conn.close()
         if sys.platform != "win32":
             os.chmod(tmp_path, 0o600)
+        for suffix in ("-wal", "-shm"):
+            with contextlib.suppress(OSError):
+                db_path.with_name(db_path.name + suffix).unlink()
         os.replace(tmp_path, db_path)
     finally:
         if tmp_path.exists():
