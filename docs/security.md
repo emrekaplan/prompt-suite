@@ -82,8 +82,19 @@ Semgrep runs with local rules only, from `.github/semgrep/`. It is hash-locked i
 
 `.github/CODEOWNERS` names the owner for workflows, CI scripts, the installer, and `tools/_shared/`. Owners are requested as reviewers, but no approval is required (solo flow). The `validate` check already requires the `security` job, so the branch ruleset needs no change.
 
-## Not yet implemented
+## Installer file modes
 
-- File-permission warnings in the installer (A5).
-- Wiring `templates/ai-pr-gate` into this repository's CI (B10).
-- GitHub settings: secret scanning with push protection, Dependabot alerts (maintainer task).
+On POSIX, `scripts/install.py` prints a warning after an install when PromptSuite files are writable by other accounts (hook settings, hook files), or when data folders are readable by them. It never changes a mode. The printed `chmod` line is the fix.
+
+## AI PR Gate (advisory)
+
+The `ai-pr-gate` job in `ci.yml` runs the supply-chain checks from `templates/ai-pr-gate`: secrets, new dependencies, and workflow pins. It is advisory for now, so it does not block `validate`. It becomes required once it has run green on several PRs.
+
+## GitHub settings (maintainer)
+
+The CI proxy cannot change repository security settings, so enable these by hand under **Settings > Code security** (or **Security & analysis**):
+
+1. Secret scanning: on.
+2. Push protection for secret scanning: on.
+3. Dependabot alerts: on.
+4. Dependabot security updates: optional.

@@ -96,6 +96,7 @@ Python tools run through `python -m promptsuite run <tool> <args>` (the same dis
 ### Security and isolation
 
 - CI pins every GitHub Action to a commit SHA, hash-locks its tooling, and runs a red-flag scan (`eval`, `exec`, `pickle`, `os.system`, `shell=True`, `ctypes`, base64 blobs, unlisted hosts, credential paths).
+- The AI PR Gate supply-chain checks (secrets, new dependencies, workflow pins) run on every PR, advisory for now.
 - Shield denies commands that start Claude Code or Copilot with permission prompts skipped (`skip_permissions: block`, the default). Set `warn` to ask instead. `promptsuite doctor` warns about the same settings in your files.
 - Run unreviewed code in the included dev container (`.devcontainer/`) or with `docker run --network none`. Full guide: [docs/security.md](docs/security.md).
 

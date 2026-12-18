@@ -478,6 +478,50 @@ def leftovers(environ: Mapping[str, str] | None = None) -> list[str]:
     return left
 
 
+DATA_DIR_NAMES = (
+    "promptsuite-telemetry", "promptsuite-compact", "promptsuite-library",
+    "promptsuite-shield", "promptsuite-estimate", "promptsuite-flightlog",
+)
+
+
+def file_mode_warnings(environ: Mapping[str, str] | None = None) -> list[str]:
+    """POSIX only: warn about PromptSuite files other accounts can change or read. Never changes a mode.
+
+    - Hook settings and hook files that are group- or world-writable: another account could change what runs.
+    - Data folders that are group- or world-readable: they hold recorded prompts and settings.
+    """
+    if os.name == "nt":
+        return []
+    claude, copilot = _config_dirs(environ)
+    warnings: list[str] = []
+
+    def _check(path: Path, *, data: bool) -> None:
+        try:
+            mode = path.stat().st_mode & 0o777
+        except OSError:
+            return
+        if mode & 0o022:
+            warnings.append(
+                f"{path} is writable by other accounts (mode {mode:o}); they could change what runs. "
+                f"Fix: chmod go-w {path}"
+            )
+        elif data and mode & 0o077:
+            warnings.append(
+                f"{path} is readable by other accounts (mode {mode:o}); it can hold prompts and settings. "
+                f"Fix: chmod -R go-rwx {path}"
+            )
+
+    for path in (claude / "settings.json", *sorted((copilot / "hooks").glob("promptsuite_*.json"))):
+        if path.exists():
+            _check(path, data=False)
+    for base in _data_bases(environ):
+        for name in DATA_DIR_NAMES:
+            folder = base / name
+            if folder.is_dir():
+                _check(folder, data=True)
+    return warnings
+
+
 # ---- old names (before the promptsuite rename) ----------------------------------------------------
 # No compatibility layer: the tools only know the new names. This one-off step, run by install, upgrade
 # and repair, moves what the old `prompt-*` release left behind so nothing fails or is lost silently.
@@ -963,6 +1007,9 @@ def main(argv: list[str] | None = None, *, input_fn: Callable[[str], str] = inpu
         print(f"Next: {py_cmd('promptsuite', 'on')}   (turns tools on; `off` turns them off)   |   /promptsuite shield on   (inside Claude Code or Copilot)")
         if failed:
             print(f"Failed or missing: {', '.join(failed)}")
+        if not args.dry_run:
+            for warning in file_mode_warnings():
+                print(f"Warning: {warning}")
         return rc
     except InstallError as exc:
         print(f"install.py: {exc}", file=sys.stderr)

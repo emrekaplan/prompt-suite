@@ -179,6 +179,31 @@ jobs:
           "$RUNNER_TEMP/semgrep/bin/python" -m pip install --require-hashes -r .github/security/requirements-semgrep.txt
           "$RUNNER_TEMP/semgrep/bin/semgrep" --config .github/semgrep/ --metrics=off --error tools scripts templates
 
+  ai-pr-gate:
+    # AI PR Gate, supply-chain checks only (secrets, new dependencies, workflow pins). Advisory for now:
+    # the gate scripts and allowlists come from templates/ai-pr-gate. Make it required by adding it to
+    # `validate` after it has run green on several PRs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Supply-chain gate (advisory)
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVIDENCE_DIR: gate-evidence
+          GATE_CI: templates/ai-pr-gate/scripts/ci
+          GATE_CONFIG: templates/ai-pr-gate/.ci
+        run: bash templates/ai-pr-gate/scripts/ci/gate.sh supply
+
   release-dry-run:
     needs: changes
     if: github.event_name != 'push' && needs.changes.outputs.release == 'true'
