@@ -14,6 +14,7 @@ All notable changes to `tools/estimate/` (`promptsuite-estimate`) are recorded h
 
 ### Fixed
 
+- A prompt could be left out of the estimate database when several hooks wrote at once on Windows: a "database is locked" error dropped that row silently (the hook fails open). Lock errors are now retried briefly and the busy timeout is 5 seconds.
 - Hints ("Next: ...", "Enable with: ...") print the absolute interpreter that is running instead of a bare `python`, which can be a different install.
 
 ### Changed

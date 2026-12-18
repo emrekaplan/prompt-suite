@@ -54,6 +54,7 @@ validation is released automatically.
 
 ### Fixed
 
+- `promptsuite-estimate`: a prompt could be dropped from the estimate database when several hooks wrote at once ("database is locked" was swallowed by the fail-open hook). Lock errors are now retried.
 - `prompt_suite status` now detects hooks written as `<python> -m prompt_<tool> hook ...` and no longer prints a probe traceback as a tool version (compact `--version` also no longer crashes on an unreadable database).
 
 ### Added
