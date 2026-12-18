@@ -28,6 +28,8 @@ validation is released automatically.
 - Shield `skip_permissions` setting (`block` default, or `warn`) and the `cmd_skip_permissions` rule: a command that starts an agent with permission prompts skipped is denied or confirmed.
 - `promptsuite doctor` warns about agents set to skip permission prompts (Claude Code `bypassPermissions`, shell profiles).
 - Semgrep (advisory) with local rules only; `.github/CODEOWNERS` for workflows, CI scripts, and the installer.
+- Installer warns (POSIX, never changes a mode) when PromptSuite hook files are writable by other accounts, or data folders are readable by them.
+- AI PR Gate supply-chain checks run in CI (advisory).
 
 ### Changed
 

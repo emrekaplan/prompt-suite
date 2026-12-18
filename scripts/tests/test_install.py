@@ -767,3 +767,54 @@ class PrerequisiteTests(unittest.TestCase):
             self.assertEqual(inst.main(["--yes"]), 1)
         run.assert_not_called()
         self.assertIn("Nothing changed", out.getvalue())
+
+
+@unittest.skipIf(os.name == "nt", "POSIX file modes only")
+class FileModeWarningTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.claude = self.root / "claude"
+        self.copilot = self.root / "copilot"
+        self.data = self.root / "data"
+        for folder in (self.claude, self.copilot / "hooks", self.data):
+            folder.mkdir(parents=True)
+        self.env = {"CLAUDE_CONFIG_DIR": str(self.claude), "COPILOT_HOME": str(self.copilot), "XDG_DATA_HOME": str(self.data)}
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _warnings(self) -> list[str]:
+        return inst.file_mode_warnings(self.env)
+
+    def test_private_files_have_no_warnings(self) -> None:
+        settings = self.claude / "settings.json"
+        settings.write_text("{}", encoding="utf-8")
+        os.chmod(settings, 0o600)
+        folder = self.data / "promptsuite-shield"
+        folder.mkdir()
+        os.chmod(folder, 0o700)
+        self.assertEqual(self._warnings(), [])
+
+    def test_group_or_world_writable_hook_settings_are_warned(self) -> None:
+        settings = self.claude / "settings.json"
+        settings.write_text("{}", encoding="utf-8")
+        os.chmod(settings, 0o664)
+        hook = self.copilot / "hooks" / "promptsuite_shield.json"
+        hook.write_text("{}", encoding="utf-8")
+        os.chmod(hook, 0o666)
+        warnings = self._warnings()
+        self.assertEqual(len(warnings), 2)
+        self.assertTrue(all("writable by other accounts" in w for w in warnings))
+
+    def test_world_readable_data_folder_is_warned(self) -> None:
+        folder = self.data / "promptsuite-telemetry"
+        folder.mkdir()
+        os.chmod(folder, 0o755)
+        warnings = self._warnings()
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("readable by other accounts", warnings[0])
+        self.assertEqual(os.stat(folder).st_mode & 0o777, 0o755)  # never changes a mode
+
+    def test_missing_paths_are_ignored(self) -> None:
+        self.assertEqual(self._warnings(), [])
