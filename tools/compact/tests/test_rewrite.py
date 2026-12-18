@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shlex
 import unittest
 
@@ -104,14 +105,24 @@ class TestRewrite(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertIsNone(rewrite.plan_rewrite(cmd))
 
-    def test_quoted_operators_and_escaped_chars(self) -> None:
-        plan = rewrite.plan_rewrite(r'rg "a|b>c;d" src/foo\ bar.py')
+    def test_quoted_operators(self) -> None:
+        plan = rewrite.plan_rewrite('rg "a|b>c;d" src/foo.py')
         assert plan is not None
         self.assertEqual(plan.command_key, "rg")
 
         plan2 = rewrite.plan_rewrite("rg 'a && b' src/")
         assert plan2 is not None
         self.assertEqual(plan2.command_key, "rg")
+
+    @unittest.skipIf(os.name == "nt", "backslash is a path separator on Windows; never rewritten there")
+    def test_escaped_chars_posix(self) -> None:
+        plan = rewrite.plan_rewrite(r"rg 'a|b' src/foo\ bar.py")
+        assert plan is not None
+        self.assertEqual(plan.command_key, "rg")
+
+    @unittest.skipUnless(os.name == "nt", "Windows-only guard")
+    def test_backslash_not_rewritten_on_windows(self) -> None:
+        self.assertIsNone(rewrite.plan_rewrite(r"rg a src\foo.py"))
 
     def test_disabled_commands(self) -> None:
         self.assertIsNone(rewrite.plan_rewrite("git diff", disabled_commands=["git diff"]))
