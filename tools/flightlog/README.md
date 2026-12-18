@@ -1,6 +1,6 @@
 # PromptSuite Flightlog
 
-Local-first, tamper-evident AI flight recorder ("black box") for **Claude Code** and **GitHub Copilot** (CLI and VS Code). Python 3.13+, stdlib-only, runs offline with zero external dependencies, and stores owner-only (`0600`/`0700`) evidence logs.
+Local-first, tamper-evident AI flight recorder ("black box") for **Claude Code** and **GitHub Copilot** (CLI and VS Code). Python 3.10+, stdlib-only, runs offline with zero external dependencies, and stores owner-only (`0600`/`0700`) evidence logs.
 
 ## What it records
 

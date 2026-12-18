@@ -1,6 +1,6 @@
 # PromptSuite Compact
 
-Deterministic local compaction for shell tool outputs, pasted logs, and prompts in **Claude Code** and **GitHub Copilot CLI**. Zero LLM calls, zero external dependencies: Python 3.13+, stdlib-only, runs offline in milliseconds on Linux, macOS, and Windows.
+Deterministic local compaction for shell tool outputs, pasted logs, and prompts in **Claude Code** and **GitHub Copilot CLI**. Zero LLM calls, zero external dependencies: Python 3.10+, stdlib-only, runs offline in milliseconds on Linux, macOS, and Windows.
 
 Every command runs as `python -m promptsuite_compact <command>`. Use the absolute interpreter path if `python` on your `PATH` is a different Python.
 

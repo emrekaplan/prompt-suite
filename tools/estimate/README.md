@@ -1,6 +1,6 @@
 # PromptSuite Estimate
 
-Deterministic local **pre-flight full-turn token estimator** for **Claude Code** and **GitHub Copilot CLI**. It forecasts a turn before you send it (input split into cached vs fresh, plus a predicted output and tool-loop range) and learns from your own actuals. Zero LLM calls, no prompt text stored, Python 3.13+, stdlib-only, offline on Linux, macOS, and Windows.
+Deterministic local **pre-flight full-turn token estimator** for **Claude Code** and **GitHub Copilot CLI**. It forecasts a turn before you send it (input split into cached vs fresh, plus a predicted output and tool-loop range) and learns from your own actuals. Zero LLM calls, no prompt text stored, Python 3.10+, stdlib-only, offline on Linux, macOS, and Windows.
 
 Standalone by design: it does not read or write any other PromptSuite tool. It differs from `promptsuite-compact` (which shrinks outputs and pasted text) and `promptsuite-telemetry` (which records post-flight actuals). Units are **tokens and % of the context window only**; there are no dollar prices, because they change as models change.
 

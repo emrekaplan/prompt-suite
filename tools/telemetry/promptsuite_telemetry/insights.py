@@ -4,6 +4,8 @@ and per-branch usage.
 Everything here is computed from token counts and timestamps already in the database; nothing new is
 stored, no prompt text is read, and no money is estimated.
 """
+from __future__ import annotations
+
 import math
 
 from . import db

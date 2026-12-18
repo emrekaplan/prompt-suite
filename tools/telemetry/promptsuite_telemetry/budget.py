@@ -12,9 +12,12 @@ Periods are calendar based in local time: today, this week (from Monday) and thi
 total tokens (input + output + cache reads + cache writes) over every client. Budgets warn (status
 line, `budget`, `doctor`, `summary`); they never block a prompt.
 """
+from __future__ import annotations
+
 import math
 import os
-import tomllib
+import re
+import sys
 from datetime import date, timedelta
 
 from . import db, settings
@@ -24,6 +27,90 @@ PERIOD_LABELS = {"daily": "today", "weekly": "this week", "monthly": "this month
 WARN_AT = 0.8
 REPO_FILE = ".promptsuite_telemetry.toml"
 ALL = "(all)"
+
+_TOML_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+_TOML_INT_RE = re.compile(r"^[+-]?\d(?:_?\d)*$")
+_TOML_FLOAT_RE = re.compile(r"^[+-]?\d(?:_?\d)*(?:\.\d(?:_?\d)*)?(?:[eE][+-]?\d(?:_?\d)*)?$")
+
+
+def _strip_toml_comment(line: str) -> str:
+    quote: str | None = None
+    escaped = False
+    for idx, ch in enumerate(line):
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif quote == '"' and ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+        elif ch in ('"', "'"):
+            quote = ch
+        elif ch == "#":
+            return line[:idx]
+    if quote is not None:
+        raise ValueError("unterminated string")
+    return line
+
+
+def _parse_toml_scalar(raw: str) -> object:
+    if not raw:
+        raise ValueError("empty value")
+    if raw[0] == '"' and raw[-1] == '"':
+        return raw[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    if raw[0] == "'" and raw[-1] == "'":
+        return raw[1:-1]
+    if raw == "true":
+        return True
+    if raw == "false":
+        return False
+    if raw in ("inf", "+inf", "-inf", "nan", "+nan", "-nan"):
+        return float(raw)
+    if _TOML_INT_RE.fullmatch(raw):
+        return int(raw.replace("_", ""))
+    if _TOML_FLOAT_RE.fullmatch(raw):
+        return float(raw.replace("_", ""))
+    raise ValueError(f"unsupported TOML value: {raw!r}")
+
+
+def _parse_simple_toml(text: str) -> dict:
+    root: dict = {}
+    current: dict = root
+    for lineno, raw_line in enumerate(text.splitlines(), 1):
+        line = _strip_toml_comment(raw_line).strip()
+        if not line:
+            continue
+        if line.startswith("["):
+            if not line.endswith("]") or line.startswith("[["):
+                raise ValueError(f"line {lineno}: invalid table header")
+            parts = [p.strip() for p in line[1:-1].split(".")]
+            if not all(_TOML_KEY_RE.fullmatch(p) for p in parts):
+                raise ValueError(f"line {lineno}: invalid table name")
+            target = root
+            for part in parts:
+                nxt = target.setdefault(part, {})
+                if not isinstance(nxt, dict):
+                    raise ValueError(f"line {lineno}: {part!r} is not a table")
+                target = nxt
+            current = target
+            continue
+        if "=" not in line:
+            raise ValueError(f"line {lineno}: expected key = value")
+        key, val = (s.strip() for s in line.split("=", 1))
+        if not _TOML_KEY_RE.fullmatch(key):
+            raise ValueError(f"line {lineno}: invalid key {key!r}")
+        if key in current:
+            raise ValueError(f"line {lineno}: duplicate key {key!r}")
+        current[key] = _parse_toml_scalar(val)
+    return root
+
+
+def _load_toml(raw: bytes) -> dict:
+    if sys.version_info >= (3, 11):
+        import tomllib
+
+        return tomllib.loads(raw.decode("utf-8"))
+    return _parse_simple_toml(raw.decode("utf-8"))
 
 
 def period_start(period: str, today: date | None = None) -> str:
@@ -71,10 +158,10 @@ def repo_file_limits(root: str) -> dict:
     path = os.path.join(root, REPO_FILE)
     try:
         with open(path, "rb") as f:
-            data = tomllib.load(f)
+            data = _load_toml(f.read())
     except FileNotFoundError:
         return {}
-    except (OSError, tomllib.TOMLDecodeError) as e:
+    except (OSError, ValueError) as e:
         raise ValueError(f"{path}: {e}") from e
     return _clean(data.get("budget", {}), path)
 

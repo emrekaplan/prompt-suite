@@ -341,3 +341,8 @@ class TestOpsAndCLI(unittest.TestCase):
                 with mock.patch.object(sys, "stdout", fake_stream), mock.patch.object(sys, "stdin", fake_stream), mock.patch.object(sys, "stderr", fake_stream):
                     cli.utf8_stdio()
                 fake_stream.reconfigure.assert_called()
+
+                with mock.patch.object(ops, "MIN_PYTHON", (99, 0)):
+                    rc_old, d_old = ops.run_doctor([])
+                self.assertEqual(rc_old, 1)
+                self.assertFalse(d_old["environment"]["python"]["ok"])

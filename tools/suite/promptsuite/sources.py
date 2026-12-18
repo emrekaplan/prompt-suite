@@ -291,8 +291,11 @@ def verify_sha256_digest(archive: Path, expected_sha256: str) -> None:
     expected = expected_sha256.strip().lower()
     if not re.fullmatch(r"[0-9a-f]{64}", expected):
         raise SourceError(f"invalid SHA-256 digest: {expected_sha256!r}")
+    digest = hashlib.sha256()
     with archive.open("rb") as f:
-        actual = hashlib.file_digest(f, "sha256").hexdigest().lower()
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    actual = digest.hexdigest().lower()
     if not hmac.compare_digest(actual, expected):
         raise SourceError(
             f"SHA-256 mismatch for {archive.name}: expected {expected}, got {actual}"

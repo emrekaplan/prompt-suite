@@ -77,7 +77,7 @@ python -m promptsuite doctor [--strict] [--only MODS] [--skip MODS] [--json]
 ```
 
 - `status` is strictly read-only and reports installed state, versions, hook coverage, synced template counts and shield event counts. `--only router` is rejected with a message that the router was removed.
-- `doctor` checks Python 3.13+, `uv`/`claude`/`copilot` availability, config parse health, version alignment against `promptsuite`, and runs each installed tool's `doctor` command. Pass `--strict` to exit `1` if any selected tool is missing.
+- `doctor` checks Python 3.10+, `uv`/`claude`/`copilot` availability, config parse health, version alignment against `promptsuite`, and runs each installed tool's `doctor` command. Pass `--strict` to exit `1` if any selected tool is missing.
 - `doctor` also reports VS Code (read-only, see [VS Code](#vs-code-doctor-check)). It never changes a file and never affects the exit code, except through `--strict` for tools.
 
 ### VS Code doctor check

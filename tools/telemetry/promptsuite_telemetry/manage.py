@@ -1,5 +1,6 @@
 """Per-prompt detail (`show`), data export (`export`) and age-based retention (`prune`)."""
-import csv
+from __future__ import annotations
+
 import io
 import json
 import os
@@ -146,12 +147,19 @@ def _csv_safe(val: object) -> object:
     return val
 
 
+def _csv_quote(val: object) -> str:
+    s = "" if val is None else str(val)
+    if any(c in s for c in (",", '"', "\r", "\n")):
+        return '"' + s.replace('"', '""') + '"'
+    return s
+
+
 def write_export(cols, rows, fmt="csv", output=None) -> int:
     buf = io.StringIO()
     if fmt == "csv":
-        w = csv.writer(buf, lineterminator="\n")
-        w.writerow(cols)
-        w.writerows([_csv_safe(v) for v in r] for r in rows)
+        buf.write(",".join(_csv_quote(c) for c in cols) + "\n")
+        for r in rows:
+            buf.write(",".join(_csv_quote(_csv_safe(v)) for v in r) + "\n")
     elif fmt == "json":
         json.dump([dict(zip(cols, r)) for r in rows], buf, indent=2)
         buf.write("\n")

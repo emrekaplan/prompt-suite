@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/lunaai-lab/prompt-suite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lunaai-lab/prompt-suite/actions/workflows/ci.yml?query=branch%3Amain)
 [![Latest release](https://img.shields.io/endpoint?url=https%3A%2F%2Flunaai-lab.github.io%2Fprompt-suite%2Fbadges%2Frelease.json)](https://github.com/lunaai-lab/prompt-suite/releases/latest)
-[![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue)](tools/suite/pyproject.toml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](tools/suite/pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Works with Claude Code | GitHub Copilot](https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20GitHub%20Copilot-8A2BE2)](#tools)
 [![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](.github/workflows/ci.yml)
@@ -16,13 +16,13 @@ A local-first toolkit for **Claude Code** and **GitHub Copilot** (CLI and VS Cod
 
 **Requirements**
 
-- **Python 3.13 or later**: [python.org downloads](https://www.python.org/downloads/)
+- **Python 3.10 or later**: [python.org downloads](https://www.python.org/downloads/)
 - **pip**: [pip installation guide](https://pip.pypa.io/en/stable/installation/) (check with `python -m pip --version`)
 - **uv** (optional): [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/). The installer uses it when it is on your `PATH`, otherwise pip.
 
 Run `python scripts/install.py --check` to see which of these pass. It changes nothing.
 
-One script installs, upgrades or uninstalls every Python tool, one after another. It asks install, upgrade all, uninstall all or quit, then yes/no. It needs only Python 3.13+: it uses `uv` if it is on your `PATH`, otherwise `python -m pip`, and it never needs `sha256sum`.
+One script installs, upgrades or uninstalls every Python tool, one after another. It asks install, upgrade all, uninstall all or quit, then yes/no. It needs only Python 3.10+: it uses `uv` if it is on your `PATH`, otherwise `python -m pip`, and it never needs `sha256sum`.
 
 ```sh
 python scripts/install.py                       # asks: install, upgrade all, uninstall all or quit; then yes/no

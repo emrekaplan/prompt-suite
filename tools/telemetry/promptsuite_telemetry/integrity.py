@@ -13,6 +13,8 @@ This is evidence, not proof: whoever can rewrite the whole database can recomput
 anchor (head hash, count, time) copied outside the data folder makes rewriting history before it
 detectable, unless the anchor destination is rewritten too.
 """
+from __future__ import annotations
+
 import hashlib
 import json
 import os

@@ -18,7 +18,7 @@ import sys
 import threading
 import time
 from collections import deque
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 TAIL_LINES = 200
@@ -47,7 +47,7 @@ def main() -> int:
     env = {**os.environ, "GATE_METRICS_FILE": str(metrics_file)}
 
     tail: deque[str] = deque(maxlen=TAIL_LINES)
-    started = datetime.now(UTC)
+    started = datetime.now(timezone.utc)
     t0 = time.monotonic()
     timed_out = False
     print(f"::group::[gate] {args.name}: {' '.join(cmd)}", flush=True)

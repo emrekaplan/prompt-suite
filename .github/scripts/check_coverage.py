@@ -1,5 +1,7 @@
 """Run unit tests and enforce standard-library line and branch coverage targets."""
 
+from __future__ import annotations
+
 import argparse
 import contextlib
 import dis
@@ -16,6 +18,10 @@ from types import CodeType
 MIN_COVERAGE = 98.0
 MIN_BRANCH_COVERAGE = 94.0
 _CONDITIONAL_JUMPS = {"FOR_ITER"}
+
+
+def _norm_path(path: str | Path) -> str:
+    return os.path.normcase(os.path.realpath(str(path)))
 
 
 def _conditional_jumps():
@@ -49,7 +55,7 @@ def _line_at(instructions, offset):
     return line
 
 
-def _code_branch_arcs(code: CodeType, path: Path):
+def _code_branch_arcs(code: CodeType, path: str):
     arcs = set()
     instructions = list(dis.get_instructions(code))
     line_by_offset = {i.offset: _line_at(instructions, i.offset) for i in instructions}
@@ -95,16 +101,16 @@ class BranchTrace(trace.Trace):
     def localtrace_branch(self, frame, event, arg):
         trace.Trace.localtrace_count(self, frame, event, arg)
         if event == "line":
-            path = Path(frame.f_code.co_filename)
+            filename = frame.f_code.co_filename
             previous = self.last_lines.get(frame)
             if previous is not None:
-                self.branch_arcs.add((path, previous, frame.f_lineno))
+                self.branch_arcs.add((filename, previous, frame.f_lineno))
             self.last_lines[frame] = frame.f_lineno
         elif event == "return":
-            path = Path(frame.f_code.co_filename)
+            filename = frame.f_code.co_filename
             previous = self.last_lines.pop(frame, None)
             if previous is not None:
-                self.branch_arcs.add((path, previous, -1))
+                self.branch_arcs.add((filename, previous, -1))
         return self.localtrace_branch
 
 
@@ -114,7 +120,7 @@ def branch_denominator(package_root: Path):
         if path.name == "__main__.py":
             continue
         code = compile(path.read_text(encoding="utf-8"), str(path), "exec")
-        arcs.update(_code_branch_arcs(code, path.resolve()))
+        arcs.update(_code_branch_arcs(code, _norm_path(path)))
     return arcs
 
 
@@ -207,8 +213,17 @@ def main():
 
     total = covered + missed
     percentage = 100 * covered / total if total else 0
+    norm_cache: dict[str, str] = {}
+    taken_arcs = set()
+    for fn, src, dst in tracer.branch_arcs:
+        norm = norm_cache.get(fn)
+        if norm is None:
+            norm = "" if fn.startswith("<") else _norm_path(fn)
+            norm_cache[fn] = norm
+        if norm:
+            taken_arcs.add((norm, src, dst))
     possible_branches = branch_denominator(package_root)
-    taken_branches = possible_branches & tracer.branch_arcs
+    taken_branches = possible_branches & taken_arcs
     branch_total = len(possible_branches)
     branch_percentage = 100 * len(taken_branches) / branch_total if branch_total else 0
     print(

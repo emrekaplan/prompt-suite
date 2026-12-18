@@ -1,6 +1,6 @@
 # PromptSuite Shield
 
-Deterministic local secret/PII leak blocker and tool-call guardrail for **Claude Code** and **GitHub Copilot CLI**. Zero LLM calls, zero raw secrets stored (append-only `0600` JSONL log with keyed HMAC-SHA256 fingerprints), Python 3.13+, stdlib-only, runs offline on Linux, macOS, and Windows.
+Deterministic local secret/PII leak blocker and tool-call guardrail for **Claude Code** and **GitHub Copilot CLI**. Zero LLM calls, zero raw secrets stored (append-only `0600` JSONL log with keyed HMAC-SHA256 fingerprints), Python 3.10+, stdlib-only, runs offline on Linux, macOS, and Windows.
 
 Every command runs as `python -m promptsuite_shield <command>`.
 

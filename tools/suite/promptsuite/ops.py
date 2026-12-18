@@ -17,6 +17,7 @@ from typing import Any
 from . import __version__, paths, registry, sandbox, slash, sources, vscode
 from .launcher import localize
 
+MIN_PYTHON = (3, 10)
 _LOCK_STALE_SECONDS = 3600
 _lock_state = threading.local()
 
@@ -432,7 +433,7 @@ def run_doctor(
 ) -> tuple[int, dict[str, Any]]:
     """Run health checks across selected tools, environment tools, and version alignment."""
     inspected = registry.inspect_all(tools, cwd=cwd)
-    py_ok = sys.version_info >= (3, 13)
+    py_ok = sys.version_info >= MIN_PYTHON
     env: dict[str, Any] = {
         "python": {
             "version": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",

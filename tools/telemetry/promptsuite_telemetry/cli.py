@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import math
 import os
@@ -572,7 +574,7 @@ def _sql_cmd(args):
         cur = conn.execute(args.query)
         cols = [d[0] for d in cur.description or []]
         rows = cur.fetchall()
-    except db.sqlite3.Error as e:
+    except (db.sqlite3.Error, db.sqlite3.Warning) as e:
         print(f"promptsuite-telemetry sql: {e}", file=sys.stderr)
         return 2
     finally:

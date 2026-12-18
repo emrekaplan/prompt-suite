@@ -2,7 +2,7 @@
 
 ## Install
 
-Requirements: Python 3.13 or newer (CI tests on 3.13). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `python -m promptsuite_telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
+Requirements: Python 3.10 or newer (CI tests on 3.10–3.14). The tool has no dependencies. It uses the `sqlite3` module that ships with Python, which must link SQLite 3.25 or newer (any current Python does; `python -m promptsuite_telemetry doctor` checks it); without the module, see [No SQLite](troubleshooting.md#no-sqlite).
 
 Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 
@@ -17,11 +17,14 @@ Platforms: **Linux, macOS and Windows** (CI runs the tests on all three).
 
 SQLite version by Python source (typical versions; `python -m promptsuite_telemetry doctor` prints yours):
 
-| Python 3.13+ from | Python | SQLite linked | Works | Database upgrade |
+| Python 3.10+ from | Python | SQLite linked | Works | Database upgrade |
 |---|---|---|---|---|
-| uv (`uv python install`) | 3.13+ | 3.53 (own copy) | ✅ | in place |
-| python.org installer (macOS, Windows) | 3.13+ | own copy, 3.39+ | ✅ | in place |
-| Homebrew (`brew install python`) | 3.13+ | Homebrew's, current | ✅ | in place |
+| uv (`uv python install`) | 3.10+ | 3.53 (own copy) | ✅ | in place |
+| python.org installer (macOS, Windows) | 3.10+ | own copy, 3.37+ | ✅ | in place |
+| Homebrew (`brew install python`) | 3.10+ | Homebrew's, current | ✅ | in place |
+| Ubuntu 22.04 | 3.10 | 3.37 | ✅ | in place |
+| Debian 12 | 3.11 | 3.40 | ✅ | in place |
+| Ubuntu 24.04 | 3.12 | 3.45 | ✅ | in place |
 | Debian 13 | 3.13 | 3.46 | ✅ | in place |
 | A build linking SQLite older than 3.25 | any | < 3.25 | ❌ `doctor` warns | — |
 
