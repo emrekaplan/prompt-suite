@@ -81,7 +81,7 @@ def _code_branch_arcs(code: CodeType, path: str):
         if len(set(destinations)) > 1:
             arcs.update((path, source, destination) for destination in destinations)
     for value in code.co_consts:
-        if isinstance(value, CodeType):
+        if isinstance(value, CodeType) and value.co_name != "__annotate__":
             arcs.update(_code_branch_arcs(value, path))
     return arcs
 
@@ -122,6 +122,26 @@ def branch_denominator(package_root: Path):
         code = compile(path.read_text(encoding="utf-8"), str(path), "exec")
         arcs.update(_code_branch_arcs(code, _norm_path(path)))
     return arcs
+
+
+def _annotate_only_lines(path: Path) -> set[int]:
+    """Return line numbers present only in deferred __annotate__ code objects (Python 3.14+ PEP 649/749)."""
+    code = compile(path.read_text(encoding="utf-8"), str(path), "exec")
+    normal: set[int] = set()
+    annotate: set[int] = set()
+
+    def walk(c: CodeType, in_annotate: bool) -> None:
+        is_ann = in_annotate or c.co_name == "__annotate__"
+        target = annotate if is_ann else normal
+        for _, lineno in dis.findlinestarts(c):
+            if lineno is not None:
+                target.add(lineno)
+        for const in c.co_consts:
+            if isinstance(const, CodeType):
+                walk(const, is_ann)
+
+    walk(code, False)
+    return annotate - normal
 
 
 def main():
@@ -196,12 +216,25 @@ def main():
                 f"{[report.name for report in all_reports]}"
             )
             return 1
+        annotate_by_suffix: list[tuple[str, set[int]]] = []
+        for py_path in sorted(package_root.rglob("*.py")):
+            if py_path.name == "__main__.py":
+                continue
+            rel_mod = ".".join((package, *py_path.relative_to(package_root).with_suffix("").parts))
+            ann_lines = _annotate_only_lines(py_path)
+            if ann_lines:
+                annotate_by_suffix.append((f"{rel_mod}.cover", ann_lines))
         for report in sorted(reports):
+            ignored_lines: set[int] = set()
+            for suffix, ann_lines in annotate_by_suffix:
+                if report.name == suffix or report.name.endswith("." + suffix):
+                    ignored_lines = ann_lines
+                    break
             missed_lines = []
             for lineno, line in enumerate(report.read_text(encoding="utf-8").splitlines(), 1):
                 if re.match(r"^\s*\d+:", line):
                     covered += 1
-                elif line.startswith(">>>>>>"):
+                elif line.startswith(">>>>>>") and lineno not in ignored_lines:
                     missed += 1
                     missed_lines.append((lineno, line))
             if args.show_missed and missed_lines:
