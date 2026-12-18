@@ -7,6 +7,8 @@ Fingerprint = sha256(rule, path, normalized line)[:16]. Exit codes: 0 ok, 1 unap
 
 from __future__ import annotations
 
+import os
+
 import argparse
 import hashlib
 import re
@@ -50,7 +52,7 @@ def find(base: str) -> list[tuple[str, int, str, str]]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", required=True)
-    parser.add_argument("--allowlist", default=".ci/suppressions-allowlist.toml")
+    parser.add_argument("--allowlist", default=os.path.join(os.environ.get("GATE_CONFIG", ".ci"), "suppressions-allowlist.toml"))
     args = parser.parse_args()
     try:
         allow_path = Path(args.allowlist)

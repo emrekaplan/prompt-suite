@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import time
 
 from . import db, settings
@@ -224,12 +225,29 @@ def _current_prompt(conn, session_id, before=None):
     return row[0] if row else None
 
 
+def _transcript_allowed(path) -> bool:
+    """Accept only a regular `.jsonl` (not a symlink) under the Claude config dir or the temp dir.
+
+    The hook payload names the transcript; without this check a payload could make us parse any
+    file on disk and store its lines. Claude writes transcripts under `<claude config>/projects`.
+    """
+    if not isinstance(path, str) or not path.endswith(".jsonl") or os.path.islink(path):
+        return False
+    real = os.path.realpath(path)
+    roots = [os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), tempfile.gettempdir()]
+    return any(real.startswith(os.path.realpath(r).rstrip(os.sep) + os.sep) for r in roots)
+
+
 def handle_hook(payload: dict):
     if not isinstance(payload, dict):
         return
     # Copilot CLI also fires Claude-style hooks configured in a repo: drop its payloads.
     if "sessionId" in payload or not payload.get("transcript_path"):
         return
+    for key in ("transcript_path", "agent_transcript_path"):
+        if payload.get(key) is not None and not _transcript_allowed(payload.get(key)):
+            db.log_error(f"claude transcript: refused {key} outside the Claude projects folder")
+            return
     received = db.now_iso()  # before any DB wait: an async Stop must not pick a newer prompt
     event = payload.get("hook_event_name")
     sid = payload.get("session_id")

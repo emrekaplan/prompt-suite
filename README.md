@@ -143,6 +143,14 @@ certutil -hashfile promptsuite-<version>.zip SHA256          # Windows cmd
 
 Then unzip (Windows: `Expand-Archive .\promptsuite-<version>.zip .` or `tar -xf`) and run `python install.py` inside the folder. See [install without uv](tools/suite/README.md#without-uv-pip-or-pipx).
 
+
+Optional, build provenance (needs the GitHub CLI and access to the repository):
+
+```sh
+gh attestation verify promptsuite-<version>.zip --repo lunaai-lab/prompt-suite
+```
+
+GitHub stores attestations only for public repositories and organization-owned private ones. If this repository is private and user-owned, the release step that writes the attestation can silently produce none, and this command then reports that no attestation exists. In that case, rely on `SHA256SUMS` and the release notes.
 ### [PromptSuite Telemetry](tools/telemetry/README.md)
 
 Local per-prompt token, latency, and tool-call tracking in SQLite (`0600`) with budgets, anomaly alerts, PR summaries, MCP server, and HTML dashboard. See [tool README](tools/telemetry/README.md) for details.

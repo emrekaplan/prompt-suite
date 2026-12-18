@@ -13,6 +13,13 @@ validation is released automatically.
 
 ## [Unreleased]
 
+### Security
+
+- Mission Control: `--writable` still needs the single-use unlock code, and the server only listens on `127.0.0.1`.
+- Telemetry: hook transcript paths are confined to `.jsonl` files (not symlinks) under the Claude config or temp folder; `uninstall --purge` refuses broad folders.
+- Docs: release provenance is described accurately. `SHA256SUMS` checks the archive; `gh attestation verify` works only where GitHub stored an attestation.
+- AI PR Gate template: the gate runs the check scripts and reads the allowlists from the base commit, so a PR cannot edit its own checks or approve its own exceptions.
+
 ### Added
 
 - CI security gates: a `security` job runs a workflow guard (every action pinned to a commit SHA, no `pull_request_target`, explicit `permissions:`, `persist-credentials: false` on checkouts) and a stdlib red-flag scan (`eval`/`exec`, `pickle`, `os.system`, `shell=True`, `ctypes`, base64 blobs, unlisted hosts, credential paths). bandit and pip-audit run as advisory checks. See [`docs/security.md`](docs/security.md).

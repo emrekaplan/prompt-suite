@@ -5,6 +5,11 @@ All notable changes to PromptSuite Telemetry (`promptsuite-telemetry`) are liste
 
 ## [Unreleased]
 
+### Security
+
+- Transcript paths from hook payloads are accepted only if they are regular `.jsonl` files (not symlinks) under the Claude config folder or the temp folder. Other paths are refused and logged to `errors.log`.
+- `uninstall --purge` refuses to delete a data folder that is a symlink, a filesystem root, the home directory (or an ancestor of it), or the system temp directory.
+
 ### Documentation
 
 - README and command reference list every command, including `summary`, `sql`, `verify`, `anchor`, `mcp`, `feedback`, `tools`, `waste`, `alerts`, `export`, `prune`, `rescan`, `statusline` and `import`. Removed the non-existent `init --force` note.

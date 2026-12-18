@@ -129,7 +129,7 @@ class TestUnlockAndWrites(unittest.TestCase):
     def test_body_validation_and_job_errors(self) -> None:
         runner = jobs.JobRunner(popen=lambda *a, **k: FakeProc(["x"], block=True))
         with tempfile.TemporaryDirectory() as td, running_server(Path(td), "writable", runner) as srv:
-            status, hdrs, _ = request(srv, "GET", "/")
+            status, hdrs, _ = request(srv, "POST", "/api/unlock", body={"code": srv.unlock_code}, origin=True)
             self.assertEqual(status, 200)
             cookie = cookie_of(hdrs)
             _, _, b = request(srv, "GET", "/api/state", headers={"Cookie": cookie})
@@ -213,3 +213,20 @@ class TestUnlockAndWrites(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WritableHardening(unittest.TestCase):
+    """--writable no longer skips the unlock code, and Mission Control never binds beyond loopback."""
+
+    def test_writable_mode_still_issues_a_single_use_unlock_code(self) -> None:
+        srv = server.ControlServer(("127.0.0.1", 0), mode="writable")
+        try:
+            self.assertIsNotNone(srv.unlock_code)
+            self.assertEqual(len(srv.unlock_code or ""), 8)
+        finally:
+            srv.server_close()
+
+    def test_non_loopback_address_is_refused(self) -> None:
+        for host in ("0.0.0.0", "192.168.1.10", "::"):
+            with self.subTest(host=host), self.assertRaises(ValueError):
+                server.ControlServer((host, 0), mode="writable")

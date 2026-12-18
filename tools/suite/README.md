@@ -17,7 +17,7 @@ python -m promptsuite -V                          # print the suite version
 python -m promptsuite --info                      # show versions, data dir, and detected local source
 ```
 
-Mission Control's web UI starts read-only. Enter the one-time 8-digit code printed in the terminal to unlock actions, or pass `--writable` on a trusted machine. Details are in [docs/commands.md](docs/commands.md#control).
+Mission Control's web UI starts read-only. Enter the one-time 8-digit code printed in the terminal to unlock actions. `--writable` does not skip the code; it only changes the startup banner for that run. The server always listens on 127.0.0.1. Details are in [docs/commands.md](docs/commands.md#control).
 
 ### On / Off
 

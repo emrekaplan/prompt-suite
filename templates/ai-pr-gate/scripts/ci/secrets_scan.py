@@ -16,7 +16,7 @@ from pathlib import Path
 
 from changed_lines import added_lines
 
-ALLOWED = Path(".ci/secrets-allowed-paths.txt")
+ALLOWED = Path(os.environ.get("GATE_CONFIG", ".ci")) / "secrets-allowed-paths.txt"
 
 
 def allowed_prefixes() -> tuple[str, ...]:

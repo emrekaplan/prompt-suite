@@ -213,3 +213,28 @@ class RunCheck(TempRepo):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConfigLocation(unittest.TestCase):
+    """CI points GATE_CONFIG at the base commit's .ci folder; the allowlists must follow it."""
+
+    def _module_path(self, module: str, attr: str, config: str | None) -> str:
+        env = {**os.environ, "PYTHONPATH": str(CI)}
+        env.pop("GATE_CONFIG", None)
+        if config is not None:
+            env["GATE_CONFIG"] = config
+        out = subprocess.run([sys.executable, "-c", f"import {module} as m; print(m.{attr})"],
+                             cwd=CI, capture_output=True, text=True, env=env, check=True)
+        return out.stdout.strip()
+
+    def test_allowlists_follow_gate_config(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td).resolve()
+            got = self._module_path("check_new_dependencies", "APPROVALS", str(base))
+            self.assertEqual(Path(got), base / "approved-dependencies.toml")
+            got = self._module_path("secrets_scan", "ALLOWED", str(base))
+            self.assertEqual(Path(got), base / "secrets-allowed-paths.txt")
+
+    def test_defaults_to_local_config_folder(self) -> None:
+        self.assertEqual(Path(self._module_path("check_new_dependencies", "APPROVALS", None)),
+                         Path(".ci/approved-dependencies.toml"))

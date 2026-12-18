@@ -303,7 +303,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument(
         "--writable",
         action="store_true",
-        help="web UI starts unlocked: any page loaded from its URL can run actions (skips the unlock code)",
+        help="web UI still needs the one-time unlock code; this flag only changes the startup banner for this run",
     )
     p_ctl.add_argument("--json", action="store_true", help="print collected status JSON and exit")
     p_ctl.add_argument("--snapshot", metavar="PATH", default=None, help="write a static read-only HTML snapshot and exit")

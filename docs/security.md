@@ -66,8 +66,8 @@ To run tests, copy the repository into a throwaway volume instead of mounting it
 
 ## Release integrity
 
-- Release archives come with build provenance (`actions/attest-build-provenance`) and a `SHA256SUMS` file. The installer checks the archive against `SHA256SUMS`.
-- `gh attestation verify <archive> --repo lunaai-lab/prompt-suite` verifies provenance (requires GitHub CLI and access to the repository).
+- Release archives come with a `SHA256SUMS` file. The installer checks the archive against `SHA256SUMS`. That check proves the archive matches the release's checksum file, not who built it: both come from the same release.
+- The release also runs `actions/attest-build-provenance`. GitHub stores that attestation only for public or organization-owned repositories, so for this private, user-owned repository it may be missing. When it exists, `gh attestation verify <archive> --repo lunaai-lab/prompt-suite` checks the builder (needs the GitHub CLI and repository access). Until then, verify the checksum and check the release's source commit yourself.
 
 ## Planned, not yet implemented
 

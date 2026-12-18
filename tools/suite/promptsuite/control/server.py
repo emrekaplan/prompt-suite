@@ -70,12 +70,16 @@ class ControlServer(ThreadingHTTPServer):
     ) -> None:
         if mode not in ("read-only", "locked", "writable"):
             raise ValueError("mode must be read-only, locked or writable")
+        if server_address[0] != "127.0.0.1":
+            # Defence in depth: Mission Control never listens beyond loopback, whatever the caller passes.
+            raise ValueError("Mission Control binds to 127.0.0.1 only")
         self.default_days = default_days
         self.cwd = cwd
         self.mode = mode
         self.runner = runner or jobs.JobRunner()
         self.unlock_code: str | None = None
-        if mode == "locked":
+        if mode in ("locked", "writable"):
+            # Both modes need the single-use unlock code before any action can run.
             self.unlock_code = f"{secrets.randbelow(10**8):08d}"
         self.unlock_failures = 0
         self.sessions: dict[str, str] = {}  # session token -> csrf token
@@ -205,10 +209,6 @@ class ControlHandler(BaseHTTPRequestHandler):
             nonce = secrets.token_urlsafe(16)
             cookie = None
             session = self._session()
-            if srv.mode == "writable" and session is None:
-                token, csrf = srv.new_session()
-                cookie = self._cookie_for(token)
-                session = (token, csrf)
             payload = data.collect_dashboard_payload(days=srv.default_days, cwd=srv.cwd)
             body = ui.render_page(
                 payload,
@@ -436,7 +436,8 @@ def serve_control(
     if mode == "read-only":
         print("Mode: read-only (no actions can be run).", flush=True)
     elif mode == "writable":
-        print("Mode: writable (--writable). Any page loaded from this URL can run actions.", flush=True)
+        print("Mode: writable (--writable, this run only). Actions still need the unlock code "
+              f"(single use): {server.unlock_code}. Run this only on your own machine.", flush=True)
     else:
         print(f"Mode: read-only until unlocked. Unlock code: {server.unlock_code} (single use)", flush=True)
     if open_browser:
