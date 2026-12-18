@@ -7,7 +7,7 @@ name = "promptsuite-telemetry"
 dynamic = ["version"]
 description = "Per-prompt telemetry for Claude Code and GitHub Copilot, stored in local SQLite"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.10"
 dependencies = []
 
 [tool.setuptools]
@@ -20,12 +20,12 @@ version = { attr = "promptsuite_telemetry.__version__" }
 dev = ["ruff>=0.6", "mypy>=1.10"]
 
 [tool.ruff]
-target-version = "py313"
+target-version = "py310"
 extend-exclude = ["build", "dist"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.10"
 files = ["promptsuite_telemetry"]

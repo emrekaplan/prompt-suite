@@ -3,6 +3,8 @@
 Nothing here creates, migrates or writes the database, and the hash chain is not verified
 (that is `python -m promptsuite_telemetry verify`), so both commands stay fast and safe to run anywhere.
 """
+from __future__ import annotations
+
 import json
 import os
 import platform

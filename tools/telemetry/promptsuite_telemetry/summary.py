@@ -4,6 +4,8 @@
 `summary.md` / `summary.json` in the data directory at most every 10 minutes, so the numbers can be
 read in any editor without SQLite tools. Summaries never include prompt previews.
 """
+from __future__ import annotations
+
 import json
 import os
 import time

@@ -78,7 +78,8 @@ def main(argv: list[str]) -> int:
         print("Vendored copies match tools/_shared.")
         return 0
     for target in stale:
-        target.write_text(wanted(target.name), encoding="utf-8", newline="\n")
+        with target.open("w", encoding="utf-8", newline="\n") as f:
+            f.write(wanted(target.name))
         print(f"updated {target.relative_to(TOOLS.parent)}")
     if not stale:
         print("Nothing to update.")

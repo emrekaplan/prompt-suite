@@ -1,6 +1,6 @@
 # PromptSuite Library
 
-Plain-file Markdown prompt template library (`project` > `user` > `builtin`) with declarative variable rendering (`{{var}}`, `{{var|default}}`, `{{#if var}}`), CI linting, offline `.tar.gz` sharing, and native sync to **Claude Code** skills and **GitHub Copilot** prompts. Python 3.13+, stdlib-only, runs offline on Linux, macOS, and Windows.
+Plain-file Markdown prompt template library (`project` > `user` > `builtin`) with declarative variable rendering (`{{var}}`, `{{var|default}}`, `{{#if var}}`), CI linting, offline `.tar.gz` sharing, and native sync to **Claude Code** skills and **GitHub Copilot** prompts. Python 3.10+, stdlib-only, runs offline on Linux, macOS, and Windows.
 
 Every command runs as `python -m promptsuite_library <command>`.
 

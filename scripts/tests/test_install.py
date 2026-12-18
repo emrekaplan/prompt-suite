@@ -737,8 +737,8 @@ class PrerequisiteTests(unittest.TestCase):
 
     def test_old_python_fails(self) -> None:
         with mock.patch.object(inst, "sys") as fake_sys:
-            fake_sys.version_info = (3, 12, 0)
-            fake_sys.version = "3.12.0 (x)"
+            fake_sys.version_info = (3, 9, 0)
+            fake_sys.version = "3.9.0 (x)"
             rows, ok = inst.check_prerequisites(pip_ok=lambda: True, which=lambda _: "/bin/uv")
         self.assertFalse(ok)
         self.assertEqual(rows[0][1], "FAIL")

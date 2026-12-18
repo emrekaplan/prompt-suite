@@ -437,7 +437,7 @@ class EdgeBranchTests(unittest.TestCase):
         config.log_error("doc", "recent")
         os.chmod(self.home, 0o755)
         os.chmod(config.config_path(), 0o644)
-        with mock.patch("promptsuite_flightlog.anchor.ssh_keygen_available", return_value=False), mock.patch.object(cli.sys, "version_info", (3, 13, 0)):
+        with mock.patch("promptsuite_flightlog.anchor.ssh_keygen_available", return_value=False), mock.patch.object(cli.sys, "version_info", (3, 10, 0)):
             self.assertEqual(self._run_cli("doctor")[0], 1)
         os.chmod(self.home, 0o700)
         os.chmod(config.config_path(), 0o600)
@@ -486,7 +486,7 @@ class EdgeBranchTests(unittest.TestCase):
                 "promptsuite_flightlog.ledger.verify_ledger",
                 return_value={"ok": False, "events": 1, "problems": ["corrupt"]},
             ),
-            mock.patch.object(cli.sys, "version_info", (3, 13, 0)),
+            mock.patch.object(cli.sys, "version_info", (3, 10, 0)),
         ):
             cfg = config.load_config()
             cfg["retention_max_mb"] = 1

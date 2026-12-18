@@ -1,6 +1,6 @@
 # PromptSuite Telemetry
 
-Local-first per-prompt token, latency, and tool-call telemetry for **Claude Code** and **GitHub Copilot CLI**, stored in local SQLite (`0600`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows with no server and no outbound traffic.
+Local-first per-prompt token, latency, and tool-call telemetry for **Claude Code** and **GitHub Copilot CLI**, stored in local SQLite (`0600`). Python 3.10+, stdlib-only, runs on Linux, macOS, and Windows with no server and no outbound traffic.
 
 Records only local Claude Code and Copilot CLI sessions that run through local hooks. Claude.ai web and cloud chats are not recorded.
 

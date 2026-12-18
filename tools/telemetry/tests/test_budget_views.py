@@ -135,6 +135,51 @@ class BudgetLimitTests(DataCase):
         settings.save({"repo_budgets": ["not", "a", "dict"]})
         self.assertEqual(budget.limits(), ({}, []))
 
+    def test_simple_toml_parser_and_py310_fallback(self):
+        parsed = budget._parse_simple_toml(
+            '# full line comment\n'
+            '\n'
+            '[budget] # inline comment\n'
+            'daily_tokens = 2_000_000 # trailing\n'
+            'flag_on = true\n'
+            'flag_off = false\n'
+            'ratio = 0.5\n'
+            'inf_val = inf\n'
+            'quoted = "a # b \\"c\\" \\\\d"\n'
+            "literal = 'x # y'\n"
+            '[nested.sub]\n'
+            'n = -4\n'
+        )
+        self.assertEqual(parsed["budget"]["daily_tokens"], 2_000_000)
+        self.assertIs(parsed["budget"]["flag_on"], True)
+        self.assertIs(parsed["budget"]["flag_off"], False)
+        self.assertEqual(parsed["budget"]["ratio"], 0.5)
+        self.assertEqual(parsed["budget"]["quoted"], 'a # b "c" \\d')
+        self.assertEqual(parsed["budget"]["literal"], "x # y")
+        self.assertEqual(parsed["nested"]["sub"]["n"], -4)
+
+        for bad in (
+            '[budget\n',
+            '[[budget]]\n',
+            '[]\n',
+            'a = 1\n[a.b]\n',
+            'no_equals\n',
+            'bad!key = 1\n',
+            'a = 1\na = 2\n',
+            'a = "unterminated\n',
+            'a = \n',
+            'a = [1, 2]\n',
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                budget._parse_simple_toml(bad)
+
+        root = self.tmp / "proj_py310"
+        (root / ".git").mkdir(parents=True)
+        (root / budget.REPO_FILE).write_text("[budget]\ndaily_tokens = 123_456\n", encoding="utf-8")
+        with mock.patch.object(budget.sys, "version_info", (3, 10, 0)):
+            lim, problems = budget.limits(str(root))
+        self.assertEqual((lim["proj_py310"], problems), ({"daily": 123_456}, []))
+
 
 class BudgetStatusTests(DataCase):
     def setUp(self):

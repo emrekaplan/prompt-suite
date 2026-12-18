@@ -11,6 +11,8 @@ from typing import Any
 from . import __version__, config, discover, forecast, hook, install, store
 from .launcher import dead_interpreters, localize
 
+MIN_PYTHON = (3, 10)
+
 
 def _emit(data: Any) -> None:
     print(json.dumps(data, indent=2, default=str))
@@ -304,8 +306,8 @@ def _cmd_statusline() -> int:
 def _cmd_doctor(args: argparse.Namespace) -> int:
     problems: list[str] = []
     notes: list[str] = []
-    if sys.version_info < (3, 13):
-        problems.append("Python 3.13+ required")
+    if sys.version_info < MIN_PYTHON:
+        problems.append(f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]}+ required")
     dead = dead_interpreters(install.claude_settings_path(), install.copilot_hooks_path())
     if dead:
         problems.append(localize(f"hook interpreter not found: {', '.join(dead)}; run `python -m promptsuite_estimate init --apply`"))

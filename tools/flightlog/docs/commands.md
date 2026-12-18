@@ -9,7 +9,7 @@ All commands run via `python -m promptsuite_flightlog <command>`.
 | `init [--claude] [--copilot] [--apply]` | Preview or merge Claude Code and Copilot CLI hooks |
 | `on` / `off` | Enable or pause recording (writes a lifecycle event into the ledger) |
 | `status [--json]` | Show recording state, presets, hooks, head sequence, and anchors |
-| `doctor [--json]` | Verify Python >= 3.13, hook integrity, file modes (`0600`/`0700`), ledger chain, and error log |
+| `doctor [--json]` | Verify Python >= 3.10, hook integrity, file modes (`0600`/`0700`), ledger chain, and error log |
 | `uninstall [--claude] [--copilot] [--purge] [--yes]` | Remove hooks (keeping backups) and optionally purge data |
 
 ## Investigation & annotations

@@ -4,6 +4,8 @@ Claude Code and Copilot CLI settings.
 Safety rules: never write a file we could not parse, never remove or reorder existing entries,
 back up a file before changing it, and write atomically so a crash cannot leave half a file.
 """
+from __future__ import annotations
+
 import copy
 import json
 import os

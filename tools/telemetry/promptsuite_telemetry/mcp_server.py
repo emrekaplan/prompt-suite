@@ -286,7 +286,7 @@ def handle(request, conn):
             )
         except UnknownTool as exc:
             return _error(request_id, -32602, str(exc))
-        except (ValueError, KeyError, sqlite3.Error) as exc:
+        except (ValueError, KeyError, sqlite3.Error, sqlite3.Warning) as exc:
             # Execution errors go back as tool results so the model can read and correct them.
             return _response(
                 request_id,

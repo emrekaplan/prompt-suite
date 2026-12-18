@@ -1,6 +1,6 @@
 # PromptSuite CLI
 
-Unified installer, lifecycle manager, health checker, and Mission Control (web and terminal UI) for all PromptSuite tools (`telemetry`, `compact`, `library`, `shield`, `estimate`, `flightlog`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
+Unified installer, lifecycle manager, health checker, and Mission Control (web and terminal UI) for all PromptSuite tools (`telemetry`, `compact`, `library`, `shield`, `estimate`, `flightlog`). Python 3.10+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
 
 ## Usage
 

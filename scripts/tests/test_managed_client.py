@@ -74,6 +74,28 @@ class ManagedClientTests(unittest.TestCase):
             self.assertIn("exec_hook", text, tool)
             self.assertNotRegex(text, r'"(?:exec|command)":\s*"promptsuite-', tool)
 
+    def test_min_python_version_consistent(self) -> None:
+        expected = "3.10"
+        expected_tuple = "(3, 10)"
+        expected_py = "py310"
+        for tool in PY_TOOLS:
+            text = (TOOLS / tool / "pyproject.toml").read_text(encoding="utf-8")
+            self.assertRegex(text, rf'(?m)^requires-python\s*=\s*">={re.escape(expected)}"', tool)
+            self.assertRegex(text, r"(?m)^dependencies\s*=\s*\[\]", tool)
+            self.assertRegex(text, rf'(?m)^target-version\s*=\s*"{re.escape(expected_py)}"', tool)
+            self.assertRegex(text, rf'(?m)^python_version\s*=\s*"{re.escape(expected)}"', tool)
+        for rel, needle in (
+            ("scripts/install.py", f"MIN_PYTHON = {expected_tuple}"),
+            ("scripts/install.sh", expected_tuple),
+            ("scripts/install.ps1", expected_tuple),
+            ("scripts/install.cmd", expected_tuple),
+            ("tools/suite/promptsuite/ops.py", f"MIN_PYTHON = {expected_tuple}"),
+            ("tools/estimate/promptsuite_estimate/cli.py", f"MIN_PYTHON = {expected_tuple}"),
+            ("tools/flightlog/promptsuite_flightlog/cli.py", f"MIN_PYTHON = {expected_tuple}"),
+        ):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn(needle, text, rel)
+
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

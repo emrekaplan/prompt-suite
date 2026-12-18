@@ -2,6 +2,8 @@
 
 Stdlib only and no SQLite, so hooks can check them cheaply before doing any work.
 """
+from __future__ import annotations
+
 import json
 import os
 

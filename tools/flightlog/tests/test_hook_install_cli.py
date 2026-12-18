@@ -181,12 +181,12 @@ class HookInstallCliTests(unittest.TestCase):
         self._run_cli("on")
         hook.run_hook(["claude"], json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "cli-1", "cwd": str(self.repo), "prompt": "build feature"}))
 
-        with mock.patch.object(cli.sys, "version_info", (3, 13, 0)):
+        with mock.patch.object(cli.sys, "version_info", (3, 10, 0)):
             rc, out, _ = self._run_cli("doctor", "--json")
             self.assertEqual(rc, 0, out)
             self.assertTrue(json.loads(out)["ok"])
             self.assertEqual(self._run_cli("doctor")[0], 0)
-        with mock.patch.object(cli.sys, "version_info", (3, 12, 0)):
+        with mock.patch.object(cli.sys, "version_info", (3, 9, 0)):
             self.assertEqual(self._run_cli("doctor")[0], 1)
 
         self.assertEqual(self._run_cli("-V")[0], 0)

@@ -14,6 +14,8 @@ from typing import Any
 from . import __version__, anchor, bundle, config, hook, install, ledger, report
 from .launcher import dead_interpreters, localize
 
+MIN_PYTHON = (3, 10)
+
 
 def _utf8_stdio() -> None:
     for stream in (sys.stdin, sys.stdout, sys.stderr):
@@ -177,9 +179,9 @@ def _cmd_doctor(*, as_json: bool) -> int:
     issues: list[str] = []
     warnings: list[str] = []
 
-    py_ok = sys.version_info >= (3, 13)
+    py_ok = sys.version_info >= MIN_PYTHON
     if not py_ok:
-        issues.append(f"Python {sys.version_info[0]}.{sys.version_info[1]} < 3.13")
+        issues.append(f"Python {sys.version_info[0]}.{sys.version_info[1]} < {MIN_PYTHON[0]}.{MIN_PYTHON[1]}")
 
     hooks = install.hook_status()
     for label, info in hooks.items():

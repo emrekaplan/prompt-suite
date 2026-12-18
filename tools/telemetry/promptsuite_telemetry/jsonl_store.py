@@ -5,6 +5,8 @@ Code prompts from the same hooks and transcripts; Copilot needs SQLite because i
 joined in the database. Open prompts and transcript offsets live in `jsonl_state.json`, guarded by
 a lock file so concurrent hooks do not lose updates. `import jsonl` moves the records into SQLite.
 """
+from __future__ import annotations
+
 import contextlib
 import json
 import os

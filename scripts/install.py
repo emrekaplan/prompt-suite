@@ -16,12 +16,12 @@ Tools install into the interpreter that runs this script (`uv pip install --pyth
 uv is on PATH, else `<it> -m pip install`). Hooks and `/promptsuite` then call
 `<that python> -m promptsuite_<tool>`, which managed Windows clients and the Copilot CLI sandbox accept.
 
-Stdlib only; Python 3.13+. Sources, first match wins:
+Stdlib only; Python 3.10+. Sources, first match wins:
   --source DIR   a directory of tools/<name> folders (a checkout) or of promptsuite_*.whl files (a release bundle)
   next to this script: ../tools (a checkout) or the bundle folder this script ships in
 Verify a downloaded archive without sha256sum:
     python scripts/install.py --verify promptsuite-X.Y.Z.zip [--checksums SHA256SUMS]
-    python scripts/install.py --check                      only check prerequisites: Python 3.13+, pip; uv optional
+    python scripts/install.py --check                      only check prerequisites: Python 3.10+, pip; uv optional
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ import zipfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-MIN_PYTHON = (3, 13)
+MIN_PYTHON = (3, 10)
 # Install order: tools first, the suite CLI last (it registers hooks for the others).
 TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "flightlog", "suite")
 
@@ -166,7 +166,7 @@ def pip_available() -> bool:
 def check_prerequisites(*, pip_ok: Callable[[], bool] = pip_available, which=shutil.which) -> tuple[list[tuple[str, str, str, str]], bool]:
     """Rows of (name, status, detail, link) and whether the required ones pass.
 
-    Python 3.13+ and pip are required. uv is optional: without it the installer uses pip."""
+    Python 3.10+ and pip are required. uv is optional: without it the installer uses pip."""
     rows: list[tuple[str, str, str, str]] = []
     py_ok = sys.version_info >= MIN_PYTHON
     need = f"{MIN_PYTHON[0]}.{MIN_PYTHON[1]}+"
@@ -809,7 +809,7 @@ def build_parser() -> argparse.ArgumentParser:
     toggle = p.add_mutually_exclusive_group()
     toggle.add_argument("--enable-all", action="store_true", help="after install or upgrade, turn every installed tool on (telemetry, compact, shield, estimate, flightlog)")
     toggle.add_argument("--disable-all", action="store_true", help="after install or upgrade, turn every installed tool off")
-    p.add_argument("--check", action="store_true", help="only check prerequisites (Python 3.13+, pip, uv optional) and exit")
+    p.add_argument("--check", action="store_true", help="only check prerequisites (Python 3.10+, pip, uv optional) and exit")
     p.add_argument("--purge", action="store_true", help="uninstall: also delete the tools' data (prompts, hash chain, config) and the .bak backups; only when no host keeps hooks")
     p.add_argument("--keep-packages", action="store_true", help="uninstall: remove hooks but keep the Python packages")
     p.add_argument("--hooks", dest="hooks", action="store_true", default=None, help="same as --hosts both")

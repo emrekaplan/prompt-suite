@@ -226,11 +226,11 @@ class SetupCommandTests(CliCase):
         rc, out, _ = self.run_cli("doctor")
         self.assertEqual(rc, 1)
         self.assertIn("PROBLEM", out)
-        with mock.patch.object(cli.sys, "version_info", (3, 12, 0)), mock.patch.object(
+        with mock.patch.object(cli.sys, "version_info", (3, 9, 0)), mock.patch.object(
             cli.store, "stats", side_effect=RuntimeError("db down")
         ):
             rc, out, _ = self.run_cli("doctor")
-        self.assertIn("Python 3.13+ required", out)
+        self.assertIn("Python 3.10+ required", out)
         self.assertIn("database: db down", out)
 
     def test_version_info_and_help(self) -> None:
