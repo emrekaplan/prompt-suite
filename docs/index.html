@@ -1808,6 +1808,15 @@
   .howto > h3 {
     margin-block: 2rem 0.75rem;
   }
+  .howto-group {
+    margin-block-start: 1.5rem;
+  }
+  .howto-group > summary {
+    font-size: 1.25rem;
+  }
+  .howto-group > .install-body > ol.steps {
+    margin-block-start: 1.25rem;
+  }
   .howto-tool {
     padding-block: 2rem;
     border-top: 1px solid var(--border-subtle);
@@ -2637,7 +2646,9 @@ python -m pip uninstall promptsuite-flightlog</code></pre>
       <h2>How to use</h2>
         <p class="lead-sm">Every tool is a plain Python command. Copy a block with the copy button and run it in a terminal.</p>
         <p class="note">Use the same Python that installed PromptSuite. If <code>python</code> points elsewhere, use the absolute path the installer printed, or <code>python3</code>. Every tool also works from Claude Code or Copilot CLI through <code>/promptsuite</code>.</p>
-        <h3>Start here</h3>
+        <details class="install-details howto-group" id="howto-general">
+          <summary><span class="summary-title">General</span><span class="summary-meta">4 steps: on/off, status, chat, VS Code</span></summary>
+          <div class="install-body">
         <ol class="steps">
             <li>
               <strong>Turn tools on or off</strong>
@@ -2666,6 +2677,11 @@ python -m promptsuite doctor</code></pre>
               <pre tabindex="0"><code>python -m promptsuite doctor        # includes a VS Code section</code></pre>
             </li>
           </ol>
+          </div>
+        </details>
+        <details class="install-details howto-group" id="howto-tools">
+          <summary><span class="summary-title">Tools</span><span class="summary-meta">7 tools: setup, daily commands, and notes</span></summary>
+          <div class="install-body">
         <article class="howto-tool" id="use-suite">
           <h3>PromptSuite CLI</h3>
           <p>Installs, upgrades, switches and inspects every tool from one command.</p>
@@ -3012,6 +3028,8 @@ python -m promptsuite_flightlog prune --older-than 90 --dry-run</code></pre>
             <li>Bounded ring-buffer rotation respects pinned flights and seals pruning checkpoints; <code>PROMPTSUITE_FLIGHTLOG=0</code> bypasses hooks for one run.</li>
           </ul>
         </article>
+          </div>
+        </details>
     </section>
 
     <section id="whats-new" tabindex="-1" class="doc-section deferred-section">
