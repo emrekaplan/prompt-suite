@@ -14,10 +14,29 @@ import sqlite3
 import statistics
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from . import boundedlog, config, tokens
+
+# Under many concurrent hooks (or a first run that switches the journal mode) SQLite can report
+# "database is locked" even after the busy timeout. The hook fails open, so that error used to drop
+# the prompt's row without a trace. Retry briefly on lock errors only; other errors still raise.
+_LOCK_RETRIES = 8
+_LOCK_BACKOFF_S = 0.05
+
+
+def _retry_locked(fn):
+    delay = _LOCK_BACKOFF_S
+    for attempt in range(_LOCK_RETRIES):
+        try:
+            return fn()
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc).lower() or attempt == _LOCK_RETRIES - 1:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 1.0)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS estimates (
@@ -119,10 +138,10 @@ def connect() -> sqlite3.Connection:
     """Open the database (creating it 0600 with the schema)."""
     config.ensure_data_dir()
     path = config.db_path()
-    conn = sqlite3.connect(str(path), timeout=2.0)
+    conn = sqlite3.connect(str(path), timeout=5.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.executescript(SCHEMA)
+    _retry_locked(lambda: conn.execute("PRAGMA journal_mode=WAL"))
+    _retry_locked(lambda: conn.executescript(SCHEMA))
     conn.commit()
     if sys.platform != "win32":
         for suffix in ("", "-wal", "-shm"):
@@ -161,15 +180,24 @@ def read_recent_errors(limit: int = 3) -> list[str]:
 
 def record_pending(conn: sqlite3.Connection, **f: Any) -> int:
     """Insert a pending estimate row and return its id."""
-    cur = conn.execute(
-        "INSERT INTO estimates (ts, session_hash, prompt_hash, host, repo, task, effort,"
-        " pred_fresh, pred_cached, pred_out_low, pred_out_mid, pred_out_high, pred_turn, warned)"
-        " VALUES (:ts, :session_hash, :prompt_hash, :host, :repo, :task, :effort,"
-        " :pred_fresh, :pred_cached, :pred_out_low, :pred_out_mid, :pred_out_high, :pred_turn, :warned)",
-        {"ts": utc_now_iso(), **f},
-    )
-    conn.commit()
-    return int(cur.lastrowid or 0)
+    params = {"ts": utc_now_iso(), **f}
+
+    def _insert() -> int:
+        try:
+            cur = conn.execute(
+                "INSERT INTO estimates (ts, session_hash, prompt_hash, host, repo, task, effort,"
+                " pred_fresh, pred_cached, pred_out_low, pred_out_mid, pred_out_high, pred_turn, warned)"
+                " VALUES (:ts, :session_hash, :prompt_hash, :host, :repo, :task, :effort,"
+                " :pred_fresh, :pred_cached, :pred_out_low, :pred_out_mid, :pred_out_high, :pred_turn, :warned)",
+                params,
+            )
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        return int(cur.lastrowid or 0)
+
+    return _retry_locked(_insert)
 
 
 def pending_for(conn: sqlite3.Connection, session_hash: str) -> sqlite3.Row | None:
