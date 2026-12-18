@@ -122,6 +122,10 @@ class WorkflowGuardTests(unittest.TestCase):
     def test_missing_top_level_permissions_is_flagged(self) -> None:
         self.assertTrue(any("permissions" in p for p in self._check("on: push\njobs: {}\n")))
 
+    def test_reusable_only_workflow_may_omit_top_level_permissions(self) -> None:
+        text = "on:\n  workflow_call:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n"
+        self.assertEqual(self._check(text), [])
+
     def test_checkout_without_persist_off_is_flagged(self) -> None:
         text = (
             "permissions: {}\n"

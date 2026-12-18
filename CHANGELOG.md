@@ -22,7 +22,7 @@ validation is released automatically.
 ### Changed
 
 - CI tooling (ruff, mypy, uv, bandit, pip-audit) is installed from a hash-locked file (`.github/security/requirements-ci.txt`) with `pip install --require-hashes`.
-- `release.yml` sets a top-level `permissions: contents: read`; checkouts no longer persist credentials.
+- CI checkouts no longer persist credentials. The reusable `release.yml` keeps its permissions from the calling job (a top-level block there would override the grant that creates tags).
 
 ### Added
 
