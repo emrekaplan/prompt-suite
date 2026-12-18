@@ -1905,6 +1905,7 @@
           <li><a href="#tools">Tools</a></li>
           <li><a href="#download">Download</a></li>
           <li><a href="#install">Installation</a></li>
+          <li><a href="#security">Security</a></li>
           <li><a href="#how-to-use">How to use</a></li>
           <li><a href="#whats-new">What's new</a></li>
           <li class="menu-repo-item"><a href="https://github.com/lunaai-lab/prompt-suite">View on GitHub <span aria-hidden="true">↗</span></a></li>
@@ -2031,6 +2032,18 @@
   </section>
 
   <div class="documentation">
+    <section id="security" tabindex="-1" class="doc-section">
+      <h2>Security and isolation</h2>
+      <p>PromptSuite has no runtime dependencies. Its code makes no network calls except the GitHub release lookup used by the CLI, and installing a release uses pip. CI enforces these checks on every change:</p>
+      <ul>
+        <li>Every GitHub Action is pinned to a full commit SHA, and workflows run with read-only tokens by default.</li>
+        <li>A red-flag scan blocks <code>eval</code>, <code>exec</code>, <code>pickle</code>, <code>os.system</code>, <code>shell=True</code>, <code>ctypes</code>, base64 blobs, unlisted hosts, and credential-file paths.</li>
+        <li>CI tooling is hash-locked. Release archives carry build provenance and a <code>SHA256SUMS</code> file.</li>
+      </ul>
+      <p>To run unreviewed code, use the included dev container (<code>.devcontainer/</code>) or the <code>docker run --network none</code> command. Neither mounts your home folder or credentials. Never run an agent with permission prompts skipped on a machine that holds real secrets.</p>
+      <p><a href="https://github.com/lunaai-lab/prompt-suite/blob/main/docs/security.md">Full security guide</a></p>
+    </section>
+
     <section id="download" tabindex="-1" class="download-section">
       <h2>Download the latest release</h2>
       <p>One archive contains all tools: the suite, telemetry, compact, library, shield, estimate, and flightlog wheels and sdists.</p>

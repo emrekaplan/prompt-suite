@@ -93,6 +93,11 @@ Wrappers for shells: `scripts/install.sh`, `scripts/install.ps1`, `scripts/insta
 
 Python tools run through `python -m promptsuite run <tool> <args>` (the same dispatcher works in any terminal). `install`, `upgrade`, `uninstall` and `control` are not available through `/promptsuite`. Read-only commands (`status`, `doctor`, `stats`, `config show`, ...) run in chat; commands that change settings (`on`, `off`, `config ...`, `prune`) print the exact command instead, to run yourself with `!` in Claude Code or in a terminal. Claude Code's sandbox blocks the write and auto mode refuses an agent toggling guardrails.
 
+### Security and isolation
+
+- CI pins every GitHub Action to a commit SHA, hash-locks its tooling, and runs a red-flag scan (`eval`, `exec`, `pickle`, `os.system`, `shell=True`, `ctypes`, base64 blobs, unlisted hosts, credential paths).
+- Run unreviewed code in the included dev container (`.devcontainer/`) or with `docker run --network none`. Full guide: [docs/security.md](docs/security.md).
+
 ### VS Code support
 
 PromptSuite works from VS Code too, with the same installer and no extra packages:

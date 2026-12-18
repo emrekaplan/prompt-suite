@@ -1,0 +1,16 @@
+{
+  "name": "PromptSuite (isolated)",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.13-bookworm",
+  "remoteUser": "vscode",
+  "updateRemoteUserUID": true,
+  "containerEnv": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "features": {},
+  "postCreateCommand": "python3 -I .github/scripts/redflag_scan.py . && python3 -I -m unittest discover -s .github/scripts -p 'test_*.py'",
+  "customizations": {
+    "vscode": {
+      "extensions": []
+    }
+  }
+}
