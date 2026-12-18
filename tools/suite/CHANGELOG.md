@@ -6,6 +6,8 @@ All notable changes to `tools/suite/` are documented here under the unified Prom
 
 ### Security
 
+- `doctor` warns when Claude Code is set to `bypassPermissions` or a shell profile starts an agent with permission prompts skipped. It reports the Shield `skip_permissions` mode in force. Warnings only; the exit code does not change.
+
 - `control --writable` no longer skips the single-use unlock code; every action still needs it. The flag applies to that run only.
 - Mission Control refuses to bind to any address other than `127.0.0.1`, even if called from code.
 - Release verification is documented: `SHA256SUMS` proves the archive matches the release's checksum file. Build provenance (`gh attestation verify`) only exists where GitHub stores attestations, which excludes this private, user-owned repository.

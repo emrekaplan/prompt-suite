@@ -97,6 +97,7 @@ Pass `--keep-packages` to remove hooks and synced files without uninstalling Pyt
 - Copilot Chat in VS Code reads hooks from `~/.copilot/hooks/`, the same files the installer writes for Copilot CLI. VS Code calls agent hooks a preview feature.
 - `python -m promptsuite doctor` has a read-only VS Code section. It shows where VS Code's `settings.json` is, the `chat.useHooks`, `chat.hooks.showWarnings` and Copilot OTel values, and the Copilot hook files it found. It prints snippets to add by hand and never edits VS Code settings.
 - Not yet verified in a running VS Code. See [the command reference](docs/commands.md#vs-code-doctor-check) for the settings paths on each OS.
+- `python -m promptsuite doctor` warns when Claude Code is set to `bypassPermissions` or a shell profile starts an agent with permission prompts skipped. It shows the Shield `skip_permissions` mode (`block` by default). Warnings only.
 
 ## Docs
 

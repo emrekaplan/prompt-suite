@@ -4,6 +4,10 @@ All notable changes to `tools/shield/` (`promptsuite-shield`) are recorded here 
 
 ## [Unreleased]
 
+### Added
+
+- `skip_permissions` setting (`block` by default, or `warn`) and the `cmd_skip_permissions` rule. A shell command that starts Claude Code or Copilot with permission prompts skipped is denied under `block` and asks for confirmation under `warn`.
+
 ### Documentation
 
 - README lists every command and option, including `stats --by`, `tail`, `prune --older-than/--dry-run`, `scan --preset/--sarif`, `rules` and `allow` subcommands, and `uninstall`.

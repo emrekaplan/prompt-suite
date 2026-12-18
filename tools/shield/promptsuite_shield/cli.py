@@ -231,6 +231,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
         cfg["preset"] = args.value
     elif sub == "tool-action":
         cfg["tool_action"] = args.value
+    elif sub == "skip-permissions":
+        cfg["skip_permissions"] = args.value
     elif sub == "fail-closed":
         cfg["fail_closed"] = _bool_arg(args.value)
     elif sub == "copy":
@@ -529,6 +531,8 @@ def build_parser() -> argparse.ArgumentParser:
     c_pre.add_argument("value", choices=config.PRESETS)
     c_ta = cfg_sub.add_parser("tool-action")
     c_ta.add_argument("value", choices=config.TOOL_ACTIONS)
+    c_sp = cfg_sub.add_parser("skip-permissions")
+    c_sp.add_argument("value", choices=config.SKIP_PERMISSIONS_MODES)
     c_fc = cfg_sub.add_parser("fail-closed")
     c_fc.add_argument("value", choices=("on", "off"))
     c_cp = cfg_sub.add_parser("copy")

@@ -351,6 +351,16 @@ _COMMAND_RULES: tuple[Rule, ...] = (
         ),
     ),
     Rule(
+        id="cmd_skip_permissions",
+        category="command",
+        severity="high",
+        label="CMD_SKIP_PERMS",
+        description="Starts an agent with permission prompts skipped (skip_permissions setting decides block or warn)",
+        pattern=re.compile(
+            r"(?i)(?:--(?:allow-)?dangerously-skip-permissions\b|--permission-mode[= ]bypassPermissions\b|--yolo\b|--allow-all(?:-tools|-paths|-urls)?(?=\s|$))"
+        ),
+    ),
+    Rule(
         id="cmd_pipe_to_shell",
         category="command",
         severity="high",

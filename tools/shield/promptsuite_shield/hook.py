@@ -101,10 +101,15 @@ def _handle_prompt(prompt: str, *, client: str, repo: str, cfg: dict[str, Any]) 
     return f"PromptSuite Shield blocked outbound prompt ({summary}). Redacted copy {where} {out_path}. {guidance}"
 
 
+SKIP_PERMISSIONS_RULE = "cmd_skip_permissions"
+
+
 def _resolve_tool_action(findings: list[rules.Finding], cfg: dict[str, Any]) -> str:
     default_action = str(cfg.get("tool_action", "ask"))
     rule_actions = cfg.get("rule_actions", {})
     for f in findings:
+        if f.rule_id == SKIP_PERMISSIONS_RULE and cfg.get("skip_permissions", "block") == "block":
+            return "deny"
         action = rule_actions.get(f.rule_id, default_action)
         if action == "deny":
             return "deny"

@@ -25,6 +25,9 @@ validation is released automatically.
 - CI security gates: a `security` job runs a workflow guard (every action pinned to a commit SHA, no `pull_request_target`, explicit `permissions:`, `persist-credentials: false` on checkouts) and a stdlib red-flag scan (`eval`/`exec`, `pickle`, `os.system`, `shell=True`, `ctypes`, base64 blobs, unlisted hosts, credential paths). bandit and pip-audit run as advisory checks. See [`docs/security.md`](docs/security.md).
 - Isolation options for unreviewed code: `.devcontainer/devcontainer.json` and a documented `docker run --network none` command.
 - Dependabot updates for GitHub Actions and the CI requirements.
+- Shield `skip_permissions` setting (`block` default, or `warn`) and the `cmd_skip_permissions` rule: a command that starts an agent with permission prompts skipped is denied or confirmed.
+- `promptsuite doctor` warns about agents set to skip permission prompts (Claude Code `bypassPermissions`, shell profiles).
+- Semgrep (advisory) with local rules only; `.github/CODEOWNERS` for workflows, CI scripts, and the installer.
 
 ### Changed
 
