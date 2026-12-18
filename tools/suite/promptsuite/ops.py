@@ -371,7 +371,7 @@ def run_toggle(
     guard: bool = False,
     guard_max_tokens: int | None = None,
 ) -> tuple[int, dict[str, Any]]:
-    """Run `<tool> on|off` for each selected tool: telemetry, compact, shield and estimate. Library is manual."""
+    """Run `<tool> on|off` for each selected tool: telemetry, compact, shield, estimate and flightlog. Library is manual."""
     verb = "on" if enable else "off"
     rc = 0
     results: dict[str, Any] = {}

@@ -20,7 +20,14 @@ from promptsuite import __version__, cli, ops
 
 def _make_bundle(bundle: Path, version: str = __version__) -> None:
     bundle.mkdir(parents=True, exist_ok=True)
-    for stem in ("promptsuite_telemetry", "promptsuite_compact", "promptsuite_library", "promptsuite_shield", "promptsuite_estimate"):
+    for stem in (
+        "promptsuite_telemetry",
+        "promptsuite_compact",
+        "promptsuite_library",
+        "promptsuite_shield",
+        "promptsuite_estimate",
+        "promptsuite_flightlog",
+    ):
         (bundle / f"{stem}-{version}-py3-none-any.whl").write_bytes(b"whl")
 
 
@@ -86,6 +93,7 @@ class TestOpsAndCLI(unittest.TestCase):
                 "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
                 "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
                 "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
+                "PROMPTSUITE_FLIGHTLOG_HOME": str(root / "fl"),
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
             }
@@ -172,6 +180,7 @@ class TestOpsAndCLI(unittest.TestCase):
                 "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
                 "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
                 "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
+                "PROMPTSUITE_FLIGHTLOG_HOME": str(root / "fl"),
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
             }
@@ -304,6 +313,7 @@ class TestOpsAndCLI(unittest.TestCase):
                 "PROMPTSUITE_TELEMETRY_HOME": str(root / "tel"),
                 "PROMPTSUITE_COMPACT_HOME": str(root / "cmp"),
                 "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
+                "PROMPTSUITE_FLIGHTLOG_HOME": str(root / "fl"),
                 "CLAUDE_CONFIG_DIR": str(root / "claude"),
                 "COPILOT_HOME": str(root / "copilot"),
             }

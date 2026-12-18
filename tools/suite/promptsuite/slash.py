@@ -16,7 +16,7 @@ from . import paths
 
 NAME = "promptsuite"
 MARKER = "<!-- managed by promptsuite: `python -m promptsuite init --apply` rewrites this file -->"
-PYTHON_TOOLS = ("shield", "compact", "estimate", "telemetry", "library", "suite")
+PYTHON_TOOLS = ("shield", "compact", "estimate", "flightlog", "telemetry", "library", "suite")
 
 
 def skill_dir(host: str) -> Path:
@@ -35,7 +35,7 @@ def render(python: str | None = None) -> str:
     return f"""---
 name: {NAME}
 description: Run a PromptSuite tool command, e.g. `/promptsuite shield on`, `/promptsuite compact status`.
-argument-hint: "<tool> <command...>  (shield, compact, estimate, telemetry, library, suite)"
+argument-hint: "<tool> <command...>  (shield, compact, estimate, flightlog, telemetry, library, suite)"
 disable-model-invocation: true
 {allowed}---
 {MARKER}

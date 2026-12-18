@@ -1,0 +1,45 @@
+# PromptSuite Flightlog
+
+Local-first, tamper-evident AI flight recorder ("black box") for **Claude Code** and **GitHub Copilot** (CLI and VS Code). Python 3.13+, stdlib-only, runs offline with zero external dependencies, and stores owner-only (`0600`/`0700`) evidence logs.
+
+## What it records
+
+- **Session & turn lifecycle:** `SessionStart`/`sessionStart`, `UserPromptSubmit`/`userPromptSubmitted`, `Stop`/`StopFailure`/`agentStop`/`errorOccurred`, `SubagentStart`/`SubagentStop`, `SessionEnd`/`sessionEnd`, plus Claude assistant transcript responses and stop reasons.
+- **Tool execution & workspace proof-of-work:** `PreToolUse`/`preToolUse`, `PostToolUse`/`PostToolUseFailure`/`postToolUse`, local git checkpoints (branch, `HEAD` SHA, dirty state, `diff --stat`, optional scrubbed diff in `forensic` preset), and before/after SHA-256 hashes of files modified by write/edit tools.
+- **Pilot annotations & recorder transparency:** manual `mark`/`note` incident annotations plus `recording_started`, `recording_paused`, `recording_resumed`, `recorder_gap`, `segment_seal`, `pin_added`, and `retention_prune` events inside the same hash chain.
+- **Zero raw secrets persisted:** secrets and strict PII are scrubbed to `[REDACTED]` on ingest while committing to a keyed pre-redaction `raw_hmac`.
+
+## Quick start
+
+```sh
+python -m promptsuite_flightlog init --apply
+python -m promptsuite_flightlog on
+python -m promptsuite_flightlog status
+python -m promptsuite_flightlog doctor
+```
+
+Recording installs **off**. Set `PROMPTSUITE_FLIGHTLOG=0` to bypass hooks for a single process.
+
+## Investigation & evidence export
+
+```sh
+python -m promptsuite_flightlog flights --days 7
+python -m promptsuite_flightlog timeline last
+python -m promptsuite_flightlog files --flight last
+python -m promptsuite_flightlog mark "Investigating prod regression" --severity incident --tag inc-42
+python -m promptsuite_flightlog pin last --reason "Incident inc-42 legal hold" --tag inc-42
+python -m promptsuite_flightlog verify --strict
+python -m promptsuite_flightlog bundle --flight last --mode proof-only -o inc-42.zip
+python -m promptsuite_flightlog verify-bundle inc-42.zip
+```
+
+## Presets & storage
+
+- **Presets:** `minimal` (metadata + hashes only), `standard` (default: redacted payloads capped at 16 KB), `forensic` (128 KB payloads + redacted `git diff` at turn boundaries).
+- **Ledger:** append-only segmented JSONL under `~/.local/share/promptsuite-flightlog/segments/` (`%LOCALAPPDATA%\promptsuite-flightlog\segments` on Windows) plus a rebuildable SQLite index (`index.db`, rebuilt anytime with `reindex`).
+- **Ring-buffer retention & pins:** default 500 MB / 90 days; oldest unpinned sealed segments rotate out automatically with a cryptographic checkpoint so `verify` stays intact. Pinned flights are never rotated or pruned.
+- **Failure handling:** fail-open by default (writes a `recorder_gap` event when recording resumes). Enable strict mode with `config fail-closed on`.
+
+## Docs
+
+[Commands](docs/commands.md) · [Integrity, Anchors & Signing](docs/integrity.md) · [`CHANGELOG.md`](CHANGELOG.md)

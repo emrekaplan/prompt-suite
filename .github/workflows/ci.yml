@@ -32,6 +32,7 @@ jobs:
       library: ${{ steps.diff.outputs.library }}
       shield: ${{ steps.diff.outputs.shield }}
       estimate: ${{ steps.diff.outputs.estimate }}
+      flightlog: ${{ steps.diff.outputs.flightlog }}
       suite: ${{ steps.diff.outputs.suite }}
       installer: ${{ steps.diff.outputs.installer }}
       release: ${{ steps.diff.outputs.release }}
@@ -46,7 +47,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             # main, merge queue and manual runs validate everything.
-            printf 'telemetry=true\ncompact=true\nlibrary=true\nshield=true\nestimate=true\nsuite=true\ninstaller=true\nrelease=true\n' >> "$GITHUB_OUTPUT"
+            printf 'telemetry=true\ncompact=true\nlibrary=true\nshield=true\nestimate=true\nflightlog=true\nsuite=true\ninstaller=true\nrelease=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE"...HEAD)
@@ -60,9 +61,10 @@ jobs:
             echo "library=$(has "^tools/library/|$py_shared|$shared")"
             echo "shield=$(has "^tools/shield/|$py_shared|$shared")"
             echo "estimate=$(has "^tools/estimate/|$py_shared|$shared")"
+            echo "flightlog=$(has "^tools/flightlog/|$py_shared|$shared")"
             echo "suite=$(has "^tools/suite/|$py_shared|$shared")"
             echo "installer=$(has "^(scripts/|tools/[^/]+/(promptsuite(_[a-z]+)?/|pyproject\.toml)|\.github/workflows/python-tool-ci\.yml)|$py_shared|$shared")"
-            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|tools/[^/]+/CHANGELOG\.md|tools/telemetry/promptsuite_telemetry/__init__\.py|tools/telemetry/pyproject\.toml|tools/compact/promptsuite_compact/__init__\.py|tools/compact/pyproject\.toml|tools/library/promptsuite_library/__init__\.py|tools/library/pyproject\.toml|tools/shield/promptsuite_shield/__init__\.py|tools/shield/pyproject\.toml|tools/estimate/promptsuite_estimate/__init__\.py|tools/estimate/pyproject\.toml|tools/suite/promptsuite/__init__\.py|tools/suite/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/|scripts/)|$shared")"
+            echo "release=$(has "^(VERSION|CHANGELOG\.md|README\.md|tools/[^/]+/CHANGELOG\.md|tools/telemetry/promptsuite_telemetry/__init__\.py|tools/telemetry/pyproject\.toml|tools/compact/promptsuite_compact/__init__\.py|tools/compact/pyproject\.toml|tools/library/promptsuite_library/__init__\.py|tools/library/pyproject\.toml|tools/shield/promptsuite_shield/__init__\.py|tools/shield/pyproject\.toml|tools/estimate/promptsuite_estimate/__init__\.py|tools/estimate/pyproject\.toml|tools/flightlog/promptsuite_flightlog/__init__\.py|tools/flightlog/pyproject\.toml|tools/suite/promptsuite/__init__\.py|tools/suite/pyproject\.toml|\.github/workflows/release\.yml|\.github/scripts/|scripts/)|$shared")"
           } >> "$GITHUB_OUTPUT"
 
   telemetry:
@@ -100,6 +102,13 @@ jobs:
     uses: ./.github/workflows/python-tool-ci.yml
     with:
       tool: estimate
+
+  flightlog:
+    needs: changes
+    if: needs.changes.outputs.flightlog == 'true'
+    uses: ./.github/workflows/python-tool-ci.yml
+    with:
+      tool: flightlog
 
   suite:
     needs: changes
@@ -139,7 +148,7 @@ jobs:
   # The gate. Fails if any validation job failed or was cancelled, and on main
   # also if one was skipped, so `release` never runs on partly validated code.
   validate:
-    needs: [changes, telemetry, compact, library, shield, estimate, suite, installer, release-dry-run]
+    needs: [changes, telemetry, compact, library, shield, estimate, flightlog, suite, installer, release-dry-run]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -153,6 +153,36 @@ def _shield_feed(events_file: Path, hours: int) -> list[dict[str, Any]]:
     return out[-_PER_SOURCE:]
 
 
+def _flightlog_rows(conn: sqlite3.Connection, hours: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    cutoff = _iso_cutoff(hours)
+    open_rows = conn.execute(
+        """SELECT substr(flight_id, 1, 8), client, COALESCE(branch, ''), started_at, event_count
+           FROM flights WHERE status = 'open' AND flight_id <> 'system' AND ended_at >= ?
+           ORDER BY ended_at DESC LIMIT ?""",
+        (cutoff, _PER_SOURCE),
+    ).fetchall()
+    recent = conn.execute(
+        """SELECT ts, client, kind, COALESCE(tool_name, ''), COALESCE(status, '')
+           FROM events WHERE ts >= ? ORDER BY seq DESC LIMIT ?""",
+        (cutoff, _PER_SOURCE),
+    ).fetchall()
+    inflight = [
+        {"tool": "flightlog", "id": str(r[0]), "client": str(r[1]), "model": str(r[2]), "since": str(r[3]), "tool_calls": int(r[4]), "tokens": 0}
+        for r in open_rows
+    ]
+    feed = [
+        {
+            "tool": "flightlog",
+            "ts": str(r[0]),
+            "kind": str(r[2]),
+            "detail": f"{r[1]} {r[3]} {r[4]}".replace("  ", " ").strip(),
+            "tokens": 0,
+        }
+        for r in recent
+    ]
+    return inflight, feed
+
+
 def collect_activity(*, hours: int = IN_FLIGHT_WINDOW_HOURS, limit: int = FEED_LIMIT) -> dict[str, Any]:
     """Return `{"in_flight": [...], "feed": [...]}` from whichever stores exist (all read-only)."""
     in_flight: list[dict[str, Any]] = []
@@ -161,6 +191,7 @@ def collect_activity(*, hours: int = IN_FLIGHT_WINDOW_HOURS, limit: int = FEED_L
     stores = (
         (paths.telemetry_home() / "promptsuite-telemetry.db", _telemetry_rows),
         (paths.estimate_home() / "promptsuite-estimate.db", _estimate_rows),
+        (paths.flightlog_home() / "index.db", _flightlog_rows),
     )
     for db_file, reader in stores:
         conn = _ro_connect(db_file)

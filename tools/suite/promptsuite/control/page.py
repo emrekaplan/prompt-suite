@@ -138,6 +138,7 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         "library": "PromptSuite Library",
         "shield": "PromptSuite Shield",
         "estimate": "PromptSuite Estimate",
+        "flightlog": "PromptSuite Flightlog",
     }
     title = titles[tool]
     ver = f"v{info['version']}" if info.get("version") else "—"
@@ -190,6 +191,17 @@ def _tool_card(tool: str, info: dict[str, Any]) -> str:
         elif not info["enabled"]:
             badge_cls, badge_text = "warn", "Installed (Off)"
             setup_cmd = localize("python -m promptsuite_estimate on")
+    elif tool == "flightlog":
+        detail = (
+            f"Recording: {'on' if info['enabled'] else 'off'} ({info['preset']}) · "
+            f"Events: {info['events_count']}"
+        )
+        if not installed:
+            badge_cls, badge_text = "miss", "Not Installed"
+            setup_cmd = localize("python -m promptsuite install --only flightlog && python -m promptsuite init --apply --only flightlog")
+        elif not info["enabled"]:
+            badge_cls, badge_text = "warn", "Installed (Off)"
+            setup_cmd = localize("python -m promptsuite_flightlog on")
     else:
         total_tpl = info["user_templates"] + info["project_templates"]
         detail = f"Custom: {total_tpl} · Synced: {info['synced_total']} (missing: {info['missing_synced']})"
@@ -782,6 +794,7 @@ document.querySelectorAll("[data-w]").forEach(function(e){e.style.width=e.getAtt
     const t = win.telemetry || {};
     const c = win.compact || {};
     const e = win.estimate || {};
+    const fl = win.flightlog || {};
 
     setText('kpi-used', fmtTok(k.tokens_used));
     setText('kpi-saved', fmtTok(k.tokens_saved));
@@ -806,6 +819,11 @@ document.querySelectorAll("[data-w]").forEach(function(e){e.style.width=e.getAtt
     setText('est-turn', fmtTok(e.avg_turn_tokens));
     setText('est-err', fmtPct(e.mean_abs_err_pct));
     setText('est-warned', fmtInt(e.warned));
+
+    setText('fl-events', fmtInt(fl.events));
+    setText('fl-flights', fmtInt(fl.flights));
+    setText('fl-pinned', fmtInt(fl.pinned_flights));
+    setText('fl-errors', fmtInt(fl.errors));
 
     const repoSel = document.getElementById('repo-select');
     if (repoSel) {
@@ -936,6 +954,22 @@ def _render_estimate_tasks(est_data: dict[str, Any]) -> str:
     return f'<ol class="bars">{"".join(items)}</ol>'
 
 
+def _render_flightlog_kinds(fl_data: dict[str, Any]) -> str:
+    by_kind = fl_data.get("by_kind", {})
+    if not by_kind:
+        return '<p class="empty">No PromptSuite Flightlog events recorded in this window.</p>'
+    peak = max(by_kind.values()) or 1
+    items = []
+    for name, n in list(by_kind.items())[:6]:
+        w = 100.0 * n / peak
+        items.append(
+            f'<li><div class="bar-label"><span>{html.escape(str(name))}</span>'
+            f'<strong>{_fmt_num(n)} events</strong></div>'
+            f'<div class="track"><span data-w="{w:.1f}"></span></div></li>'
+        )
+    return f'<ol class="bars">{"".join(items)}</ol>'
+
+
 def render_html(
     payload: dict[str, Any],
     *,
@@ -963,6 +997,10 @@ def render_html(
     est_data = win.get(
         "estimate",
         {"estimates": 0, "completed": 0, "warned": 0, "avg_turn_tokens": None, "mean_abs_err_pct": None, "by_task": {}},
+    )
+    fl_data = win.get(
+        "flightlog",
+        {"events": 0, "flights": 0, "pinned_flights": 0, "errors": 0, "by_kind": {}},
     )
     lib = payload["library"]
     tools = payload["tools"]
@@ -994,7 +1032,9 @@ def render_html(
     )
     control_script = f"<script{nonce_attr}>{control_js}</script>" if control_js else ""
     tool_cards = "".join(
-        _tool_card(t, tools[t]) for t in ("telemetry", "compact", "library", "shield", "estimate") if t in tools
+        _tool_card(t, tools[t])
+        for t in ("telemetry", "compact", "library", "shield", "estimate", "flightlog")
+        if t in tools
     )
     tags_html = (
         "".join(
@@ -1185,6 +1225,18 @@ def render_html(
     </div>
     {_render_estimate_tasks(est_data)}
     <div class="hints">{_copy_snippet("hint-est", localize("python -m promptsuite_estimate accuracy --days 7 --by task && python -m promptsuite_estimate calibration show"), "Copy estimate CLI commands")}</div>
+  </article>
+
+  <article class="card">
+    <h2>Flightlog</h2>
+    <div class="kv-list">
+      <div class="kv"><div class="k">Events</div><div class="v" id="fl-events">{_fmt_num(fl_data['events'])}</div></div>
+      <div class="kv"><div class="k">Flights</div><div class="v" id="fl-flights">{_fmt_num(fl_data['flights'])}</div></div>
+      <div class="kv"><div class="k">Pinned flights</div><div class="v" id="fl-pinned">{_fmt_num(fl_data['pinned_flights'])}</div></div>
+      <div class="kv"><div class="k">Errors / gaps</div><div class="v" id="fl-errors">{_fmt_num(fl_data['errors'])}</div></div>
+    </div>
+    {_render_flightlog_kinds(fl_data)}
+    <div class="hints">{_copy_snippet("hint-fl", localize("python -m promptsuite_flightlog flights --limit 10 && python -m promptsuite_flightlog verify"), "Copy flightlog CLI commands")}</div>
   </article>
 </section>
 

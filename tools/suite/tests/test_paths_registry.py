@@ -47,6 +47,7 @@ class TestPaths(unittest.TestCase, EnvSandboxMixin):
                 self.assertEqual(paths.library_home(), root / "xdg" / "promptsuite-library")
                 self.assertEqual(paths.shield_home(), root / "xdg" / "promptsuite-shield")
                 self.assertEqual(paths.estimate_home(), root / "xdg" / "promptsuite-estimate")
+                self.assertEqual(paths.flightlog_home(), root / "xdg" / "promptsuite-flightlog")
                 self.assertEqual(paths.claude_config_dir(), root / "claude")
                 self.assertEqual(paths.copilot_home_dir(), root / "copilot")
 
@@ -113,7 +114,7 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
     def test_resolve_tools(self) -> None:
         self.assertEqual(
             registry.resolve_tools(),
-            ["telemetry", "compact", "library", "shield", "estimate"],
+            ["telemetry", "compact", "library", "shield", "estimate", "flightlog"],
         )
         self.assertEqual(
             registry.resolve_tools(only=["library, compact"], skip=["compact"]),
@@ -128,10 +129,10 @@ class TestRegistry(unittest.TestCase, EnvSandboxMixin):
     def test_hook_tool_order_is_canonical_whatever_the_flag_order(self) -> None:
         # Claude Code runs matching hooks in parallel, so install order cannot let a later hook
         # undo shield's block; it must still be deterministic so settings files do not churn.
-        shuffled = ["estimate", "shield", "telemetry", "compact"]
+        shuffled = ["flightlog", "estimate", "shield", "telemetry", "compact"]
         self.assertEqual(
             registry.resolve_tools(only=shuffled),
-            ["telemetry", "compact", "shield", "estimate"],
+            ["telemetry", "compact", "shield", "estimate", "flightlog"],
         )
         self.assertEqual(
             registry.resolve_tools(only=[",".join(reversed(shuffled))]),

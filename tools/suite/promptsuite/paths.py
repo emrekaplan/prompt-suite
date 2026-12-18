@@ -54,6 +54,10 @@ def estimate_home() -> Path:
     return _platform_data_dir("promptsuite-estimate", "PROMPTSUITE_ESTIMATE_HOME")
 
 
+def flightlog_home() -> Path:
+    return _platform_data_dir("promptsuite-flightlog", "PROMPTSUITE_FLIGHTLOG_HOME")
+
+
 def claude_config_dir() -> Path:
     override = os.environ.get("CLAUDE_CONFIG_DIR")
     return Path(override).expanduser() if override else Path.home() / ".claude"
@@ -92,6 +96,7 @@ def is_bundle_dir(path: Path) -> bool:
         "promptsuite_library-*.whl",
         "promptsuite_shield-*.whl",
         "promptsuite_estimate-*.whl",
+        "promptsuite_flightlog-*.whl",
         "promptsuite-*.whl",
     )
     return any(any(path.glob(pat)) for pat in patterns)

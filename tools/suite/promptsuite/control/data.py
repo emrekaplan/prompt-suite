@@ -745,13 +745,62 @@ def _collect_estimate(days: int, mod_info: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _collect_flightlog(days: int, mod_info: dict[str, Any]) -> dict[str, Any]:
+    """Summarize PromptSuite Flightlog counts (numbers and event kinds only, read-only)."""
+    out: dict[str, Any] = {
+        "available": False,
+        "installed": bool(mod_info.get("installed")),
+        "enabled": bool(mod_info.get("enabled")),
+        "preset": mod_info.get("preset", "standard"),
+        "fail_closed": bool(mod_info.get("fail_closed")),
+        "events": 0,
+        "flights": 0,
+        "pinned_flights": int(mod_info.get("pinned_count", 0)),
+        "errors": 0,
+        "by_kind": {},
+    }
+    db_file = paths.flightlog_home() / "index.db"
+    if not db_file.is_file():
+        return out
+    cutoff = datetime.fromtimestamp(_local_day_cutoff_ts(days), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn = _ro_connect(db_file)
+    if conn is None:
+        return out
+    try:
+        ev_head = conn.execute(
+            """SELECT COUNT(*),
+                      COALESCE(SUM(CASE WHEN status = 'error' OR kind IN ('tool_error','turn_error','error','recorder_gap') THEN 1 ELSE 0 END), 0)
+               FROM events WHERE ts >= ?""",
+            (cutoff,),
+        ).fetchone()
+        fl_head = conn.execute(
+            "SELECT COUNT(*), COALESCE(SUM(pinned), 0) FROM flights WHERE flight_id <> 'system' AND ended_at >= ?",
+            (cutoff,),
+        ).fetchone()
+        kinds = conn.execute(
+            "SELECT kind, COUNT(*) FROM events WHERE ts >= ? GROUP BY kind ORDER BY COUNT(*) DESC, kind",
+            (cutoff,),
+        ).fetchall()
+    except sqlite3.Error:
+        return out
+    finally:
+        conn.close()
+    out["available"] = True
+    out["events"] = int(ev_head[0])
+    out["errors"] = int(ev_head[1])
+    out["flights"] = int(fl_head[0])
+    out["pinned_flights"] = max(out["pinned_flights"], int(fl_head[1]))
+    out["by_kind"] = {str(k): int(n) for k, n in kinds}
+    return out
+
+
 def collect_window_data(
     days: int,
     *,
     tools: dict[str, dict[str, Any]] | None = None,
     cwd: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Collect read-only Telemetry, Compact, Shield, and Estimate metrics for the last `days` local days."""
+    """Collect read-only Telemetry, Compact, Shield, Estimate, and Flightlog metrics for the last `days` local days."""
     if days < 1 or days > 365:
         raise ValueError("days must be between 1 and 365")
     tool_map = tools if tools is not None else registry.inspect_all(cwd=cwd)
@@ -759,6 +808,7 @@ def collect_window_data(
     cmp_data = _collect_compact(days, tool_map["compact"])
     sh_data = _collect_shield(days, tool_map["shield"])
     est_data = _collect_estimate(days, tool_map["estimate"])
+    fl_data = _collect_flightlog(days, tool_map["flightlog"])
 
     axis = _date_axis(days)
     daily: list[dict[str, Any]] = []
@@ -790,6 +840,8 @@ def collect_window_data(
         "compact_runs": cmp_data["runs"],
         "shield_events": sh_data["events"],
         "estimates": est_data["estimates"],
+        "flightlog_events": fl_data["events"],
+        "flightlog_flights": fl_data["flights"],
         "active_tools": active_count,
         "total_tools": len(registry.ALL_TOOLS),
     }
@@ -802,6 +854,7 @@ def collect_window_data(
         "compact": cmp_data,
         "shield": sh_data,
         "estimate": est_data,
+        "flightlog": fl_data,
     }
 
 

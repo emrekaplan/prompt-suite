@@ -17,15 +17,21 @@ TOOLS = Path(__file__).resolve().parent.parent
 
 # canonical file -> package directories (relative to tools/) that vendor it unchanged
 MANIFEST: dict[str, tuple[str, ...]] = {
-    "boundedlog.py": ("shield/promptsuite_shield", "compact/promptsuite_compact", "estimate/promptsuite_estimate"),
+    "boundedlog.py": (
+        "shield/promptsuite_shield",
+        "compact/promptsuite_compact",
+        "estimate/promptsuite_estimate",
+        "flightlog/promptsuite_flightlog",
+    ),
     "clipboard.py": ("shield/promptsuite_shield", "compact/promptsuite_compact"),
     "envflag.py": (
         "telemetry/promptsuite_telemetry",
         "shield/promptsuite_shield",
         "compact/promptsuite_compact",
         "estimate/promptsuite_estimate",
+        "flightlog/promptsuite_flightlog",
     ),
-    "filelock.py": ("shield/promptsuite_shield",),
+    "filelock.py": ("shield/promptsuite_shield", "flightlog/promptsuite_flightlog"),
     "launcher.py": (
         "suite/promptsuite",
         "library/promptsuite_library",
@@ -33,8 +39,14 @@ MANIFEST: dict[str, tuple[str, ...]] = {
         "shield/promptsuite_shield",
         "compact/promptsuite_compact",
         "estimate/promptsuite_estimate",
+        "flightlog/promptsuite_flightlog",
     ),
-    "secrets.py": ("telemetry/promptsuite_telemetry", "shield/promptsuite_shield", "compact/promptsuite_compact"),
+    "secrets.py": (
+        "telemetry/promptsuite_telemetry",
+        "shield/promptsuite_shield",
+        "compact/promptsuite_compact",
+        "flightlog/promptsuite_flightlog",
+    ),
 }
 
 HEADER = "# Vendored from tools/_shared/{name}. Edit that file, then run `python tools/_shared/sync.py`.\n"

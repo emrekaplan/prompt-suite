@@ -131,11 +131,11 @@ class InstallFlowTests(unittest.TestCase):
     def test_installs_one_by_one_in_order_and_continues_after_a_failure(self) -> None:
         rec = Recorder({"compact": 1})
         res = inst.do_install(list(inst.TOOLS), self.src, "pip", force=False, dry_run=False, runner=rec, out=self.out)
-        self.assertEqual(len(rec.calls), 6)
+        self.assertEqual(len(rec.calls), 7)
         self.assertEqual([Path(c[-1]).name for c in rec.calls], list(inst.TOOLS))
         self.assertEqual(res["compact"], "failed")
         self.assertEqual(res["shield"], "installed")
-        self.assertTrue(any("[2/6]" in line and "FAILED" in line for line in self.lines))
+        self.assertTrue(any("[2/7]" in line and "FAILED" in line for line in self.lines))
 
     def test_missing_source_dry_run_and_pep668_hint(self) -> None:
         res = inst.do_install(["shield"], self.src / "empty", "pip", force=False, dry_run=False, runner=Recorder(), out=self.out)
@@ -287,7 +287,7 @@ class MainTests(unittest.TestCase):
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
             rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["i", "y", "y", "y", "n"])
         self.assertEqual(rc, 0, out)
-        self.assertEqual(len(rec.calls), 7)  # six tools, then promptsuite init --apply
+        self.assertEqual(len(rec.calls), 8)  # seven tools, then promptsuite init --apply
         self.assertEqual(rec.calls[-1][1:], ["-m", "promptsuite", "init", "--apply"])
         self.assertIn("/promptsuite shield on", out)
 
@@ -297,7 +297,7 @@ class MainTests(unittest.TestCase):
             rc, out, _ = self.run_main(["--yes", "--no-hooks", "--source", str(self.make_source()), "--installer", "pip"])
         self.assertEqual(rc, 1)
         self.assertIn("Failed or missing: shield", out)
-        self.assertEqual(len(rec.calls), 6)
+        self.assertEqual(len(rec.calls), 7)
 
     def test_hooks_skipped_when_suite_not_installed(self) -> None:
         with mock.patch.object(inst, "run", Recorder()), mock.patch.object(inst, "is_installed", return_value=False):
@@ -311,7 +311,7 @@ class MainTests(unittest.TestCase):
             rc, out, _ = self.run_main(["--upgrade", "--yes", "--source", str(self.make_source()), "--installer", "pip"])
         self.assertEqual(rc, 0, out)
         installs = [c for c in rec.calls if "install" in c and "--force-reinstall" in c]
-        self.assertEqual(len(installs), 6)
+        self.assertEqual(len(installs), 7)
         self.assertEqual(rec.calls[-1][1:], ["-m", "promptsuite", "init", "--apply"])  # hooks refreshed, no question
 
     def test_upgrade_from_menu_and_no_hooks_flag(self) -> None:
@@ -319,7 +319,7 @@ class MainTests(unittest.TestCase):
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
             rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip", "--no-hooks"], ["g", "y", "n"])
         self.assertEqual(rc, 0, out)
-        self.assertEqual(len(rec.calls), 6)
+        self.assertEqual(len(rec.calls), 7)
         rc, out, _ = self.run_main(["--source", str(self.make_source()), "--installer", "pip"], ["g", "n"])
         self.assertIn("Nothing changed", out)
 
@@ -379,7 +379,7 @@ class MainTests(unittest.TestCase):
         rec = Recorder()
         with mock.patch.object(inst, "run", rec), mock.patch.object(inst, "is_installed", return_value=True):
             rc, out, _ = self.run_main(["--yes", "--hosts", "none", "--source", str(self.make_source()), "--installer", "pip"])
-        self.assertEqual((rc, len(rec.calls)), (0, 6))
+        self.assertEqual((rc, len(rec.calls)), (0, 7))
         self.assertIn("Hooks were not registered", out)
 
     def test_interactive_install_asks_per_host(self) -> None:
@@ -396,7 +396,7 @@ class MainTests(unittest.TestCase):
                 rc, out, _ = self.run_main(["--yes", flag, "--source", str(self.make_source()), "--installer", "pip"])
             self.assertEqual(rc, 0, out)
             self.assertEqual(
-                rec.calls[-1][1:], ["-m", "promptsuite", verb, "--only", "telemetry,compact,shield,estimate"]
+                rec.calls[-1][1:], ["-m", "promptsuite", verb, "--only", "telemetry,compact,shield,estimate,flightlog"]
             )
 
     def test_enable_all_respects_only_and_dry_run(self) -> None:
@@ -520,9 +520,14 @@ class MainTests(unittest.TestCase):
             (home / "skills" / "promptsuite").mkdir(parents=True)
             (home / "settings.json").write_text('{"x": "python -m promptsuite_shield hook"}')
             (home / "hooks" / "promptsuite_estimate.json").write_text("{}")
+            (home / "hooks" / "promptsuite_flightlog.json").write_text("{}")
             env = {"CLAUDE_CONFIG_DIR": str(home), "COPILOT_HOME": str(home)}
-            self.assertEqual(len(inst.leftovers(env)), 4)  # settings, hook file, two identical skill paths
-            for p in (home / "settings.json", home / "hooks" / "promptsuite_estimate.json"):
+            self.assertEqual(len(inst.leftovers(env)), 5)  # settings, 2 hook files, two identical skill paths
+            for p in (
+                home / "settings.json",
+                home / "hooks" / "promptsuite_estimate.json",
+                home / "hooks" / "promptsuite_flightlog.json",
+            ):
                 p.unlink()
             (home / "skills" / "promptsuite").rmdir()
             self.assertEqual(inst.leftovers(env), [])

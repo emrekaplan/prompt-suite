@@ -1948,9 +1948,9 @@
     <figure class="blueprint">
       <figcaption class="blueprint-head">
         <span>PromptSuite / system map</span>
-        <span>CLI + 5 tools</span>
+        <span>CLI + 6 tools</span>
       </figcaption>
-      <ul class="map" role="list" aria-label="PromptSuite CLI and five tools">
+      <ul class="map" role="list" aria-label="PromptSuite CLI and six tools">
         <li class="cli">
           <a class="map-link" href="#install">
             <strong>PromptSuite CLI</strong>
@@ -1987,6 +1987,12 @@
             <small>Forecast turns</small>
           </a>
         </li>
+        <li>
+          <a class="map-link" href="#use-flightlog">
+            <strong>Flightlog</strong>
+            <small>Audit evidence</small>
+          </a>
+        </li>
         <li class="soon">New tools on the horizon.</li>
       </ul>
       <div class="blueprint-foot">
@@ -2010,6 +2016,7 @@
       <li class="tool-card"><h3>PromptSuite Library</h3><p>Markdown prompt templates with variables, CI lint and safe sync to Claude Code and Copilot.</p><a class="tool-card-link" href="#use-library">Library guide <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>PromptSuite Shield</h3><p>Local secret and PII leak blocker, plus a tool-call guardrail. Offline and SARIF in CI.</p><a class="tool-card-link" href="#use-shield">Shield guide <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>PromptSuite Estimate</h3><p>Pre-flight token estimate for a full turn, with context fill and CI gates.</p><a class="tool-card-link" href="#use-estimate">Estimate guide <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>PromptSuite Flightlog</h3><p>Tamper-evident AI flight recorder with secret redaction, hash chains, and offline evidence bundles.</p><a class="tool-card-link" href="#use-flightlog">Flightlog guide <span aria-hidden="true">→</span></a></li>
     </ul>
     <p class="note">All tools are independent: use any combination you need.</p>
   </section>
@@ -2017,7 +2024,7 @@
   <div class="documentation">
     <section id="download" tabindex="-1" class="download-section">
       <h2>Download the latest release</h2>
-      <p>One archive contains all tools: the suite, telemetry, compact, library, shield, and estimate wheels and sdists.</p>
+      <p>One archive contains all tools: the suite, telemetry, compact, library, shield, estimate, and flightlog wheels and sdists.</p>
       <ul class="dl">
         <li><a class="dl-link" href="downloads/promptsuite-{{VERSION}}.zip">promptsuite-{{VERSION}}.zip</a></li>
         <li><a class="dl-link" href="downloads/promptsuite-{{VERSION}}.tar.gz">promptsuite-{{VERSION}}.tar.gz</a></li>
@@ -2213,6 +2220,7 @@ python3 install.py --upgrade --yes --disable-all</code></pre>
               <pre role="region" aria-labelledby="cap-promptsuite-command-1" tabindex="0"><code id="code-promptsuite-command-1">/promptsuite shield on
 /promptsuite compact ste on
 /promptsuite estimate doctor
+/promptsuite flightlog verify
 /promptsuite                      # lists the tools</code></pre>
             </div>
           </figure>
@@ -2346,7 +2354,30 @@ python -m promptsuite_estimate init --apply &amp;&amp; python -m promptsuite_est
         </details>
 
         <details>
-          <summary><span class="summary-title">Inside <code>promptsuite-{{VERSION}}/</code></span><span class="summary-meta">12 release files</span></summary>
+          <summary><span class="summary-title">PromptSuite Flightlog</span><span class="summary-meta">Python 3.13 or later; Linux, macOS, Windows</span></summary>
+          <div class="details-body">
+            <figure class="code-block copyable">
+              <figcaption id="cap-install-flightlog" class="code-head">
+                <span>PromptSuite Flightlog</span>
+                <span class="code-meta">Python 3.13 or later; Linux, macOS, Windows</span>
+              </figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-install-flightlog" aria-label="Copy PromptSuite Flightlog install commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-install-flightlog" tabindex="0"><code id="code-install-flightlog">python -m pip install ./promptsuite-{{VERSION}}/promptsuite_flightlog-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_flightlog init --apply &amp;&amp; python -m promptsuite_flightlog on</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="summary-title">Inside <code>promptsuite-{{VERSION}}/</code></span><span class="summary-meta">14 release files</span></summary>
           <div class="details-body">
             <ul>
               <li><code>promptsuite-{{VERSION}}-py3-none-any.whl</code>: unified suite CLI (install this)</li>
@@ -2361,6 +2392,8 @@ python -m promptsuite_estimate init --apply &amp;&amp; python -m promptsuite_est
               <li><code>promptsuite_shield-{{VERSION}}.tar.gz</code>: shield source</li>
               <li><code>promptsuite_estimate-{{VERSION}}-py3-none-any.whl</code>: estimate program (install this)</li>
               <li><code>promptsuite_estimate-{{VERSION}}.tar.gz</code>: estimate source</li>
+              <li><code>promptsuite_flightlog-{{VERSION}}-py3-none-any.whl</code>: flightlog program (install this)</li>
+              <li><code>promptsuite_flightlog-{{VERSION}}.tar.gz</code>: flightlog source</li>
             </ul>
           </div>
         </details>
@@ -2415,7 +2448,10 @@ python -m pip install --force-reinstall ./promptsuite-{{VERSION}}/promptsuite_sh
 python -m promptsuite_shield init --apply
 # Estimate
 python -m pip install --force-reinstall ./promptsuite-{{VERSION}}/promptsuite_estimate-{{VERSION}}-py3-none-any.whl
-python -m promptsuite_estimate init --apply</code></pre>
+python -m promptsuite_estimate init --apply
+# Flightlog
+python -m pip install --force-reinstall ./promptsuite-{{VERSION}}/promptsuite_flightlog-{{VERSION}}-py3-none-any.whl
+python -m promptsuite_flightlog init --apply</code></pre>
               </div>
             </figure>
 
@@ -2571,6 +2607,27 @@ python -m pip uninstall promptsuite-estimate</code></pre>
             </figure>
           </div>
         </details>
+
+        <details>
+          <summary><span class="summary-title">Uninstall — PromptSuite Flightlog</span><span class="summary-meta">keeps ledger and config unless --purge</span></summary>
+          <div class="details-body">
+            <p>Remove hooks first, then uninstall the package (keeps recorded flights, hash-chain segments, and config unless <code>--purge</code> is passed).</p>
+            <figure class="code-block copyable">
+              <figcaption id="cap-uninstall-flightlog" class="code-head"><span>PromptSuite Flightlog uninstall</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-uninstall-flightlog" aria-label="Copy PromptSuite Flightlog uninstall commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-uninstall-flightlog" tabindex="0"><code id="code-uninstall-flightlog">python -m promptsuite_flightlog uninstall
+python -m pip uninstall promptsuite-flightlog</code></pre>
+              </div>
+            </figure>
+          </div>
+        </details>
       </div>
       </div>
       </details>
@@ -2600,6 +2657,7 @@ python -m promptsuite doctor</code></pre>
               <p>Read-only commands run in chat. Commands that change settings print the exact command for you to run with <code>!</code>.</p>
               <pre tabindex="0"><code>/promptsuite                        # list the tools
 /promptsuite estimate doctor        # read-only: run in chat
+/promptsuite flightlog verify       # read-only: run in chat
 /promptsuite shield on              # prints a ! command to run</code></pre>
             </li>
             <li>
@@ -2638,7 +2696,7 @@ python -m promptsuite doctor              # check Python, PATH, versions and hoo
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
-                <pre role="region" aria-labelledby="cap-use-suite-daily" tabindex="0"><code id="code-use-suite-daily">python -m promptsuite on                  # enable recording, compaction, shield and estimate hooks
+                <pre role="region" aria-labelledby="cap-use-suite-daily" tabindex="0"><code id="code-use-suite-daily">python -m promptsuite on                  # enable recording, compaction, shield, estimate and flightlog hooks
 python -m promptsuite on --guard --max-tokens 2000   # also block oversized pastes (Compact)
 python -m promptsuite off                 # pause everything; hooks stay installed
 python -m promptsuite doctor --strict     # exit 1 on any problem, for CI
@@ -2902,6 +2960,56 @@ python -m promptsuite_estimate prune --older-than 90 --dry-run</code></pre>
           <ul>
             <li>Forecasts show cached versus fresh input, a low, mid and high output range, and projected context-window fill. They are tokens and percentages only, with no prices.</li>
             <li>The model learns from your own actuals and stores no raw prompt text, in a <code>0600</code> local SQLite file. <code>PROMPTSUITE_ESTIMATE=0</code> bypasses the hooks for one run.</li>
+          </ul>
+        </article>
+        <article class="howto-tool" id="use-flightlog">
+          <h3>PromptSuite Flightlog</h3>
+          <p>Local-first, tamper-evident AI flight recorder across Claude Code and GitHub Copilot, producing cryptographically chained logs and offline-verifiable evidence bundles.</p>
+          <h4>Set up and check</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-flightlog-setup" class="code-head"><span>PromptSuite Flightlog: set up</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-flightlog-setup" aria-label="Copy PromptSuite Flightlog: set up">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-flightlog-setup" tabindex="0"><code id="code-use-flightlog-setup">python -m promptsuite_flightlog init --apply   # write Claude Code + Copilot hooks (installed off)
+python -m promptsuite_flightlog on              # enable flight recording
+python -m promptsuite_flightlog doctor          # check hooks, file modes (0600/0700), chain, and anchors</code></pre>
+              </div>
+            </figure>
+          <h4>Everyday commands</h4>
+          <figure class="code-block copyable">
+              <figcaption id="cap-use-flightlog-daily" class="code-head"><span>PromptSuite Flightlog: commands</span></figcaption>
+              <div class="code-body">
+                <span class="copy">
+                  <button type="button" class="copy-button" command="--copy" commandfor="code-use-flightlog-daily" aria-label="Copy PromptSuite Flightlog: commands">
+                    <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+                    <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+                <pre role="region" aria-labelledby="cap-use-flightlog-daily" tabindex="0"><code id="code-use-flightlog-daily">python -m promptsuite_flightlog flights                             # list recorded sessions
+python -m promptsuite_flightlog timeline last                       # chronological events for latest flight
+python -m promptsuite_flightlog show last                           # inspect one sealed event
+python -m promptsuite_flightlog mark "deployed hotfix" --severity incident --tag prod
+python -m promptsuite_flightlog pin last --reason "incident-42"     # protect from ring-buffer rotation
+python -m promptsuite_flightlog verify --strict                     # verify SHA-256 chain and anchors
+python -m promptsuite_flightlog anchor set --file ~/anchors.jsonl   # publish external chain heads
+python -m promptsuite_flightlog bundle --last --mode full -o evidence.zip
+python -m promptsuite_flightlog verify-bundle evidence.zip          # offline cryptographic verification
+python -m promptsuite_flightlog disclose 42 -o event-42.json        # selective reveal for proof-only bundles
+python -m promptsuite_flightlog verify-disclosure proof-only.zip event-42.json
+python -m promptsuite_flightlog report --last --include-shield -o report.md
+python -m promptsuite_flightlog prune --older-than 90 --dry-run</code></pre>
+              </div>
+            </figure>
+          <ul>
+            <li>Secrets and PII are scrubbed on ingest before writing to segmented <code>0600</code> JSONL logs, with optional keyed <code>raw_hmac</code> proofs and before/after workspace file SHA-256 hashes.</li>
+            <li>Bounded ring-buffer rotation respects pinned flights and seals pruning checkpoints; <code>PROMPTSUITE_FLIGHTLOG=0</code> bypasses hooks for one run.</li>
           </ul>
         </article>
     </section>

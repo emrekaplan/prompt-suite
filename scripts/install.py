@@ -43,7 +43,7 @@ from pathlib import Path
 
 MIN_PYTHON = (3, 13)
 # Install order: tools first, the suite CLI last (it registers hooks for the others).
-TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "suite")
+TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "flightlog", "suite")
 
 
 class _Naming:
@@ -64,7 +64,7 @@ ROUTER_REMOVED_NOTE = (
 )
 
 
-TOGGLE_TOOLS = ("telemetry", "compact", "shield", "estimate")  # tools `promptsuite on/off` switches (router, library are manual)
+TOGGLE_TOOLS = ("telemetry", "compact", "shield", "estimate", "flightlog")  # tools `promptsuite on/off` switches (router, library are manual)
 
 
 def py_cmd(*args: str) -> str:
@@ -634,7 +634,7 @@ def migrate_old_names(
 
 HOSTS = ("claude", "copilot")
 HOST_NAMES = {"claude": "Claude Code", "copilot": "Copilot CLI"}
-_OURS_RE = re.compile(r"promptsuite[-_](?:shield|compact|estimate|telemetry)")
+_OURS_RE = re.compile(r"promptsuite[-_](?:shield|compact|estimate|telemetry|flightlog)")
 
 
 def parse_hosts(value: str | None) -> list[str] | None:
@@ -797,7 +797,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--repair", action="store_true", help="reinstall missing or modified tool code and rewrite hooks and /promptsuite")
     mode.add_argument("--uninstall", action="store_true", help="uninstall without choosing from the menu")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation (default mode: install)")
-    p.add_argument("--only", help="comma-separated tools (telemetry,compact,library,shield,estimate,suite)")
+    p.add_argument("--only", help="comma-separated tools (telemetry,compact,library,shield,estimate,flightlog,suite)")
     p.add_argument("--source", help="folder with tools/<name> directories or promptsuite_*.whl files")
     p.add_argument("--installer", choices=("auto", "uv", "pip"), default="auto")
     p.add_argument("--force", action="store_true", help="reinstall even if already installed")
@@ -807,7 +807,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--hosts", metavar="LIST", help="hosts to act on, comma separated: claude, copilot, both or none. Install/upgrade: hosts to register. Uninstall: hosts to remove hooks from (packages are removed only when no host keeps hooks). Skips the questions")
     toggle = p.add_mutually_exclusive_group()
-    toggle.add_argument("--enable-all", action="store_true", help="after install or upgrade, turn every installed tool on (telemetry, compact, shield, estimate)")
+    toggle.add_argument("--enable-all", action="store_true", help="after install or upgrade, turn every installed tool on (telemetry, compact, shield, estimate, flightlog)")
     toggle.add_argument("--disable-all", action="store_true", help="after install or upgrade, turn every installed tool off")
     p.add_argument("--check", action="store_true", help="only check prerequisites (Python 3.13+, pip, uv optional) and exit")
     p.add_argument("--purge", action="store_true", help="uninstall: also delete the tools' data (prompts, hash chain, config) and the .bak backups; only when no host keeps hooks")

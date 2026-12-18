@@ -1,6 +1,6 @@
 # PromptSuite CLI
 
-Unified installer, lifecycle manager, health checker, and Mission Control (web and terminal UI) for all PromptSuite tools (`telemetry`, `compact`, `library`, `shield`, `estimate`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
+Unified installer, lifecycle manager, health checker, and Mission Control (web and terminal UI) for all PromptSuite tools (`telemetry`, `compact`, `library`, `shield`, `estimate`, `flightlog`). Python 3.13+, stdlib-only, runs on Linux, macOS, and Windows without introducing dependencies between tools.
 
 ## Usage
 
@@ -24,16 +24,16 @@ Mission Control's web UI starts read-only. Enter the one-time 8-digit code print
 Hooks and recording remain **off** after `init --apply` until enabled.
 
 ```sh
-python -m promptsuite on                          # enable telemetry recording, compact PreToolUse, shield, and estimate hooks
+python -m promptsuite on                          # enable telemetry recording, compact PreToolUse, shield, estimate, and flightlog hooks
 python -m promptsuite on --guard --max-tokens 2000  # also enable compact oversized-paste guardrail
-python -m promptsuite off                         # disable recording, compaction, shield, and estimate hooks (--guard for guardrail)
+python -m promptsuite off                         # disable recording, compaction, shield, estimate, and flightlog hooks (--guard for guardrail)
 ```
 
 ### Configuration
 
 `install`, `upgrade`, `init`, `status`, `doctor`, `on`, `off` and `uninstall` accept tool filters and output flags. `run`, `control` and the `--info` and `--version` top-level flags do not:
 
-- `--only <mods>` / `--skip <mods>`: target specific tools (`telemetry`, `compact`, `library`, `shield`, `estimate`).
+- `--only <mods>` / `--skip <mods>`: target specific tools (`telemetry`, `compact`, `library`, `shield`, `estimate`, `flightlog`).
 - `--claude` / `--copilot`: limit `init` or `uninstall` to one host; `--target user|project` and `--prune` control `library` sync.
 - `--installer auto|uv|pip`, `--dry-run`, and `--json` for scripting.
 - Suite data lives in `~/.local/share/promptsuite` (`%LOCALAPPDATA%\promptsuite` on Windows).

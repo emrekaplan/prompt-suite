@@ -15,8 +15,8 @@ from typing import Any
 
 from . import paths
 
-ALL_TOOLS = ("telemetry", "compact", "library", "shield", "estimate")
-PYTHON_TOOLS = ("telemetry", "compact", "library", "shield", "estimate")
+ALL_TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "flightlog")
+PYTHON_TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "flightlog")
 
 TOOL_META: dict[str, dict[str, str]] = {
     "telemetry": {
@@ -49,6 +49,12 @@ TOOL_META: dict[str, dict[str, str]] = {
         "wheel": "promptsuite_estimate",
         "description": "Deterministic local pre-flight full-turn token estimator",
     },
+    "flightlog": {
+        "package": "promptsuite-flightlog",
+        "cli": "python -m promptsuite_flightlog",
+        "wheel": "promptsuite_flightlog",
+        "description": "Local-first tamper-evident AI flight recorder and evidence bundler",
+    },
 }
 
 _VERSION_RE = re.compile(r"\b(\d+\.\d+\.\d+(?:[.\w+-]*)?)\b")
@@ -60,6 +66,27 @@ _SHIELD_CLAUDE_EVENTS = ("UserPromptSubmit", "PreToolUse")
 _SHIELD_COPILOT_EVENTS = ("userPromptSubmitted", "preToolUse")
 _ESTIMATE_CLAUDE_EVENTS = ("UserPromptSubmit", "Stop", "StopFailure")
 _ESTIMATE_COPILOT_EVENTS = ("userPromptSubmitted", "agentStop", "sessionEnd")
+_FLIGHTLOG_CLAUDE_EVENTS = (
+    "SessionStart",
+    "UserPromptSubmit",
+    "PreToolUse",
+    "PostToolUse",
+    "PostToolUseFailure",
+    "Stop",
+    "StopFailure",
+    "SubagentStart",
+    "SubagentStop",
+    "SessionEnd",
+)
+_FLIGHTLOG_COPILOT_EVENTS = (
+    "sessionStart",
+    "userPromptSubmitted",
+    "preToolUse",
+    "postToolUse",
+    "agentStop",
+    "sessionEnd",
+    "errorOccurred",
+)
 
 
 def _parse_tool_items(items: list[str] | None) -> set[str]:
@@ -499,6 +526,56 @@ def inspect_estimate() -> dict[str, Any]:
     }
 
 
+def _flightlog_counts(db_file: Path) -> tuple[int, int] | None:
+    if not db_file.exists():
+        return None
+    try:
+        conn = sqlite3.connect(f"{db_file.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)
+    except sqlite3.Error:
+        return None
+    try:
+        row = conn.execute(
+            "SELECT (SELECT COUNT(*) FROM events), (SELECT COUNT(*) FROM flights WHERE flight_id <> 'system')"
+        ).fetchone()
+        return (int(row[0]), int(row[1])) if row else (0, 0)
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+
+
+def inspect_flightlog() -> dict[str, Any]:
+    """Inspect PromptSuite Flightlog installation, config, index DB, and hooks read-only."""
+    cli = probe_cli("promptsuite-flightlog")
+    home = paths.flightlog_home()
+    cfg, cfg_err = _read_json_obj(home / "config.json")
+    pins, _ = _read_json_obj(home / "pins.json")
+    db_file = home / "index.db"
+    counts = _flightlog_counts(db_file)
+    claude_hooks = _claude_hook_status(_FLIGHTLOG_CLAUDE_EVENTS, ("promptsuite-flightlog",))
+    copilot_hooks = _copilot_hook_status(
+        "promptsuite_flightlog.json", _FLIGHTLOG_COPILOT_EVENTS, ("promptsuite-flightlog",)
+    )
+    pinned_flights = pins.get("flights") if pins else None
+    issues = [f"config.json: {cfg_err}"] if cfg_err else []
+    return {
+        "tool": "flightlog",
+        "installed": cli["installed"],
+        "path": cli["path"],
+        "version": cli["version"],
+        "enabled": bool(cfg.get("enabled", False)) if cfg else False,
+        "preset": str(cfg.get("preset", "standard")) if cfg else "standard",
+        "fail_closed": bool(cfg.get("fail_closed", False)) if cfg else False,
+        "data_dir": str(home),
+        "db_exists": db_file.exists(),
+        "events_count": counts[0] if counts else 0,
+        "flights_count": counts[1] if counts else 0,
+        "pinned_count": len(pinned_flights) if isinstance(pinned_flights, dict) else 0,
+        "hooks": {"claude_code": claude_hooks, "copilot_cli": copilot_hooks},
+        "issues": issues,
+    }
+
+
 def inspect_all(
     tools: list[str] | None = None, *, cwd: str | Path | None = None
 ) -> dict[str, dict[str, Any]]:
@@ -516,4 +593,6 @@ def inspect_all(
             out[tool] = inspect_shield()
         elif tool == "estimate":
             out[tool] = inspect_estimate()
+        elif tool == "flightlog":
+            out[tool] = inspect_flightlog()
     return out

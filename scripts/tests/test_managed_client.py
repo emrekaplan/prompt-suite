@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools"
-PY_TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "suite")
+PY_TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "flightlog", "suite")
 
 # Applies to shipped package code and the installer, not to tests or the rules that *detect* these.
 FORBIDDEN = {
@@ -69,7 +69,7 @@ class ManagedClientTests(unittest.TestCase):
         self.assertEqual(bad, [], "binary or batch files are blocked on managed clients; ship scripts")
 
     def test_hook_templates_call_python_module(self) -> None:
-        for tool in ("shield", "compact", "estimate", "telemetry"):
+        for tool in ("shield", "compact", "estimate", "telemetry", "flightlog"):
             text = (TOOLS / tool / _pkg(tool) / ("cli.py" if tool == "telemetry" else "install.py")).read_text(encoding="utf-8")
             self.assertIn("exec_hook", text, tool)
             self.assertNotRegex(text, r'"(?:exec|command)":\s*"promptsuite-', tool)

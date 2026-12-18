@@ -219,7 +219,7 @@ class Tui:
         out += [
             "",
             f"Last {win['days']}d: used={k['tokens_used']} saved={k['tokens_saved']} prompts={k['prompts']} "
-            f"shield={k['shield_events']} estimates={k['estimates']}",
+            f"shield={k['shield_events']} estimates={k['estimates']} flightlog={k.get('flightlog_events', 0)}",
         ]
         return out
 

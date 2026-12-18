@@ -28,6 +28,7 @@ class TestDashboardData(unittest.TestCase):
             "PROMPTSUITE_LIBRARY_HOME": str(root / "lib"),
             "PROMPTSUITE_SHIELD_HOME": str(root / "shd"),
             "PROMPTSUITE_ESTIMATE_HOME": str(root / "est"),
+            "PROMPTSUITE_FLIGHTLOG_HOME": str(root / "fl"),
             "CLAUDE_CONFIG_DIR": str(root / "claude"),
             "COPILOT_HOME": str(root / "copilot"),
         }

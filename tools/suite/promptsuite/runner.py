@@ -18,13 +18,14 @@ _BLOCKED_SUITE_COMMANDS = {"install", "upgrade", "uninstall", "control"}
 _READ_ONLY_FIRST = {
     "status", "doctor", "stats", "tail", "show", "list", "search", "render", "lint", "verify", "timeline",
     "waste", "alerts", "summary", "tools", "routing", "pr-summary", "calculate", "context", "accuracy",
-    "scan", "help",
+    "scan", "flights", "files", "verify-bundle", "verify-disclosure", "report", "help",
 }
 _NESTED = {"config", "repo", "rules", "allow", "preset", "ste", "guard", "builtins", "anchor", "budget", "calibration"}
 _READ_ONLY_SECOND = {"show", "list", "status"}
 _COMMAND_MUTATING_FLAGS: dict[str, set[str]] = {
     "render": {"--var-file", "--clip"},
     "summary": {"--auto", "-o", "--output"},
+    "report": {"-o", "--output"},
     "ste": {"--model", "--effort", "--timeout"},
     "guard": {"--max-tokens", "--copy", "--no-copy", "--preset"},
 }
