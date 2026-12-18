@@ -39,6 +39,7 @@ python -m promptsuite_shield doctor [--json]    # config, hooks, PATH and sandbo
 
 - `UserPromptSubmit` blocks prompts that contain secrets or PII and saves a redacted copy (`0600`).
 - `PreToolUse` guards dangerous commands, sensitive paths and secret writes. It asks by default and never allows automatically.
+- `skip_permissions` (default `block`): a command that starts Claude Code or Copilot with permission prompts skipped is denied. Set `warn` to ask for confirmation instead, for example `python -m promptsuite_shield config skip-permissions warn`. Rule: `cmd_skip_permissions`.
 
 ### Configuration: `config`
 

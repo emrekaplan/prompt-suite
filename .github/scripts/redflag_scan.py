@@ -5,6 +5,7 @@ Reports (exit 1 on any finding that is not in ALLOWLIST):
   - pickle / marshal / shelve loading
   - os.system / os.popen
   - any call with shell=True
+  - subprocess called with a string instead of a list
   - ctypes imports
   - long base64-looking string literals that decode as base64
   - http(s) URLs whose host is not in HOST_ALLOWLIST
@@ -59,6 +60,7 @@ ALLOWLIST: dict[tuple[str, str], str] = {
         "Slack webhook detection regex (shared copy); the host is a pattern, not a connection",
 }
 
+SUBPROCESS_CALLS = {"run", "Popen", "call", "check_call", "check_output"}
 BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{120,}={0,2}$")
 URL_RE = re.compile(r"https?://([^/\s'\"\\:]+)")
 CREDENTIAL_RE = re.compile(
@@ -114,6 +116,10 @@ def scan_source(rel: str, source: str) -> list[Finding]:
             owner, name = _call_name(node)
             if owner is None and name in ("eval", "exec"):
                 findings.append(Finding(rel, node.lineno, "eval-exec", f"call to {name}()"))
+            if owner == "subprocess" and name in SUBPROCESS_CALLS and node.args:
+                first = node.args[0]
+                if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                    findings.append(Finding(rel, node.lineno, "subprocess-string", "subprocess given a string; use a list"))
             if (owner, name) in BANNED_MODULE_CALLS:
                 findings.append(Finding(rel, node.lineno, "unsafe-call", f"{owner}.{name}()"))
             for keyword in node.keywords:

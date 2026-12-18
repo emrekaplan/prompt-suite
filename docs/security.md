@@ -69,8 +69,21 @@ To run tests, copy the repository into a throwaway volume instead of mounting it
 - Release archives come with a `SHA256SUMS` file. The installer checks the archive against `SHA256SUMS`. That check proves the archive matches the release's checksum file, not who built it: both come from the same release.
 - The release also runs `actions/attest-build-provenance`. GitHub stores that attestation only for public or organization-owned repositories, so for this private, user-owned repository it may be missing. When it exists, `gh attestation verify <archive> --repo lunaai-lab/prompt-suite` checks the builder (needs the GitHub CLI and repository access). Until then, verify the checksum and check the release's source commit yourself.
 
-## Planned, not yet implemented
+## Agent permissions
 
-- `skip_permissions` check in `suite doctor` and a Shield rule (`block` default, `warn` optional).
-- Semgrep with local rules only (no registry fetch).
-- Branch ruleset: CODEOWNERS on `.github/workflows/`, `.github/scripts/`, `scripts/install*`, `tools/_shared/`, `.github/security/`. No approval count (solo flow).
+- Shield's `cmd_skip_permissions` rule denies (default) or confirms (`skip_permissions: warn`) a shell command that starts an agent with permission prompts skipped.
+- `promptsuite doctor` warns when Claude Code is set to `bypassPermissions`, or a shell profile starts an agent with a skip flag. It shows the mode in force and never prints the matching line.
+
+## Semgrep (advisory)
+
+Semgrep runs with local rules only, from `.github/semgrep/`. It is hash-locked in `.github/security/requirements-semgrep.txt`. Never use `--config auto`: it fetches rules from the registry at run time.
+
+## Code owners and rulesets
+
+`.github/CODEOWNERS` names the owner for workflows, CI scripts, the installer, and `tools/_shared/`. Owners are requested as reviewers, but no approval is required (solo flow). The `validate` check already requires the `security` job, so the branch ruleset needs no change.
+
+## Not yet implemented
+
+- File-permission warnings in the installer (A5).
+- Wiring `templates/ai-pr-gate` into this repository's CI (B10).
+- GitHub settings: secret scanning with push protection, Dependabot alerts (maintainer task).

@@ -42,6 +42,10 @@ class RedFlagScanTests(unittest.TestCase):
         self.assertIn("shell-true", rules("import subprocess\nsubprocess.run('ls', shell=True)\n"))
         self.assertEqual(rules("import subprocess\nsubprocess.run(['ls'], shell=False)\n"), set())
 
+    def test_subprocess_with_string_is_flagged(self) -> None:
+        self.assertIn("subprocess-string", rules("import subprocess\nsubprocess.Popen('ls -l')\n"))
+        self.assertEqual(rules("import subprocess\nsubprocess.Popen(['ls', '-l'])\n"), set())
+
     def test_ctypes_import_is_flagged(self) -> None:
         self.assertIn("ctypes", rules("import ctypes\n"))
         self.assertIn("ctypes", rules("from ctypes import cdll\n"))

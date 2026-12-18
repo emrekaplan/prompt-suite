@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from . import __version__, paths, registry, sandbox, slash, sources, vscode
+from . import __version__, paths, permissions, registry, sandbox, slash, sources, vscode
 from .launcher import localize
 
 MIN_PYTHON = (3, 10)
@@ -457,6 +457,10 @@ def run_doctor(
 
     vscode_info = vscode.report(telemetry_installed=bool(inspected.get("telemetry", {}).get("installed")))
     warnings.extend(vscode_info["warnings"])
+
+    perm_info = permissions.report()
+    env["skip_permissions"] = perm_info["skip_permissions"]
+    warnings.extend(perm_info["warnings"])
 
     for mod in tools:
         info = inspected[mod]

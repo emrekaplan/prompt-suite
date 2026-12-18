@@ -18,6 +18,7 @@ from .envflag import env_state
 
 PRESETS = ("safe", "balanced", "strict")
 TOOL_ACTIONS = ("ask", "deny")
+SKIP_PERMISSIONS_MODES = ("block", "warn")
 SURFACES = ("prompts", "tools")
 CATEGORIES = ("secret", "pii_strict", "pii_extended", "entropy", "command", "path")
 SEVERITIES = ("high", "medium")
@@ -33,6 +34,7 @@ def default_config() -> dict[str, Any]:
         "preset": "balanced",
         "surfaces": {"prompts": True, "tools": True},
         "tool_action": "ask",
+        "skip_permissions": "block",
         "fail_closed": False,
         "copy_redacted": False,
         "retry_window_sec": DEFAULT_RETRY_WINDOW_SEC,
@@ -192,6 +194,8 @@ def _merge_defaults(raw: Any) -> dict[str, Any]:
     cfg["surfaces"] = _clean_surfaces(raw.get("surfaces"), cfg["surfaces"])
     if raw.get("tool_action") in TOOL_ACTIONS:
         cfg["tool_action"] = raw["tool_action"]
+    if raw.get("skip_permissions") in SKIP_PERMISSIONS_MODES:
+        cfg["skip_permissions"] = raw["skip_permissions"]
     if isinstance(raw.get("fail_closed"), bool):
         cfg["fail_closed"] = raw["fail_closed"]
     if isinstance(raw.get("copy_redacted"), bool):
