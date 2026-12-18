@@ -23,6 +23,7 @@ on:
         options:
           - compact
           - estimate
+          - flightlog
           - library
           - shield
           - suite

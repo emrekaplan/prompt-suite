@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Any
 
 TOOLS_DIR = Path(__file__).resolve().parents[2]
-PACKAGES = ("suite", "telemetry", "compact", "library", "shield", "estimate")
-HOOK_TOOLS = ("telemetry", "compact", "shield", "estimate")
+PACKAGES = ("suite", "telemetry", "compact", "library", "shield", "estimate", "flightlog")
+HOOK_TOOLS = ("telemetry", "compact", "shield", "estimate", "flightlog")
 # A syntactically valid AWS key id from the AWS docs; never a real credential.
 FAKE_SECRET = "AKIA" + "IOSFODNN7EXAMPLE"
 
@@ -37,6 +37,7 @@ def make_env(root: Path) -> dict[str, str]:
         PROMPTSUITE_LIBRARY_HOME=str(root / "lib"),
         PROMPTSUITE_SHIELD_HOME=str(root / "shield"),
         PROMPTSUITE_ESTIMATE_HOME=str(root / "est"),
+        PROMPTSUITE_FLIGHTLOG_HOME=str(root / "fl"),
         PYTHONPATH=os.pathsep.join(str(TOOLS_DIR / p) for p in PACKAGES),
         PYTHONIOENCODING="utf-8",
     )

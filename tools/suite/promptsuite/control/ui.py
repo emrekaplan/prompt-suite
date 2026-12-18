@@ -207,7 +207,7 @@ _JS = r"""
 
 
 def _tool_checks() -> str:
-    names = ("telemetry", "compact", "library", "shield", "estimate")
+    names = ("telemetry", "compact", "library", "shield", "estimate", "flightlog")
     return "".join(
         f'<label><input type="checkbox" class="mc-tool" value="{n}" checked> {n}</label>' for n in names
     )

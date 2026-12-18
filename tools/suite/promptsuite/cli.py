@@ -86,6 +86,13 @@ def _print_status(data: dict[str, Any]) -> None:
                 f"claude={info['hooks']['claude_code']['status']}, "
                 f"estimates={info['estimates_count']}"
             )
+        elif mod == "flightlog":
+            detail = (
+                f"recording={'on' if info['enabled'] else 'off'} ({info['preset']}, "
+                f"fail_closed={'on' if info['fail_closed'] else 'off'}), "
+                f"claude={info['hooks']['claude_code']['status']}, "
+                f"events={info['events_count']}"
+            )
         else:
             detail = (
                 f"user={info['user_templates']}, project={info['project_templates']}, "
@@ -195,7 +202,7 @@ def _add_tool_filters(parser: argparse.ArgumentParser) -> None:
         "--only",
         action="append",
         metavar="MODS",
-        help="comma-separated or repeated subset of tools (telemetry, compact, library, shield, estimate)",
+        help="comma-separated or repeated subset of tools (telemetry, compact, library, shield, estimate, flightlog)",
     )
     parser.add_argument(
         "--skip",
@@ -246,7 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="run a tool's command as `python -m promptsuite_<tool>` (what /promptsuite calls)",
         description="Run one tool command, e.g. `run shield on` or `run compact status`. `run list` shows the tools.",
     )
-    p_run.add_argument("tool", nargs="?", help="shield, compact, estimate, telemetry, library, suite, or list")
+    p_run.add_argument("tool", nargs="?", help="shield, compact, estimate, flightlog, telemetry, library, suite, or list")
     p_run.add_argument("tool_args", nargs=argparse.REMAINDER, help="the tool's own arguments")
 
     p_init = sub.add_parser("init", help="initialize hooks and template sync across tools (dry-run by default)")
@@ -265,8 +272,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_tool_filters(p_doc)
 
     for name, help_text in (
-        ("on", "turn on telemetry recording, compact, shield and estimate hooks (library is manual)"),
-        ("off", "turn off telemetry recording, compact, shield and estimate hooks (library is manual)"),
+        ("on", "turn on telemetry recording, compact, shield, estimate and flightlog hooks (library is manual)"),
+        ("off", "turn off telemetry recording, compact, shield, estimate and flightlog hooks (library is manual)"),
     ):
         p_t = sub.add_parser(name, help=help_text)
         p_t.add_argument("--guard", action="store_true", help="also toggle compact oversized-paste guardrail")

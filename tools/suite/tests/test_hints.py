@@ -33,18 +33,21 @@ class HookDetectionTests(unittest.TestCase):
     def test_current_forms_are_detected(self) -> None:
         from promptsuite import registry
 
-        names = ("promptsuite-estimate",)
         py = "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14"
-        cases = [
-            ({"type": "command", "command": f"{py} -m promptsuite_estimate hook claude"}, "claude"),
-            ({"type": "command", "command": f"'{py}' -m promptsuite_estimate hook claude UserPromptSubmit"}, "claude"),
-            ({"type": "command", "exec": py, "args": ["-m", "promptsuite_estimate", "hook", "copilot", "x"]}, "copilot"),
-            ({"type": "command", "powershell": f"& '{py}' -m promptsuite_estimate hook copilot x"}, "copilot"),
-            ({"type": "command", "bash": f"{py} -m promptsuite_estimate hook copilot x"}, "copilot"),
-        ]
-        for entry, client in cases:
-            self.assertTrue(registry._entry_matches(entry, client, names), entry)
-        self.assertFalse(registry._entry_matches({"command": f"{py} -m promptsuite_shield hook claude"}, "claude", names))
+        for name in ("promptsuite-estimate", "promptsuite-flightlog"):
+            mod = name.replace("-", "_")
+            cases = [
+                ({"type": "command", "command": f"{py} -m {mod} hook claude"}, "claude"),
+                ({"type": "command", "command": f"'{py}' -m {mod} hook claude UserPromptSubmit"}, "claude"),
+                ({"type": "command", "exec": py, "args": ["-m", mod, "hook", "copilot", "x"]}, "copilot"),
+                ({"type": "command", "powershell": f"& '{py}' -m {mod} hook copilot x"}, "copilot"),
+                ({"type": "command", "bash": f"{py} -m {mod} hook copilot x"}, "copilot"),
+            ]
+            for entry, client in cases:
+                self.assertTrue(registry._entry_matches(entry, client, (name,)), entry)
+        self.assertFalse(
+            registry._entry_matches({"command": f"{py} -m promptsuite_shield hook claude"}, "claude", ("promptsuite-estimate",))
+        )
 
 
 class ProbeTests(unittest.TestCase):

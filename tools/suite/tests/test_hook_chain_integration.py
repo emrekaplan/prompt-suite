@@ -115,7 +115,7 @@ class TestPromptChain(CrossToolCase):
         decision = json.loads(results["shield"].stdout)
         self.assertEqual(decision["decision"], "block")
         self.assertNotIn(FAKE_SECRET, results["shield"].stdout)
-        for tool in ("telemetry", "compact", "estimate"):
+        for tool in ("telemetry", "compact", "estimate", "flightlog"):
             self.assertEqual(results[tool].returncode, 0, tool)
             self.assertNotIn("block", results[tool].stdout, tool)
         self.assertNotIn(FAKE_SECRET, self.all_file_text())
@@ -143,7 +143,7 @@ class TestPromptChain(CrossToolCase):
                         self.assertNotIn("Traceback", res.stderr)
 
     def test_corrupt_databases_do_not_break_hooks(self) -> None:
-        for tool, name in (("tel", "promptsuite-telemetry"), ("est", "promptsuite-estimate"), ("cmp", "promptsuite-compact")):
+        for tool, name in (("tel", "promptsuite-telemetry"), ("est", "promptsuite-estimate"), ("cmp", "promptsuite-compact"), ("fl", "index")):
             (self.root / tool).mkdir(exist_ok=True)
             (self.root / tool / f"{name}.db").write_bytes(b"garbage, not a sqlite file" * 10)
         results = self.run_chain("UserPromptSubmit", self.payload("UserPromptSubmit", prompt="hello"))
@@ -189,6 +189,8 @@ class TestPathsAndConcurrency(CrossToolCase):
         self.assertEqual(db_count(self.root / "est" / "promptsuite-estimate.db", "estimates"), n)
         verify = self.cli("telemetry", "verify")
         self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        verify_fl = self.cli("flightlog", "verify")
+        self.assertEqual(verify_fl.returncode, 0, verify_fl.stdout + verify_fl.stderr)
 
 
 class TestCliContracts(CrossToolCase):
@@ -197,6 +199,7 @@ class TestCliContracts(CrossToolCase):
         "compact": {"enabled", "preset", "hooks", "version"},
         "shield": {"enabled", "preset", "fail_closed", "tool_action", "version"},
         "estimate": {"enabled", "preset", "thresholds", "version"},
+        "flightlog": {"enabled", "preset", "fail_closed", "version"},
         "library": {"templates", "prefix", "version"},
     }
 
@@ -225,7 +228,7 @@ class TestCliContracts(CrossToolCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         data = json.loads(res.stdout)
         self.assertEqual(
-            set(data["tools"]), {"telemetry", "compact", "library", "shield", "estimate"}
+            set(data["tools"]), {"telemetry", "compact", "library", "shield", "estimate", "flightlog"}
         )
 
     def test_json_stdout_is_pure_json_even_with_stderr_noise(self) -> None:

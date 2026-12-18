@@ -188,6 +188,16 @@ python -m promptsuite_estimate calculate "refactor @src/app.py" --effort high --
 python -m promptsuite_estimate context --host both && python -m promptsuite_estimate stats --days 30
 ```
 
+### [PromptSuite Flightlog](tools/flightlog/README.md)
+
+Local-first, tamper-evident AI flight recorder ("black box") for incident evidence and proof-of-work across Claude Code and GitHub Copilot: scrubs secrets and PII on ingest, builds a two-layer SHA-256 hash chain over bounded JSONL segments with SQLite search and before/after file hashes, and exports verifiable `.zip` evidence bundles with selective disclosure and optional external anchoring or SSH signing. See [tool README](tools/flightlog/README.md) for details.
+
+```sh
+python -m promptsuite_flightlog init --apply && python -m promptsuite_flightlog on
+python -m promptsuite_flightlog flights && python -m promptsuite_flightlog verify --strict
+python -m promptsuite_flightlog bundle --last -o evidence.zip && python -m promptsuite_flightlog verify-bundle evidence.zip
+```
+
 ---
 
 See [`CHANGELOG.md`](CHANGELOG.md), [GitHub Releases](https://github.com/lunaai-lab/prompt-suite/releases/latest), and [`LICENSE`](LICENSE) (MIT).

@@ -135,6 +135,7 @@ jobs:
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/library/promptsuite_library/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/shield/promptsuite_shield/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/estimate/promptsuite_estimate/__init__.py
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/flightlog/promptsuite_flightlog/__init__.py
           sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" tools/suite/promptsuite/__init__.py
 
       - name: Check versions agree
@@ -146,6 +147,7 @@ jobs:
           library=$(cd tools/library && python -c 'import promptsuite_library; print(promptsuite_library.__version__)')
           shield=$(cd tools/shield && python -c 'import promptsuite_shield; print(promptsuite_shield.__version__)')
           estimate=$(cd tools/estimate && python -c 'import promptsuite_estimate; print(promptsuite_estimate.__version__)')
+          flightlog=$(cd tools/flightlog && python -c 'import promptsuite_flightlog; print(promptsuite_flightlog.__version__)')
           suite_pkg=$(cd tools/suite && python -c 'import promptsuite; print(promptsuite.__version__)')
           [ "$suite" = "$VERSION" ] || fail "VERSION ($suite) differs from the planned version ($VERSION)"
           [ "$telemetry" = "$suite" ] || fail "telemetry version ($telemetry) differs from suite version ($suite)"
@@ -153,10 +155,11 @@ jobs:
           [ "$library" = "$suite" ] || fail "library version ($library) differs from suite version ($suite)"
           [ "$shield" = "$suite" ] || fail "shield version ($shield) differs from suite version ($suite)"
           [ "$estimate" = "$suite" ] || fail "estimate version ($estimate) differs from suite version ($suite)"
+          [ "$flightlog" = "$suite" ] || fail "flightlog version ($flightlog) differs from suite version ($suite)"
           [ "$suite_pkg" = "$suite" ] || fail "suite package version ($suite_pkg) differs from suite version ($suite)"
 
       - name: Build the suite bundle (one .zip and one .tar.gz)
-        # Only the bundle is published; it holds the telemetry, compact, library, shield, estimate, and suite wheels and sdists.
+        # Only the bundle is published; it holds the telemetry, compact, library, shield, estimate, flightlog, and suite wheels and sdists.
         run: |
           bundle="promptsuite-${VERSION}"
           stage="$RUNNER_TEMP/$bundle"
@@ -168,6 +171,7 @@ jobs:
           (cd tools/library && python -m build --outdir "$stage")
           (cd tools/shield && python -m build --outdir "$stage")
           (cd tools/estimate && python -m build --outdir "$stage")
+          (cd tools/flightlog && python -m build --outdir "$stage")
           (cd tools/suite && python -m build --outdir "$stage")
 
           # The installer ships in the bundle: `python install.py` installs the wheels next to it.
@@ -197,6 +201,8 @@ jobs:
                       "promptsuite_shield-${VERSION}.tar.gz" \
                       "promptsuite_estimate-${VERSION}-py3-none-any.whl" \
                       "promptsuite_estimate-${VERSION}.tar.gz" \
+                      "promptsuite_flightlog-${VERSION}-py3-none-any.whl" \
+                      "promptsuite_flightlog-${VERSION}.tar.gz" \
                       "promptsuite-${VERSION}-py3-none-any.whl" \
                       "promptsuite-${VERSION}.tar.gz" \
                       "install.py" "install.sh" "install.ps1" "install.cmd"; do
@@ -221,7 +227,8 @@ jobs:
             echo "| PromptSuite Library | $VERSION | \`promptsuite_library-$VERSION\` wheel and sdist |"
             echo "| PromptSuite Shield | $VERSION | \`promptsuite_shield-$VERSION\` wheel and sdist |"
             echo "| PromptSuite Estimate | $VERSION | \`promptsuite_estimate-$VERSION\` wheel and sdist |"
-            for m in suite:"PromptSuite CLI" telemetry:"PromptSuite Telemetry" compact:"PromptSuite Compact" library:"PromptSuite Library" shield:"PromptSuite Shield" estimate:"PromptSuite Estimate"; do
+            echo "| PromptSuite Flightlog | $VERSION | \`promptsuite_flightlog-$VERSION\` wheel and sdist |"
+            for m in suite:"PromptSuite CLI" telemetry:"PromptSuite Telemetry" compact:"PromptSuite Compact" library:"PromptSuite Library" shield:"PromptSuite Shield" estimate:"PromptSuite Estimate" flightlog:"PromptSuite Flightlog"; do
               body=$(section "tools/${m%%:*}/CHANGELOG.md" "$VERSION")
               [ -n "$body" ] && printf '\n## %s %s\n%s\n' "${m#*:}" "$VERSION" "$body"
             done

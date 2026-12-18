@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "suite")
+TOOLS = ("telemetry", "compact", "library", "shield", "estimate", "flightlog", "suite")
 
 
 def check(cond: bool, message: str) -> None:
@@ -68,7 +68,7 @@ def main() -> int:
 
         claude = home / ".claude" / "settings.json"
         copilot_files = sorted((home / ".copilot" / "hooks").glob("promptsuite_*.json"))
-        check(claude.is_file() and len(copilot_files) >= 4, "Claude settings and four Copilot hook files written")
+        check(claude.is_file() and len(copilot_files) >= 5, "Claude settings and five Copilot hook files written")
         entries = [("claude", e) for e in hook_entries(claude) if "promptsuite_" in json.dumps(e)]
         for f in copilot_files:
             entries += [("copilot", e) for e in hook_entries(f)]

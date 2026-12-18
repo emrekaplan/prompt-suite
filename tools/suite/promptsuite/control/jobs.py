@@ -94,6 +94,10 @@ CONFIG_FIELDS: dict[str, tuple[str, list[str], Callable[[Any], str]]] = {
     "estimate.advisory": ("estimate", ["config", "advisory", "{v}"], _enum("warn", "always", "off")),
     "estimate.warn_pct": ("estimate", ["config", "warn-pct", "{v}"], _int_range(1, 100)),
     "estimate.warn_turn": ("estimate", ["config", "warn-turn", "{v}"], _int_range(1, 10**9)),
+    "flightlog.preset": ("flightlog", ["config", "preset", "{v}"], _enum("minimal", "standard", "forensic")),
+    "flightlog.fail_closed": ("flightlog", ["config", "fail-closed", "{v}"], ON_OFF),
+    "flightlog.retention_max_mb": ("flightlog", ["config", "retention", "--max-mb", "{v}"], _int_range(0, 1_000_000)),
+    "flightlog.retention_max_days": ("flightlog", ["config", "retention", "--max-days", "{v}"], _int_range(0, 36500)),
     "library.prefix": ("library", ["config", "prefix", "{v}"], _prefix),
     "library.builtins": ("library", ["config", "builtins", "{v}"], ON_OFF),
 }
