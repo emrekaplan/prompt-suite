@@ -53,6 +53,8 @@ jobs:
             python-version: "3.14"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
@@ -61,7 +63,7 @@ jobs:
       - name: ${{ inputs.e2e-name || 'End-to-end smoke (pip install into a venv, Claude Code and Copilot hooks)' }}
         if: runner.os != 'Windows'
         run: |
-          python -m pip install uv==0.13.9
+          python -m pip install --require-hashes -r ../../.github/security/requirements-uv.txt
           bash tests/e2e_installed.sh
 
   lint:
@@ -71,12 +73,16 @@ jobs:
         working-directory: tools/${{ inputs.tool }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
       - name: Install dev tools
-        # Pinned so a new ruff or mypy release cannot turn CI red without a code change.
-        run: pip install -e . ruff==0.16.9 mypy==2.3.1
+        # Hash-locked (.github/security/requirements-ci.txt): a new or altered release cannot enter CI unnoticed.
+        run: |
+          python -m pip install --require-hashes -r ../../.github/security/requirements-ci.txt
+          python -m pip install -e .
       - name: Vendored copies match tools/_shared
         run: python ../_shared/sync.py --check
       - name: Ruff

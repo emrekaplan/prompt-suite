@@ -15,6 +15,17 @@ validation is released automatically.
 
 ### Added
 
+- CI security gates: a `security` job runs a workflow guard (every action pinned to a commit SHA, no `pull_request_target`, explicit `permissions:`, `persist-credentials: false` on checkouts) and a stdlib red-flag scan (`eval`/`exec`, `pickle`, `os.system`, `shell=True`, `ctypes`, base64 blobs, unlisted hosts, credential paths). bandit and pip-audit run as advisory checks. See [`docs/security.md`](docs/security.md).
+- Isolation options for unreviewed code: `.devcontainer/devcontainer.json` and a documented `docker run --network none` command.
+- Dependabot updates for GitHub Actions and the CI requirements.
+
+### Changed
+
+- CI tooling (ruff, mypy, uv, bandit, pip-audit) is installed from a hash-locked file (`.github/security/requirements-ci.txt`) with `pip install --require-hashes`.
+- `release.yml` sets a top-level `permissions: contents: read`; checkouts no longer persist credentials.
+
+### Added
+
 - `promptsuite doctor` reports how VS Code can pick up PromptSuite (Copilot hook files, `settings.json` keys, the Claude Code extension sharing `~/.claude/settings.json`) and prints the snippets to add. It is read-only; VS Code settings are never edited.
 
 ### Changed
