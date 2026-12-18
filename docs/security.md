@@ -90,11 +90,3 @@ On POSIX, `scripts/install.py` prints a warning after an install when PromptSuit
 
 The `ai-pr-gate` job in `ci.yml` runs the supply-chain checks from `templates/ai-pr-gate`: secrets, new dependencies, and workflow pins. It is advisory for now, so it does not block `validate`. It becomes required once it has run green on several PRs.
 
-## GitHub settings (maintainer)
-
-The CI proxy cannot change repository security settings, so enable these by hand under **Settings > Code security** (or **Security & analysis**):
-
-1. Secret scanning: on.
-2. Push protection for secret scanning: on.
-3. Dependabot alerts: on.
-4. Dependabot security updates: optional.
