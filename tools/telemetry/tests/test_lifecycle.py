@@ -196,6 +196,14 @@ class UninstallTests(SandboxCase):
         self.assertIn("Data deleted", out)
         self.assertFalse(Path(db.home()).exists())
 
+    def test_purge_refuses_unsafe_home_and_keeps_data(self):
+        self.run_cli(["init"])
+        with mock.patch.object(cli, "_unsafe_purge_home", return_value="refusing to purge home: x"):
+            rc, _, err = self.run_cli(["uninstall", "--purge", "--yes"])
+        self.assertEqual(rc, 1)
+        self.assertIn("refusing to purge home", err)
+        self.assertTrue(Path(db.db_path()).exists())
+
     def test_purge_deletes_only_known_files(self):
         self.run_cli(["init"])
         home = Path(db.home())

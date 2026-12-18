@@ -35,14 +35,12 @@ class TranscriptConfinement(unittest.TestCase):
             self.assertTrue(claude._transcript_allowed(str(g)))
 
     def test_rejects_symlink_to_a_sensitive_file(self) -> None:
+        # Mocked rather than created: Windows runners often cannot make symlinks, and a skip
+        # would leave a branch uncovered on that platform.
         target = self.tmp / "secret.jsonl"
         target.write_text("{}\n", encoding="utf-8")
-        link = self.tmp / "link.jsonl"
-        try:
-            link.symlink_to(target)
-        except (OSError, NotImplementedError):
-            self.skipTest("symlinks not supported here")
-        self.assertFalse(claude._transcript_allowed(str(link)))
+        with mock.patch.object(claude.os.path, "islink", return_value=True):
+            self.assertFalse(claude._transcript_allowed(str(target)))
 
     def test_handle_hook_never_reads_a_refused_path(self) -> None:
         with mock.patch.object(claude, "_on_stop", side_effect=AssertionError("must not ingest")), \
@@ -58,6 +56,10 @@ class PurgeGuard(unittest.TestCase):
         self.assertIsNotNone(cli._unsafe_purge_home(str(Path.home())))
         self.assertIsNotNone(cli._unsafe_purge_home(os.path.abspath(os.sep)))
         self.assertIsNotNone(cli._unsafe_purge_home(tempfile.gettempdir()))
+
+    def test_refuses_a_symlinked_home_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(Path, "is_symlink", return_value=True):
+            self.assertIn("symlink", cli._unsafe_purge_home(td))
 
     def test_allows_a_dedicated_subfolder(self) -> None:
         with tempfile.TemporaryDirectory() as td:
