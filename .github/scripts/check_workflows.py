@@ -21,6 +21,8 @@ USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
 CHECKOUT = re.compile(r"^\s*-?\s*uses:\s*actions/checkout@")
 PERSIST_OFF = re.compile(r"persist-credentials:\s*false\b")
 TOP_PERMISSIONS = re.compile(r"^permissions:", re.MULTILINE)
+WORKFLOW_CALL = re.compile(r"^\s+workflow_call:", re.MULTILINE)
+TRIGGER = re.compile(r"^\s+(push|pull_request|pull_request_target|schedule|workflow_dispatch|merge_group):", re.MULTILINE)
 PRT = re.compile(r"^\s*pull_request_target\s*:|\[\s*pull_request_target\s*\]|-\s*pull_request_target\s*$", re.MULTILINE)
 
 
@@ -48,6 +50,12 @@ def _step_block(lines: list[str], index: int) -> list[str]:
     return lines[start:end]
 
 
+def _reusable_only(text: str) -> bool:
+    """True for a workflow that is only called (`workflow_call`). Its token scope comes from the
+    calling job, and a top-level `permissions:` here would override the caller's grant."""
+    return bool(WORKFLOW_CALL.search(text)) and not TRIGGER.search(text)
+
+
 def check_file(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
@@ -55,7 +63,7 @@ def check_file(path: Path) -> list[str]:
     rel = path.as_posix()
     if PRT.search(text):
         problems.append(f"{rel}: uses pull_request_target (forbidden)")
-    if not TOP_PERMISSIONS.search(text):
+    if not TOP_PERMISSIONS.search(text) and not _reusable_only(text):
         problems.append(f"{rel}: no top-level `permissions:` block")
     for number, line in enumerate(lines, start=1):
         match = USES.match(line)

@@ -9,9 +9,6 @@ name: Release PromptSuite
 # bumped above the last tag is released as is.
 # Permissions come from the calling job (contents: write, id-token: write and
 # attestations: write when publishing; contents: read for a dry run).
-permissions:
-  contents: read
-
 on:
   workflow_call:
     inputs:
