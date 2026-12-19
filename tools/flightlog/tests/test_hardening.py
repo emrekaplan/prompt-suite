@@ -155,8 +155,8 @@ class TranscriptChunkTests(unittest.TestCase):
     def test_large_transcript_is_read_in_whole_lines_without_drops(self) -> None:
         tp = self.root / "t.jsonl"
         lines = [self._assistant(i) for i in range(3)]
-        tp.write_text("".join(lines), encoding="utf-8")
-        size = sum(len(x) for x in lines)
+        tp.write_bytes("".join(lines).encode("utf-8"))
+        size = tp.stat().st_size
         with mock.patch.object(hook, "_MAX_TRANSCRIPT_CHUNK_BYTES", size // 2 + 1), mock.patch(
             "promptsuite_flightlog.ledger.append_event"
         ) as append:
@@ -168,7 +168,7 @@ class TranscriptChunkTests(unittest.TestCase):
     def test_oversized_line_is_skipped_without_stalling(self) -> None:
         tp = self.root / "big.jsonl"
         big = json.dumps({"type": "user", "pad": "x" * 300}) + "\n"
-        tp.write_text(big + self._assistant(9), encoding="utf-8")
+        tp.write_bytes((big + self._assistant(9)).encode("utf-8"))
         with mock.patch.object(hook, "_MAX_TRANSCRIPT_CHUNK_BYTES", 128), mock.patch(
             "promptsuite_flightlog.ledger.append_event"
         ) as append:
