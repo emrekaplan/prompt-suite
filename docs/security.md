@@ -56,7 +56,7 @@ To run tests, copy the repository into a throwaway volume instead of mounting it
 ## Agent permissions
 
 - Never run an agent with permission prompts skipped (for example `--dangerously-skip-permissions` or `bypassPermissions`) on a machine that holds real secrets.
-- The `skip_permissions` setting (planned; see below) blocks or warns on these flags. Default: `block`.
+- The `skip_permissions` setting blocks or warns on these flags. Default: `block`. Set it to `warn` to ask instead.
 
 ## Tokens and accounts
 
