@@ -10,6 +10,8 @@
 | --- | --- |
 | `daily_usage` (`days`) | Prompts, total, input and output tokens and Copilot AI units per local-time day |
 | `turn_summary` (`limit`, `include_preview`) | Recent prompts with tokens, AI units, latency and call counts; previews are opt-in |
+
+Request lines are capped at 1 MB; longer lines get a JSON-RPC `-32600` error. Set `PROMPTSUITE_TELEMETRY_MCP_NO_PREVIEWS=1` to refuse `include_preview=true` for this server.
 | `tool_stats` | Recorded tool calls and prompts per client |
 | `waste_report` (`days`, `limit`) | Same data as `python -m promptsuite_telemetry waste` |
 | `anomaly_alerts` (`days`, `baseline_days`, `factor`) | Same data as `python -m promptsuite_telemetry alerts` |

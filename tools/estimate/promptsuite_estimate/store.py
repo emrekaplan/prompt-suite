@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from . import boundedlog, config, tokens
@@ -134,10 +135,18 @@ def keyed_hash(kind: str, value: str) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _precreate_private(target: Path) -> None:
+    """Create a new database file as 0600 before SQLite opens it (POSIX only)."""
+    if sys.platform != "win32" and not target.exists():
+        fd = os.open(str(target), os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0), 0o600)
+        os.close(fd)
+
+
 def connect() -> sqlite3.Connection:
     """Open the database (creating it 0600 with the schema)."""
     config.ensure_data_dir()
     path = config.db_path()
+    _precreate_private(path)
     conn = sqlite3.connect(str(path), timeout=5.0)
     conn.row_factory = sqlite3.Row
     _retry_locked(lambda: conn.execute("PRAGMA journal_mode=WAL"))

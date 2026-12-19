@@ -6,6 +6,10 @@ All notable changes to `tools/suite/` are documented here under the unified Prom
 
 ### Security
 
+- Remote HTTPS installs pin each connection to a validated public IP (IPv4 and IPv6 literals and DNS names), and fall back to the next validated IP when one fails. Non-public answers are refused.
+- Remote bundles must contain wheels. `.tar.gz` source distributions are accepted only from local folders.
+- Warnings on stderr when `PROMPTSUITE_REPO` selects a non-default release repository, and when a download's `SHA256SUMS` comes from the archive's own host without `--sha256`.
+- Mission Control rejects `..` segments in `source=path` values.
 - `doctor` warns when Claude Code is set to `bypassPermissions` or a shell profile starts an agent with permission prompts skipped. It reports the Shield `skip_permissions` mode in force. Warnings only; the exit code does not change.
 
 - `control --writable` no longer skips the single-use unlock code; every action still needs it. The flag applies to that run only.

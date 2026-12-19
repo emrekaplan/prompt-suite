@@ -292,17 +292,25 @@ def _flight_tags_set(rec: dict[str, Any]) -> set[str]:
 # ---- SQLite index ----------------------------------------------------------
 
 
+def _precreate_private(target: Path) -> None:
+    """Create a new database file as 0600 before SQLite opens it (POSIX only)."""
+    if sys.platform != "win32" and not target.exists():
+        fd = os.open(str(target), os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0), 0o600)
+        os.close(fd)
+
+
 def _open_rw_db(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    new_file = not db_path.exists()
+    _precreate_private(db_path)
     conn = sqlite3.connect(str(db_path), timeout=5.0)
     try:
-        if new_file and sys.platform != "win32":
-            with contextlib.suppress(OSError):
-                os.chmod(db_path, 0o600)
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.executescript(_INDEX_SCHEMA)
+        if sys.platform != "win32":
+            for candidate in (db_path, Path(f"{db_path}-wal"), Path(f"{db_path}-shm")):
+                with contextlib.suppress(OSError):
+                    os.chmod(candidate, 0o600)
         return conn
     except BaseException:
         conn.close()

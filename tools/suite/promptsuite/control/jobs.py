@@ -19,6 +19,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from pathlib import PurePath
 from typing import Any
 
 from .. import registry, sources
@@ -137,6 +138,8 @@ def _source_args(params: dict[str, Any], action: str) -> list[str]:
             raise ActionError("source path is missing or contains unsupported characters")
         if "://" in ref:
             raise ActionError("source path must be a local filesystem path, not a URL")
+        if ".." in PurePath(ref.replace("\\", "/")).parts:
+            raise ActionError("source path must not contain '..' traversal segments")
         return ["--from", ref]
     if source == "github":
         version = params.get("version")

@@ -4,6 +4,13 @@ All notable changes to `tools/shield/` (`promptsuite-shield`) are recorded here 
 
 ## [Unreleased]
 
+### Security
+
+- `cmd_remote_exec_subshell` (`CMD_REMOTE_EXEC`) catches `bash -c "$(curl …)"`, `sh <(curl …)`, `eval "$(curl …)"` and download-then-run chains.
+- `cmd_destructive_delete` (`CMD_DELETE`) catches `find <root|home|cwd> … -delete` and inline Python `shutil.rmtree`.
+- `cmd_remote_exec_subshell`, `cmd_destructive_delete`, `cmd_rm_rf_root` and `cmd_chmod_777_root` also match quoted targets and `${HOME}`.
+- `path_persistence_config` (`PATH_PERSISTENCE`) fires on writes and edits only, for shell startup files, `.git/hooks/*`, `.claude/settings*.json` and `.copilot/hooks/*`.
+
 ### Added
 
 - `skip_permissions` setting (`block` by default, or `warn`) and the `cmd_skip_permissions` rule. A shell command that starts Claude Code or Copilot with permission prompts skipped is denied under `block` and asks for confirmation under `warn`.

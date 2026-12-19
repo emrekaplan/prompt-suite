@@ -17,6 +17,7 @@ from . import anchor, config, filelock, gitinfo, ledger, redact
 _CLAUDE_WRITE_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
 _COPILOT_WRITE_TOOLS = frozenset({"create", "edit", "write_file"})
 _MAX_TRANSCRIPT_LINE = 2 * 1024 * 1024
+_MAX_TRANSCRIPT_CHUNK_BYTES = 4 * 1024 * 1024
 _MAX_PENDING_HASHES = 200
 
 
@@ -128,8 +129,18 @@ def _consume_claude_transcript(
             return
         with tp.open("rb") as fh:
             fh.seek(offset)
-            chunk = fh.read()
-        new_offset = offset + len(chunk)
+            chunk = fh.read(_MAX_TRANSCRIPT_CHUNK_BYTES)
+        advance = len(chunk)
+        if offset + len(chunk) < size:
+            # Mid-file chunk: keep only whole lines. A single line longer than the
+            # chunk limit is skipped so the reader never stalls on it.
+            nl = chunk.rfind(b"\n")
+            if nl != -1:
+                chunk = chunk[: nl + 1]
+                advance = len(chunk)
+            else:
+                chunk = b""
+        new_offset = offset + advance
         offsets[transcript_path] = new_offset
         _save_state(st)
 
@@ -291,10 +302,13 @@ def _handle_event(
             raw_p["file_path"] = fpath
         if is_write and fpath:
             fhash = gitinfo.hash_workspace_file(fpath, cwd)
-            raw_p["before_sha256"] = fhash["sha256"]
-            raw_p["size"] = fhash["size"]
-            key = str(payload.get("tool_use_id") or f"{flight_id}:{tool_name}:{fpath}")
-            _stash_before_hash(key, fhash)
+            if fhash.get("outside_workspace"):
+                raw_p["outside_workspace"] = True
+            else:
+                raw_p["before_sha256"] = fhash["sha256"]
+                raw_p["size"] = fhash["size"]
+                key = str(payload.get("tool_use_id") or f"{flight_id}:{tool_name}:{fpath}")
+                _stash_before_hash(key, fhash)
         prepared, red, trunc = redact.prepare_payload(raw_p, max_bytes=limits["max_payload_bytes"], salt=salt)
         ledger.append_event(
             flight_id=flight_id,

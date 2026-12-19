@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import sqlite3
 import sys
 import time
@@ -169,6 +170,8 @@ def call_tool(conn, name, arguments=None):
         preview = arguments.get("include_preview", False)
         if not isinstance(preview, bool):
             raise ValueError("include_preview must be a boolean")
+        if preview and _previews_disabled():
+            raise ValueError("prompt previews are disabled by PROMPTSUITE_TELEMETRY_MCP_NO_PREVIEWS")
         _sync(conn)
         selected = "p.prompt_preview," if preview else ""
         return _rows(
@@ -295,6 +298,14 @@ def handle(request, conn):
     return _error(request_id, -32601, "method not found")
 
 
+MAX_LINE_BYTES = 1024 * 1024  # one JSON-RPC request line, in characters (stdin is text)
+
+
+def _previews_disabled() -> bool:
+    """True when PROMPTSUITE_TELEMETRY_MCP_NO_PREVIEWS turns prompt previews off."""
+    return os.environ.get("PROMPTSUITE_TELEMETRY_MCP_NO_PREVIEWS", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _write(stdout, message):
     stdout.write(json.dumps(message) + "\n")
     stdout.flush()
@@ -305,7 +316,19 @@ def serve(stdin=None, stdout=None):
     stdout = stdout or sys.stdout
     conn = db.connect()
     try:
-        for line in stdin:
+        while True:
+            line = stdin.readline(MAX_LINE_BYTES + 1)
+            if not line:
+                break
+            if len(line) > MAX_LINE_BYTES:
+                # Discard the rest of the oversized line, then answer with a JSON-RPC error.
+                while not line.endswith("\n"):
+                    extra = stdin.readline(MAX_LINE_BYTES + 1)
+                    if not extra:
+                        break
+                    line = extra
+                _write(stdout, _error(None, -32600, "request line too large"))
+                continue
             if not line.strip():
                 continue
             try:
