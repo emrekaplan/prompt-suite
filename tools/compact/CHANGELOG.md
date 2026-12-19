@@ -4,6 +4,10 @@ All notable changes to `tools/compact/` are documented here under the unified Pr
 
 ## [Unreleased]
 
+### Security
+
+- The database file is created as 0600 on POSIX before SQLite opens it.
+
 ### Documentation
 
 - README lists every command and option: `run --raw/--max-lines`, `text`, `clip`, `status`, `tail`, `doctor --json`, `guard status`, `ste status`, `init` and `uninstall` flags.

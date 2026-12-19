@@ -162,7 +162,7 @@ def _evaluate_tool(
     if is_file:
         fpath = _extract_file_path(tool_input)
         if fpath:
-            findings.extend(rules.check_file_path(fpath, cfg))
+            findings.extend(rules.check_file_path(fpath, cfg, write=is_write))
         if is_write:
             for chunk in _extract_write_strings(tool_input):
                 findings.extend(rules.scan_text(chunk, cfg, path=fpath))

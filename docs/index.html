@@ -2040,6 +2040,8 @@
         <li>A red-flag scan blocks <code>eval</code>, <code>exec</code>, <code>pickle</code>, <code>os.system</code>, <code>shell=True</code>, <code>ctypes</code>, base64 blobs, unlisted hosts, and credential-file paths.</li>
         <li>CI tooling is hash-locked. Release archives carry a <code>SHA256SUMS</code> file. Build provenance is recorded only where GitHub stores attestations.</li>
         <li>The AI PR Gate supply-chain checks run on every PR (advisory for now).</li>
+        <li>Shield also flags remote code run through a shell substitution or download-then-run, destructive <code>find -delete</code> and <code>rm -rf</code> variants, and writes to shell startup files, Git hooks, and agent hook or settings files.</li>
+        <li>Remote installs connect only to validated public IPs and accept wheel bundles only. Mission Control refuses <code>..</code> source paths.</li>
         <li>Shield denies commands that start an agent with permission prompts skipped. Set <code>skip_permissions</code> to <code>warn</code> to ask instead. <code>doctor</code> warns about the same settings in your files.</li>
       </ul>
       <p>To run unreviewed code, use the included dev container (<code>.devcontainer/</code>) or the <code>docker run --network none</code> command. Neither mounts your home folder or credentials. Never run an agent with permission prompts skipped on a machine that holds real secrets.</p>

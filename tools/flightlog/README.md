@@ -5,7 +5,7 @@ Local-first, tamper-evident AI flight recorder ("black box") for **Claude Code**
 ## What it records
 
 - **Session & turn lifecycle:** `SessionStart`/`sessionStart`, `UserPromptSubmit`/`userPromptSubmitted`, `Stop`/`StopFailure`/`agentStop`/`errorOccurred`, `SubagentStart`/`SubagentStop`, `SessionEnd`/`sessionEnd`, plus Claude assistant transcript responses and stop reasons.
-- **Tool execution & workspace proof-of-work:** `PreToolUse`/`preToolUse`, `PostToolUse`/`PostToolUseFailure`/`postToolUse`, local git checkpoints (branch, `HEAD` SHA, dirty state, `diff --stat`, optional scrubbed diff in `forensic` preset), and before/after SHA-256 hashes of files modified by write/edit tools.
+- **Tool execution & workspace proof-of-work:** `PreToolUse`/`preToolUse`, `PostToolUse`/`PostToolUseFailure`/`postToolUse`, local git checkpoints (branch, `HEAD` SHA, dirty state, `diff --stat`, optional scrubbed diff in `forensic` preset), and before/after SHA-256 hashes of files modified by write/edit tools. Hashing stays inside the repository root: a file that resolves outside it (also through a symlink) is recorded with `outside_workspace` and no hash.
 - **Pilot annotations & recorder transparency:** manual `mark`/`note` incident annotations plus `recording_started`, `recording_paused`, `recording_resumed`, `recorder_gap`, `segment_seal`, `pin_added`, and `retention_prune` events inside the same hash chain.
 - **Zero raw secrets persisted:** secrets and strict PII are scrubbed to `[REDACTED]` on ingest while committing to a keyed pre-redaction `raw_hmac`.
 

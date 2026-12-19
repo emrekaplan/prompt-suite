@@ -7,6 +7,8 @@ All notable changes to PromptSuite Telemetry (`promptsuite-telemetry`) are liste
 
 ### Security
 
+- The MCP stdin reader refuses request lines over 1 MB with JSON-RPC error `-32600` and keeps serving.
+- `PROMPTSUITE_TELEMETRY_MCP_NO_PREVIEWS` (`1`, `true`, `yes` or `on`) makes `turn_summary` refuse `include_preview=true`.
 - Transcript paths from hook payloads are accepted only if they are regular `.jsonl` files (not symlinks) under the Claude config folder or the temp folder. Other paths are refused and logged to `errors.log`.
 - `uninstall --purge` refuses to delete a data folder that is a symlink, a filesystem root, the home directory (or an ancestor of it), or the system temp directory.
 

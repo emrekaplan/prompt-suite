@@ -347,7 +347,7 @@ _COMMAND_RULES: tuple[Rule, ...] = (
             r"""|-[a-z]*r[a-z]*\s+-[a-z]*f[a-z]*|-[a-z]*f[a-z]*\s+-[a-z]*r[a-z]*"""
             r"""|--recursive\s+--force|--force\s+--recursive"""
             r"""|-r\s+--force|--force\s+-r|--recursive\s+-f|-f\s+--recursive)\s+"""
-            r"""(?:/+(?:\*|\s|$)|~(?:/\*|/|\s|$)|\$HOME(?:/\*|/|\s|$)|\.\.?(?:/|\s|$)|\*(?:\s|$))"""
+            r"""["']?(?:/+(?:\*|\s|$|["'])|~(?:/\*|/|\s|$|["'])|\$(?:HOME|\{HOME\})(?:/\*|/|\s|$|["'])|\.\.?(?:/|\s|$|["'])|\*(?:\s|$|["']))"""
         ),
     ),
     Rule(
@@ -387,7 +387,31 @@ _COMMAND_RULES: tuple[Rule, ...] = (
         description="Recursive world-writable chmod on root or home",
         pattern=re.compile(
             r"(?i)(?:^|[;&|]\s*)(?:(?:sudo|env|command)\s+)?(?:[A-Za-z0-9_./-]{1,120}/)?"
-            r"chmod\s+(?:-R|--recursive)\s+777\s+(?:/|~|\$HOME)"
+            r"chmod\s+(?:-R|--recursive)\s+777\s+[\"']?(?:/|~|\$HOME|\$\{HOME\})"
+        ),
+    ),
+    Rule(
+        id="cmd_remote_exec_subshell",
+        category="command",
+        severity="high",
+        label="CMD_REMOTE_EXEC",
+        description="Shell runs remote content via command/process substitution, or downloads then executes a file",
+        pattern=re.compile(
+            r"(?i)(?<![\w./-])(?:(?:ba|z|da|k|a)?sh|source|\.)\s+(?:-c\s+)?[\"']?(?:\$\(|<\()\s*(?:curl|wget)\b"
+            r"|\beval\s+[\"']?\$\(\s*(?:curl|wget)\b"
+            r"|\b(?:curl|wget)\b[^\n;&|]{1,300}(?:-o|-O|--output)\s+\S+[^\n]{0,80}(?:&&|;)\s*"
+            r"(?:chmod\s+[^\n;&|]{1,40}(?:&&|;)\s*)?(?:(?:ba|z|da|k|a)?sh\s+|source\s+|\./)"
+        ),
+    ),
+    Rule(
+        id="cmd_destructive_delete",
+        category="command",
+        severity="high",
+        label="CMD_DELETE",
+        description="find -delete on root, home, or cwd, or inline Python recursive delete",
+        pattern=re.compile(
+            r"(?i)(?:^|[;&|]\s*)(?:(?:sudo|env|command)\s+)?find\s+[\"']?(?:/|~|\$HOME|\$\{HOME\}|\.)[\"']?(?:\s|$)[^\n;&|]{0,200}-delete\b"
+            r"|\bpython3?\s+-c\b[^\n]{0,200}\bshutil\.rmtree\b"
         ),
     ),
     Rule(
@@ -440,6 +464,13 @@ _COMMAND_RULES: tuple[Rule, ...] = (
 
 _PATH_RULES: tuple[Rule, ...] = (
     Rule(
+        id="path_persistence_config",
+        category="path",
+        severity="high",
+        label="PATH_PERSISTENCE",
+        description="Shell startup profile, Git hook, or AI agent hook/settings file (write only)",
+    ),
+    Rule(
         id="path_env_file",
         category="path",
         severity="high",
@@ -480,6 +511,7 @@ _ENV_SAFE_SUFFIXES = {".env.example", ".env.sample", ".env.template", ".env.dist
 _SSH_KEY_NAMES = {"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"}
 _PRIVATE_KEY_EXTS = {".pem", ".key", ".p12", ".pfx", ".jks"}
 _TOKEN_FILENAMES = {".netrc", ".npmrc", ".pypirc", ".git-credentials"}
+_SHELL_PROFILE_NAMES = {".bashrc", ".bash_profile", ".profile", ".zshrc", ".zprofile", ".zshenv", ".kshrc"}
 _COMPACT_WRAPPER_RE = re.compile(
     r"^\s*"
     r"(?:cd\s+(?:'[^']*'|\"[^\"]*\"|\S+)\s*&&\s*)?"
@@ -820,7 +852,19 @@ def check_shell_command(cmd: str, cfg: dict[str, Any]) -> list[Finding]:
     return findings
 
 
-def _match_builtin_path_rule(norm: str, name: str, lower_parts: tuple[str, ...]) -> str | None:
+def _is_persistence_path(low_name: str, lower_parts: tuple[str, ...]) -> bool:
+    if low_name in _SHELL_PROFILE_NAMES:
+        return True
+    if any(lower_parts[i] == ".git" and lower_parts[i + 1] == "hooks" for i in range(len(lower_parts) - 1)):
+        return True
+    if ".claude" in lower_parts and low_name in {"settings.json", "settings.local.json"}:
+        return True
+    return ".copilot" in lower_parts and "hooks" in lower_parts
+
+
+def _match_builtin_path_rule(
+    norm: str, name: str, lower_parts: tuple[str, ...], *, write: bool = False
+) -> str | None:
     low_name = name.lower()
     if (low_name == ".env" or low_name.startswith(".env.")) and low_name not in _ENV_SAFE_SUFFIXES:
         return "path_env_file"
@@ -837,10 +881,12 @@ def _match_builtin_path_rule(norm: str, name: str, lower_parts: tuple[str, ...])
         return "path_private_key_file"
     if low_name in _TOKEN_FILENAMES or (".docker" in lower_parts and low_name == "config.json"):
         return "path_package_tokens"
+    if write and _is_persistence_path(low_name, lower_parts):
+        return "path_persistence_config"
     return None
 
 
-def check_file_path(raw_path: str, cfg: dict[str, Any]) -> list[Finding]:
+def check_file_path(raw_path: str, cfg: dict[str, Any], *, write: bool = False) -> list[Finding]:
     """Check whether a file path targets sensitive credentials, keys, or .env files."""
     if not raw_path or not raw_path.strip():
         return []
@@ -867,7 +913,9 @@ def check_file_path(raw_path: str, cfg: dict[str, Any]) -> list[Finding]:
 
     for cand in candidates:
         p = PurePosixPath(cand)
-        matched_builtin = _match_builtin_path_rule(cand, p.name, tuple(part.lower() for part in p.parts))
+        matched_builtin = _match_builtin_path_rule(
+            cand, p.name, tuple(part.lower() for part in p.parts), write=write
+        )
         if matched_builtin and matched_builtin not in seen_rules:
             rule = next(r for r in _PATH_RULES if r.id == matched_builtin)
             if is_rule_active(rule, cfg) and not _matches_allowlist_pattern(cand, cfg):

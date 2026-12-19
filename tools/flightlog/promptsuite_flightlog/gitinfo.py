@@ -144,9 +144,22 @@ def git_checkpoint(
 
 
 def hash_workspace_file(path_str: str, cwd: str | None) -> dict[str, Any]:
-    """Resolve `path_str` against `cwd` and return `{path, exists, size, sha256}`."""
+    """Resolve `path_str` against `cwd` and return `{path, exists, size, sha256}`.
+
+    Paths that resolve outside the repository root (or outside `cwd` when there is
+    no repository, or when `cwd` is unknown) are not read: the result carries
+    `outside_workspace=True` and no hash, size or existence probe.
+    """
+    outside: dict[str, Any] = {"path": path_str, "exists": None, "size": None, "sha256": None, "outside_workspace": True}
+    if not cwd:
+        return outside
+    meta = read_git_meta(cwd)
+    boundary = Path(meta["repo_root"]).resolve() if meta.get("repo_root") else Path(cwd).expanduser().resolve()
     raw_path = Path(path_str).expanduser()
-    resolved = raw_path if raw_path.is_absolute() or not cwd else (Path(cwd) / raw_path)
+    candidate = raw_path if raw_path.is_absolute() else (Path(cwd).expanduser() / raw_path)
+    resolved = candidate.resolve()  # follows symlinks, so a link pointing outside fails confinement
+    if not resolved.is_relative_to(boundary):
+        return {**outside, "path": str(candidate)}
     digest, size = redact.sha256_file(resolved)
     return {
         "path": str(resolved),

@@ -15,6 +15,13 @@ validation is released automatically.
 
 ### Security
 
+- Shield denies shell commands that run remote content through command or process substitution or download-then-run (`cmd_remote_exec_subshell`), and recursive deletes of root, home or the working folder (`cmd_destructive_delete`). `rm -rf` and `chmod -R 777` now also match quoted and `${HOME}` targets.
+- Shield flags writes to shell startup files, Git hooks, and Claude Code or Copilot hook and settings files (`path_persistence_config`). Reads of those paths are not flagged.
+- Suite installs from remote HTTPS sources connect only to validated public IPs, so a DNS answer cannot move the connection to a private address. Remote bundles must contain wheels; source-only `.tar.gz` bundles are rejected. A custom release repository or a `SHA256SUMS` taken from the same host prints a warning. With an HTTPS proxy configured, the IP pin is skipped because the proxy resolves the host.
+- Flightlog hashes only files inside the repository (symlinks are resolved). Writes outside it are recorded with `outside_workspace` and no hashes.
+- Flightlog reads Claude transcripts in bounded chunks of whole lines. The telemetry MCP server refuses request lines over 1 MB. Set `PROMPTSUITE_TELEMETRY_MCP_NO_PREVIEWS=1` to refuse prompt previews.
+- Mission Control refuses `..` segments in local source paths.
+- Compact, Estimate and Flightlog create new SQLite database files as 0600 before SQLite opens them, and Flightlog also restricts its WAL and SHM files.
 - Mission Control: `--writable` still needs the single-use unlock code, and the server only listens on `127.0.0.1`.
 - Telemetry: hook transcript paths are confined to `.jsonl` files (not symlinks) under the Claude config or temp folder; `uninstall --purge` refuses broad folders.
 - Docs: release provenance is described accurately. `SHA256SUMS` checks the archive; `gh attestation verify` works only where GitHub stored an attestation.

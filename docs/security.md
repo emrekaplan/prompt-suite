@@ -90,3 +90,12 @@ On POSIX, `scripts/install.py` prints a warning after an install when PromptSuit
 
 The `ai-pr-gate` job in `ci.yml` runs the supply-chain checks from `templates/ai-pr-gate`: secrets, new dependencies, and workflow pins. It is advisory for now, so it does not block `validate`. It becomes required once it has run green on several PRs.
 
+
+## Runtime hardening
+
+- **Shield command rules:** quoted and `${HOME}` targets for `rm -rf` and `chmod -R 777`; `cmd_remote_exec_subshell` for remote content run through substitution or download-then-run; `cmd_destructive_delete` for `find -delete` on root, home or the working folder, and inline Python `shutil.rmtree`.
+- **Persistence paths:** writes (not reads) to shell startup files, `.git/hooks/*`, `.claude/settings*.json` and `.copilot/hooks/*` are flagged as `path_persistence_config`.
+- **Remote installs:** each HTTPS connection goes to an IP that was checked as public, and remote bundles must contain wheels. With an HTTPS proxy configured, the IP pin is skipped because the proxy resolves the host.
+- **Bounded reads:** Flightlog reads transcripts in 4 MB chunks of whole lines. The telemetry MCP server refuses request lines over 1 MB. Set `PROMPTSUITE_TELEMETRY_MCP_NO_PREVIEWS=1` to refuse prompt previews.
+- **Workspace confinement:** Flightlog hashes only files inside the repository root.
+- **File modes:** Compact, Estimate and Flightlog create database files as 0600 on POSIX before SQLite opens them.

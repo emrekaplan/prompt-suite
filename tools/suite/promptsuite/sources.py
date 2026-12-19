@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import ipaddress
 import json
 import os
 import re
 import shutil
 import socket
+import ssl
 import sys
 import tarfile
 import urllib.error
@@ -253,8 +255,69 @@ class _HttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, resolved)
 
 
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS connection that dials only IPs it has validated as public.
+
+    The hostname is resolved once here, every answer is checked, and the socket
+    is opened to a checked IP. TLS still verifies the certificate for the
+    original hostname, so a DNS rebind between validation and connect cannot
+    move the request to a private address.
+    """
+
+    source_address: tuple[str, int] | None
+    _context: ssl.SSLContext
+
+    def connect(self) -> None:
+        host = self.host.strip("[]").lower().rstrip(".")
+        if host == "localhost" or host.endswith(".localhost"):
+            raise SourceError(f"refusing localhost host: {self.host}")
+        try:
+            literal: ipaddress.IPv4Address | ipaddress.IPv6Address | None = ipaddress.ip_address(host)
+        except ValueError:
+            literal = None
+        if literal is not None:
+            if not _is_public_ip(literal):
+                raise SourceError(f"refusing private or non-routable IP host: {self.host}")
+            target_ips = [literal]
+        else:
+            if _NUMERIC_HOST_RE.fullmatch(host):
+                raise SourceError(f"refusing non-canonical numeric host: {self.host}")
+            target_ips = _resolve_host_ips(host, self.port or 443)
+            if not all(_is_public_ip(ip) for ip in target_ips):
+                raise SourceError(f"refusing hostname resolving to non-public IP: {self.host}")
+        last_error: OSError | None = None
+        sock: socket.socket | None = None
+        for ip in target_ips:
+            try:
+                sock = socket.create_connection((str(ip), self.port), self.timeout, self.source_address)
+                break
+            except OSError as exc:
+                last_error = exc
+        if sock is None:
+            raise last_error or SourceError(f"could not connect to {self.host}")
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    _context: ssl.SSLContext
+
+    def __init__(self) -> None:
+        super().__init__(context=ssl.create_default_context())
+
+    def https_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(_PinnedHTTPSConnection, req, context=self._context)
+
+
+def _proxy_configured() -> bool:
+    return bool(urllib.request.getproxies().get("https"))
+
+
 def _open_url(req: urllib.request.Request, *, timeout: int = 30) -> Any:
-    return urllib.request.build_opener(_HttpsRedirectHandler).open(req, timeout=timeout)
+    # With an HTTPS proxy the proxy resolves the target itself, so the IP pin
+    # cannot apply. Fall back to the standard opener in that case.
+    if _proxy_configured():
+        return urllib.request.build_opener(_HttpsRedirectHandler).open(req, timeout=timeout)
+    return urllib.request.build_opener(_PinnedHTTPSHandler, _HttpsRedirectHandler).open(req, timeout=timeout)
 
 
 def _fetch_bytes(url: str, *, max_bytes: int = MAX_DOWNLOAD_BYTES) -> bytes:
@@ -324,6 +387,8 @@ def _download_github_release(
     slug = repo or os.environ.get("PROMPTSUITE_REPO") or DEFAULT_REPO
     if ".." in slug or not _REPO_SLUG_RE.fullmatch(slug):
         raise SourceError(f"invalid GitHub repository slug: {slug!r}")
+    if repo is None and os.environ.get("PROMPTSUITE_REPO") and slug != DEFAULT_REPO:
+        sys.stderr.write(f"warning: downloading releases from non-default repository {slug} (PROMPTSUITE_REPO)\n")
     if version:
         if ".." in version or not _VERSION_ARG_RE.fullmatch(version):
             raise SourceError(f"invalid release version: {version!r}")
@@ -370,15 +435,17 @@ def _download_github_release(
         raise
 
 
-def _resolve_bundle(bundle_dir: Path) -> ResolvedSource:
+def _resolve_bundle(bundle_dir: Path, *, allow_sdist: bool = True) -> ResolvedSource:
     wheels: dict[str, Path] = {}
     for tool in registry.PYTHON_TOOLS:
         stem = registry.TOOL_META[tool]["wheel"]
         matches = sorted(bundle_dir.glob(f"{stem}-*.whl"))
-        if not matches:
+        if not matches and allow_sdist:
             matches = sorted(bundle_dir.glob(f"{stem}-*.tar.gz"))
         if matches:
             wheels[tool] = matches[-1]
+    if not wheels and not allow_sdist:
+        raise SourceError(f"remote bundle {bundle_dir} contains no PromptSuite wheels (.whl)")
     if not wheels:
         raise SourceError(f"directory {bundle_dir} contains no PromptSuite packages")
     version: str | None = None
@@ -440,6 +507,10 @@ def resolve_source(
                 if sha256:
                     verify_sha256_digest(archive_path, sha256)
                 else:
+                    sys.stderr.write(
+                        "warning: SHA256SUMS is fetched from the same host as the archive; "
+                        "pass --sha256 for stronger verification\n"
+                    )
                     sums_url = urllib.parse.urljoin(from_arg, "SHA256SUMS")
                     try:
                         sums_text = _fetch_bytes(sums_url, max_bytes=1024 * 1024).decode("utf-8", errors="replace")
@@ -452,7 +523,7 @@ def resolve_source(
             except BaseException:
                 archive_path.unlink(missing_ok=True)
                 raise
-            return _resolve_bundle(root)
+            return _resolve_bundle(root, allow_sdist=False)
         local = Path(from_arg).expanduser().resolve()
         if local.is_file():
             root = extract_archive(local, _unpack_dir(local))
@@ -465,7 +536,7 @@ def resolve_source(
 
     if use_github or github_version:
         root = _download_github_release(version=github_version, repo=repo)
-        return _resolve_bundle(root)
+        return _resolve_bundle(root, allow_sdist=False)
 
     detected = paths.detect_local_source(cwd)
     if detected is None:

@@ -4,6 +4,10 @@ All notable changes to `tools/estimate/` (`promptsuite-estimate`) are recorded h
 
 ## [Unreleased]
 
+### Security
+
+- The database file is created as 0600 on POSIX before SQLite opens it.
+
 ### Documentation
 
 - README lists every command and option, including `calculate` and `context` flags, `accuracy --by`, `calibration`, `stats`, `tail`, `doctor --json`, and `uninstall`.

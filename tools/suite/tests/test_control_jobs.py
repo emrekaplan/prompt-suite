@@ -64,6 +64,8 @@ class TestBuildCommand(unittest.TestCase):
             ("install", {"source": "ftp"}),
             ("install", {"source": "path", "from": "-rf"}),
             ("install", {"source": "path", "from": "https://evil.example/bundle.tar.gz"}),
+            ("install", {"source": "path", "from": "/tmp/../etc"}),
+            ("install", {"source": "path", "from": "..\\evil"}),
             ("install", {"source": "path"}),
             ("install", {"source": "github", "version": "1; rm"}),
             ("install", {"source": "github", "version": "1.2.3\n"}),
